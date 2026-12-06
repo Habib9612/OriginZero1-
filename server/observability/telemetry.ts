@@ -1,0 +1,166 @@
+import {SpanStatusCode, trace, type Span} from '@opentelemetry/api';
+import {BasicTracerProvider} from '@opentelemetry/sdk-trace-base';
+import {redactUrl} from '../security/ssrf.ts';
+import type {RetrievalLayer} from '../types.ts';
+
+const provider = new BasicTracerProvider();
+trace.setGlobalTracerProvider(provider);
+
+export const tracer = trace.getTracer('originzero-backend', '2.0.0');
+
+export interface RecordedRetrievalMetric {
+  requestId: string;
+  traceId: string;
+  tenantId: string;
+  hostname: string;
+  layer: RetrievalLayer;
+  cacheStatus: string;
+  latencyMs: number;
+  qualityScore: number;
+  retryCount: number;
+  browserExecuted: boolean;
+  failed: boolean;
+  timestamp: string;
+}
+
+class TelemetryStore {
+  private requestsTotal = 0;
+  private cacheHitsTotal = 0;
+  private cacheRevalidations304Total = 0;
+  private extractionFailuresTotal = 0;
+  private browserExecutionsTotal = 0;
+  private retriesTotal = 0;
+  private latencySumMs = 0;
+  private readonly layerCounts: Record<RetrievalLayer, number> = {
+    ghost_cache: 0,
+    ghost_revalidated: 0,
+    lite_feed: 0,
+    lite_http: 0,
+    edge_feed_upgrade: 0,
+    live_browser: 0,
+  };
+  private readonly recentEvents: RecordedRetrievalMetric[] = [];
+  private readonly latenciesMs: number[] = [];
+
+  recordRetrieval(event: RecordedRetrievalMetric): void {
+    this.requestsTotal += 1;
+    this.latencySumMs += event.latencyMs;
+    this.retriesTotal += event.retryCount;
+
+    if (event.cacheStatus === 'HIT') this.cacheHitsTotal += 1;
+    if (event.cacheStatus === 'REVALIDATED_304') this.cacheRevalidations304Total += 1;
+    if (event.browserExecuted) this.browserExecutionsTotal += 1;
+    if (event.failed) this.extractionFailuresTotal += 1;
+    this.layerCounts[event.layer] = (this.layerCounts[event.layer] || 0) + 1;
+
+    this.latenciesMs.push(event.latencyMs);
+    if (this.latenciesMs.length > 500) {
+      this.latenciesMs.shift();
+    }
+
+    this.recentEvents.push(event);
+    if (this.recentEvents.length > 50) {
+      this.recentEvents.shift();
+    }
+  }
+
+  recordRetry(): void {
+    this.retriesTotal += 1;
+  }
+
+  recordExtractionFailure(): void {
+    this.extractionFailuresTotal += 1;
+  }
+
+  getSummary(tenantId?: string) {
+    const sorted = [...this.latenciesMs].sort((a, b) => a - b);
+    const p50 = sorted.length ? sorted[Math.floor(sorted.length * 0.5)] : 0;
+    const p95 = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] : 0;
+    const recent = tenantId
+      ? this.recentEvents.filter((e) => e.tenantId === tenantId).slice(-15)
+      : this.recentEvents.slice(-15);
+
+    return {
+      requestsTotal: this.requestsTotal,
+      cacheHitsTotal: this.cacheHitsTotal,
+      cacheRevalidations304Total: this.cacheRevalidations304Total,
+      extractionFailuresTotal: this.extractionFailuresTotal,
+      browserExecutionsTotal: this.browserExecutionsTotal,
+      retriesTotal: this.retriesTotal,
+      avgLatencyMs: this.requestsTotal ? Math.round(this.latencySumMs / this.requestsTotal) : 0,
+      p50LatencyMs: p50,
+      p95LatencyMs: p95,
+      layerSelections: {...this.layerCounts},
+      memoryRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
+      recentRetrievals: recent.map((e) => ({
+        requestId: e.requestId,
+        traceId: e.traceId,
+        hostname: e.hostname,
+        layer: e.layer,
+        cacheStatus: e.cacheStatus,
+        latencyMs: e.latencyMs,
+        qualityScore: e.qualityScore,
+        retryCount: e.retryCount,
+        browserExecuted: e.browserExecuted,
+        timestamp: e.timestamp,
+      })),
+    };
+  }
+}
+
+export const telemetryStore = new TelemetryStore();
+
+export async function withSpan<T>(
+  name: string,
+  attributes: Record<string, string | number | boolean>,
+  fn: (span: Span) => Promise<T>
+): Promise<T> {
+  return tracer.startActiveSpan(name, async (span) => {
+    for (const [k, v] of Object.entries(attributes)) {
+      const safeValue =
+        typeof v === 'string' && (k.includes('url') || v.startsWith('http')) ? redactUrl(v) : v;
+      span.setAttribute(k, safeValue);
+    }
+    try {
+      const result = await fn(span);
+      span.setStatus({code: SpanStatusCode.OK});
+      return result;
+    } catch (err) {
+      span.setStatus({
+        code: SpanStatusCode.ERROR,
+        message: err instanceof Error ? err.message : 'Span error',
+      });
+      throw err;
+    } finally {
+      span.end();
+    }
+  });
+}
+
+export function logStructured(
+  level: 'info' | 'warn' | 'error',
+  event: string,
+  fields: Record<string, string | number | boolean | undefined>
+): void {
+  const sanitized: Record<string, string | number | boolean> = {
+    ts: new Date().toISOString(),
+    level,
+    event,
+  };
+  for (const [k, v] of Object.entries(fields)) {
+    if (v === undefined) continue;
+    if (/key|token|secret|cookie|auth|password/i.test(k)) {
+      sanitized[k] = '[REDACTED]';
+    } else if (typeof v === 'string' && k.toLowerCase().includes('url')) {
+      sanitized[k] = redactUrl(v);
+    } else {
+      sanitized[k] = v;
+    }
+  }
+  const line = JSON.stringify(sanitized);
+  if (level === 'error') {
+    console.error(line);
+  } else {
+    console.log(line);
+  }
+}

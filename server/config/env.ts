@@ -1,0 +1,221 @@
+import crypto from 'node:crypto';
+import dotenv from 'dotenv';
+
+dotenv.config({quiet: true});
+
+export type RuntimeEnvironment = 'development' | 'production' | 'test';
+export type SecretSource = 'env' | 'generated_ephemeral';
+
+export interface OriginZeroConfig {
+  environment: RuntimeEnvironment;
+  isDevelopment: boolean;
+  isProduction: boolean;
+  server: {
+    port: number;
+    disableHmr: boolean;
+  };
+  valkey: {
+    url: string | null;
+    cacheTtlSeconds: number;
+    maxEntries: number;
+    maxBytes: number;
+    fallbackMode: 'memory_lru';
+  };
+  auth: {
+    sessionSecret: string;
+    sessionSecretSource: SecretSource;
+    apiSigningSecret: string;
+    apiSigningSecretSource: SecretSource;
+    sessionTtlSeconds: number;
+    apiKeys: string[];
+    adminKey: string | null;
+    requireApiKey: boolean;
+    allowAnonymousPreviewFallback: boolean;
+    previewConcurrencyLimit: number;
+    tenantConcurrencyLimit: number;
+  };
+  request: {
+    timeoutMs: number;
+    maxBytes: number;
+    maxRedirects: number;
+    maxConcurrency: number;
+    retryMaxAttempts: number;
+    userAgent: string;
+  };
+  browserService: {
+    enabled: boolean;
+    url: string | null;
+    token: string | null;
+    timeoutMs: number;
+    maxConcurrentBrowsers: number;
+    chromiumExecutablePath: string | null;
+  };
+}
+
+function clampInt(
+  rawValue: string | undefined,
+  fallback: number,
+  min: number,
+  max: number
+): number {
+  if (!rawValue || !rawValue.trim()) return fallback;
+  const parsed = Number(rawValue.trim());
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(parsed)));
+}
+
+function parseBooleanFlag(rawValue: string | undefined, fallback: boolean): boolean {
+  if (!rawValue || !rawValue.trim()) return fallback;
+  const normalized = rawValue.trim().toLowerCase();
+  if (normalized === 'true' || normalized === '1' || normalized === 'yes') return true;
+  if (normalized === 'false' || normalized === '0' || normalized === 'no') return false;
+  return fallback;
+}
+
+function resolvePort(argv: string[], envPort: string | undefined): number {
+  const portIdx = argv.indexOf('--port');
+  if (portIdx !== -1 && argv[portIdx + 1]) {
+    const parsed = Number(argv[portIdx + 1]);
+    if (Number.isInteger(parsed) && parsed > 0) return parsed;
+  }
+  const eqArg = argv.find((arg) => arg.startsWith('--port='));
+  if (eqArg) {
+    const parsed = Number(eqArg.slice('--port='.length));
+    if (Number.isInteger(parsed) && parsed > 0) return parsed;
+  }
+  return clampInt(envPort, 3000, 1, 65535);
+}
+
+function resolveEnvironment(rawEnv: string | undefined): RuntimeEnvironment {
+  const normalized = (rawEnv || '').trim().toLowerCase();
+  if (normalized === 'production') return 'production';
+  if (normalized === 'test') return 'test';
+  return 'development';
+}
+
+function sanitizeOptionalHttpUrl(rawUrl: string | undefined): string | null {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString().replace(/\/+$/, '');
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadOriginZeroConfig(
+  env: NodeJS.ProcessEnv = process.env,
+  argv: string[] = process.argv
+): OriginZeroConfig {
+  const environment = resolveEnvironment(env.NODE_ENV);
+  const isProduction = environment === 'production';
+  const isDevelopment = !isProduction;
+
+  const envSessionSecret = env.ORIGINZERO_SESSION_SECRET?.trim();
+  const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
+  const sessionSecret = hasValidSessionSecret
+    ? envSessionSecret!
+    : crypto.randomBytes(32).toString('hex');
+
+  const envApiSecret = env.ORIGINZERO_API_SECRET?.trim();
+  const hasValidApiSecret = Boolean(envApiSecret && envApiSecret.length >= 16);
+  const apiSigningSecret = hasValidApiSecret
+    ? envApiSecret!
+    : hasValidSessionSecret
+      ? envSessionSecret!
+      : crypto.randomBytes(32).toString('hex');
+
+  const multiKeys = (env.ORIGINZERO_API_KEYS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const singleKey = env.ORIGINZERO_API_KEY?.trim();
+  const apiKeys = Array.from(new Set(singleKey ? [...multiKeys, singleKey] : multiKeys));
+
+  const requireApiKey = parseBooleanFlag(env.ORIGINZERO_REQUIRE_API_KEY, false);
+  const browserEnabled =
+    parseBooleanFlag(env.BROWSER_SERVICE_ENABLED, true) &&
+    parseBooleanFlag(env.ORIGINZERO_LIVE_ENABLED, true);
+
+  const valkeyUrl = env.VALKEY_URL?.trim() || env.REDIS_URL?.trim() || null;
+
+  return {
+    environment,
+    isDevelopment,
+    isProduction,
+    server: {
+      port: resolvePort(argv, env.PORT),
+      disableHmr: parseBooleanFlag(env.DISABLE_HMR, false),
+    },
+    valkey: {
+      url: valkeyUrl,
+      cacheTtlSeconds: clampInt(env.ORIGINZERO_CACHE_TTL_SECONDS, 300, 10, 86400),
+      maxEntries: clampInt(env.ORIGINZERO_CACHE_MAX_ENTRIES, 1000, 50, 25000),
+      maxBytes: clampInt(env.ORIGINZERO_CACHE_MAX_MB, 64, 4, 1024) * 1024 * 1024,
+      fallbackMode: 'memory_lru',
+    },
+    auth: {
+      sessionSecret,
+      sessionSecretSource: hasValidSessionSecret ? 'env' : 'generated_ephemeral',
+      apiSigningSecret,
+      apiSigningSecretSource: hasValidApiSecret
+        ? 'env'
+        : hasValidSessionSecret
+          ? 'env'
+          : 'generated_ephemeral',
+      sessionTtlSeconds: clampInt(env.ORIGINZERO_SESSION_TTL_SECONDS, 43200, 300, 604800),
+      apiKeys,
+      adminKey: env.ORIGINZERO_ADMIN_KEY?.trim() || null,
+      requireApiKey,
+      allowAnonymousPreviewFallback: !requireApiKey,
+      previewConcurrencyLimit: clampInt(env.ORIGINZERO_API_PREVIEW_CONCURRENCY, 4, 1, 32),
+      tenantConcurrencyLimit: clampInt(env.ORIGINZERO_API_TENANT_CONCURRENCY, 12, 1, 64),
+    },
+    request: {
+      timeoutMs: clampInt(env.ORIGINZERO_REQUEST_TIMEOUT_MS, 6500, 1000, 30000),
+      maxBytes: clampInt(env.ORIGINZERO_REQUEST_MAX_BYTES, 512 * 1024, 64 * 1024, 5 * 1024 * 1024),
+      maxRedirects: clampInt(env.ORIGINZERO_REQUEST_MAX_REDIRECTS, 5, 0, 10),
+      maxConcurrency: clampInt(env.ORIGINZERO_REQUEST_MAX_CONCURRENCY, 40, 1, 200),
+      retryMaxAttempts: clampInt(env.ORIGINZERO_REQUEST_MAX_RETRIES, 3, 1, 5),
+      userAgent:
+        env.ORIGINZERO_REQUEST_USER_AGENT?.trim() ||
+        'OriginZero-Retriever/2.0 (+https://originzero.dev)',
+    },
+    browserService: {
+      enabled: browserEnabled,
+      url: sanitizeOptionalHttpUrl(env.BROWSER_SERVICE_URL),
+      token: env.BROWSER_SERVICE_TOKEN?.trim() || null,
+      timeoutMs: clampInt(env.BROWSER_SERVICE_TIMEOUT_MS, 8000, 2000, 30000),
+      maxConcurrentBrowsers: clampInt(env.MAX_LIVE_BROWSERS, 2, 1, 10),
+      chromiumExecutablePath: env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?.trim() || null,
+    },
+  };
+}
+
+export function getSanitizedConfigSummary(
+  config: OriginZeroConfig,
+  runtimeStatus: {cacheBackend: 'valkey' | 'memory'; browserMode: string}
+): Record<string, string | number | boolean> {
+  return {
+    environment: config.environment,
+    port: config.server.port,
+    cacheBackend: runtimeStatus.cacheBackend,
+    valkeyConfigured: Boolean(config.valkey.url),
+    cacheTtlSeconds: config.valkey.cacheTtlSeconds,
+    browserMode: runtimeStatus.browserMode,
+    browserServiceConfigured: Boolean(config.browserService.url),
+    requireApiKey: config.auth.requireApiKey,
+    adminConfigured: Boolean(config.auth.adminKey),
+    preloadedApiKeysCount: config.auth.apiKeys.length,
+    sessionSecretSource: config.auth.sessionSecretSource,
+    apiSigningSecretSource: config.auth.apiSigningSecretSource,
+    requestTimeoutMs: config.request.timeoutMs,
+    requestMaxBytes: config.request.maxBytes,
+    requestMaxRedirects: config.request.maxRedirects,
+    requestMaxConcurrency: config.request.maxConcurrency,
+  };
+}

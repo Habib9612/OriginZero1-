@@ -1,0 +1,719 @@
+import crypto from 'node:crypto';
+import {LRUCache} from 'lru-cache';
+import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
+import {decideEdgeAction, evaluateContentQuality} from '../layers/edge.ts';
+import {computeContentHash, GhostCache, type GhostLookupResult} from '../layers/ghost.ts';
+import {executeLiteHttp, type LiteHttpResult, UpstreamHttpError} from '../layers/lite.ts';
+import {createBrowserRenderer, type BrowserRenderer} from '../layers/live.ts';
+import {logStructured, telemetryStore, withSpan} from '../observability/telemetry.ts';
+import {
+  CircuitOpenError,
+  classifyRetryableError,
+  ConcurrencyLimitError,
+  ConcurrencySemaphore,
+  OriginCircuitBreaker,
+  withRetry,
+} from '../reliability/resilience.ts';
+import {
+  normalizeAndValidateUrlSyntax,
+  redactUrl,
+  SsrfBlockedError,
+  type SsrfValidationOptions,
+} from '../security/ssrf.ts';
+import type {
+  CacheStatus,
+  DecisionRecord,
+  OriginProfile,
+  PolicyMode,
+  QualityReport,
+  RetrievalLayer,
+  RetrievalResult,
+  TraceStep,
+} from '../types.ts';
+
+export interface RetrieveExecutionInput {
+  tenantId: string;
+  tenantConcurrencyLimit: number;
+  url: string;
+  policy: PolicyMode;
+  bypassCache?: boolean;
+  allowBrowser?: boolean;
+  maxAgeSeconds?: number;
+  signal?: AbortSignal;
+  ssrfOptions?: SsrfValidationOptions;
+}
+
+const BROWSER_BASELINE_COST = '$2.85';
+const COST_BY_TIER = {
+  tier_1_feed: {cost: '$0.12', savingsPct: 96},
+  tier_2_http: {cost: '$0.28', savingsPct: 90},
+  tier_3_browser: {cost: '$2.40', savingsPct: 16},
+} as const;
+
+export class IntelligenceEngine {
+  readonly ghost: GhostCache;
+  readonly browserRenderer: BrowserRenderer;
+  readonly circuitBreaker: OriginCircuitBreaker;
+  readonly config: OriginZeroConfig;
+  private readonly originProfiles: LRUCache<string, OriginProfile>;
+  private readonly globalSemaphore: ConcurrencySemaphore;
+  private readonly tenantSemaphores = new Map<string, ConcurrencySemaphore>();
+
+  constructor(options: {
+    config?: OriginZeroConfig;
+    ghost?: GhostCache;
+    browserRenderer?: BrowserRenderer;
+    globalConcurrency?: number;
+  } = {}) {
+    this.config = options.config ?? loadOriginZeroConfig();
+    this.ghost =
+      options.ghost ??
+      new GhostCache({
+        defaultTtlSeconds: this.config.valkey.cacheTtlSeconds,
+        maxEntries: this.config.valkey.maxEntries,
+        maxBytes: this.config.valkey.maxBytes,
+        valkeyUrl: this.config.valkey.url,
+      });
+    this.browserRenderer =
+      options.browserRenderer ?? createBrowserRenderer(this.config.browserService);
+    this.circuitBreaker = new OriginCircuitBreaker(4, 30_000);
+    this.originProfiles = new LRUCache<string, OriginProfile>({max: 2000});
+    this.globalSemaphore = new ConcurrencySemaphore(
+      options.globalConcurrency ?? this.config.request.maxConcurrency
+    );
+  }
+
+  private getTenantSemaphore(tenantId: string, limit: number): ConcurrencySemaphore {
+    let sem = this.tenantSemaphores.get(tenantId);
+    if (!sem) {
+      sem = new ConcurrencySemaphore(Math.max(1, limit));
+      this.tenantSemaphores.set(tenantId, sem);
+    }
+    return sem;
+  }
+
+  getOriginProfile(hostname: string): OriginProfile | undefined {
+    return this.originProfiles.get(hostname);
+  }
+
+  private updateOriginProfile(
+    hostname: string,
+    tierCode: 'tier_1_feed' | 'tier_2_http' | 'tier_3_browser',
+    qualityScore: number,
+    latencyMs: number,
+    httpStatus: number,
+    knownFeedUrl: string | null,
+    succeeded: boolean
+  ): void {
+    const existing = this.originProfiles.get(hostname);
+    if (!existing) {
+      this.originProfiles.set(hostname, {
+        hostname,
+        recommendedTier: tierCode,
+        requiresBrowser: tierCode === 'tier_3_browser',
+        knownFeedUrl,
+        avgQualityScore: qualityScore,
+        avgLatencyMs: latencyMs,
+        successCount: succeeded ? 1 : 0,
+        failureCount: succeeded ? 0 : 1,
+        lastStatus: httpStatus,
+        lastUpdatedAt: Date.now(),
+      });
+      return;
+    }
+
+    const total = existing.successCount + existing.failureCount + 1;
+    this.originProfiles.set(hostname, {
+      hostname,
+      recommendedTier: tierCode,
+      requiresBrowser: tierCode === 'tier_3_browser',
+      knownFeedUrl: knownFeedUrl ?? existing.knownFeedUrl,
+      avgQualityScore: Math.round((existing.avgQualityScore * (total - 1) + qualityScore) / total),
+      avgLatencyMs: Math.round((existing.avgLatencyMs * (total - 1) + latencyMs) / total),
+      successCount: existing.successCount + (succeeded ? 1 : 0),
+      failureCount: existing.failureCount + (succeeded ? 0 : 1),
+      lastStatus: httpStatus,
+      lastUpdatedAt: Date.now(),
+    });
+  }
+
+  async retrieve(input: RetrieveExecutionInput): Promise<RetrievalResult> {
+    const requestId = `oz_${crypto.randomUUID().slice(0, 12)}`;
+    const startedAt = performance.now();
+
+    // Fail fast on syntax/SSRF before acquiring concurrency slots
+    const validatedUrl = normalizeAndValidateUrlSyntax(input.url, input.ssrfOptions);
+    const hostname = validatedUrl.hostname.toLowerCase();
+
+    if (!this.globalSemaphore.tryAcquire()) {
+      throw new ConcurrencyLimitError('Server retrieval concurrency limit reached.');
+    }
+    const tenantSem = this.getTenantSemaphore(input.tenantId, input.tenantConcurrencyLimit);
+    if (!tenantSem.tryAcquire()) {
+      this.globalSemaphore.release();
+      throw new ConcurrencyLimitError('Tenant concurrency quota exceeded; retry shortly.');
+    }
+
+    return withSpan(
+      'originzero.retrieve',
+      {
+        'originzero.request_id': requestId,
+        'originzero.tenant_id': input.tenantId,
+        'originzero.policy': input.policy,
+        'originzero.url': validatedUrl.toString(),
+      },
+      async (span) => {
+        const traceId = span.spanContext().traceId;
+        const steps: TraceStep[] = [];
+        let retryCount = 0;
+
+        try {
+          const originProfile = this.originProfiles.get(hostname);
+
+          // STAGE 1: GHOST Cache Lookup
+          const ghostStart = performance.now();
+          const lookup: GhostLookupResult = await withSpan(
+            'originzero.ghost.lookup',
+            {'originzero.hostname': hostname},
+            () =>
+              this.ghost.lookup(input.tenantId, validatedUrl.toString(), input.policy, {
+                bypassCache: input.bypassCache,
+                maxAgeSeconds: input.maxAgeSeconds,
+              })
+          );
+          const ghostMs = Math.max(1, Math.round(performance.now() - ghostStart));
+
+          if (lookup.kind === 'fresh') {
+            const entry = lookup.entry;
+            steps.push({
+              stage: 'GHOST Edge Cache Lookup',
+              outcome: 'hit',
+              durationMs: ghostMs,
+              qualityScore: entry.qualityScore,
+              detail: `Served fresh cached extraction (SHA-256 ${entry.contentHash.slice(0, 12)}, quality ${entry.qualityScore}/100).`,
+            });
+            const totalMs = Math.max(1, Math.round(performance.now() - startedAt));
+            const decision: DecisionRecord = {
+              selectedLayer: 'ghost_cache',
+              reason: 'Fresh GHOST cache entry satisfied policy freshness requirements; upstream fetch and browser skipped.',
+              previousAttempts: steps,
+              fallbackUsed: false,
+              resultStatus: 'success',
+              latencyMs: totalMs,
+              qualityScore: entry.qualityScore,
+              resourceCostPer1k: '$0.12',
+            };
+            telemetryStore.recordRetrieval({
+              requestId,
+              traceId,
+              tenantId: input.tenantId,
+              hostname,
+              layer: 'ghost_cache',
+              cacheStatus: 'HIT',
+              latencyMs: totalMs,
+              qualityScore: entry.qualityScore,
+              retryCount: 0,
+              browserExecuted: false,
+              failed: false,
+              timestamp: new Date().toISOString(),
+            });
+
+            return {
+              live: true,
+              requestId,
+              traceId,
+              url: entry.url,
+              policy: input.policy,
+              httpStatus: entry.httpStatus,
+              selectedTier: 'GHOST Cache Hit (Tier 1)',
+              selectedLayer: 'ghost_cache',
+              tierCode: 'tier_1_feed',
+              cacheStatus: 'HIT',
+              reason: decision.reason,
+              latencyMs: totalMs,
+              estimatedCostPer1k: '$0.12',
+              browserBaselineCostPer1k: BROWSER_BASELINE_COST,
+              savingsPct: 96,
+              qualityScore: entry.qualityScore,
+              fallbackUsed: false,
+              retryCount: 0,
+              contentHash: entry.contentHash,
+              contentType: entry.contentType,
+              cacheControl: entry.cacheControl,
+              steps,
+              decision,
+              markdown: entry.markdown,
+              structuredJson: {
+                ...entry.structuredJson,
+                cacheStatus: 'HIT',
+                selectedLayer: 'ghost_cache',
+                contentHash: entry.contentHash,
+              },
+            };
+          }
+
+          steps.push({
+            stage: 'GHOST Edge Cache Lookup',
+            outcome: input.policy === 'max_freshness' || input.bypassCache ? 'skipped' : 'pass',
+            durationMs: ghostMs,
+            detail:
+              input.policy === 'max_freshness' || input.bypassCache
+                ? 'Bypassed GHOST cache per freshness directive.'
+                : lookup.kind === 'stale_revalidate'
+                  ? 'Stale entry found with ETag/Last-Modified; sending conditional HTTP revalidation.'
+                  : originProfile
+                    ? `Cache miss. Known origin profile: ${originProfile.recommendedTier} (avg quality ${originProfile.avgQualityScore}/100).`
+                    : 'Cache miss on tenant key; probing origin via LITE direct HTTP.',
+          });
+
+          // Circuit breaker gate before outbound upstream calls
+          this.circuitBreaker.assertAllowed(hostname);
+
+          // STAGE 2: LITE Direct HTTP Retrieval with Tenacity-style retries & 304 conditional headers
+          const conditionalHeaders =
+            lookup.kind === 'stale_revalidate'
+              ? {
+                  ifNoneMatch: lookup.entry.etag,
+                  ifModifiedSince: lookup.entry.lastModified,
+                }
+              : {};
+
+          const liteStart = performance.now();
+          let liteResult: LiteHttpResult;
+          try {
+            const retried = await withRetry(
+              () =>
+                withSpan('originzero.lite.fetch', {'originzero.hostname': hostname}, () =>
+                  executeLiteHttp(validatedUrl.toString(), {
+                    ...conditionalHeaders,
+                    timeoutMs: this.config.request.timeoutMs,
+                    maxBytes: this.config.request.maxBytes,
+                    maxRedirects: this.config.request.maxRedirects,
+                    userAgent: this.config.request.userAgent,
+                    signal: input.signal,
+                    ssrfOptions: input.ssrfOptions,
+                  })
+                ),
+              {
+                maxAttempts: this.config.request.retryMaxAttempts,
+                baseDelayMs: 120,
+                maxDelayMs: 1200,
+                signal: input.signal,
+                onRetry: () => telemetryStore.recordRetry(),
+              }
+            );
+            liteResult = retried.value;
+            retryCount = retried.retryCount;
+            this.circuitBreaker.recordSuccess(hostname);
+          } catch (err) {
+            const cls = classifyRetryableError(err);
+            if (!(err instanceof SsrfBlockedError) && cls.retryable) {
+              this.circuitBreaker.recordFailure(hostname);
+            }
+            telemetryStore.recordExtractionFailure();
+            throw err;
+          }
+
+          // Handle HTTP 304 Not Modified revalidation!
+          if (liteResult.notModified && lookup.kind === 'stale_revalidate') {
+            const refreshed = await this.ghost.revalidate304(
+              input.tenantId,
+              validatedUrl.toString(),
+              {
+                etag: liteResult.etag,
+                lastModified: liteResult.lastModified,
+                cacheControl: liteResult.cacheControl,
+              }
+            );
+            if (refreshed) {
+              steps.push({
+                stage: 'LITE Conditional Revalidation (304)',
+                outcome: 'hit',
+                durationMs: liteResult.durationMs,
+                qualityScore: refreshed.qualityScore,
+                detail: `Origin confirmed 304 Not Modified in ${liteResult.durationMs} ms; refreshed TTL without re-downloading payload.`,
+              });
+              const totalMs = Math.max(1, Math.round(performance.now() - startedAt));
+              const decision: DecisionRecord = {
+                selectedLayer: 'ghost_revalidated',
+                reason: 'Conditional ETag/Last-Modified validation returned 304 Not Modified; reused verified GHOST payload.',
+                previousAttempts: steps,
+                fallbackUsed: false,
+                resultStatus: 'success',
+                latencyMs: totalMs,
+                qualityScore: refreshed.qualityScore,
+                resourceCostPer1k: '$0.12',
+              };
+              telemetryStore.recordRetrieval({
+                requestId,
+                traceId,
+                tenantId: input.tenantId,
+                hostname,
+                layer: 'ghost_revalidated',
+                cacheStatus: 'REVALIDATED_304',
+                latencyMs: totalMs,
+                qualityScore: refreshed.qualityScore,
+                retryCount,
+                browserExecuted: false,
+                failed: false,
+                timestamp: new Date().toISOString(),
+              });
+
+              return {
+                live: true,
+                requestId,
+                traceId,
+                url: refreshed.url,
+                policy: input.policy,
+                httpStatus: 304,
+                selectedTier: 'GHOST Conditional 304 (Tier 1)',
+                selectedLayer: 'ghost_revalidated',
+                tierCode: 'tier_1_feed',
+                cacheStatus: 'REVALIDATED_304',
+                reason: decision.reason,
+                latencyMs: totalMs,
+                estimatedCostPer1k: '$0.12',
+                browserBaselineCostPer1k: BROWSER_BASELINE_COST,
+                savingsPct: 96,
+                qualityScore: refreshed.qualityScore,
+                fallbackUsed: false,
+                retryCount,
+                contentHash: refreshed.contentHash,
+                contentType: refreshed.contentType,
+                cacheControl: liteResult.cacheControl,
+                steps,
+                decision,
+                markdown: refreshed.markdown,
+                structuredJson: {
+                  ...refreshed.structuredJson,
+                  cacheStatus: 'REVALIDATED_304',
+                  selectedLayer: 'ghost_revalidated',
+                  contentHash: refreshed.contentHash,
+                },
+              };
+            }
+          }
+
+          if (!liteResult.extraction) {
+            throw new UpstreamHttpError(liteResult.httpStatus);
+          }
+
+          let activeExtraction = liteResult.extraction;
+          let activeStatus = liteResult.httpStatus;
+          let activeFinalUrl = liteResult.finalUrl;
+          let activeContentType = liteResult.contentType;
+          let activeCacheControl = liteResult.cacheControl;
+          let activeEtag = liteResult.etag;
+          let activeLastModified = liteResult.lastModified;
+
+          // STAGE 3: EDGE Quality Evaluation
+          const liteQuality: QualityReport = evaluateContentQuality(activeExtraction, activeStatus);
+          const beforeEscalationQualityScore = liteQuality.score;
+
+          steps.push({
+            stage: activeExtraction.isStructuredFeed
+              ? 'LITE Structured Feed & JSON Parser'
+              : 'LITE Direct HTTP & Readability Extraction',
+            outcome: liteQuality.sufficient ? 'hit' : 'escalate',
+            durationMs: liteResult.durationMs,
+            qualityScore: liteQuality.score,
+            detail: activeExtraction.isStructuredFeed
+              ? `Parsed native ${activeContentType.split(';')[0]} payload (${liteQuality.wordCount} words, quality ${liteQuality.score}/100).`
+              : `Extracted ${liteQuality.wordCount} words via Readability + Turndown (quality ${liteQuality.score}/100${liteQuality.hasAlternateFeed ? ', RSS/Atom feed detected' : ''}).`,
+          });
+
+          const edgeDecision = decideEdgeAction(
+            liteQuality,
+            activeStatus,
+            input.policy,
+            input.allowBrowser,
+            this.browserRenderer.mode !== 'disabled'
+          );
+
+          let selectedLayer: RetrievalLayer = activeExtraction.isStructuredFeed ? 'lite_feed' : 'lite_http';
+          let tierCode: 'tier_1_feed' | 'tier_2_http' | 'tier_3_browser' = activeExtraction.isStructuredFeed
+            ? 'tier_1_feed'
+            : 'tier_2_http';
+          let finalQuality = liteQuality;
+          let fallbackUsed = false;
+          let browserExecuted = false;
+          let afterEscalationQualityScore: number | undefined;
+          let resultStatus: 'success' | 'access_restricted' | 'failed' = 'success';
+
+          // STAGE 3b: EDGE Selective Alternate Feed Upgrade (when HTML has RSS/Atom alternate link)
+          if (edgeDecision.shouldTryFeedUpgrade && activeExtraction.alternateFeedUrl) {
+            try {
+              const feedAttempt = await executeLiteHttp(activeExtraction.alternateFeedUrl, {
+                timeoutMs: 3500,
+                signal: input.signal,
+                ssrfOptions: input.ssrfOptions,
+              });
+              if (feedAttempt.httpStatus < 400 && feedAttempt.extraction) {
+                const feedQuality = evaluateContentQuality(feedAttempt.extraction, feedAttempt.httpStatus);
+                if (feedQuality.score > finalQuality.score) {
+                  activeExtraction = feedAttempt.extraction;
+                  activeStatus = feedAttempt.httpStatus;
+                  activeFinalUrl = feedAttempt.finalUrl;
+                  activeContentType = feedAttempt.contentType;
+                  activeCacheControl = feedAttempt.cacheControl;
+                  activeEtag = feedAttempt.etag;
+                  activeLastModified = feedAttempt.lastModified;
+                  finalQuality = feedQuality;
+                  selectedLayer = 'edge_feed_upgrade';
+                  tierCode = 'tier_1_feed';
+                  afterEscalationQualityScore = feedQuality.score;
+                  steps.push({
+                    stage: 'EDGE Selective Feed Upgrade',
+                    outcome: 'hit',
+                    durationMs: feedAttempt.durationMs,
+                    qualityScore: feedQuality.score,
+                    detail: `Discovered & fetched alternate RSS/Atom feed, raising quality from ${beforeEscalationQualityScore} to ${feedQuality.score}/100 without a browser.`,
+                  });
+                }
+              }
+            } catch {
+              steps.push({
+                stage: 'EDGE Selective Feed Upgrade',
+                outcome: 'skipped',
+                durationMs: 0,
+                detail: 'Alternate feed probe did not improve payload; continuing with LITE/EDGE evaluation.',
+              });
+            }
+          }
+
+          // STAGE 4: Controlled LIVE Browser Escalation (ONLY when EDGE says LITE is insufficient & policy allows)
+          if (edgeDecision.shouldEscalateToLive && selectedLayer !== 'edge_feed_upgrade') {
+            fallbackUsed = true;
+            const liveRes = await withSpan(
+              'originzero.live.render',
+              {'originzero.hostname': hostname},
+              () =>
+                this.browserRenderer.render(activeFinalUrl, {
+                  timeoutMs: this.config.browserService.timeoutMs,
+                  signal: input.signal,
+                  ssrfOptions: input.ssrfOptions,
+                })
+            );
+
+            if (liveRes.executed && liveRes.extraction) {
+              browserExecuted = true;
+              const liveQuality = evaluateContentQuality(liveRes.extraction, liveRes.httpStatus);
+              afterEscalationQualityScore = liveQuality.score;
+
+              if (liveQuality.score >= finalQuality.score) {
+                activeExtraction = liveRes.extraction;
+                activeStatus = liveRes.httpStatus;
+                activeFinalUrl = liveRes.finalUrl;
+                finalQuality = liveQuality;
+              }
+
+              selectedLayer = 'live_browser';
+              tierCode = 'tier_3_browser';
+              steps.push({
+                stage: `LIVE Isolated Browser (${this.browserRenderer.mode})`,
+                outcome: 'hit',
+                durationMs: liveRes.durationMs,
+                qualityScore: liveQuality.score,
+                detail: `Rendered DOM in isolated Chromium context; quality ${beforeEscalationQualityScore}/100 -> ${liveQuality.score}/100.`,
+              });
+            } else {
+              telemetryStore.recordExtractionFailure();
+              steps.push({
+                stage: `LIVE Isolated Browser (${this.browserRenderer.mode})`,
+                outcome: 'skipped',
+                durationMs: liveRes.durationMs,
+                detail: `Browser execution unavailable (${liveRes.error || 'worker unavailable'}); returning LITE extraction without simulating browser success.`,
+              });
+            }
+          } else if (selectedLayer !== 'edge_feed_upgrade') {
+            if (activeStatus === 401 || activeStatus === 403 || activeStatus === 451 || finalQuality.hasChallengeMarkers) {
+              resultStatus = 'access_restricted';
+            }
+            steps.push({
+              stage:
+                this.browserRenderer.mode === 'disabled'
+                  ? 'LIVE Browser Execution (Disabled)'
+                  : 'LIVE Headless Browser Execution',
+              outcome: 'skipped',
+              durationMs: 0,
+              detail: edgeDecision.reason,
+            });
+          }
+
+          const totalMs = Math.max(1, Math.round(performance.now() - startedAt));
+          const contentHash = computeContentHash(activeExtraction.markdown);
+          const tierPricing = COST_BY_TIER[tierCode];
+          const selectedTier =
+            tierCode === 'tier_1_feed'
+              ? 'Structured Feed & Direct JSON'
+              : tierCode === 'tier_2_http'
+                ? 'Direct HTTP + Readability'
+                : 'Managed Browser Fallback';
+
+          const cacheStatus: CacheStatus =
+            input.policy === 'max_freshness' || input.bypassCache ? 'BYPASS' : 'MISS';
+
+          // Store successful sufficient extractions into GHOST cache
+          if (activeStatus >= 200 && activeStatus < 300 && finalQuality.sufficient && cacheStatus !== 'BYPASS') {
+            await this.ghost.store({
+              tenantId: input.tenantId,
+              url: validatedUrl.toString(),
+              httpStatus: activeStatus,
+              contentType: activeContentType,
+              etag: activeEtag,
+              lastModified: activeLastModified,
+              cacheControl: activeCacheControl,
+              contentHash,
+              markdown: activeExtraction.markdown,
+              structuredJson: activeExtraction.structuredJson,
+              title: activeExtraction.title,
+              qualityScore: finalQuality.score,
+              selectedTier,
+              selectedLayer,
+              tierCode,
+              steps,
+            });
+          }
+
+          this.updateOriginProfile(
+            hostname,
+            tierCode,
+            finalQuality.score,
+            totalMs,
+            activeStatus,
+            activeExtraction.alternateFeedUrl,
+            resultStatus === 'success'
+          );
+
+          const explainableReason =
+            selectedLayer === 'live_browser'
+              ? `LITE scored ${beforeEscalationQualityScore}/100 (${liteQuality.reasons[0] || 'insufficient text'}); LIVE Chromium raised quality to ${finalQuality.score}/100.`
+              : selectedLayer === 'edge_feed_upgrade'
+                ? `EDGE discovered an alternate RSS/Atom feed and upgraded quality from ${beforeEscalationQualityScore} to ${finalQuality.score}/100 without browser overhead.`
+                : resultStatus === 'access_restricted'
+                  ? `Origin enforced access restriction (HTTP ${activeStatus} or challenge); OriginZero respected origin boundaries without automated bypass.`
+                  : activeExtraction.isStructuredFeed
+                    ? `Origin exposed native structured ${activeContentType.split(';')[0]}; skipped HTML parsing and Chromium completely.`
+                    : `Readability extracted ${finalQuality.wordCount} words (quality ${finalQuality.score}/100) in ${liteResult.durationMs} ms without spinning up Chromium.`;
+
+          const decision: DecisionRecord = {
+            selectedLayer,
+            reason: explainableReason,
+            previousAttempts: steps,
+            fallbackUsed,
+            resultStatus,
+            latencyMs: totalMs,
+            qualityScore: finalQuality.score,
+            ...(afterEscalationQualityScore !== undefined
+              ? {beforeEscalationQualityScore, afterEscalationQualityScore}
+              : {}),
+            resourceCostPer1k: tierPricing.cost,
+          };
+
+          telemetryStore.recordRetrieval({
+            requestId,
+            traceId,
+            tenantId: input.tenantId,
+            hostname,
+            layer: selectedLayer,
+            cacheStatus,
+            latencyMs: totalMs,
+            qualityScore: finalQuality.score,
+            retryCount,
+            browserExecuted,
+            failed: resultStatus !== 'success',
+            timestamp: new Date().toISOString(),
+          });
+
+          logStructured('info', 'retrieval_completed', {
+            requestId,
+            traceId,
+            tenantId: input.tenantId,
+            url: redactUrl(activeFinalUrl),
+            layer: selectedLayer,
+            cacheStatus,
+            httpStatus: activeStatus,
+            latencyMs: totalMs,
+            qualityScore: finalQuality.score,
+            retryCount,
+          });
+
+          return {
+            live: true,
+            requestId,
+            traceId,
+            url: activeFinalUrl,
+            policy: input.policy,
+            httpStatus: activeStatus,
+            selectedTier,
+            selectedLayer,
+            tierCode,
+            cacheStatus,
+            reason: explainableReason,
+            latencyMs: totalMs,
+            estimatedCostPer1k: tierPricing.cost,
+            browserBaselineCostPer1k: BROWSER_BASELINE_COST,
+            savingsPct: tierPricing.savingsPct,
+            qualityScore: finalQuality.score,
+            ...(afterEscalationQualityScore !== undefined
+              ? {beforeEscalationQualityScore, afterEscalationQualityScore}
+              : {}),
+            fallbackUsed,
+            retryCount,
+            contentHash,
+            contentType: activeContentType,
+            cacheControl: activeCacheControl,
+            steps,
+            decision,
+            markdown: activeExtraction.markdown,
+            structuredJson: {
+              ...activeExtraction.structuredJson,
+              selectedMethod: selectedLayer,
+              policy: input.policy,
+              requiresBrowser: tierCode === 'tier_3_browser',
+              qualityScore: finalQuality.score,
+              cacheStatus,
+              contentHash,
+              requestId,
+            },
+          };
+        } finally {
+          tenantSem.release();
+          this.globalSemaphore.release();
+        }
+      }
+    );
+  }
+
+  async close(): Promise<void> {
+    await Promise.all([this.ghost.close(), this.browserRenderer.close()]);
+  }
+}
+
+export function mapRetrievalErrorToHttp(err: unknown): {
+  status: number;
+  code: string;
+  error: string;
+  retryable: boolean;
+} {
+  if (err instanceof SsrfBlockedError) {
+    return {status: 400, code: err.code, error: err.message, retryable: false};
+  }
+  if (err instanceof ConcurrencyLimitError) {
+    return {status: 429, code: err.code, error: err.message, retryable: true};
+  }
+  if (err instanceof CircuitOpenError) {
+    return {status: 503, code: err.code, error: err.message, retryable: true};
+  }
+  if (err instanceof UpstreamHttpError) {
+    return {status: 502, code: `UPSTREAM_HTTP_${err.httpStatus}`, error: err.message, retryable: true};
+  }
+  const cls = classifyRetryableError(err);
+  const message = err instanceof Error ? err.message : 'Retrieval failed.';
+  return {
+    status: cls.retryable ? 502 : 400,
+    code: cls.reason.toUpperCase(),
+    error: message,
+    retryable: cls.retryable,
+  };
+}

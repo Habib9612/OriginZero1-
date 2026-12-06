@@ -1,0 +1,8 @@
+{
+  "name": "OriginZero",
+  "description": "Intelligent Web Retrieval Infrastructure for AI Agents. One API that selects the most efficient, reliable retrieval path across feeds, direct HTTP, and browser fallback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

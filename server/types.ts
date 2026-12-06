@@ -1,0 +1,141 @@
+import {z} from 'zod';
+
+export type PolicyMode = 'balanced' | 'lowest_cost' | 'lowest_latency' | 'max_freshness';
+
+export type RetrievalLayer =
+  | 'ghost_cache'
+  | 'ghost_revalidated'
+  | 'lite_feed'
+  | 'lite_http'
+  | 'edge_feed_upgrade'
+  | 'live_browser';
+
+export type CacheStatus = 'HIT' | 'REVALIDATED_304' | 'MISS' | 'BYPASS';
+
+export const PolicyModeSchema = z.enum([
+  'balanced',
+  'lowest_cost',
+  'lowest_latency',
+  'max_freshness',
+]);
+
+export const RetrieveRequestSchema = z.object({
+  url: z.string().trim().min(1, 'Enter a valid URL starting with https:// or http://.').max(2048),
+  policy: PolicyModeSchema.default('balanced'),
+  bypassCache: z.boolean().optional().default(false),
+  allowBrowser: z.boolean().optional(),
+  maxAgeSeconds: z.number().int().min(0).max(86400).optional(),
+});
+
+export const CacheInvalidateSchema = z.object({
+  url: z.string().trim().min(1).max(2048).optional(),
+  all: z.boolean().optional(),
+});
+
+export const WaitlistRequestSchema = z.object({
+  email: z.string().trim().email('Please enter a valid work email address.').max(254),
+  workload: z.string().trim().min(1, 'Please select a workload type.').max(120),
+  volume: z.string().trim().min(1, 'Please select monthly volume.').max(120),
+});
+
+export const CreateApiKeySchema = z.object({
+  label: z.string().trim().min(2, 'Key label must be at least 2 characters.').max(64),
+});
+
+export interface TraceStep {
+  stage: string;
+  outcome: 'hit' | 'pass' | 'escalate' | 'skipped' | 'error';
+  durationMs: number;
+  detail: string;
+  qualityScore?: number;
+}
+
+export interface QualityReport {
+  score: number;
+  wordCount: number;
+  sentenceCount: number;
+  headingCount: number;
+  textToHtmlRatio: number;
+  hasSpaMarkers: boolean;
+  hasChallengeMarkers: boolean;
+  hasAlternateFeed: boolean;
+  alternateFeedUrl: string | null;
+  sufficient: boolean;
+  reasons: string[];
+}
+
+export interface DecisionRecord {
+  selectedLayer: RetrievalLayer;
+  reason: string;
+  previousAttempts: TraceStep[];
+  fallbackUsed: boolean;
+  resultStatus: 'success' | 'access_restricted' | 'failed';
+  latencyMs: number;
+  qualityScore: number;
+  beforeEscalationQualityScore?: number;
+  afterEscalationQualityScore?: number;
+  resourceCostPer1k: string;
+}
+
+export interface RetrievalResult {
+  live: boolean;
+  requestId: string;
+  traceId: string;
+  url: string;
+  policy: PolicyMode;
+  httpStatus: number;
+  selectedTier: string;
+  selectedLayer: RetrievalLayer;
+  tierCode: 'tier_1_feed' | 'tier_2_http' | 'tier_3_browser';
+  cacheStatus: CacheStatus;
+  reason: string;
+  latencyMs: number;
+  estimatedCostPer1k: string;
+  browserBaselineCostPer1k: string;
+  savingsPct: number;
+  qualityScore: number;
+  beforeEscalationQualityScore?: number;
+  afterEscalationQualityScore?: number;
+  fallbackUsed: boolean;
+  retryCount: number;
+  contentHash: string;
+  contentType: string;
+  cacheControl: string;
+  steps: TraceStep[];
+  decision: DecisionRecord;
+  markdown: string;
+  structuredJson: Record<string, unknown>;
+}
+
+export interface OriginProfile {
+  hostname: string;
+  recommendedTier: 'tier_1_feed' | 'tier_2_http' | 'tier_3_browser';
+  requiresBrowser: boolean;
+  knownFeedUrl: string | null;
+  avgQualityScore: number;
+  avgLatencyMs: number;
+  successCount: number;
+  failureCount: number;
+  lastStatus: number;
+  lastUpdatedAt: number;
+}
+
+export interface TenantContext {
+  tenantId: string;
+  authMode: 'api_key' | 'admin_key' | 'preview_session';
+  label: string;
+  concurrencyLimit: number;
+}
+
+export interface CacheStats {
+  backend: 'valkey' | 'memory';
+  tenantId: string;
+  hits: number;
+  misses: number;
+  revalidations304: number;
+  stores: number;
+  invalidations: number;
+  tenantEntries: number;
+  totalEntries: number;
+  bytesApprox: number;
+}
