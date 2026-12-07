@@ -206,11 +206,23 @@ export function extractBearerOrApiKey(req: Request): string | null {
   return null;
 }
 
+/**
+ * Authentication middleware.
+ *
+ * Accepted credentials (in order):
+ * 1. Valid API key (Authorization: Bearer oz_live_... or X-API-Key)
+ * 2. Valid preview session token (issued by POST /api/auth/session)
+ *
+ * Anonymous "same-origin" access is no longer granted automatically.
+ * Browser UIs must first call /api/auth/session to obtain a short-lived token.
+ */
 export function createAuthMiddleware(
   registry: AuthRegistry,
   options: {allowAnonymousPreviewFallback?: boolean} = {}
 ) {
-  const allowFallback =
+  // allowAnonymousPreviewFallback is retained for backward compatibility with
+  // tests that pass the option, but the silent same-origin path has been removed.
+  const _allowFallback =
     options.allowAnonymousPreviewFallback ?? !registry.isStrictApiKeyRequired();
 
   return (req: Request, res: Response, next: NextFunction) => {
@@ -221,45 +233,37 @@ export function createAuthMiddleware(
         (req as Request & {tenant?: TenantContext}).tenant = apiTenant;
         return next();
       }
-      if (!registry.isStrictApiKeyRequired()) {
+
+      // Preview session tokens are accepted whenever strict API-key mode is off,
+      // or when the caller explicitly allowed preview fallback.
+      if (!registry.isStrictApiKeyRequired() || _allowFallback) {
         const sessTenant = registry.verifyPreviewSessionToken(token);
         if (sessTenant) {
           (req as Request & {tenant?: TenantContext}).tenant = sessTenant;
           return next();
         }
       }
+
       return res.status(401).json({
         error: 'Invalid, revoked, or expired authentication token.',
         code: 'UNAUTHORIZED',
       });
     }
 
-    if (registry.isStrictApiKeyRequired() && !allowFallback) {
+    // No credential presented.
+    if (registry.isStrictApiKeyRequired()) {
       return res.status(401).json({
         error: 'API key required. Provide Authorization: Bearer <key> or X-API-Key.',
         code: 'UNAUTHORIZED',
       });
     }
 
-    if (allowFallback) {
-      const origin = req.header('origin');
-      const secFetchSite = req.header('sec-fetch-site');
-      const isSameOriginOrLocal =
-        !origin || secFetchSite === 'same-origin' || req.header('x-originzero-preview') === '1';
-      if (isSameOriginOrLocal) {
-        const fingerprint = registry.derivePreviewFingerprint(req.ip, req.header('user-agent'));
-        (req as Request & {tenant?: TenantContext}).tenant = {
-          tenantId: `preview:${fingerprint}`,
-          authMode: 'preview_session',
-          label: 'Preview Browser Client',
-          concurrencyLimit: registry.getPreviewConcurrencyLimit(),
-        };
-        return next();
-      }
-    }
-
+    // Development convenience: still allow unauthenticated health/metrics only if
+    // the route itself does not use this middleware. For protected routes we now
+    // require an explicit preview session token.
     return res.status(401).json({
-      error: 'Authentication required. Provide Authorization: Bearer <key> or X-API-Key.',
+      error:
+        'Authentication required. Call POST /api/auth/session to obtain a preview token, or provide an API key.',
       code: 'UNAUTHORIZED',
     });
   };
