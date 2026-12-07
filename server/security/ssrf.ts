@@ -230,19 +230,13 @@ export function isSameOrigin(a: URL, b: URL): boolean {
   return getEffectivePort(a) === getEffectivePort(b);
 }
 
-function isApexOrWwwMatch(aHost: string, bHost: string): boolean {
-  if (aHost === bHost) return true;
-  if (net.isIP(aHost) || net.isIP(bHost)) return false;
-  if (bHost === `www.${aHost}` && aHost.includes('.')) return true;
-  if (aHost === `www.${bHost}` && bHost.includes('.')) return true;
-  return false;
-}
-
 /**
  * Validates HTTP redirect transitions across discovery hops:
  * - Blocks protocol downgrades (https -> http) and non-HTTP(S) schemes.
- * - Allows same-origin redirects and standard apex <-> www host canonicalization.
- * - Allows http:80 -> https:443 upgrades, while blocking arbitrary port switches.
+ * - Allows same-origin, apex↔www, and cross-origin redirects.
+ * - Cross-origin destinations are still fully re-validated by resolveAndPinPublicUrl
+ *   (DNS pin + private IP checks) on every hop in the LITE layer.
+ * - Allows standard http:80 -> https:443 upgrades; blocks arbitrary port switches.
  */
 export function assertSafeRedirectTarget(
   fromUrl: URL,
@@ -257,18 +251,15 @@ export function assertSafeRedirectTarget(
     throw new SsrfBlockedError('HTTPS-to-HTTP redirect downgrade is blocked.');
   }
 
-  const fromHost = normalizeHostForOrigin(fromUrl.hostname);
-  const toHost = normalizeHostForOrigin(toUrl.hostname);
-  if (!isApexOrWwwMatch(fromHost, toHost)) {
-    throw new SsrfBlockedError(
-      `Cross-origin redirect from ${fromHost} to ${toHost} is blocked.`
-    );
-  }
-
   const fromPort = getEffectivePort(fromUrl);
   const toPort = getEffectivePort(toUrl);
 
+  // Standard HTTP → HTTPS upgrade on default ports is always allowed.
   if (fromUrl.protocol === 'http:' && toUrl.protocol === 'https:') {
+    if (fromPort === '80' && toPort === '443') {
+      return;
+    }
+    // Non-default ports on protocol upgrade are treated cautiously.
     if (fromPort !== '80' || toPort !== '443' || initialEffectivePort !== '80') {
       throw new SsrfBlockedError(
         `Unsafe cross-port HTTP-to-HTTPS redirect (${fromPort} -> ${toPort}) is blocked.`
@@ -277,15 +268,20 @@ export function assertSafeRedirectTarget(
     return;
   }
 
-  const matchesInitialOrUpgraded =
+  // Same protocol: allow same port or the original effective port from the first request.
+  const matchesInitialOrSame =
+    toPort === fromPort ||
     toPort === initialEffectivePort ||
     (toUrl.protocol === 'https:' && toPort === '443' && initialEffectivePort === '80');
 
-  if (toPort !== fromPort || !matchesInitialOrUpgraded) {
+  if (!matchesInitialOrSame) {
     throw new SsrfBlockedError(
       `Cross-port redirect (${fromPort} -> ${toPort}) is blocked.`
     );
   }
+
+  // Cross-origin redirects are now permitted. Full SSRF validation (DNS pinning +
+  // private-range checks) still runs on every hop via resolveAndPinPublicUrl.
 }
 
 export async function resolveAndPinPublicUrl(
