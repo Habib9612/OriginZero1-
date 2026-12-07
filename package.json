@@ -5,13 +5,15 @@
   "description": "Intelligent web retrieval infrastructure for AI agents. One API that selects the most efficient retrieval path across feeds, direct HTTP, and browser fallback.",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "NODE_ENV=production node server.ts",
+    "dev": "node scripts/assemble-persistentDb.mjs && tsx server.ts",
+    "start": "node scripts/assemble-persistentDb.mjs && NODE_ENV=production node server.ts",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/originzero.test.ts tests/originzero_python.test.ts tests/originzero_comprehensive.test.ts tests/originzero_registry.test.ts tests/usage_ledger.test.ts",
+    "test": "node scripts/assemble-persistentDb.mjs && node --test tests/originzero.test.ts tests/originzero_python.test.ts tests/originzero_comprehensive.test.ts tests/originzero_registry.test.ts tests/usage_ledger.test.ts",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "assemble:db": "node scripts/assemble-persistentDb.mjs",
+    "postinstall": "node scripts/assemble-persistentDb.mjs"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
