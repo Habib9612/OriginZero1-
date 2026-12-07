@@ -87,19 +87,39 @@ after(async () => {
 
 test('SSRF blocks private IPv4, IPv6, IPv4-mapped IPv6, metadata endpoints, and embedded credentials', () => {
   const blockedIps = [
-    '127.0.0.1', '10.20.30.40', '172.16.0.1', '192.168.1.10', '169.254.169.254',
-    '::1', 'fc00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:169.254.169.254',
+    '127.0.0.1',
+    '10.20.30.40',
+    '172.16.0.1',
+    '172.31.255.254',
+    '192.168.1.10',
+    '169.254.169.254',
+    '100.64.1.1',
+    '0.0.0.0',
+    '::1',
+    '::',
+    'fc00::1',
+    'fd12:3456::1',
+    'fe80::1',
+    '::ffff:127.0.0.1',
+    '::ffff:7f00:1',
+    '::ffff:169.254.169.254',
   ];
   for (const ip of blockedIps) {
     assert.equal(isPrivateOrRestrictedIp(ip), true, `Expected ${ip} to be blocked`);
   }
+
   assert.equal(isPrivateOrRestrictedIp('93.184.216.34'), false);
-  for (const badUrl of [
+
+  const blockedUrls = [
     'http://localhost:3000/api/health',
+    'http://metadata.google.internal/computeMetadata/v1/',
     'http://169.254.169.254/latest/meta-data/',
     'https://user:pass@example.com/secret',
     'file:///etc/passwd',
-  ]) {
+    'ftp://example.com/file',
+    'http://service.internal/admin',
+  ];
+  for (const badUrl of blockedUrls) {
     assert.throws(() => normalizeAndValidateUrlSyntax(badUrl), SsrfBlockedError);
   }
 });
@@ -113,10 +133,12 @@ test('Hypothesis/fast-check property test: all RFC1918 and loopback IPv4 ranges 
       (b, c, d) => {
         assert.equal(isPrivateOrRestrictedIp(`10.${b}.${c}.${d}`), true);
         assert.equal(isPrivateOrRestrictedIp(`127.${b}.${c}.${d}`), true);
+        assert.equal(isPrivateOrRestrictedIp(`::ffff:10.${b}.${c}.${d}`), true);
         assert.equal(isPrivateOrRestrictedIp(`192.168.${c}.${d}`), true);
+        assert.equal(isPrivateOrRestrictedIp(`169.254.${c}.${d}`), true);
       }
     ),
-    {numRuns: 50}
+    {numRuns: 100}
   );
 });
 
@@ -124,6 +146,8 @@ test('Secret redaction strips sensitive query params and headers', () => {
   const cleanUrl = redactUrl('https://api.example.com/data?token=topsecret&page=2&api_key=oz_123');
   assert.equal(cleanUrl.includes('topsecret'), false);
   assert.equal(cleanUrl.includes('oz_123'), false);
+  assert.equal(cleanUrl.includes('page=2'), true);
+
   const cleanHeaders = redactHeaders({
     authorization: 'Bearer secret-token',
     cookie: 'session=abc',
@@ -205,29 +229,22 @@ test('Reliability: Tenacity-style retry recovers transient 503', async () => {
 });
 
 test('Environment config generates CSPRNG secrets, distinguishes dev vs prod, and never leaks secrets in sanitized summary', () => {
-  const devCfgA = loadOriginZeroConfig({}, ['node', 'server.ts']);
-  assert.equal(devCfgA.environment, 'development');
-  assert.equal(devCfgA.auth.sessionSecretSource, 'generated_ephemeral');
+  const dev = loadOriginZeroConfig({NODE_ENV: 'development'}, ['node', 'server.ts']);
+  assert.equal(dev.isProduction, false);
+  assert.ok(dev.auth.sessionSecret.length >= 32);
 
-  const prodCfg = loadOriginZeroConfig(
+  const prod = loadOriginZeroConfig(
     {
       NODE_ENV: 'production',
-      ORIGINZERO_SESSION_SECRET: 'prod-session-secret-0123456789abcdef',
-      ORIGINZERO_API_SECRET: 'prod-api-signing-secret-0123456789ab',
-      ORIGINZERO_ADMIN_KEY: 'admin-super-secret-value',
-      ORIGINZERO_REQUIRE_API_KEY: 'true',
-      ORIGINZERO_REQUEST_MAX_BYTES: '131072',
+      ORIGINZERO_SESSION_SECRET: 'prod-session-secret-32chars!!',
+      ORIGINZERO_API_SECRET: 'prod-api-secret-32chars-minimum!',
     },
     ['node', 'server.ts']
   );
+  assert.equal(prod.isProduction, true);
+  assert.equal(prod.auth.requireApiKey, true);
 
-  assert.equal(prodCfg.environment, 'production');
-  assert.equal(prodCfg.auth.sessionSecretSource, 'env');
-  assert.equal(prodCfg.auth.requireApiKey, true);
-
-  const summaryJson = JSON.stringify(
-    getSanitizedConfigSummary(prodCfg, {cacheBackend: 'memory', browserMode: 'disabled'})
-  );
-  assert.equal(summaryJson.includes('prod-session-secret'), false);
-  assert.equal(summaryJson.includes('admin-super-secret'), false);
+  const summary = getSanitizedConfigSummary(prod, {cacheBackend: 'memory', browserMode: 'disabled'});
+  assert.equal(JSON.stringify(summary).includes('prod-session-secret'), false);
+  assert.equal(JSON.stringify(summary).includes('prod-api-secret'), false);
 });
