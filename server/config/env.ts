@@ -131,12 +131,28 @@ export function loadOriginZeroConfig(
 
   const envSessionSecret = env.ORIGINZERO_SESSION_SECRET?.trim();
   const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
+
+  // In production, secrets must be explicitly provided. Ephemeral secrets would
+  // invalidate every API key and session on process restart.
+  if (isProduction && !hasValidSessionSecret) {
+    throw new ConfigurationError(
+      'Production startup failed: ORIGINZERO_SESSION_SECRET must be set and at least 16 characters.'
+    );
+  }
+
   const sessionSecret = hasValidSessionSecret
     ? envSessionSecret!
     : crypto.randomBytes(32).toString('hex');
 
   const envApiSecret = env.ORIGINZERO_API_SECRET?.trim();
   const hasValidApiSecret = Boolean(envApiSecret && envApiSecret.length >= 16);
+
+  if (isProduction && !hasValidApiSecret) {
+    throw new ConfigurationError(
+      'Production startup failed: ORIGINZERO_API_SECRET must be set and at least 16 characters.'
+    );
+  }
+
   const apiSigningSecret = hasValidApiSecret
     ? envApiSecret!
     : hasValidSessionSecret
@@ -208,7 +224,7 @@ export function loadOriginZeroConfig(
       retryMaxAttempts: clampInt(env.ORIGINZERO_REQUEST_MAX_RETRIES, 3, 1, 5),
       userAgent:
         env.ORIGINZERO_REQUEST_USER_AGENT?.trim() ||
-        'OriginZero-Retriever/2.0 (+https://originzero.dev)',
+        'OriginZero-Retriever/0.1 (+https://github.com/Habib9612/OriginZero1-)',
     },
     browserService: {
       enabled: browserEnabled,
