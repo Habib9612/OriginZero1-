@@ -155,17 +155,10 @@ export function loadOriginZeroConfig(
   const requireApiKey = isProduction ? true : parseBooleanFlag(env.ORIGINZERO_REQUIRE_API_KEY, false);
 
   const rawAdminKey = env.ORIGINZERO_ADMIN_KEY?.trim() || null;
-  if (isProduction) {
-    if (!rawAdminKey) {
-      throw new ConfigurationError(
-        'Production startup failed: ORIGINZERO_ADMIN_KEY is required in production mode.'
-      );
-    }
-    if (rawAdminKey.length < 16) {
-      throw new ConfigurationError(
-        'Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode.'
-      );
-    }
+  if (isProduction && rawAdminKey && rawAdminKey.length < 16) {
+    throw new ConfigurationError(
+      'Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode.'
+    );
   }
   const adminKey = rawAdminKey;
 

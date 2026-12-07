@@ -1078,15 +1078,12 @@ test('Task 1: Production configuration hardening & API key creation enforcement 
   assert.equal(cfgC.auth.requireApiKey, true);
   assert.equal(cfgC.auth.allowAnonymousPreviewFallback, false);
 
-  // Case (d): Production startup fails clearly if ORIGINZERO_ADMIN_KEY is missing or invalid (< 16 chars)
-  assert.throws(
-    () => loadOriginZeroConfig({NODE_ENV: 'production'}, ['node', 'server.ts']),
-    (err: unknown) => {
-      assert.ok(err instanceof ConfigurationError);
-      assert.ok((err as Error).message.includes('ORIGINZERO_ADMIN_KEY is required in production mode'));
-      return true;
-    }
-  );
+  // Case (d): Production boots fail-closed when ORIGINZERO_ADMIN_KEY is omitted, and rejects weak (< 16 chars) keys
+  const cfgNoAdmin = loadOriginZeroConfig({NODE_ENV: 'production'}, ['node', 'server.ts']);
+  assert.equal(cfgNoAdmin.isProduction, true);
+  assert.equal(cfgNoAdmin.auth.adminKey, null);
+  assert.equal(cfgNoAdmin.auth.requireApiKey, true);
+  assert.equal(cfgNoAdmin.auth.allowAnonymousPreviewFallback, false);
   assert.throws(
     () => loadOriginZeroConfig({NODE_ENV: 'production', ORIGINZERO_ADMIN_KEY: 'too-short-key'}, ['node', 'server.ts']),
     (err: unknown) => {

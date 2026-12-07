@@ -1,5 +1,4 @@
 import {request} from 'undici';
-import {loadOriginZeroConfig} from '../config/env.ts';
 import {logStructured} from '../observability/telemetry.ts';
 import {withRetry} from '../reliability/resilience.ts';
 import {redactUrl} from '../security/ssrf.ts';
@@ -66,12 +65,16 @@ export class PythonServiceClient {
   private lastHealthCheckTime = 0;
 
   constructor(options?: {serviceUrl?: string; token?: string; enabled?: boolean; maxHtmlBytes?: number}) {
-    const cfg = loadOriginZeroConfig();
     const rawUrl = (options?.serviceUrl ?? process.env.PYTHON_SERVICE_URL ?? '').trim();
     this.serviceUrl = rawUrl.replace(/\/+$/, '');
     const rawToken = (options?.token ?? process.env.PYTHON_SERVICE_TOKEN ?? '').trim();
     this.token = rawToken || undefined;
-    this.maxHtmlBytes = options?.maxHtmlBytes ?? cfg.request.maxBytes ?? DEFAULT_MAX_HTML_BYTES;
+    const rawMaxBytes = process.env.ORIGINZERO_REQUEST_MAX_BYTES?.trim();
+    const envMaxBytes = rawMaxBytes ? Number(rawMaxBytes) : Number.NaN;
+    const resolvedEnvMaxBytes = Number.isFinite(envMaxBytes)
+      ? Math.min(5 * 1024 * 1024, Math.max(64 * 1024, Math.trunc(envMaxBytes)))
+      : DEFAULT_MAX_HTML_BYTES;
+    this.maxHtmlBytes = options?.maxHtmlBytes ?? resolvedEnvMaxBytes;
 
     const explicitEnabled =
       options?.enabled !== undefined

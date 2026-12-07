@@ -35,9 +35,9 @@ export async function createOriginZeroApp(options: {
   enableRegistryScheduler?: boolean;
 } = {}) {
   const config = options.config ?? loadOriginZeroConfig();
-  if (config.isProduction && (!config.auth.adminKey || config.auth.adminKey.trim().length < 16)) {
+  if (config.isProduction && config.auth.adminKey && config.auth.adminKey.trim().length < 16) {
     throw new ConfigurationError(
-      'Production startup failed: ORIGINZERO_ADMIN_KEY is required and must be at least 16 characters in production mode.'
+      'Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode.'
     );
   }
   const app = express();
@@ -98,7 +98,9 @@ export async function createOriginZeroApp(options: {
     if (config.isProduction || authRegistry.hasAdminConfigured()) {
       if (tenant?.authMode !== 'admin_key') {
         return res.status(403).json({
-          error: 'Admin API key required to mint new tenant keys.',
+          error: authRegistry.hasAdminConfigured()
+            ? 'Admin API key required to mint new tenant keys.'
+            : 'Admin key creation is disabled until ORIGINZERO_ADMIN_KEY is configured.',
           code: 'FORBIDDEN',
         });
       }
@@ -267,7 +269,9 @@ export async function createOriginZeroApp(options: {
     if (config.isProduction || authRegistry.hasAdminConfigured()) {
       if (tenant?.authMode !== 'admin_key') {
         return res.status(403).json({
-          error: 'Admin API key required to create database backups.',
+          error: authRegistry.hasAdminConfigured()
+            ? 'Admin API key required to create database backups.'
+            : 'Database backups are disabled until ORIGINZERO_ADMIN_KEY is configured.',
           code: 'FORBIDDEN',
         });
       }
@@ -518,6 +522,11 @@ if (isEntryPoint) {
             browserMode: engine.browserRenderer.mode,
           });
           logStructured('info', 'originzero_startup', summary);
+          if (config.isProduction && !config.auth.adminKey) {
+            logStructured('warn', 'originzero_production_admin_key_unset', {
+              note: 'ORIGINZERO_ADMIN_KEY is unset in production; admin-only endpoints remain disabled (fail-closed) until configured.',
+            });
+          }
           if (config.isProduction && config.auth.sessionSecretSource === 'generated_ephemeral') {
             logStructured('warn', 'originzero_production_ephemeral_secret', {
               note: 'ORIGINZERO_SESSION_SECRET unset in production; using ephemeral per-process CSPRNG secret.',
