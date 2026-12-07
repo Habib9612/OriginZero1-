@@ -1,0 +1,51 @@
+# OriginZero Node.js application
+# Multi-stage build for smaller production image
+
+# ─── Build stage ───────────────────────────────────────────────────────────────
+FROM node:22-slim AS builder
+
+WORKDIR /app
+
+# Install dependencies first (better layer caching)
+COPY package.json bun.lock* package-lock.json* ./ 
+RUN npm install --ignore-scripts
+
+# Copy source
+COPY . .
+
+# Build frontend assets
+RUN npm run build
+
+# ─── Production stage ──────────────────────────────────────────────────────────
+FROM node:22-slim AS runner
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV PORT=3000
+
+# Create non-root user
+RUN groupadd --system --gid 1001 originzero \
+ && useradd --system --uid 1001 --gid originzero originzero
+
+# Copy only what is needed at runtime
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/server.ts ./
+COPY --from=builder /app/server ./server
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/tsconfig.json ./
+
+# Ensure the app can write its SQLite DB and cache if needed
+RUN mkdir -p /app/data && chown -R originzero:originzero /app
+
+USER originzero
+
+EXPOSE 3000
+
+# Healthcheck for orchestrators
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+CMD ["node", "--import", "tsx", "server.ts"]

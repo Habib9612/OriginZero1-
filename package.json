@@ -1,7 +1,8 @@
 {
-  "name": "react-example",
+  "name": "originzero",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "Intelligent web retrieval infrastructure for AI agents. One API that selects the most efficient retrieval path across feeds, direct HTTP, and browser fallback.",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
