@@ -3,6 +3,7 @@ import {BasicTracerProvider} from '@opentelemetry/sdk-trace-base';
 import {persistentDb} from '../db/persistentDb.ts';
 import {redactUrl} from '../security/ssrf.ts';
 import type {RetrievalLayer} from '../types.ts';
+import {estimateRetrievalCost} from '../billing/costUnits.ts';
 
 const provider = new BasicTracerProvider();
 trace.setGlobalTracerProvider(provider);
@@ -22,6 +23,9 @@ export interface RecordedRetrievalMetric {
   browserExecuted: boolean;
   failed: boolean;
   timestamp: string;
+  /** Optional override; otherwise derived from layer + failed */
+  costUnits?: number;
+  estimatedCostPer1k?: string;
 }
 
 class TelemetryStore {
@@ -48,8 +52,17 @@ class TelemetryStore {
     this.latencySumMs += event.latencyMs;
     this.retriesTotal += event.retryCount;
 
+    const estimated =
+      event.costUnits !== undefined && event.estimatedCostPer1k !== undefined
+        ? {costUnits: event.costUnits, estimatedCostPer1k: event.estimatedCostPer1k}
+        : estimateRetrievalCost(event.layer, event.failed);
+
     try {
-      persistentDb.saveRetrievalHistory(event);
+      persistentDb.saveRetrievalHistory({
+        ...event,
+        costUnits: estimated.costUnits,
+        estimatedCostPer1k: estimated.estimatedCostPer1k,
+      });
     } catch {}
 
     if (event.cacheStatus === 'HIT') this.cacheHitsTotal += 1;
