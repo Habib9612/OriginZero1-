@@ -9,6 +9,8 @@ import type {
   MethodStat,
   PathProfileRecord,
   StrategyRecommendation,
+  StrategyEligibilityAssessment,
+  EvidenceMaturityState,
 } from './types.ts';
 
 export function calculateConfidence(
@@ -304,6 +306,11 @@ export function recommendRetrievalStrategy(params: {
     );
   }
 
+  const eligibility = evaluateStrategyEligibility({
+    domainProfile: params.domainProfile,
+    pathProfile: matchedPath,
+  });
+
   return {
     mode: 'recommendation_only',
     recommendedTier: tierForLayer(recommendedLayer),
@@ -313,6 +320,7 @@ export function recommendRetrievalStrategy(params: {
     confidenceLabel,
     matchedScope,
     matchedPathPattern: matchedPath?.pathPattern ?? targetPattern,
+    eligibility,
     freshnessGuidance: {
       useConditionalHeaders: freshnessSummary.etagSupported || freshnessSummary.lastModifiedSupported,
       suggestedTtlSec: freshnessSummary.observedMaxAgeSec ?? freshnessSummary.estimatedUpdateIntervalSec,
@@ -320,5 +328,70 @@ export function recommendRetrievalStrategy(params: {
       freshnessStatus: freshnessSummary.freshnessStatus,
     },
     reasons,
+  };
+}
+
+export function evaluateStrategyEligibility(params: {
+  domainProfile: DomainProfileRecord | null;
+  pathProfile: PathProfileRecord | null;
+}): StrategyEligibilityAssessment {
+  const profile = params.domainProfile;
+  const path = params.pathProfile;
+
+  const sampleCount = profile?.totalRequests ?? path?.sampleCount ?? 0;
+  const successCount = profile?.successCount ?? path?.successCount ?? 0;
+  const failureCount = profile?.failureCount ?? path?.failureCount ?? 0;
+  const successRate = sampleCount > 0 ? Number((successCount / sampleCount).toFixed(3)) : 0;
+  const consecutiveFailures = profile?.consecutiveFailures ?? path?.consecutiveFailures ?? 0;
+  const confidence = profile?.confidence ?? path?.confidence ?? 0;
+
+  const firstSeenAt = profile?.firstSeenAt ?? path?.lastSeenAt ?? null;
+  const lastSeenAt = profile?.lastSeenAt ?? path?.lastSeenAt ?? null;
+
+  const spanMs = firstSeenAt && lastSeenAt ? Math.max(0, Date.parse(lastSeenAt) - Date.parse(firstSeenAt)) : 0;
+  const spanHours = Number((spanMs / (1000 * 3600)).toFixed(1));
+  const hoursSinceLastSeen = lastSeenAt ? Number(((Date.now() - Date.parse(lastSeenAt)) / (1000 * 3600)).toFixed(1)) : 999999;
+
+  let maturityState: EvidenceMaturityState = 'insufficient';
+  let suspensionReason: string | null = null;
+
+  const isStale = hoursSinceLastSeen > 72;
+  const hasActiveRegression = consecutiveFailures > 0 || successRate < 0.90;
+
+  if (sampleCount < 10) {
+    maturityState = 'insufficient';
+  } else if (isStale && hasActiveRegression) {
+    maturityState = 'expired';
+    suspensionReason = `Profile stale: last observed ${hoursSinceLastSeen} hours ago (>72h threshold); Active regression detected: ${consecutiveFailures} consecutive failure(s), success rate ${Math.round(successRate * 100)}%.`;
+  } else if (isStale) {
+    maturityState = 'expired';
+    suspensionReason = `Profile stale: last observed ${hoursSinceLastSeen} hours ago (>72h threshold).`;
+  } else if (consecutiveFailures > 0) {
+    maturityState = 'suspended';
+    suspensionReason = `Active regression detected: ${consecutiveFailures} consecutive failure(s).`;
+  } else if (successRate < 0.90) {
+    maturityState = 'suspended';
+    suspensionReason = `Success rate regression: ${Math.round(successRate * 100)}% is below the 90% suspension threshold.`;
+  } else if (failureCount > 0 && successCount < 25) {
+    maturityState = 'developing';
+    suspensionReason = `Post-incident stabilization in progress: requires at least 25 total successes following past failures (current successes: ${successCount}, failures: ${failureCount}).`;
+  } else if (spanHours >= 24 && confidence >= 0.80 && successRate >= 0.95 && consecutiveFailures === 0 && hoursSinceLastSeen <= 72) {
+    maturityState = 'eligible';
+  } else {
+    maturityState = 'developing';
+  }
+
+  const eligibleForInfluence = maturityState === 'eligible';
+
+  return {
+    maturityState,
+    eligibleForInfluence,
+    sampleCount,
+    successRate,
+    confidence,
+    spanHours,
+    hoursSinceLastSeen,
+    consecutiveFailures,
+    suspensionReason,
   };
 }

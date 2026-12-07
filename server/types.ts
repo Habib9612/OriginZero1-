@@ -69,7 +69,7 @@ export interface DecisionRecord {
   reason: string;
   previousAttempts: TraceStep[];
   fallbackUsed: boolean;
-  resultStatus: 'success' | 'access_restricted' | 'failed';
+  resultStatus: 'success' | 'access_restricted' | 'rate_limited' | 'failed';
   latencyMs: number;
   qualityScore: number;
   beforeEscalationQualityScore?: number;

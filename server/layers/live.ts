@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {chromium, type Browser, type BrowserContext} from 'playwright-core';
 import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
 import {
@@ -30,18 +32,93 @@ export interface BrowserRenderer {
   close(): Promise<void>;
 }
 
-const DEFAULT_HEADLESS_PATHS = [
-  '/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell',
+const SYSTEM_CHROMIUM_PATHS = [
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser',
   '/usr/bin/google-chrome',
 ];
 
+function discoverPlaywrightBinaries(cacheDirs: string[]): string[] {
+  const found: Array<{priority: number; revision: number; filePath: string}> = [];
+  const seenDirs = new Set<string>();
+
+  for (const dir of cacheDirs) {
+    if (!dir || seenDirs.has(dir)) continue;
+    seenDirs.add(dir);
+    let entries: string[];
+    try {
+      entries = fs.readdirSync(dir);
+    } catch {
+      continue;
+    }
+
+    for (const entry of entries) {
+      const shellMatch = /^chromium_headless_shell-(\d+)$/.exec(entry);
+      if (shellMatch) {
+        const rev = Number(shellMatch[1]);
+        const rels = [
+          'chrome-headless-shell-linux64/chrome-headless-shell',
+          'chrome-linux/headless_shell',
+          'chrome-headless-shell-mac-arm64/chrome-headless-shell',
+          'chrome-headless-shell-mac-x64/chrome-headless-shell',
+        ];
+        for (const rel of rels) {
+          const full = path.join(dir, entry, rel);
+          if (fs.existsSync(full)) {
+            found.push({priority: 1, revision: rev, filePath: full});
+          }
+        }
+        continue;
+      }
+
+      const fullMatch = /^chromium-(\d+)$/.exec(entry);
+      if (fullMatch) {
+        const rev = Number(fullMatch[1]);
+        const rels = ['chrome-linux64/chrome', 'chrome-linux/chrome'];
+        for (const rel of rels) {
+          const full = path.join(dir, entry, rel);
+          if (fs.existsSync(full)) {
+            found.push({priority: 2, revision: rev, filePath: full});
+          }
+        }
+      }
+    }
+  }
+
+  // Prefer headless shell (lighter memory/CPU), highest revision first
+  found.sort((a, b) => a.priority - b.priority || b.revision - a.revision);
+  return found.map((f) => f.filePath);
+}
+
 export function findChromiumExecutable(customPath?: string | null): string | undefined {
-  const candidates = [customPath, process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, ...DEFAULT_HEADLESS_PATHS].filter(
+  const explicit = [customPath, process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH].filter(
     (p): p is string => Boolean(p && p.trim())
   );
-  return candidates.find((candidate) => fs.existsSync(candidate));
+  for (const candidate of explicit) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+
+  try {
+    const defaultPwPath = chromium.executablePath();
+    if (defaultPwPath && fs.existsSync(defaultPwPath)) {
+      return defaultPwPath;
+    }
+  } catch {
+    // Ignore playwright default resolution failure
+  }
+
+  const cacheDirs = [
+    process.env.PLAYWRIGHT_BROWSERS_PATH?.trim() || '',
+    '/ms-playwright',
+    path.join(os.homedir(), '.cache', 'ms-playwright'),
+  ].filter(Boolean);
+
+  const discovered = discoverPlaywrightBinaries(cacheDirs);
+  if (discovered.length > 0) {
+    return discovered[0];
+  }
+
+  return SYSTEM_CHROMIUM_PATHS.find((candidate) => fs.existsSync(candidate));
 }
 
 export class DisabledBrowserRenderer implements BrowserRenderer {
@@ -69,22 +146,58 @@ export class DisabledBrowserRenderer implements BrowserRenderer {
   }
 }
 
+export interface LiveBrowserPoolStats {
+  connected: boolean;
+  activeContexts: number;
+  rendersSinceLaunch: number;
+  maxRendersPerBrowser: number;
+  maxTotalBytesPerRender: number;
+  totalLaunches: number;
+  totalRecycles: number;
+  totalDisconnectRecoveries: number;
+}
+
 export class LocalPlaywrightRenderer implements BrowserRenderer {
   readonly mode = 'local_playwright' as const;
   private browserPromise: Promise<Browser> | null = null;
+  private activeBrowser: Browser | null = null;
   private readonly semaphore: ConcurrencySemaphore;
   private readonly executablePath?: string;
   private readonly defaultTimeoutMs: number;
+  private readonly maxRendersPerBrowser: number;
+  private readonly maxTotalBytesPerRender: number;
+  private rendersSinceLaunch = 0;
+  private totalLaunches = 0;
+  private totalRecycles = 0;
+  private totalDisconnectRecoveries = 0;
+  private needsRecycle = false;
+  private closingIntentionally = false;
   private idleTimer: NodeJS.Timeout | null = null;
 
   constructor(
     maxConcurrentBrowsers = 2,
     executablePath?: string,
-    defaultTimeoutMs = 8000
+    defaultTimeoutMs = 8000,
+    options: {maxRendersPerBrowser?: number; maxTotalBytesPerRender?: number} = {}
   ) {
     this.semaphore = new ConcurrencySemaphore(maxConcurrentBrowsers);
     this.executablePath = executablePath ?? findChromiumExecutable();
     this.defaultTimeoutMs = defaultTimeoutMs;
+    this.maxRendersPerBrowser = Math.max(1, options.maxRendersPerBrowser ?? 100);
+    this.maxTotalBytesPerRender = Math.max(64 * 1024, options.maxTotalBytesPerRender ?? 8 * 1024 * 1024);
+  }
+
+  getPoolStats(): LiveBrowserPoolStats {
+    return {
+      connected: Boolean(this.activeBrowser && this.activeBrowser.isConnected()),
+      activeContexts: this.semaphore.getActiveCount(),
+      rendersSinceLaunch: this.rendersSinceLaunch,
+      maxRendersPerBrowser: this.maxRendersPerBrowser,
+      maxTotalBytesPerRender: this.maxTotalBytesPerRender,
+      totalLaunches: this.totalLaunches,
+      totalRecycles: this.totalRecycles,
+      totalDisconnectRecoveries: this.totalDisconnectRecoveries,
+    };
   }
 
   private async getBrowser(): Promise<Browser> {
@@ -93,9 +206,16 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
       this.idleTimer = null;
     }
 
+    if (this.activeBrowser && !this.activeBrowser.isConnected()) {
+      this.activeBrowser = null;
+      this.browserPromise = null;
+      this.rendersSinceLaunch = 0;
+      this.needsRecycle = false;
+    }
+
     if (!this.browserPromise) {
       const executablePath = this.executablePath ?? findChromiumExecutable();
-      this.browserPromise = chromium
+      const launched = chromium
         .launch({
           headless: true,
           ...(executablePath ? {executablePath} : {}),
@@ -108,10 +228,32 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
             '--disable-background-networking',
           ],
         })
+        .then((browser) => {
+          this.activeBrowser = browser;
+          this.rendersSinceLaunch = 0;
+          this.needsRecycle = false;
+          this.totalLaunches += 1;
+          browser.on('disconnected', () => {
+            if (this.browserPromise === launched || this.activeBrowser === browser) {
+              this.browserPromise = null;
+              this.activeBrowser = null;
+              this.rendersSinceLaunch = 0;
+              this.needsRecycle = false;
+              if (!this.closingIntentionally) {
+                this.totalDisconnectRecoveries += 1;
+              }
+            }
+          });
+          return browser;
+        })
         .catch((err) => {
-          this.browserPromise = null;
+          if (this.browserPromise === launched) {
+            this.browserPromise = null;
+            this.activeBrowser = null;
+          }
           throw err;
         });
+      this.browserPromise = launched;
     }
 
     return this.browserPromise;
@@ -143,8 +285,15 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
     }
 
     let context: BrowserContext | null = null;
+    let cumulativeBytes = 0;
+    let byteBudgetExceeded = false;
     try {
       const browser = await this.getBrowser();
+      this.rendersSinceLaunch += 1;
+      if (this.rendersSinceLaunch >= this.maxRendersPerBrowser) {
+        this.needsRecycle = true;
+      }
+
       context = await browser.newContext({
         userAgent: 'OriginZero-Browser/2.0 (+https://originzero.dev)',
         viewport: {width: 1280, height: 800},
@@ -153,7 +302,7 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
         bypassCSP: false,
       });
 
-      // Enforce per-request SSRF + resource blocking inside Chromium context
+      // Enforce per-request SSRF + resource blocking + cumulative byte budget inside Chromium context
       await context.route('**/*', async (route) => {
         const req = route.request();
         const reqUrl = req.url();
@@ -162,6 +311,12 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
         // Block heavy non-textual assets to minimize bandwidth and CPU exhaustion
         if (resourceType === 'image' || resourceType === 'media' || resourceType === 'font') {
           await route.abort().catch(() => {});
+          return;
+        }
+
+        // Stop fetching additional subresources once cumulative per-render byte budget is hit
+        if (byteBudgetExceeded && !req.isNavigationRequest()) {
+          await route.abort('blockedbyclient').catch(() => {});
           return;
         }
 
@@ -187,6 +342,29 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
       page.setDefaultNavigationTimeout(timeoutMs);
       page.setDefaultTimeout(timeoutMs);
 
+      page.on('response', (resp) => {
+        if (byteBudgetExceeded) return;
+        const clHeader = resp.headers()['content-length'];
+        const declared = clHeader ? Number(clHeader) : NaN;
+        if (Number.isFinite(declared) && declared > 0) {
+          cumulativeBytes += declared;
+          if (cumulativeBytes >= this.maxTotalBytesPerRender) {
+            byteBudgetExceeded = true;
+          }
+          return;
+        }
+        // Fallback accounting for chunked responses without Content-Length
+        void resp
+          .body()
+          .then((buf) => {
+            cumulativeBytes += buf.byteLength;
+            if (cumulativeBytes >= this.maxTotalBytesPerRender) {
+              byteBudgetExceeded = true;
+            }
+          })
+          .catch(() => {});
+      });
+
       const abortHandler = () => {
         void page.close().catch(() => {});
       };
@@ -199,7 +377,9 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
         });
 
         // Allow brief hydration window without waiting indefinitely on long-polling sockets
-        await page.waitForLoadState('networkidle', {timeout: 1800}).catch(() => {});
+        if (!byteBudgetExceeded) {
+          await page.waitForLoadState('networkidle', {timeout: 1800}).catch(() => {});
+        }
 
         const finalUrl = page.url();
         await resolveAndPinPublicUrl(finalUrl, options.ssrfOptions);
@@ -222,6 +402,13 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
       if (err instanceof SsrfBlockedError || err instanceof RequestCancelledError) {
         throw err;
       }
+      // If Chromium crashed mid-render, clear stale handle so the next call relaunches cleanly
+      if (this.activeBrowser && !this.activeBrowser.isConnected()) {
+        this.activeBrowser = null;
+        this.browserPromise = null;
+        this.rendersSinceLaunch = 0;
+        this.needsRecycle = false;
+      }
       return {
         executed: false,
         finalUrl: rawUrl,
@@ -234,7 +421,12 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
         await context.close().catch(() => {});
       }
       this.semaphore.release();
-      this.scheduleIdleClose();
+      if (this.needsRecycle && this.semaphore.getActiveCount() === 0) {
+        this.totalRecycles += 1;
+        await this.close();
+      } else {
+        this.scheduleIdleClose();
+      }
     }
   }
 
@@ -245,10 +437,18 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
     }
     const promise = this.browserPromise;
     this.browserPromise = null;
+    this.activeBrowser = null;
+    this.rendersSinceLaunch = 0;
+    this.needsRecycle = false;
     if (promise) {
-      const browser = await promise.catch(() => null);
-      if (browser) {
-        await browser.close().catch(() => {});
+      this.closingIntentionally = true;
+      try {
+        const browser = await promise.catch(() => null);
+        if (browser && browser.isConnected()) {
+          await browser.close().catch(() => {});
+        }
+      } finally {
+        this.closingIntentionally = false;
       }
     }
   }
@@ -347,7 +547,10 @@ export function createBrowserRenderer(
   }
   const executablePath = findChromiumExecutable(cfg.chromiumExecutablePath);
   if (executablePath) {
-    return new LocalPlaywrightRenderer(cfg.maxConcurrentBrowsers, executablePath, cfg.timeoutMs);
+    return new LocalPlaywrightRenderer(cfg.maxConcurrentBrowsers, executablePath, cfg.timeoutMs, {
+      maxRendersPerBrowser: cfg.maxRendersPerBrowser,
+      maxTotalBytesPerRender: cfg.maxTotalBytesPerRender,
+    });
   }
   return new DisabledBrowserRenderer(
     'No remote BROWSER_SERVICE_URL or local Chromium binary found; LIVE disabled gracefully while GHOST and LITE remain operational.'

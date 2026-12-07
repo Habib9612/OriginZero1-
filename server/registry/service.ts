@@ -30,6 +30,8 @@ import {
   type PassiveRetrievalObservation,
   type PathProfileRecord,
   type RecommendResponseDto,
+  type ShadowComparisonRecord,
+  type ShadowMetricsSummary,
 } from './types.ts';
 
 const MAX_LATENCY_SAMPLES = 50;
@@ -118,6 +120,10 @@ export class SourceIntelligenceRegistry {
     if (!this.enabled) return;
 
     try {
+      if (obs.cacheStatus === 'HIT') {
+        // GHOST cache hits are served locally from edge cache and do not represent independent upstream retrieval fetch observations.
+        return;
+      }
       const nowIso = obs.observedAt ?? new Date().toISOString();
       const validatedSourceUrl = normalizeAndValidateUrlSyntax(obs.url, this.ssrfOptions);
       const hostname = validatedSourceUrl.hostname.toLowerCase();
@@ -126,101 +132,105 @@ export class SourceIntelligenceRegistry {
       const safeSourceUrl = sanitizeUrlForRegistry(validatedSourceUrl.toString());
 
       this.db.runInTransaction(() => {
-        // 1. Update Path-Level Reliability Profile
-        const existingPath = this.db.getSirPathProfile(tenantScope, hostname, pathPattern);
-        const pathSamples = [...(existingPath?.latencySamples ?? []), obs.latencyMs].slice(-MAX_LATENCY_SAMPLES);
-        const pathTotal = (existingPath?.sampleCount ?? 0) + 1;
-        const pathSuccess = (existingPath?.successCount ?? 0) + (obs.failed ? 0 : 1);
-        const pathFailure = (existingPath?.failureCount ?? 0) + (obs.failed ? 1 : 0);
-        const pathTimeout = (existingPath?.timeoutCount ?? 0) + (obs.timedOut ? 1 : 0);
-        const pathConsecutiveFail = obs.failed ? (existingPath?.consecutiveFailures ?? 0) + 1 : 0;
-        const pathAvgLat = existingPath
-          ? Math.round((existingPath.avgLatencyMs * existingPath.sampleCount + obs.latencyMs) / pathTotal)
-          : obs.latencyMs;
-        const pathAvgQual = existingPath
-          ? Math.round((existingPath.avgQualityScore * existingPath.sampleCount + obs.qualityScore) / pathTotal)
-          : obs.qualityScore;
-        const pathEscalations =
-          (existingPath?.browserEscalationCount ?? 0) + (obs.selectedLayer === 'live_browser' ? 1 : 0);
+        const isUpstreamObservation = obs.cacheStatus !== 'REVALIDATED_304';
 
-        const methods: Partial<Record<RetrievalLayer, MethodStat>> = {...(existingPath?.methods ?? {})};
-        const prevMethod = methods[obs.selectedLayer];
-        const nextMethodCount = (prevMethod?.count ?? 0) + 1;
-        methods[obs.selectedLayer] = {
-          count: nextMethodCount,
-          successCount: (prevMethod?.successCount ?? 0) + (obs.failed ? 0 : 1),
-          failureCount: (prevMethod?.failureCount ?? 0) + (obs.failed ? 1 : 0),
-          avgLatencyMs: prevMethod
-            ? Math.round((prevMethod.avgLatencyMs * prevMethod.count + obs.latencyMs) / nextMethodCount)
-            : obs.latencyMs,
-          avgQualityScore: prevMethod
-            ? Math.round((prevMethod.avgQualityScore * prevMethod.count + obs.qualityScore) / nextMethodCount)
-            : obs.qualityScore,
-        };
+        if (isUpstreamObservation) {
+          // 1. Update Path-Level Reliability Profile
+          const existingPath = this.db.getSirPathProfile(tenantScope, hostname, pathPattern);
+          const pathSamples = [...(existingPath?.latencySamples ?? []), obs.latencyMs].slice(-MAX_LATENCY_SAMPLES);
+          const pathTotal = (existingPath?.sampleCount ?? 0) + 1;
+          const pathSuccess = (existingPath?.successCount ?? 0) + (obs.failed ? 0 : 1);
+          const pathFailure = (existingPath?.failureCount ?? 0) + (obs.failed ? 1 : 0);
+          const pathTimeout = (existingPath?.timeoutCount ?? 0) + (obs.timedOut ? 1 : 0);
+          const pathConsecutiveFail = obs.failed ? (existingPath?.consecutiveFailures ?? 0) + 1 : 0;
+          const pathAvgLat = existingPath
+            ? Math.round((existingPath.avgLatencyMs * existingPath.sampleCount + obs.latencyMs) / pathTotal)
+            : obs.latencyMs;
+          const pathAvgQual = existingPath
+            ? Math.round((existingPath.avgQualityScore * existingPath.sampleCount + obs.qualityScore) / pathTotal)
+            : obs.qualityScore;
+          const pathEscalations =
+            (existingPath?.browserEscalationCount ?? 0) + (obs.selectedLayer === 'live_browser' ? 1 : 0);
 
-        const pathConf = calculateConfidence(pathTotal, pathSuccess, pathConsecutiveFail);
-        const updatedPath: PathProfileRecord = {
-          profileKey: `${tenantScope}::${hostname}::${pathPattern}`,
-          tenantScope,
-          hostname,
-          pathPattern,
-          sampleCount: pathTotal,
-          successCount: pathSuccess,
-          failureCount: pathFailure,
-          timeoutCount: pathTimeout,
-          consecutiveFailures: pathConsecutiveFail,
-          avgLatencyMs: pathAvgLat,
-          p95LatencyMs: computeP95(pathSamples),
-          avgQualityScore: pathAvgQual,
-          browserEscalationCount: pathEscalations,
-          methods,
-          latencySamples: pathSamples,
-          confidence: pathConf.confidence,
-          lastStatus: obs.httpStatus,
-          lastSeenAt: nowIso,
-        };
-        this.db.upsertSirPathProfile(updatedPath);
+          const methods: Partial<Record<RetrievalLayer, MethodStat>> = {...(existingPath?.methods ?? {})};
+          const prevMethod = methods[obs.selectedLayer];
+          const nextMethodCount = (prevMethod?.count ?? 0) + 1;
+          methods[obs.selectedLayer] = {
+            count: nextMethodCount,
+            successCount: (prevMethod?.successCount ?? 0) + (obs.failed ? 0 : 1),
+            failureCount: (prevMethod?.failureCount ?? 0) + (obs.failed ? 1 : 0),
+            avgLatencyMs: prevMethod
+              ? Math.round((prevMethod.avgLatencyMs * prevMethod.count + obs.latencyMs) / nextMethodCount)
+              : obs.latencyMs,
+            avgQualityScore: prevMethod
+              ? Math.round((prevMethod.avgQualityScore * prevMethod.count + obs.qualityScore) / nextMethodCount)
+              : obs.qualityScore,
+          };
 
-        // 2. Update Domain-Level Reliability Profile
-        const existingDomain =
-          this.domainCache.get(`${tenantScope}::${hostname}`) ??
-          this.db.getSirDomainProfile(tenantScope, hostname);
-        const domTotal = (existingDomain?.totalRequests ?? 0) + 1;
-        const domSuccess = (existingDomain?.successCount ?? 0) + (obs.failed ? 0 : 1);
-        const domFailure = (existingDomain?.failureCount ?? 0) + (obs.failed ? 1 : 0);
-        const domTimeout = (existingDomain?.timeoutCount ?? 0) + (obs.timedOut ? 1 : 0);
-        const domConsecFail = obs.failed ? (existingDomain?.consecutiveFailures ?? 0) + 1 : 0;
-        const domAvgLat = existingDomain
-          ? Math.round((existingDomain.avgLatencyMs * existingDomain.totalRequests + obs.latencyMs) / domTotal)
-          : obs.latencyMs;
-        const domAvgQual = existingDomain
-          ? Math.round((existingDomain.avgQualityScore * existingDomain.totalRequests + obs.qualityScore) / domTotal)
-          : obs.qualityScore;
-        const domConf = calculateConfidence(domTotal, domSuccess, domConsecFail);
-
-        const updatedDomain: DomainProfileRecord = {
-          domainKey: `${tenantScope}::${hostname}`,
-          tenantScope,
-          hostname,
-          totalRequests: domTotal,
-          successCount: domSuccess,
-          failureCount: domFailure,
-          timeoutCount: domTimeout,
-          consecutiveFailures: domConsecFail,
-          avgLatencyMs: domAvgLat,
-          p95LatencyMs: Math.max(existingDomain?.p95LatencyMs ?? 0, updatedPath.p95LatencyMs),
-          avgQualityScore: domAvgQual,
-          confidence: domConf.confidence,
-          recommendedLayer: pickPrimaryRecommendedLayer(
+          const pathConf = calculateConfidence(pathTotal, pathSuccess, pathConsecutiveFail);
+          const updatedPath: PathProfileRecord = {
+            profileKey: `${tenantScope}::${hostname}::${pathPattern}`,
+            tenantScope,
+            hostname,
+            pathPattern,
+            sampleCount: pathTotal,
+            successCount: pathSuccess,
+            failureCount: pathFailure,
+            timeoutCount: pathTimeout,
+            consecutiveFailures: pathConsecutiveFail,
+            avgLatencyMs: pathAvgLat,
+            p95LatencyMs: computeP95(pathSamples),
+            avgQualityScore: pathAvgQual,
+            browserEscalationCount: pathEscalations,
             methods,
-            existingDomain?.recommendedLayer ?? obs.selectedLayer
-          ),
-          lastStatus: obs.httpStatus,
-          firstSeenAt: existingDomain?.firstSeenAt ?? nowIso,
-          lastSeenAt: nowIso,
-        };
-        this.db.upsertSirDomainProfile(updatedDomain);
-        this.domainCache.set(updatedDomain.domainKey, updatedDomain);
+            latencySamples: pathSamples,
+            confidence: pathConf.confidence,
+            lastStatus: obs.httpStatus,
+            lastSeenAt: nowIso,
+          };
+          this.db.upsertSirPathProfile(updatedPath);
+
+          // 2. Update Domain-Level Reliability Profile
+          const existingDomain =
+            this.domainCache.get(`${tenantScope}::${hostname}`) ??
+            this.db.getSirDomainProfile(tenantScope, hostname);
+          const domTotal = (existingDomain?.totalRequests ?? 0) + 1;
+          const domSuccess = (existingDomain?.successCount ?? 0) + (obs.failed ? 0 : 1);
+          const domFailure = (existingDomain?.failureCount ?? 0) + (obs.failed ? 1 : 0);
+          const domTimeout = (existingDomain?.timeoutCount ?? 0) + (obs.timedOut ? 1 : 0);
+          const domConsecFail = obs.failed ? (existingDomain?.consecutiveFailures ?? 0) + 1 : 0;
+          const domAvgLat = existingDomain
+            ? Math.round((existingDomain.avgLatencyMs * existingDomain.totalRequests + obs.latencyMs) / domTotal)
+            : obs.latencyMs;
+          const domAvgQual = existingDomain
+            ? Math.round((existingDomain.avgQualityScore * existingDomain.totalRequests + obs.qualityScore) / domTotal)
+            : obs.qualityScore;
+          const domConf = calculateConfidence(domTotal, domSuccess, domConsecFail);
+
+          const updatedDomain: DomainProfileRecord = {
+            domainKey: `${tenantScope}::${hostname}`,
+            tenantScope,
+            hostname,
+            totalRequests: domTotal,
+            successCount: domSuccess,
+            failureCount: domFailure,
+            timeoutCount: domTimeout,
+            consecutiveFailures: domConsecFail,
+            avgLatencyMs: domAvgLat,
+            p95LatencyMs: Math.max(existingDomain?.p95LatencyMs ?? 0, updatedPath.p95LatencyMs),
+            avgQualityScore: domAvgQual,
+            confidence: domConf.confidence,
+            recommendedLayer: pickPrimaryRecommendedLayer(
+              methods,
+              existingDomain?.recommendedLayer ?? obs.selectedLayer
+            ),
+            lastStatus: obs.httpStatus,
+            firstSeenAt: existingDomain?.firstSeenAt ?? nowIso,
+            lastSeenAt: nowIso,
+          };
+          this.db.upsertSirDomainProfile(updatedDomain);
+          this.domainCache.set(updatedDomain.domainKey, updatedDomain);
+        }
 
         // 3. Update Freshness Observation Record (never invent unobserved intervals)
         const existingFresh = this.db.getSirFreshness(tenantScope, hostname, pathPattern);
@@ -647,6 +657,165 @@ export class SourceIntelligenceRegistry {
       matchedPathPattern: recommendation.matchedPathPattern,
       mode: 'recommendation_only',
       recommendation,
+    };
+  }
+
+  private shadowConsultationsCount = 0;
+  private shadowRecommendationsGenerated = 0;
+  private shadowInsufficientEvidenceCount = 0;
+  private shadowMatchCount = 0;
+  private shadowMismatchCount = 0;
+  private shadowConfidenceSum = 0;
+  private shadowLatenciesMs: number[] = [];
+  private recommendedMethodCounts: Record<string, number> = {};
+  private actualMethodCounts: Record<string, number> = {};
+  private recentShadowComparisons: ShadowComparisonRecord[] = [];
+
+  consultShadowStrategy(
+    tenantScope: string,
+    rawUrl: string,
+    policy: PolicyMode,
+    actualLayer: RetrievalLayer,
+    actualSuccess: boolean,
+    actualQuality: number,
+    actualLatencyMs: number,
+    ssrfOptions?: SsrfValidationOptions
+  ): ShadowComparisonRecord | null {
+    if (!this.enabled) return null;
+    const start = performance.now();
+    try {
+      const validated = normalizeAndValidateUrlSyntax(rawUrl, ssrfOptions ?? this.ssrfOptions);
+      const hostname = validated.hostname.toLowerCase();
+      const pathPattern = normalizePathPattern(validated.toString());
+
+      const domainProfile = this.db.getSirDomainProfile(tenantScope, hostname);
+      const pathProfiles = this.db.listSirPathProfiles(tenantScope, hostname);
+      const capabilities = this.db.listSirCapabilities(hostname, tenantScope);
+      const freshnessRecords = this.db.listSirFreshnessForDomain(tenantScope, hostname);
+
+      const recommendation = recommendRetrievalStrategy({
+        url: validated.toString(),
+        policy,
+        domainProfile,
+        pathProfiles,
+        capabilities,
+        freshnessRecords,
+      });
+
+      const consultationDurationMs = Math.max(1, Math.round(performance.now() - start));
+      this.shadowConsultationsCount++;
+      this.shadowLatenciesMs.push(consultationDurationMs);
+      if (this.shadowLatenciesMs.length > 200) this.shadowLatenciesMs.shift();
+
+      const hasEvidence = recommendation.matchedScope !== 'cold_start';
+      if (!hasEvidence || recommendation.confidence <= 0) {
+        this.shadowInsufficientEvidenceCount++;
+      } else {
+        this.shadowRecommendationsGenerated++;
+      }
+
+      const recLayer = recommendation.recommendedLayer;
+      const matched = recLayer === actualLayer || (
+        (recLayer === 'lite_http' || recLayer === 'lite_feed' || recLayer === 'edge_feed_upgrade') &&
+        (actualLayer === 'lite_http' || actualLayer === 'lite_feed' || actualLayer === 'edge_feed_upgrade')
+      );
+
+      if (matched) {
+        this.shadowMatchCount++;
+      } else {
+        this.shadowMismatchCount++;
+      }
+
+      this.shadowConfidenceSum += recommendation.confidence;
+      this.recommendedMethodCounts[recLayer] = (this.recommendedMethodCounts[recLayer] ?? 0) + 1;
+      this.actualMethodCounts[actualLayer] = (this.actualMethodCounts[actualLayer] ?? 0) + 1;
+
+      const record: ShadowComparisonRecord = {
+        tenantScope,
+        hostname,
+        pathPattern,
+        recommendedLayer: recLayer,
+        recommendedTier: recommendation.recommendedTier,
+        recommendationConfidence: recommendation.confidence,
+        confidenceLabel: recommendation.confidenceLabel,
+        evidenceSampleCount: domainProfile?.totalRequests ?? 0,
+        matchedScope: recommendation.matchedScope,
+        actualLayer,
+        actualSuccess,
+        actualQuality,
+        actualLatencyMs,
+        matched,
+        consultationDurationMs,
+        skipReason: null,
+        timestamp: new Date().toISOString(),
+      };
+
+      this.recentShadowComparisons.unshift(record);
+      if (this.recentShadowComparisons.length > 100) {
+        this.recentShadowComparisons.pop();
+      }
+
+      return record;
+    } catch (err) {
+      const consultationDurationMs = Math.max(1, Math.round(performance.now() - start));
+      this.shadowConsultationsCount++;
+      const record: ShadowComparisonRecord = {
+        tenantScope,
+        hostname: '',
+        pathPattern: '',
+        recommendedLayer: 'lite_http',
+        recommendedTier: 'tier_2_http',
+        recommendationConfidence: 0,
+        confidenceLabel: 'low_sample',
+        evidenceSampleCount: 0,
+        matchedScope: 'error',
+        actualLayer,
+        actualSuccess,
+        actualQuality,
+        actualLatencyMs,
+        matched: false,
+        consultationDurationMs,
+        skipReason: err instanceof Error ? err.message : 'Consultation error',
+        timestamp: new Date().toISOString(),
+      };
+      return record;
+    }
+  }
+
+  getShadowMetrics(tenantScope?: string): ShadowMetricsSummary {
+    const total = this.shadowConsultationsCount;
+    const match = this.shadowMatchCount;
+    const mismatch = this.shadowMismatchCount;
+    const matchRate = total > 0 ? Number(((match / total) * 100).toFixed(1)) : 0;
+    const mismatchRate = total > 0 ? Number(((mismatch / total) * 100).toFixed(1)) : 0;
+    const avgConf = total > 0 ? Number((this.shadowConfidenceSum / total).toFixed(2)) : 0;
+
+    const sortedLats = [...this.shadowLatenciesMs].sort((a, b) => a - b);
+    const p50 = sortedLats.length ? sortedLats[Math.floor(sortedLats.length * 0.5)] : 0;
+    const p95 = sortedLats.length ? sortedLats[Math.min(sortedLats.length - 1, Math.floor(sortedLats.length * 0.95))] : 0;
+    const max = sortedLats.length ? sortedLats[sortedLats.length - 1] : 0;
+
+    const filtered = tenantScope && tenantScope !== GLOBAL_TENANT_SCOPE
+      ? this.recentShadowComparisons.filter(c => c.tenantScope === tenantScope)
+      : this.recentShadowComparisons;
+
+    return {
+      totalShadowConsultations: total,
+      recommendationsGenerated: this.shadowRecommendationsGenerated,
+      insufficientEvidenceCount: this.shadowInsufficientEvidenceCount,
+      matchCount: match,
+      mismatchCount: mismatch,
+      matchRatePct: matchRate,
+      mismatchRatePct: mismatchRate,
+      avgConfidence: avgConf,
+      consultationLatency: {
+        p50Ms: p50,
+        p95Ms: p95,
+        maxMs: max,
+      },
+      recommendedMethodCounts: this.recommendedMethodCounts,
+      actualMethodCounts: this.actualMethodCounts,
+      recentComparisons: filtered.slice(0, 25),
     };
   }
 

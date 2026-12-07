@@ -3,6 +3,12 @@ import {LRUCache} from 'lru-cache';
 import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
 import {persistentDb} from '../db/persistentDb.ts';
 import {decideEdgeAction, evaluateContentQuality} from '../layers/edge.ts';
+import {
+  selectBetterExtraction,
+  shouldAttemptExtractionRescue,
+  TrafilaturaRescueAdapter,
+  type HtmlExtractorAdapter,
+} from '../layers/extractorAdapter.ts';
 import {computeContentHash, GhostCache, type GhostLookupResult} from '../layers/ghost.ts';
 import {executeLiteHttp, type LiteHttpResult, UpstreamHttpError} from '../layers/lite.ts';
 import {createBrowserRenderer, type BrowserRenderer} from '../layers/live.ts';
@@ -57,6 +63,7 @@ const COST_BY_TIER = {
 export class IntelligenceEngine {
   readonly ghost: GhostCache;
   readonly browserRenderer: BrowserRenderer;
+  readonly extractionRescue: HtmlExtractorAdapter;
   readonly circuitBreaker: OriginCircuitBreaker;
   readonly config: OriginZeroConfig;
   readonly registry?: SourceIntelligenceRegistry;
@@ -68,6 +75,7 @@ export class IntelligenceEngine {
     config?: OriginZeroConfig;
     ghost?: GhostCache;
     browserRenderer?: BrowserRenderer;
+    extractionRescue?: HtmlExtractorAdapter;
     globalConcurrency?: number;
     registry?: SourceIntelligenceRegistry;
   } = {}) {
@@ -83,6 +91,13 @@ export class IntelligenceEngine {
       });
     this.browserRenderer =
       options.browserRenderer ?? createBrowserRenderer(this.config.browserService);
+    this.extractionRescue =
+      options.extractionRescue ??
+      new TrafilaturaRescueAdapter(pythonServiceClient, {
+        timeoutMs: this.config.extractionRescue.timeoutMs,
+        maxConcurrency: this.config.extractionRescue.maxConcurrency,
+        maxBytes: this.config.request.maxBytes,
+      });
     this.circuitBreaker = new OriginCircuitBreaker(4, 30_000);
     this.originProfiles = new LRUCache<string, OriginProfile>({max: 2000});
     try {
@@ -269,6 +284,18 @@ export class IntelligenceEngine {
               fallbackUsed: false,
               failed: false,
             });
+            try {
+              this.registry?.consultShadowStrategy(
+                input.tenantId,
+                entry.url,
+                input.policy,
+                'ghost_cache',
+                true,
+                entry.qualityScore,
+                totalMs,
+                input.ssrfOptions
+              );
+            } catch {}
 
             return {
               live: true,
@@ -330,44 +357,10 @@ export class IntelligenceEngine {
                 }
               : {};
 
-          const liteStart = performance.now();
           let liteResult: LiteHttpResult | undefined;
-          let pythonUsed = false;
 
-          // Attempt Python microservice extraction first if configured and healthy
-          try {
-            const pyRes = await pythonServiceClient.extract(validatedUrl.toString(), {
-              engine: 'auto',
-              timeoutMs: 6000,
-              signal: input.signal,
-            });
-            if (pyRes && pyRes.success) {
-              const extraction = pythonServiceClient.convertToLiteExtraction(pyRes);
-              liteResult = {
-                notModified: false,
-                finalUrl: pyRes.url,
-                redirectChain: [],
-                httpStatus: 200,
-                contentType: 'text/html; charset=utf-8',
-                cacheControl: 'public, max-age=300',
-                durationMs: pyRes.latencyMs,
-                rawBytes: pyRes.content.length,
-                extraction,
-              };
-              pythonUsed = true;
-              steps.push({
-                stage: `Python Engine (${pyRes.engine})`,
-                outcome: 'hit',
-                durationMs: pyRes.latencyMs,
-                qualityScore: extraction.wordCount > 50 ? 85 : 60,
-                detail: `Successfully extracted via Python microservice (${pyRes.engine}, ${extraction.wordCount} words).`,
-              });
-            }
-          } catch {
-            // Fall back to native LITE HTTP
-          }
-
-          if (!liteResult) {
+          // Node.js LITE is the sole controlled HTTP egress path (DNS-pinned, redirect-validated, byte-capped).
+          {
             try {
               const retried = await withRetry(
                 () =>
@@ -380,6 +373,7 @@ export class IntelligenceEngine {
                       userAgent: this.config.request.userAgent,
                       signal: input.signal,
                       ssrfOptions: input.ssrfOptions,
+                      retainRawHtml: this.extractionRescue.isAvailable(),
                     })
                   ),
                 {
@@ -482,6 +476,18 @@ export class IntelligenceEngine {
                 fallbackUsed: false,
                 failed: false,
               });
+              try {
+                this.registry?.consultShadowStrategy(
+                  input.tenantId,
+                  refreshed.url,
+                  input.policy,
+                  'ghost_revalidated',
+                  true,
+                  refreshed.qualityScore,
+                  totalMs,
+                  input.ssrfOptions
+                );
+              } catch {}
 
               return {
                 live: true,
@@ -531,7 +537,7 @@ export class IntelligenceEngine {
           let activeLastModified = liteResult.lastModified;
 
           // STAGE 3: EDGE Quality Evaluation
-          const liteQuality: QualityReport = evaluateContentQuality(activeExtraction, activeStatus);
+          let liteQuality: QualityReport = evaluateContentQuality(activeExtraction, activeStatus);
           const beforeEscalationQualityScore = liteQuality.score;
 
           steps.push({
@@ -546,12 +552,87 @@ export class IntelligenceEngine {
               : `Extracted ${liteQuality.wordCount} words via Readability + Turndown (quality ${liteQuality.score}/100${liteQuality.hasAlternateFeed ? ', RSS/Atom feed detected' : ''}).`,
           });
 
+          // STAGE 3a: Optional Offline Secondary HTML Extraction Rescue (borderline/weak extractions only)
+          const rawHtmlForRescue = liteResult.rawHtml;
+          liteResult.rawHtml = undefined; // Release reference promptly after handoff
+          if (rawHtmlForRescue && this.extractionRescue.isAvailable()) {
+            const eligibility = shouldAttemptExtractionRescue({
+              extraction: activeExtraction,
+              quality: liteQuality,
+              httpStatus: activeStatus,
+              contentType: activeContentType,
+              rawHtmlBytes: liteResult.rawBytes,
+              policy: input.policy,
+            });
+            if (eligibility.shouldRescue) {
+              try {
+                const rescueOut = await withSpan(
+                  'originzero.edge.extraction_rescue',
+                  {'originzero.hostname': hostname},
+                  () =>
+                    this.extractionRescue.extract({
+                      html: rawHtmlForRescue,
+                      finalUrl: activeFinalUrl,
+                      contentType: activeContentType,
+                      timeoutMs: this.config.extractionRescue.timeoutMs,
+                      maxBytes: this.config.request.maxBytes,
+                      signal: input.signal,
+                      baseline: activeExtraction,
+                    })
+                );
+
+                if (rescueOut.ok && rescueOut.extraction) {
+                  const comparison = selectBetterExtraction({
+                    native: activeExtraction,
+                    nativeQuality: liteQuality,
+                    candidate: rescueOut.extraction,
+                    httpStatus: activeStatus,
+                  });
+                  if (comparison.selected === 'candidate') {
+                    activeExtraction = comparison.extraction;
+                    liteQuality = comparison.quality;
+                    steps.push({
+                      stage: 'EDGE Secondary Extraction Rescue',
+                      outcome: 'hit',
+                      durationMs: rescueOut.durationMs,
+                      qualityScore: comparison.quality.score,
+                      detail: comparison.reason,
+                    });
+                  } else {
+                    steps.push({
+                      stage: 'EDGE Secondary Extraction Rescue',
+                      outcome: 'pass',
+                      durationMs: rescueOut.durationMs,
+                      qualityScore: liteQuality.score,
+                      detail: comparison.reason,
+                    });
+                  }
+                } else {
+                  steps.push({
+                    stage: 'EDGE Secondary Extraction Rescue',
+                    outcome: 'skipped',
+                    durationMs: rescueOut.durationMs,
+                    detail: 'Secondary extraction did not produce a stronger result; primary extraction retained.',
+                  });
+                }
+              } catch {
+                steps.push({
+                  stage: 'EDGE Secondary Extraction Rescue',
+                  outcome: 'skipped',
+                  durationMs: 0,
+                  detail: 'Secondary extraction unavailable; primary extraction retained.',
+                });
+              }
+            }
+          }
+
           const edgeDecision = decideEdgeAction(
             liteQuality,
             activeStatus,
             input.policy,
             input.allowBrowser,
-            this.browserRenderer.mode !== 'disabled'
+            this.browserRenderer.mode !== 'disabled',
+            activeFinalUrl
           );
 
           let selectedLayer: RetrievalLayer = activeExtraction.isStructuredFeed ? 'lite_feed' : 'lite_http';
@@ -562,7 +643,7 @@ export class IntelligenceEngine {
           let fallbackUsed = false;
           let browserExecuted = false;
           let afterEscalationQualityScore: number | undefined;
-          let resultStatus: 'success' | 'access_restricted' | 'failed' = 'success';
+          let resultStatus: 'success' | 'access_restricted' | 'rate_limited' | 'failed' = 'success';
 
           // STAGE 3b: EDGE Selective Alternate Feed Upgrade (when HTML has RSS/Atom alternate link)
           if (edgeDecision.shouldTryFeedUpgrade && activeExtraction.alternateFeedUrl) {
@@ -650,9 +731,6 @@ export class IntelligenceEngine {
               });
             }
           } else if (selectedLayer !== 'edge_feed_upgrade') {
-            if (activeStatus === 401 || activeStatus === 403 || activeStatus === 451 || finalQuality.hasChallengeMarkers) {
-              resultStatus = 'access_restricted';
-            }
             steps.push({
               stage:
                 this.browserRenderer.mode === 'disabled'
@@ -662,6 +740,19 @@ export class IntelligenceEngine {
               durationMs: 0,
               detail: edgeDecision.reason,
             });
+          }
+
+          // Final authoritative HTTP & content status classification across all execution paths
+          if (activeStatus === 401 || activeStatus === 403 || activeStatus === 451 || finalQuality.hasChallengeMarkers) {
+            resultStatus = 'access_restricted';
+          } else if (activeStatus === 429) {
+            resultStatus = 'rate_limited';
+          } else if (activeStatus >= 400 || activeStatus < 200) {
+            resultStatus = 'failed';
+          } else if (activeExtraction.emptyResponse && !activeExtraction.isStructuredFeed && finalQuality.wordCount === 0) {
+            resultStatus = 'failed';
+          } else {
+            resultStatus = 'success';
           }
 
           const totalMs = Math.max(1, Math.round(performance.now() - startedAt));
@@ -678,7 +769,13 @@ export class IntelligenceEngine {
             input.policy === 'max_freshness' || input.bypassCache ? 'BYPASS' : 'MISS';
 
           // Store successful sufficient extractions into GHOST cache
-          if (activeStatus >= 200 && activeStatus < 300 && finalQuality.sufficient && cacheStatus !== 'BYPASS') {
+          if (
+            resultStatus === 'success' &&
+            activeStatus >= 200 &&
+            activeStatus < 300 &&
+            finalQuality.sufficient &&
+            cacheStatus !== 'BYPASS'
+          ) {
             await this.ghost.store({
               tenantId: input.tenantId,
               url: validatedUrl.toString(),
@@ -710,15 +807,21 @@ export class IntelligenceEngine {
           );
 
           const explainableReason =
-            selectedLayer === 'live_browser'
-              ? `LITE scored ${beforeEscalationQualityScore}/100 (${liteQuality.reasons[0] || 'insufficient text'}); LIVE Chromium raised quality to ${finalQuality.score}/100.`
-              : selectedLayer === 'edge_feed_upgrade'
-                ? `EDGE discovered an alternate RSS/Atom feed and upgraded quality from ${beforeEscalationQualityScore} to ${finalQuality.score}/100 without browser overhead.`
-                : resultStatus === 'access_restricted'
-                  ? `Origin enforced access restriction (HTTP ${activeStatus} or challenge); OriginZero respected origin boundaries without automated bypass.`
-                  : activeExtraction.isStructuredFeed
-                    ? `Origin exposed native structured ${activeContentType.split(';')[0]}; skipped HTML parsing and Chromium completely.`
-                    : `Readability extracted ${finalQuality.wordCount} words (quality ${finalQuality.score}/100) in ${liteResult.durationMs} ms without spinning up Chromium.`;
+            resultStatus === 'access_restricted'
+              ? `Origin enforced access restriction (HTTP ${activeStatus} or challenge); OriginZero respected origin boundaries without automated bypass.`
+              : resultStatus === 'rate_limited'
+                ? `Origin rate-limited the request (HTTP ${activeStatus}); skipped browser escalation.`
+                : resultStatus === 'failed'
+                  ? activeStatus >= 400
+                    ? `Origin returned HTTP ${activeStatus}; retrieval failed without browser escalation or alternate feed hijack.`
+                    : `Origin returned an empty or unextractable HTML response (HTTP ${activeStatus}).`
+                  : selectedLayer === 'live_browser'
+                    ? `LITE scored ${beforeEscalationQualityScore}/100 (${liteQuality.reasons[0] || 'insufficient text'}); LIVE Chromium raised quality to ${finalQuality.score}/100.`
+                    : selectedLayer === 'edge_feed_upgrade'
+                      ? `EDGE discovered an alternate RSS/Atom feed and upgraded quality from ${beforeEscalationQualityScore} to ${finalQuality.score}/100 without browser overhead.`
+                      : activeExtraction.isStructuredFeed
+                        ? `Origin exposed native structured ${activeContentType.split(';')[0]}; skipped HTML parsing and Chromium completely.`
+                        : `Readability extracted ${finalQuality.wordCount} words (quality ${finalQuality.score}/100) in ${liteResult.durationMs} ms without spinning up Chromium.`;
 
           const decision: DecisionRecord = {
             selectedLayer,
@@ -770,6 +873,18 @@ export class IntelligenceEngine {
             canonicalUrl: activeExtraction.canonicalUrl,
             failed: resultStatus !== 'success',
           });
+          try {
+            this.registry?.consultShadowStrategy(
+              input.tenantId,
+              activeFinalUrl,
+              input.policy,
+              selectedLayer,
+              resultStatus === 'success',
+              finalQuality.score,
+              totalMs,
+              input.ssrfOptions
+            );
+          } catch {}
 
           logStructured('info', 'retrieval_completed', {
             requestId,
@@ -853,7 +968,12 @@ export function mapRetrievalErrorToHttp(err: unknown): {
     return {status: 503, code: err.code, error: err.message, retryable: true};
   }
   if (err instanceof UpstreamHttpError) {
-    return {status: 502, code: `UPSTREAM_HTTP_${err.httpStatus}`, error: err.message, retryable: true};
+    return {
+      status: err.httpStatus === 429 ? 429 : 502,
+      code: `UPSTREAM_HTTP_${err.httpStatus}`,
+      error: err.message,
+      retryable: err.httpStatus === 429 || err.httpStatus >= 500,
+    };
   }
   const cls = classifyRetryableError(err);
   const message = err instanceof Error ? err.message : 'Retrieval failed.';

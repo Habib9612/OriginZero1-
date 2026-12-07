@@ -66,6 +66,22 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
   const [recResult, setRecResult] = useState<any>(null);
   const [recLoading, setRecLoading] = useState(false);
 
+  const [shadowMetrics, setShadowMetrics] = useState<any>(null);
+
+  const loadShadowMetrics = useCallback(async () => {
+    try {
+      const token = await initSession();
+      if (!token) return;
+      const res = await fetch('/api/registry/shadow-metrics', {
+        headers: getHeaders(token),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setShadowMetrics(data);
+      }
+    } catch {}
+  }, [initSession, getHeaders]);
+
   const loadDomains = useCallback(async (search = '') => {
     setLoadingDomains(true);
     setAuthWarning(null);
@@ -118,7 +134,8 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
 
   useEffect(() => {
     void loadDomains();
-  }, [loadDomains]);
+    void loadShadowMetrics();
+  }, [loadDomains, loadShadowMetrics]);
 
   useEffect(() => {
     if (selectedHost) {
@@ -195,6 +212,70 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
           <span>{authWarning}</span>
         </div>
       )}
+
+      {/* SIR Shadow Mode Evaluation Card */}
+      <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAEAEA] pb-4">
+          <div>
+            <h4 className="font-display text-base font-semibold text-[#111111]">
+              SIR Shadow Mode — Recommendations do not control retrieval
+            </h4>
+            <p className="mt-1 text-xs text-[#6B7280]">
+              Observational evaluation comparing advisory strategy recommendations against actual retrieval outcomes in real-time.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadShadowMetrics()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#111111] hover:bg-[#F7F7F7] cursor-pointer"
+          >
+            <RefreshCw className="size-3" />
+            <span>Refresh Metrics</span>
+          </button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 font-mono text-xs sm:grid-cols-4">
+          <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-3.5">
+            <div className="text-[#6B7280]">Consultations</div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-[#111111]">
+              {shadowMetrics?.totalShadowConsultations ?? 0}
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#6B7280]">
+              Insufficient evidence: {shadowMetrics?.insufficientEvidenceCount ?? 0}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-3.5">
+            <div className="text-[#6B7280]">Match Rate</div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-[#111111]">
+              {shadowMetrics?.matchRatePct ?? 0}%
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#6B7280]">
+              Matches: {shadowMetrics?.matchCount ?? 0} / Mismatches: {shadowMetrics?.mismatchCount ?? 0}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-3.5">
+            <div className="text-[#6B7280]">Avg Confidence</div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-[#111111]">
+              {shadowMetrics?.avgConfidence ?? 0}
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#6B7280]">
+              Generated: {shadowMetrics?.recommendationsGenerated ?? 0}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-3.5">
+            <div className="text-[#6B7280]">Consultation Latency</div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-[#111111]">
+              p50: {shadowMetrics?.consultationLatency?.p50Ms ?? 0}ms
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#6B7280]">
+              p95: {shadowMetrics?.consultationLatency?.p95Ms ?? 0}ms (max {shadowMetrics?.consultationLatency?.maxMs ?? 0}ms)
+            </div>
+          </div>
+        </div>
+      </div>
 
       {/* Discovery Runner */}
       <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
@@ -535,16 +616,38 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
 
             {(() => {
               const activeRec = recResult?.recommendation || domainDetail.recommendation;
+              const elig = activeRec?.eligibility;
               return (
-                <div className="mt-4 space-y-2 rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 font-mono text-xs">
+                <div className="mt-4 space-y-3 rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 font-mono text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-[#111111]">
                       Suggested: {activeRec.recommendedLayer} ({activeRec.recommendedTier})
                     </span>
-                    <span className="text-[#6B7280]">
-                      Pattern: {activeRec.matchedPathPattern} · Confidence: {activeRec.confidence.toFixed(2)}
+                    <span className="inline-flex items-center gap-2">
+                      <span className="border border-[#EAEAEA] bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-medium text-[#111111]">
+                        Maturity: {elig?.maturityState ?? 'insufficient'}
+                      </span>
+                      <span className="text-[#6B7280]">
+                        Confidence: {activeRec.confidence.toFixed(2)}
+                      </span>
                     </span>
                   </div>
+
+                  {elig && (
+                    <div className="grid grid-cols-2 gap-2 border-t border-[#EAEAEA] pt-2 text-[#6B7280] sm:grid-cols-4">
+                      <div>Samples: <span className="text-[#111111]">{elig.sampleCount}</span></div>
+                      <div>Success: <span className="text-[#111111]">{Math.round(elig.successRate * 100)}%</span></div>
+                      <div>Span: <span className="text-[#111111]">{elig.spanHours}h</span></div>
+                      <div>Failures: <span className="text-[#111111]">{elig.consecutiveFailures}</span></div>
+                    </div>
+                  )}
+
+                  {elig?.suspensionReason && (
+                    <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-2.5 text-amber-900">
+                      Suspension / Expiry Reason: {elig.suspensionReason}
+                    </div>
+                  )}
+
                   {activeRec.preferredSourceUrl && (
                     <div className="text-[#111111]">
                       Preferred Source: {activeRec.preferredSourceUrl}

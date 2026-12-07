@@ -171,6 +171,20 @@ export interface FreshnessSummary {
   lastCheckedAt: string | null;
 }
 
+export type EvidenceMaturityState = 'insufficient' | 'developing' | 'eligible' | 'suspended' | 'expired';
+
+export interface StrategyEligibilityAssessment {
+  maturityState: EvidenceMaturityState;
+  eligibleForInfluence: boolean;
+  sampleCount: number;
+  successRate: number;
+  confidence: number;
+  spanHours: number;
+  hoursSinceLastSeen: number;
+  consecutiveFailures: number;
+  suspensionReason: string | null;
+}
+
 export interface StrategyRecommendation {
   mode: 'recommendation_only';
   recommendedTier: 'tier_1_feed' | 'tier_2_http' | 'tier_3_browser';
@@ -180,6 +194,7 @@ export interface StrategyRecommendation {
   confidenceLabel: ConfidenceLabel;
   matchedScope: 'path_pattern' | 'domain_profile' | 'capability_hint' | 'cold_start';
   matchedPathPattern: string;
+  eligibility: StrategyEligibilityAssessment;
   freshnessGuidance: {
     useConditionalHeaders: boolean;
     suggestedTtlSec: number | null;
@@ -285,4 +300,43 @@ export interface RecommendResponseDto {
   matchedPathPattern: string;
   mode: 'recommendation_only';
   recommendation: StrategyRecommendation;
+}
+
+export interface ShadowComparisonRecord {
+  tenantScope: string;
+  hostname: string;
+  pathPattern: string;
+  recommendedLayer: RetrievalLayer;
+  recommendedTier: string;
+  recommendationConfidence: number;
+  confidenceLabel: ConfidenceLabel;
+  evidenceSampleCount: number;
+  matchedScope: string;
+  actualLayer: RetrievalLayer;
+  actualSuccess: boolean;
+  actualQuality: number;
+  actualLatencyMs: number;
+  matched: boolean;
+  consultationDurationMs: number;
+  skipReason: string | null;
+  timestamp: string;
+}
+
+export interface ShadowMetricsSummary {
+  totalShadowConsultations: number;
+  recommendationsGenerated: number;
+  insufficientEvidenceCount: number;
+  matchCount: number;
+  mismatchCount: number;
+  matchRatePct: number;
+  mismatchRatePct: number;
+  avgConfidence: number;
+  consultationLatency: {
+    p50Ms: number;
+    p95Ms: number;
+    maxMs: number;
+  };
+  recommendedMethodCounts: Record<string, number>;
+  actualMethodCounts: Record<string, number>;
+  recentComparisons: ShadowComparisonRecord[];
 }

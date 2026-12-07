@@ -315,17 +315,34 @@ export class GhostCache {
       headers.cacheControl ?? existing.cacheControl,
       this.defaultTtlSeconds
     );
+    if (directive.noStore || directive.isPrivate) {
+      this.memoryLru.delete(key);
+      this.tenantIndex.get(tenantId)?.delete(key);
+      if (this.valkey && this.valkeyReady) {
+        try {
+          await this.valkey.del(key);
+        } catch {
+          this.valkeyReady = false;
+        }
+      }
+      return null;
+    }
+
     const now = Date.now();
+    // parseCacheControl already falls back to defaultTtlSeconds when max-age is absent;
+    // do NOT coerce explicit max-age=0 or no-cache (0s) to defaultTtlSeconds.
+    const refreshedMaxAge = directive.maxAgeSeconds;
+    const refreshedSwr = directive.staleWhileRevalidateSeconds;
     const updated: GhostCacheEntry = {
       ...existing,
       etag: headers.etag ?? existing.etag,
       lastModified: headers.lastModified ?? existing.lastModified,
       cacheControl: headers.cacheControl ?? existing.cacheControl,
-      maxAgeSeconds: directive.maxAgeSeconds || this.defaultTtlSeconds,
+      maxAgeSeconds: refreshedMaxAge,
+      staleWhileRevalidateSeconds: refreshedSwr,
       cachedAt: now,
-      expiresAt: now + (directive.maxAgeSeconds || this.defaultTtlSeconds) * 1000,
-      staleUntil:
-        now + ((directive.maxAgeSeconds || this.defaultTtlSeconds) + directive.staleWhileRevalidateSeconds) * 1000,
+      expiresAt: now + refreshedMaxAge * 1000,
+      staleUntil: now + (refreshedMaxAge + refreshedSwr) * 1000,
     };
 
     this.memoryLru.set(key, updated);

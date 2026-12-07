@@ -171,6 +171,24 @@ export class AuthRegistry {
     return persistentDb.revokeApiKey(candidateHash);
   }
 
+  revokeApiKeyForTenant(
+    rawKey: string,
+    requester: TenantContext
+  ): {revoked: boolean; forbidden: boolean} {
+    const trimmed = rawKey.trim();
+    if (!trimmed) return {revoked: false, forbidden: false};
+    const candidateHash = this.digestApiSecret(trimmed);
+    const record = persistentDb.getApiKey(candidateHash);
+    if (!record) return {revoked: false, forbidden: false};
+    if (requester.authMode !== 'admin_key' && record.tenantId !== requester.tenantId) {
+      return {revoked: false, forbidden: true};
+    }
+    return {
+      revoked: persistentDb.revokeApiKey(candidateHash),
+      forbidden: false,
+    };
+  }
+
   hasAdminConfigured(): boolean {
     return Boolean(this.config.adminKey);
   }

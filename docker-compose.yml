@@ -1,4 +1,5 @@
-version: '3.8'
+# Note: root Dockerfile for the Node.js `app` service is not yet bundled in this repo.
+# Set PYTHON_SERVICE_TOKEN in your environment or .env before running compose.
 
 services:
   app:
@@ -6,13 +7,17 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
-      - NODE_ENV=development
+      - NODE_ENV=${NODE_ENV:-production}
       - PORT=3000
+      - PYTHON_SERVICE_ENABLED=${PYTHON_SERVICE_ENABLED:-false}
       - PYTHON_SERVICE_URL=http://python-engine:8000
-      - PYTHON_SERVICE_TOKEN=oz_internal_secret_token_12345
+      - PYTHON_SERVICE_TOKEN=${PYTHON_SERVICE_TOKEN:?PYTHON_SERVICE_TOKEN must be set}
       - VALKEY_URL=redis://valkey:6379
+    networks:
+      - originzero_egress
+      - originzero_internal
     depends_on:
       - python-engine
       - valkey
@@ -22,14 +27,27 @@ services:
     build:
       context: ./python-engine
       dockerfile: Dockerfile
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
     environment:
-      - PYTHON_SERVICE_TOKEN=oz_internal_secret_token_12345
+      - PYTHON_SERVICE_TOKEN=${PYTHON_SERVICE_TOKEN:?PYTHON_SERVICE_TOKEN must be set}
+      - PYTHON_MAX_HTML_BYTES=${PYTHON_MAX_HTML_BYTES:-2097152}
+    # Attached ONLY to the internal network so Python cannot open outbound internet sockets.
+    networks:
+      - originzero_internal
     restart: unless-stopped
 
   valkey:
     image: valkey/valkey:7.2-alpine
-    ports:
-      - "6379:6379"
+    expose:
+      - "6379"
+    networks:
+      - originzero_internal
     restart: unless-stopped
+
+networks:
+  originzero_egress:
+    driver: bridge
+  originzero_internal:
+    driver: bridge
+    internal: true

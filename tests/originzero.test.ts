@@ -160,7 +160,7 @@ before(async () => {
 
     if (urlPath === '/huge') {
       res.writeHead(200, {'Content-Type': 'text/plain'});
-      res.end('A'.repeat(700 * 1024));
+      res.end('A'.repeat(2300 * 1024));
       return;
     }
 

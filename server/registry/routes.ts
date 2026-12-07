@@ -123,5 +123,18 @@ export function createRegistryRouter(options: {
     }
   });
 
+  router.get('/shadow-metrics', (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    try {
+      const metrics = registry.getShadowMetrics(tenant.tenantId);
+      return res.json(metrics);
+    } catch (err) {
+      return res.status(500).json({
+        error: err instanceof Error ? err.message : 'Failed to retrieve shadow metrics.',
+        code: 'SHADOW_METRICS_ERROR',
+      });
+    }
+  });
+
   return router;
 }

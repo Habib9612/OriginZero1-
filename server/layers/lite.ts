@@ -33,6 +33,10 @@ export interface LiteExtraction {
   hasJsonLd: boolean;
   alternateFeedUrl: string | null;
   isStructuredFeed: boolean;
+  rawHtmlBytes?: number;
+  emptyResponse?: boolean;
+  /** Internal hint indicating whether Readability succeeded or fell back to plain DOM text (never serialized in public API). */
+  extractionFallback?: 'none' | 'main_text' | 'body_text';
 }
 
 export interface LiteFetchOptions {
@@ -44,6 +48,8 @@ export interface LiteFetchOptions {
   userAgent?: string;
   signal?: AbortSignal;
   ssrfOptions?: SsrfValidationOptions;
+  /** When true, retains the already-fetched HTML string on 2xx HTML results for immediate offline rescue, then cleared by the caller. */
+  retainRawHtml?: boolean;
 }
 
 export interface LiteHttpResult {
@@ -58,6 +64,7 @@ export interface LiteHttpResult {
   durationMs: number;
   rawBytes: number;
   extraction?: LiteExtraction;
+  rawHtml?: string;
 }
 
 export class UpstreamHttpError extends Error {
@@ -211,6 +218,78 @@ export function extractFromXmlFeed(xmlText: string, finalUrl: string): LiteExtra
     | Record<string, unknown>
     | undefined;
   const atomFeed = parsed.feed as Record<string, unknown> | undefined;
+  const urlset = parsed.urlset as Record<string, unknown> | undefined;
+  const sitemapIndex = parsed.sitemapindex as Record<string, unknown> | undefined;
+
+  if (urlset || sitemapIndex) {
+    let hostname = 'origin';
+    try {
+      hostname = new URL(finalUrl).hostname;
+    } catch {
+      // Keep default hostname
+    }
+    const isIndex = Boolean(sitemapIndex);
+    const rawEntries = isIndex ? sitemapIndex?.sitemap ?? [] : urlset?.url ?? [];
+    const entryList = Array.isArray(rawEntries) ? rawEntries : rawEntries ? [rawEntries] : [];
+    const title = isIndex ? `Sitemap Index (${hostname})` : `Sitemap (${hostname})`;
+    const description = isIndex
+      ? `XML sitemap index listing ${entryList.length} child sitemap(s).`
+      : `XML sitemap listing ${entryList.length} canonical URL(s).`;
+
+    const items = entryList.slice(0, 25).map((rawEntry) => {
+      const entry = rawEntry as Record<string, unknown>;
+      const loc = extractFeedText(entry.loc);
+      const lastmod = extractFeedText(entry.lastmod) || null;
+      const changefreq = extractFeedText(entry.changefreq);
+      const priority = extractFeedText(entry.priority);
+      const summaryParts = [
+        changefreq ? `changefreq: ${changefreq}` : '',
+        priority ? `priority: ${priority}` : '',
+      ].filter(Boolean);
+      return {
+        title: loc || 'Untitled URL',
+        link: loc,
+        publishedAt: lastmod,
+        summary: summaryParts.join(', '),
+      };
+    });
+
+    const mdLines = [`# ${title}`, `> ${description}`];
+    for (const item of items) {
+      const linkPart = item.link ? `[${item.link}](${item.link})` : item.title;
+      const datePart = item.publishedAt ? ` — lastmod ${item.publishedAt}` : '';
+      const metaPart = item.summary ? ` (${item.summary})` : '';
+      mdLines.push(`- ${linkPart}${datePart}${metaPart}`);
+    }
+    const markdown = mdLines.join('\n\n');
+
+    return {
+      title,
+      description,
+      author: null,
+      canonicalUrl: finalUrl,
+      language: null,
+      markdown,
+      structuredJson: {
+        url: finalUrl,
+        title,
+        description,
+        selectedMethod: 'lite_feed',
+        feedType: isIndex ? 'sitemap_index' : 'sitemap_urlset',
+        itemCount: entryList.length,
+        items,
+      },
+      wordCount: countWords(markdown),
+      sentenceCount: Math.max(1, items.length),
+      headingCount: 1,
+      textToHtmlRatio: 1,
+      hasSpaMarkers: false,
+      hasChallengeMarkers: false,
+      hasJsonLd: false,
+      alternateFeedUrl: null,
+      isStructuredFeed: true,
+    };
+  }
 
   const title =
     extractFeedText(rssChannel?.title) ||
@@ -320,8 +399,124 @@ export function extractFromJsonPayload(jsonText: string, finalUrl: string): Lite
   };
 }
 
+function extractVisibleTextQuick(rawBodyHtml: string): string {
+  return rawBodyHtml
+    .replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function detectAntiBotChallenge(
+  document: Document,
+  htmlTitle: string,
+  visibleBodyText: string,
+  rawHtml: string
+): boolean {
+  const visibleWords = countWords(visibleBodyText);
+
+  // Explicit challenge interstitial DOM widgets / forms
+  const challengeNode = document.querySelector(
+    '#cf-challenge-running, .cf-browser-verification, #challenge-form[action*="cdn-cgi/l/chk_"], form[action*="__cf_chl"], #px-captcha, iframe[src*="/cdn-cgi/challenge-platform/"]'
+  );
+  if (challengeNode && visibleWords < 220) {
+    return true;
+  }
+
+  // Known interstitial page titles
+  if (
+    /^(just a moment\.{0,3}|attention required!.*cloudflare|access denied|ddos-guard|verify you are human|are you a robot\??|security check|bot verification|one more step|please wait\.{0,3})$/i.test(
+      htmlTitle.trim()
+    ) &&
+    visibleWords < 220
+  ) {
+    return true;
+  }
+
+  // Active Cloudflare challenge-platform loader script only on sparse interstitial pages
+  if (/\/cdn-cgi\/challenge-platform\/h\//i.test(rawHtml) && visibleWords < 140) {
+    return true;
+  }
+
+  // Visible human-readable challenge copy (never match URLs/scripts/JS variable names containing "captcha")
+  if (
+    visibleWords < 180 &&
+    /\b(verify you are human|checking your browser before accessing|please complete the security check|please solve the captcha|complete the captcha below|enable javascript and cookies to continue|pardon our interruption|unusual traffic from your computer network|attention required!\s*\|\s*cloudflare)\b/i.test(
+      visibleBodyText
+    )
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function buildEmptyHtmlExtraction(finalUrl: string, rawHtmlBytes: number): LiteExtraction {
+  return {
+    title: 'Empty Response',
+    description: '',
+    author: null,
+    canonicalUrl: null,
+    language: null,
+    markdown: '',
+    structuredJson: {
+      url: finalUrl,
+      title: '',
+      description: null,
+      author: null,
+      canonicalUrl: null,
+      language: null,
+      wordCount: 0,
+      estimatedTokens: 0,
+      textToHtmlRatio: 0,
+      jsonLdDetected: false,
+      rssFeedDetected: false,
+      alternateFeedUrl: null,
+      emptyResponse: true,
+    },
+    wordCount: 0,
+    sentenceCount: 0,
+    headingCount: 0,
+    textToHtmlRatio: 0,
+    hasSpaMarkers: false,
+    hasChallengeMarkers: false,
+    hasJsonLd: false,
+    alternateFeedUrl: null,
+    isStructuredFeed: false,
+    rawHtmlBytes,
+    emptyResponse: true,
+  };
+}
+
 export function extractFromHtml(html: string, finalUrl: string): LiteExtraction {
-  const {document} = parseHTML(html);
+  const htmlBytes = Buffer.byteLength(html || '', 'utf8');
+  const trimmedHtml = (html || '').trim();
+  if (!trimmedHtml) {
+    return buildEmptyHtmlExtraction(finalUrl, htmlBytes);
+  }
+
+  // Normalize bodyless HTML fragments (e.g. RFC pages starting directly with <pre>) so linkedom + Readability have a valid documentElement and body.
+  const hasHtmlTag = /<html[\s>]/i.test(trimmedHtml);
+  const hasBodyTag = /<body[\s>]/i.test(trimmedHtml);
+  const hasHeadTag = /<head[\s>]/i.test(trimmedHtml);
+  let parseTarget = trimmedHtml;
+  if (!hasHtmlTag && !hasBodyTag && !hasHeadTag) {
+    parseTarget = `<!DOCTYPE html><html><body>${trimmedHtml}</body></html>`;
+  } else if (!hasHtmlTag) {
+    parseTarget = `<!DOCTYPE html><html>${trimmedHtml}</html>`;
+  }
+
+  let document: Document;
+  try {
+    const parsed = parseHTML(parseTarget);
+    if (!parsed?.document?.documentElement) {
+      return buildEmptyHtmlExtraction(finalUrl, htmlBytes);
+    }
+    document = parsed.document as unknown as Document;
+  } catch {
+    return buildEmptyHtmlExtraction(finalUrl, htmlBytes);
+  }
 
   const htmlTitle = document.querySelector('title')?.textContent?.trim() || '';
   const metaDescription =
@@ -344,40 +539,75 @@ export function extractFromHtml(html: string, finalUrl: string): LiteExtraction 
     }
   }
 
-  // Detect client-side hydration / anti-bot challenge markers BEFORE Readability mutates DOM
-  const bodyHtml = document.body?.innerHTML || '';
+  // Snapshot body/main HTML before Readability mutates DOM
+  const bodyEl = document.body || document.documentElement;
+  const bodyHtml = bodyEl?.innerHTML || '';
+  const visibleBodyText = extractVisibleTextQuick(bodyHtml);
+  const mainEl = document.querySelector('main, [role="main"], article');
+  const mainVisibleText = mainEl ? extractVisibleTextQuick(mainEl.innerHTML || '') : '';
+  const firstH1Text = document.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim() || '';
   const rootEl = document.querySelector('#root, #app, #__next');
   const rootTextLen = (rootEl?.textContent || '').trim().length;
   const hasSpaMarkers =
     (Boolean(rootEl) && rootTextLen < 40) ||
-    /please enable javascript|you need to enable javascript/i.test(html);
+    (/please enable javascript|you need to enable javascript/i.test(visibleBodyText) &&
+      countWords(visibleBodyText) < 60);
 
-  const hasChallengeMarkers =
-    /cf-browser-verification|challenge-platform|just a moment\.\.\.|verify you are human|captcha/i.test(
-      html
-    );
+  const hasChallengeMarkers = detectAntiBotChallenge(document, htmlTitle, visibleBodyText, html);
 
   document.querySelectorAll('svg').forEach((el) => el.remove());
 
-  // Pass parsed document to Mozilla Readability (single parse pass!)
-  const reader = new Readability(document as unknown as Document);
-  const article = reader.parse();
+  // Pass parsed document to Mozilla Readability with strict guard against malformed DOM trees
+  let article: ReturnType<Readability['parse']> = null;
+  if (document.documentElement) {
+    try {
+      const reader = new Readability(document);
+      article = reader.parse();
+    } catch {
+      article = null;
+    }
+  }
 
-  let title = (article?.title || htmlTitle || 'Untitled Page').trim();
+  let title = (article?.title || htmlTitle || firstH1Text || '').trim();
+  if (!title) {
+    const firstNonEmptyLine = visibleBodyText.slice(0, 120).trim();
+    title =
+      !hasBodyTag && !hasHtmlTag && firstNonEmptyLine.length >= 6
+        ? firstNonEmptyLine.slice(0, 80)
+        : 'Untitled Page';
+  }
   const byline = article?.byline?.trim() || null;
   const excerpt = (article?.excerpt || metaDescription || '').trim();
 
   let bodyMarkdown = '';
   if (article?.content) {
-    bodyMarkdown = turndown.turndown(article.content).trim();
+    try {
+      bodyMarkdown = turndown.turndown(article.content).trim();
+    } catch {
+      bodyMarkdown = extractVisibleTextQuick(article.content);
+    }
   }
 
-  // Fallback for structured utility pages where Readability returns minimal/null article
+  // Fallback for documentation landing pages where Readability grabs only a small hero blurb while <main> has substantive text
+  let extractionFallback: 'none' | 'main_text' | 'body_text' = 'none';
+  const readabilityWords = countWords(bodyMarkdown);
+  if (readabilityWords < 60 && mainVisibleText && countWords(mainVisibleText) > readabilityWords + 25) {
+    bodyMarkdown = mainVisibleText.slice(0, 6000);
+    extractionFallback = 'main_text';
+  }
+
+  // Fallback for structured utility pages or bodyless <pre> fragments where Readability returns minimal/null article
   if (countWords(bodyMarkdown) < 12) {
-    const rawBodyText = (document.body?.textContent || '').replace(/\s+/g, ' ').trim();
-    if (rawBodyText) {
-      bodyMarkdown = rawBodyText.slice(0, 4000);
+    if (visibleBodyText) {
+      bodyMarkdown = visibleBodyText.slice(0, 4000);
+      extractionFallback = 'body_text';
     }
+  }
+
+  // If still completely empty with no scripts/SPA shell (e.g. <html></html>), return controlled empty extraction
+  const hasScriptTag = /<script[\s>]/i.test(html);
+  if (!bodyMarkdown.trim() && (!title || title === 'Untitled Page') && !hasSpaMarkers && !hasScriptTag) {
+    return buildEmptyHtmlExtraction(finalUrl, htmlBytes);
   }
 
   // Bound rendered Markdown size for clean LLM context window display
@@ -385,11 +615,11 @@ export function extractFromHtml(html: string, finalUrl: string): LiteExtraction 
   const markdown = `# ${title}\n\n${excerpt ? `> ${excerpt}\n\n` : ''}${boundedBody}`.trim();
 
   const headingCount = (boundedBody.match(/^#{1,4}\s+/gm) || []).length + 1;
-  const plainWords = countWords(boundedBody || bodyHtml.replace(/<[^>]+>/g, ' '));
+  const plainWords = countWords(boundedBody || visibleBodyText);
   const sentenceCount = countSentences(boundedBody);
   const textBytes = Buffer.byteLength(boundedBody, 'utf8');
-  const htmlBytes = Math.max(1, Buffer.byteLength(html, 'utf8'));
-  const textToHtmlRatio = Number((textBytes / htmlBytes).toFixed(3));
+  const safeHtmlBytes = Math.max(1, htmlBytes);
+  const textToHtmlRatio = Number((textBytes / safeHtmlBytes).toFixed(4));
 
   return {
     title,
@@ -422,6 +652,9 @@ export function extractFromHtml(html: string, finalUrl: string): LiteExtraction 
     hasJsonLd,
     alternateFeedUrl,
     isStructuredFeed: false,
+    rawHtmlBytes: htmlBytes,
+    emptyResponse: plainWords === 0 && !hasSpaMarkers && !/<script[\s>]/i.test(html),
+    extractionFallback,
   };
 }
 
@@ -543,9 +776,10 @@ export async function executeLiteHttp(
 
       const isJson = contentType.includes('application/json') || contentType.includes('+json');
       const isXmlFeed =
-        contentType.includes('rss') ||
-        contentType.includes('atom') ||
-        contentType.includes('xml');
+        !contentType.includes('xhtml') &&
+        (contentType.includes('rss') ||
+          contentType.includes('atom') ||
+          contentType.includes('xml'));
 
       const extraction = isJson
         ? extractFromJsonPayload(text, pinned.url.toString())
@@ -553,6 +787,7 @@ export async function executeLiteHttp(
           ? extractFromXmlFeed(text, pinned.url.toString())
           : extractFromHtml(text, pinned.url.toString());
 
+      const isHtml = !isJson && !isXmlFeed;
       return {
         notModified: false,
         finalUrl: pinned.url.toString(),
@@ -565,6 +800,7 @@ export async function executeLiteHttp(
         durationMs,
         rawBytes: byteLength,
         extraction,
+        ...(options.retainRawHtml && isHtml ? {rawHtml: text} : {}),
       };
     } finally {
       await dispatcher.close().catch(() => {});

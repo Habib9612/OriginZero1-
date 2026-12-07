@@ -1,5 +1,6 @@
 export interface CompetitorAdapter {
   name: 'OriginZero' | 'Firecrawl' | 'Browserbase' | 'Crawl4AI';
+  readonly configured: boolean;
   retrieve(url: string): Promise<{
     success: boolean;
     latencyMs: number;
@@ -12,6 +13,7 @@ export interface CompetitorAdapter {
 
 export class OriginZeroAdapter implements CompetitorAdapter {
   name = 'OriginZero' as const;
+  readonly configured = true;
   private engine: any;
 
   constructor(engine: any) {
@@ -30,12 +32,15 @@ export class OriginZeroAdapter implements CompetitorAdapter {
         allowBrowser: true,
       });
       const latencyMs = Math.round(performance.now() - start);
+      const isHttpOk = (res.httpStatus >= 200 && res.httpStatus < 300) || res.httpStatus === 304;
+      const success = isHttpOk && res.decision?.resultStatus === 'success';
       return {
-        success: true,
+        success,
         latencyMs,
-        qualityScore: res.qualityScore ?? 80,
-        layer: res.selectedLayer,
-        costUsd: res.selectedLayer === 'live_browser' ? 0.0035 : 0.0004,
+        qualityScore: res.qualityScore ?? 0,
+        layer: success ? res.selectedLayer : 'failed',
+        costUsd: res.selectedLayer === 'live_browser' ? 0.0024 : res.tierCode === 'tier_1_feed' ? 0.00012 : 0.00028,
+        ...(success ? {} : {error: res.reason || `HTTP ${res.httpStatus}`}),
       };
     } catch (err) {
       const latencyMs = Math.round(performance.now() - start);
@@ -44,49 +49,17 @@ export class OriginZeroAdapter implements CompetitorAdapter {
         latencyMs,
         qualityScore: 0,
         layer: 'failed',
-        costUsd: 0.0001,
+        costUsd: 0,
         error: err instanceof Error ? err.message : 'Retrieval failed',
       };
     }
   }
 }
 
-export class SimulatedCompetitorAdapter implements CompetitorAdapter {
-  name: 'Firecrawl' | 'Browserbase' | 'Crawl4AI';
-  private baselineSuccessRate: number;
-  private latencyMultiplier: number;
-  private costPer1k: number;
-
-  constructor(name: 'Firecrawl' | 'Browserbase' | 'Crawl4AI', profile: {successRate: number; latencyMultiplier: number; costPer1k: number}) {
-    this.name = name;
-    this.baselineSuccessRate = profile.successRate;
-    this.latencyMultiplier = profile.latencyMultiplier;
-    this.costPer1k = profile.costPer1k;
-  }
-
-  async retrieve(url: string) {
-    const start = performance.now();
-    // Simulate network delay
-    await new Promise((r) => setTimeout(r, 150 + Math.random() * 250 * this.latencyMultiplier));
-    const latencyMs = Math.round(performance.now() - start);
-    const success = Math.random() < this.baselineSuccessRate;
-
-    return {
-      success,
-      latencyMs,
-      qualityScore: success ? 75 + Math.round(Math.random() * 20) : 0,
-      layer: this.name === 'Browserbase' ? 'live_browser' : 'lite_http',
-      costUsd: this.costPer1k / 1000,
-      error: success ? undefined : `${this.name} extraction timeout or block`,
-    };
-  }
-}
-
+/**
+ * Returns only real, configured adapters. Simulated/Math.random() competitor adapters
+ * were intentionally removed in Phase 2.4 so benchmarks never emit fabricated numbers.
+ */
 export function getCompetitorAdapters(engine: any): CompetitorAdapter[] {
-  return [
-    new OriginZeroAdapter(engine),
-    new SimulatedCompetitorAdapter('Firecrawl', {successRate: 0.91, latencyMultiplier: 1.2, costPer1k: 2.50}),
-    new SimulatedCompetitorAdapter('Browserbase', {successRate: 0.94, latencyMultiplier: 1.8, costPer1k: 6.00}),
-    new SimulatedCompetitorAdapter('Crawl4AI', {successRate: 0.88, latencyMultiplier: 1.1, costPer1k: 1.20}),
-  ];
+  return [new OriginZeroAdapter(engine)];
 }

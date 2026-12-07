@@ -6,3 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+data/
+venv/
+*.db
+*.db-journal
+*.db-wal
+__pycache__/
+.pytest_cache/
+.aistudio/

@@ -239,7 +239,26 @@ export class PersistentDatabase {
     `);
 
     this.migrateSirTenantScoping();
+    this.migrateBenchmarkSchema();
     this.ensureSirIndexes();
+  }
+
+  private migrateBenchmarkSchema(): void {
+    const cols = this.getTableColumns('benchmark_results');
+    const additions: Array<[string, string]> = [
+      ['test_type', 'TEXT'],
+      ['should_succeed', 'INTEGER'],
+      ['expected_outcome_matched', 'INTEGER'],
+      ['outcome_classification', 'TEXT'],
+      ['http_status', 'INTEGER'],
+      ['error_category', 'TEXT'],
+      ['retry_count', 'INTEGER'],
+    ];
+    for (const [colName, colType] of additions) {
+      if (!cols.has(colName)) {
+        this.db.exec(`ALTER TABLE benchmark_results ADD COLUMN ${colName} ${colType}`);
+      }
+    }
   }
 
   private getTableColumns(tableName: string): Set<string> {
@@ -906,6 +925,27 @@ export class PersistentDatabase {
   }
 
   saveBenchmarkRun(run: any, results: any[]): void {
+    const successfulCount =
+      typeof run.successfulRetrievals === 'number'
+        ? run.successfulRetrievals
+        : results.filter((r) => Boolean(r.success)).length;
+    const failedCount =
+      typeof run.failedRetrievals === 'number'
+        ? run.failedRetrievals
+        : Math.max(0, results.length - successfulCount);
+    const timeoutCount =
+      typeof run.timeoutCount === 'number'
+        ? run.timeoutCount
+        : results.filter((r) => r.outcomeClassification === 'timeout' || r.errorCategory === 'timeout').length;
+    const successRate =
+      typeof run.successRate === 'number'
+        ? run.successRate
+        : typeof run.accessibleSuccessRate === 'number'
+          ? run.accessibleSuccessRate
+          : results.length > 0
+            ? Number((successfulCount / results.length).toFixed(4))
+            : 0;
+
     const insertRun = this.db.prepare(`
       INSERT OR REPLACE INTO benchmark_runs (
         run_id, started_at, completed_at, dataset_version, total_urls,
@@ -913,45 +953,56 @@ export class PersistentDatabase {
         avg_latency_ms, p50_latency_ms, p90_latency_ms, p95_latency_ms, p99_latency_ms, metrics_json
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    insertRun.run(
-      String(run.runId),
-      String(run.startedAt),
-      String(run.completedAt),
-      String(run.datasetVersion),
-      Number(run.totalUrls) || 0,
-      Number(run.successfulRetrievals) || 0,
-      Number(run.failedRetrievals) || 0,
-      Number(run.timeoutCount) || 0,
-      Number(run.successRate) || 0,
-      Number(run.avgLatencyMs) || 0,
-      Number(run.p50LatencyMs) || 0,
-      Number(run.p90LatencyMs) || 0,
-      Number(run.p95LatencyMs) || 0,
-      Number(run.p99LatencyMs) || 0,
-      JSON.stringify(run)
-    );
-
     const insertResult = this.db.prepare(`
       INSERT INTO benchmark_results (
-        run_id, item_id, url, category, success, layer, latency_ms, quality_score, cache_status, title_match, error_msg
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        run_id, item_id, url, category, success, layer, latency_ms, quality_score, cache_status, title_match, error_msg,
+        test_type, should_succeed, expected_outcome_matched, outcome_classification, http_status, error_category, retry_count
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    for (const r of results) {
-      insertResult.run(
-        r.runId,
-        r.itemId,
-        r.url,
-        r.category,
-        r.success ? 1 : 0,
-        r.layer,
-        r.latencyMs,
-        r.qualityScore,
-        r.cacheStatus,
-        r.titleMatch ? 1 : 0,
-        r.error ?? null
+    this.runInTransaction(() => {
+      insertRun.run(
+        String(run.runId),
+        String(run.startedAt),
+        String(run.completedAt),
+        String(run.datasetVersion),
+        Number(run.totalUrls) || results.length,
+        Number(successfulCount) || 0,
+        Number(failedCount) || 0,
+        Number(timeoutCount) || 0,
+        Number(successRate) || 0,
+        Number(run.avgLatencyMs) || 0,
+        Number(run.p50LatencyMs) || 0,
+        Number(run.p90LatencyMs) || 0,
+        Number(run.p95LatencyMs) || 0,
+        Number(run.p99LatencyMs) || 0,
+        JSON.stringify(run)
       );
-    }
+
+      for (const r of results) {
+        const titleMatched = Boolean(r.titleExactMatch ?? r.titleMatch);
+        insertResult.run(
+          r.runId,
+          r.itemId,
+          r.url,
+          r.category,
+          r.success ? 1 : 0,
+          r.layer,
+          Number(r.latencyMs) || 0,
+          Number(r.qualityScore) || 0,
+          String(r.cacheStatus || 'MISS'),
+          titleMatched ? 1 : 0,
+          r.error ?? null,
+          r.testType ?? null,
+          typeof r.shouldSucceed === 'boolean' ? (r.shouldSucceed ? 1 : 0) : null,
+          typeof r.expectedOutcomeMatched === 'boolean' ? (r.expectedOutcomeMatched ? 1 : 0) : null,
+          r.outcomeClassification ?? null,
+          typeof r.httpStatus === 'number' ? r.httpStatus : null,
+          r.errorCategory ?? null,
+          typeof r.retryCount === 'number' ? r.retryCount : 0
+        );
+      }
+    });
   }
 
   listBenchmarkRuns(limit = 20): any[] {
@@ -976,18 +1027,36 @@ export class PersistentDatabase {
         runId: runRow.run_id,
         startedAt: runRow.started_at,
         completedAt: runRow.completed_at,
+        structuredColumns: {
+          totalUrls: runRow.total_urls,
+          successfulRetrievals: runRow.successful_retrievals,
+          failedRetrievals: runRow.failed_retrievals,
+          timeoutCount: runRow.timeout_count,
+          successRate: runRow.success_rate,
+        },
       },
       results: resultRows.map((r) => ({
         runId: r.run_id,
         itemId: r.item_id,
         url: r.url,
         category: r.category,
+        testType: r.test_type ?? undefined,
+        shouldSucceed: r.should_succeed === null || r.should_succeed === undefined ? undefined : Boolean(r.should_succeed),
+        expectedOutcomeMatched:
+          r.expected_outcome_matched === null || r.expected_outcome_matched === undefined
+            ? undefined
+            : Boolean(r.expected_outcome_matched),
+        outcomeClassification: r.outcome_classification ?? undefined,
+        httpStatus: r.http_status === null || r.http_status === undefined ? undefined : Number(r.http_status),
+        errorCategory: r.error_category ?? undefined,
+        retryCount: r.retry_count === null || r.retry_count === undefined ? 0 : Number(r.retry_count),
         success: Boolean(r.success),
         layer: r.layer,
         latencyMs: r.latency_ms,
         qualityScore: r.quality_score,
         cacheStatus: r.cache_status,
         titleMatch: Boolean(r.title_match),
+        titleExactMatch: Boolean(r.title_match),
         error: r.error_msg ?? undefined,
       })),
     };

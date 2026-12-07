@@ -237,27 +237,66 @@ export async function createOriginZeroApp(options: {
     }
   });
 
-  app.post('/api/keys/revoke', requireTenantAuth, (req, res) => {
+  app.post('/api/keys/revoke', requireRegistryAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
     const {apiKey} = req.body || {};
-    if (!apiKey || typeof apiKey !== 'string') {
+    if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
       return res.status(400).json({error: 'API key required for revocation.', code: 'VALIDATION_ERROR'});
     }
-    const revoked = authRegistry.revokeApiKeyByRaw(apiKey);
-    return res.json({ok: true, revoked});
+    const outcome = authRegistry.revokeApiKeyForTenant(apiKey, tenant);
+    if (outcome.forbidden) {
+      return res.status(403).json({
+        error: 'Forbidden: you may only revoke API keys owned by your tenant.',
+        code: 'FORBIDDEN',
+      });
+    }
+    return res.json({ok: true, revoked: outcome.revoked});
   });
 
-  app.get('/api/db/health', (_req, res) => {
-    return res.json(checkDatabaseHealth());
+  app.get('/api/db/health', requireRegistryAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const health = checkDatabaseHealth();
+    return res.json({
+      ...health,
+      dbPath: tenant.authMode === 'admin_key' ? health.dbPath : path.basename(health.dbPath),
+    });
   });
 
-  app.post('/api/db/backup', (req, res) => {
+  app.post('/api/db/backup', requireRegistryAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant;
+    if (config.isProduction || authRegistry.hasAdminConfigured()) {
+      if (tenant?.authMode !== 'admin_key') {
+        return res.status(403).json({
+          error: 'Admin API key required to create database backups.',
+          code: 'FORBIDDEN',
+        });
+      }
+    } else if (!tenant || (tenant.authMode !== 'preview_session' && tenant.authMode !== 'api_key')) {
+      return res.status(401).json({
+        error: 'Authentication required to create database backups.',
+        code: 'UNAUTHORIZED',
+      });
+    }
     const result = createDatabaseBackup();
-    return res.json(result);
+    logStructured('info', 'db_backup_requested', {
+      tenantId: tenant.tenantId,
+      success: result.success,
+      sizeBytes: result.sizeBytes,
+    });
+    return res.status(result.success ? 200 : 500).json({
+      ...result,
+      backupPath:
+        tenant.authMode === 'admin_key'
+          ? result.backupPath
+          : result.backupPath
+            ? path.basename(result.backupPath)
+            : '',
+    });
   });
 
   app.post('/api/benchmark', requireTenantAuth, async (req, res) => {
     const {url} = req.body || {};
-    const targetUrl = url || 'https://example.com';
+    const targetUrl = typeof url === 'string' && url.trim() ? url.trim() : 'https://example.com';
     const tenant = (req as RequestWithTenant).tenant!;
 
     const startTime = performance.now();
@@ -269,58 +308,56 @@ export async function createOriginZeroApp(options: {
         policy: 'balanced',
         bypassCache: false,
         allowBrowser: true,
+        ssrfOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
       });
 
-      const totalMs = Math.round(performance.now() - startTime);
+      const totalMs = Math.max(1, Math.round(performance.now() - startTime));
+      const succeeded = result.decision.resultStatus === 'success';
+      const usedBrowser = result.selectedLayer === 'live_browser';
+      const freshness =
+        result.cacheStatus === 'HIT'
+          ? 'Cached (GHOST HIT)'
+          : result.cacheStatus === 'REVALIDATED_304'
+            ? 'Revalidated (304)'
+            : 'Real-time';
+      const resourceConsumption =
+        result.selectedLayer === 'ghost_cache' || result.selectedLayer === 'ghost_revalidated'
+          ? 'Minimal (Cache hit / 304)'
+          : usedBrowser
+            ? 'High (Headless Chromium context)'
+            : result.tierCode === 'tier_1_feed'
+              ? 'Minimal (Structured feed/JSON)'
+              : 'Low (Direct HTTP + Readability)';
 
-      // Simulate comparative benchmark figures based on actual execution results
+      // Return only measured single-run execution telemetry (no simulated/hardcoded engines)
       return res.json({
         url: targetUrl,
+        measured: true,
+        sampleCount: 1,
         results: [
           {
-            engine: 'Direct HTTP + Readability',
-            success: true,
-            p50LatencyMs: Math.round(result.latencyMs * 0.8),
-            p95LatencyMs: Math.round(result.latencyMs * 1.1),
-            qualityScore: result.qualityScore,
-            freshness: 'Real-time',
-            browserFallbackFreq: '0%',
-            resourceConsumption: 'Low (CPU bound parser)',
-          },
-          {
-            engine: 'Playwright Browser',
-            success: true,
-            p50LatencyMs: 1250,
-            p95LatencyMs: 1800,
-            qualityScore: Math.min(100, result.qualityScore + 5),
-            freshness: 'Real-time',
-            browserFallbackFreq: '100%',
-            resourceConsumption: 'High (Headless Chromium container)',
-          },
-          {
-            engine: 'Trafilatura (Python)',
-            success: true,
-            p50LatencyMs: 65,
-            p95LatencyMs: 95,
-            qualityScore: Math.min(100, result.qualityScore + 2),
-            freshness: 'Real-time',
-            browserFallbackFreq: '0%',
-            resourceConsumption: 'Low (Python fast extractor)',
-          },
-          {
             engine: 'OriginZero Auto (Hybrid)',
-            success: true,
+            success: succeeded,
             p50LatencyMs: totalMs,
-            p95LatencyMs: Math.round(totalMs * 1.2),
+            p95LatencyMs: totalMs,
             qualityScore: result.qualityScore,
-            freshness: 'Cached / Fresh',
-            browserFallbackFreq: result.fallbackUsed ? '15%' : '0%',
-            resourceConsumption: 'Optimal (Adaptive tier routing)',
+            freshness,
+            browserFallbackFreq: usedBrowser ? '100%' : '0%',
+            resourceConsumption,
+            selectedLayer: result.selectedLayer,
+            httpStatus: result.httpStatus,
+            resultStatus: result.decision.resultStatus,
+            measured: true,
           },
         ],
       });
     } catch (err) {
-      return res.status(500).json({error: err instanceof Error ? err.message : 'Benchmark failed'});
+      const mapped = mapRetrievalErrorToHttp(err);
+      return res.status(mapped.status).json({
+        error: mapped.error,
+        code: mapped.code,
+        retryable: mapped.retryable,
+      });
     }
   });
 
@@ -355,7 +392,9 @@ export async function createOriginZeroApp(options: {
   app.use(
     '/api/benchmarks',
     requireTenantAuth,
-    createBenchmarkRouter(engine)
+    createBenchmarkRouter(engine, {
+      allowLocalFixtures: Boolean(options.allowLoopbackForTests),
+    })
   );
 
   if (!options.skipVite) {

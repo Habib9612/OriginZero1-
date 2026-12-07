@@ -48,7 +48,13 @@ export interface OriginZeroConfig {
     token: string | null;
     timeoutMs: number;
     maxConcurrentBrowsers: number;
+    maxRendersPerBrowser: number;
+    maxTotalBytesPerRender: number;
     chromiumExecutablePath: string | null;
+  };
+  extractionRescue: {
+    timeoutMs: number;
+    maxConcurrency: number;
   };
 }
 
@@ -203,7 +209,7 @@ export function loadOriginZeroConfig(
     },
     request: {
       timeoutMs: clampInt(env.ORIGINZERO_REQUEST_TIMEOUT_MS, 6500, 1000, 30000),
-      maxBytes: clampInt(env.ORIGINZERO_REQUEST_MAX_BYTES, 512 * 1024, 64 * 1024, 5 * 1024 * 1024),
+      maxBytes: clampInt(env.ORIGINZERO_REQUEST_MAX_BYTES, 2 * 1024 * 1024, 64 * 1024, 5 * 1024 * 1024),
       maxRedirects: clampInt(env.ORIGINZERO_REQUEST_MAX_REDIRECTS, 5, 0, 10),
       maxConcurrency: clampInt(env.ORIGINZERO_REQUEST_MAX_CONCURRENCY, 40, 1, 200),
       retryMaxAttempts: clampInt(env.ORIGINZERO_REQUEST_MAX_RETRIES, 3, 1, 5),
@@ -217,7 +223,18 @@ export function loadOriginZeroConfig(
       token: env.BROWSER_SERVICE_TOKEN?.trim() || null,
       timeoutMs: clampInt(env.BROWSER_SERVICE_TIMEOUT_MS, 8000, 2000, 30000),
       maxConcurrentBrowsers: clampInt(env.MAX_LIVE_BROWSERS, 2, 1, 10),
+      maxRendersPerBrowser: clampInt(env.BROWSER_MAX_RENDERS_PER_INSTANCE, 100, 1, 5000),
+      maxTotalBytesPerRender: clampInt(
+        env.BROWSER_MAX_TOTAL_BYTES,
+        8 * 1024 * 1024,
+        512 * 1024,
+        50 * 1024 * 1024
+      ),
       chromiumExecutablePath: env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?.trim() || null,
+    },
+    extractionRescue: {
+      timeoutMs: clampInt(env.PYTHON_RESCUE_TIMEOUT_MS, 2500, 300, 10000),
+      maxConcurrency: clampInt(env.PYTHON_MAX_CONCURRENCY, 4, 1, 16),
     },
   };
 }

@@ -1,16 +1,21 @@
 import {Router} from 'express';
-import {BENCHMARK_DATASET} from './dataset.ts';
+import {BENCHMARK_DATASET, BENCHMARK_DATASET_VERSION} from './dataset.ts';
 import {BenchmarkEngine} from './engine.ts';
 import {persistentDb} from '../db/persistentDb.ts';
 
-export function createBenchmarkRouter(engine: any): Router {
+export interface BenchmarkRouterOptions {
+  allowLocalFixtures?: boolean;
+}
+
+export function createBenchmarkRouter(engine: any, options: BenchmarkRouterOptions = {}): Router {
   const router = Router();
   const benchmarkEngine = new BenchmarkEngine(engine);
+  const allowLocalFixtures = Boolean(options.allowLocalFixtures);
 
   // Get test dataset items and categories
   router.get('/dataset', (_req, res) => {
     return res.json({
-      datasetVersion: 'v2.0-standard',
+      datasetVersion: BENCHMARK_DATASET_VERSION,
       totalItems: BENCHMARK_DATASET.length,
       categories: Array.from(new Set(BENCHMARK_DATASET.map((i) => i.category))),
       items: BENCHMARK_DATASET,
@@ -21,10 +26,13 @@ export function createBenchmarkRouter(engine: any): Router {
   router.post('/run', async (req, res) => {
     try {
       const includeCompetitors = Boolean(req.body?.includeCompetitors);
-      const subsetCategories = req.body?.subsetCategories;
+      const subsetCategories = Array.isArray(req.body?.subsetCategories)
+        ? req.body.subsetCategories
+        : undefined;
       const runRecord = await benchmarkEngine.runBenchmark({
         includeCompetitors,
         subsetCategories,
+        allowLocalFixtures,
       });
       return res.status(201).json(runRecord);
     } catch (err) {
