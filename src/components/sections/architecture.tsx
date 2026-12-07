@@ -1,0 +1,247 @@
+import { useState } from 'react';
+import { SectionHeading } from '@/src/components/shared/section-heading';
+import { ComputeSavingsCalculator } from '@/src/components/ComputeSavingsCalculator';
+import { cn } from '@/src/lib/utils';
+
+interface TierDetail {
+  id: string;
+  name: string;
+  role: string;
+  headline: string;
+  mechanism: string;
+  latencyRange: string;
+  unitCost: string;
+  typicalShare: string;
+  idealFor: string[];
+  techStack: string;
+}
+
+const TIERS: TierDetail[] = [
+  {
+    id: 'ghost',
+    name: 'GHOST',
+    role: 'Reuse · Cache & 304',
+    headline: 'Cryptographic Edge Cache & Conditional Revalidation',
+    mechanism:
+      'GHOST checks tenant-partitioned Valkey and bounded LRU caches using SHA-256 URL hashes. When TTL expires, conditional If-None-Match requests return 304 Not Modified in 1ms with zero payload egress.',
+    latencyRange: '1 – 5 ms',
+    unitCost: '$0.12 / 1k',
+    typicalShare: '32% of production requests',
+    idealFor: [
+      'Repeated agent research queries',
+      'Documentation and API references',
+      'High-frequency changelog polling',
+      'Cached syndication feeds',
+    ],
+    techStack: 'Valkey / Redis · Bounded LRU · SHA-256 · HTTP 304',
+  },
+  {
+    id: 'lite',
+    name: 'LITE',
+    role: 'Fetch · HTTP & Feeds',
+    headline: 'Streaming HTTP & Syndication Discovery',
+    mechanism:
+      'LITE streams HTTP payloads directly over undici with socket-level DNS pinning to guarantee SSRF isolation. Native RSS 2.0, Atom, and JSON payloads are parsed immediately without DOM rendering.',
+    latencyRange: '35 – 75 ms',
+    unitCost: '$0.12 – $0.28 / 1k',
+    typicalShare: '53% of production requests',
+    idealFor: [
+      'Server-rendered articles & blogs',
+      'RSS, Atom, and JSON feeds',
+      'Static documentation portals',
+      'Public REST payloads',
+    ],
+    techStack: 'undici · fast-xml-parser · Socket DNS Pinning',
+  },
+  {
+    id: 'edge',
+    name: 'EDGE',
+    role: 'Extract · Semantic Gate',
+    headline: 'Deterministic Readability & Quality Scoring',
+    mechanism:
+      'EDGE processes HTML through Mozilla Readability, Turndown Markdown, and the Python Trafilatura / Crawl4AI sidecar. It grades content density (0–100) and upgrades to alternate feeds when present.',
+    latencyRange: '80 – 150 ms',
+    unitCost: '$0.28 / 1k',
+    typicalShare: 'Evaluates 100% of HTML pages',
+    idealFor: [
+      'Ad-heavy news & editorial pages',
+      'Product specs & long-form prose',
+      'Token-optimized LLM Markdown',
+      'Structured JSON-LD extraction',
+    ],
+    techStack: 'linkedom · @mozilla/readability · Turndown · Trafilatura',
+  },
+  {
+    id: 'live',
+    name: 'LIVE',
+    role: 'Browser · Playwright',
+    headline: 'Isolated Chromium Contexts on Demand',
+    mechanism:
+      'LIVE launches ephemeral Playwright BrowserContexts only when EDGE detects client-side hydration shells. In-page subrequests pass through context.route SSRF firewalls while heavy media is blocked.',
+    latencyRange: '800 – 1,400 ms',
+    unitCost: '$2.40 / 1k',
+    typicalShare: '15% of production requests',
+    idealFor: [
+      'Client-rendered React & Next.js SPAs',
+      'Interactive dashboards & changelogs',
+      'Authenticated or dynamic DOM state',
+      'JavaScript-dependent web apps',
+    ],
+    techStack: 'Playwright Chromium · Subrequest SSRF Firewall',
+  },
+];
+
+export function ArchitectureSection() {
+  const [mode, setMode] = useState<'pipeline' | 'savings'>('pipeline');
+  const [selectedTierId, setSelectedTierId] = useState<string>('ghost');
+
+  const activeTier = TIERS.find((t) => t.id === selectedTierId) ?? TIERS[0];
+
+  return (
+    <section id="architecture" className="scroll-mt-20 border-t border-border py-20 sm:py-28">
+      <div className="container-page">
+        <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
+          <SectionHeading
+            align="left"
+            eyebrow="Intelligence Engine"
+            title="Not every web request needs a browser."
+            description="OriginZero orchestrates four progressive execution layers so your agents pay for headless Chromium only when JavaScript rendering is genuinely required."
+          />
+
+          {/* Interactive View Segmented Control */}
+          <div
+            role="tablist"
+            aria-label="Architecture view"
+            className="inline-flex items-center gap-1 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] p-1 shrink-0"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'pipeline'}
+              onClick={() => setMode('pipeline')}
+              className={cn(
+                'rounded-full px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                mode === 'pipeline'
+                  ? 'bg-[#111111] text-[#FFFFFF]'
+                  : 'text-[#6B7280] hover:text-[#111111]'
+              )}
+            >
+              4-Tier Pipeline
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'savings'}
+              onClick={() => setMode('savings')}
+              className={cn(
+                'rounded-full px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                mode === 'savings'
+                  ? 'bg-[#111111] text-[#FFFFFF]'
+                  : 'text-[#6B7280] hover:text-[#111111]'
+              )}
+            >
+              Compute Savings Model
+            </button>
+          </div>
+        </div>
+
+        {mode === 'pipeline' ? (
+          <div className="mt-12 space-y-5">
+            {/* Tier Selector Grid */}
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {TIERS.map((tier) => {
+                const isSelected = tier.id === activeTier.id;
+                return (
+                  <button
+                    key={tier.id}
+                    type="button"
+                    onClick={() => setSelectedTierId(tier.id)}
+                    className={cn(
+                      'rounded-2xl border p-5 text-left transition-all duration-150 cursor-pointer',
+                      isSelected
+                        ? 'border-primary bg-card shadow-float ring-1 ring-primary/30'
+                        : 'border-border bg-card/60 hover:bg-card'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={cn('font-mono text-xs font-semibold', isSelected ? 'text-primary' : 'text-foreground')}>
+                        {tier.name}
+                      </span>
+                      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                        {tier.latencyRange}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">{tier.role}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tier Spotlight Panel */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-soft sm:p-8 lg:p-10">
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+                <div className="space-y-4 lg:col-span-7">
+                  <p className="font-mono text-xs text-primary">
+                    {activeTier.name} · {activeTier.role}
+                  </p>
+                  <h3 className="font-display text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                    {activeTier.headline}
+                  </h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                    {activeTier.mechanism}
+                  </p>
+
+                  <div className="border-t border-border pt-5">
+                    <h4 className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                      Ideal Workloads
+                    </h4>
+                    <ul className="mt-3 grid grid-cols-1 gap-2 text-xs text-foreground sm:grid-cols-2">
+                      {activeTier.idealFor.map((item) => (
+                        <li
+                          key={item}
+                          className="rounded-lg border border-border bg-muted/40 px-3 py-2"
+                        >
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border bg-muted/35 p-6 lg:col-span-5">
+                  <p className="border-b border-border pb-3 font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                    Execution Specifications
+                  </p>
+                  <dl className="mt-4 space-y-3 font-mono text-xs">
+                    <div className="flex justify-between border-b border-border/70 pb-2.5">
+                      <dt className="text-muted-foreground">Latency Profile</dt>
+                      <dd className="font-semibold tabular-nums text-foreground">{activeTier.latencyRange}</dd>
+                    </div>
+                    <div className="flex justify-between border-b border-border/70 pb-2.5">
+                      <dt className="text-muted-foreground">Unit Cost</dt>
+                      <dd className="font-semibold tabular-nums text-primary">{activeTier.unitCost}</dd>
+                    </div>
+                    <div className="flex justify-between border-b border-border/70 pb-2.5">
+                      <dt className="text-muted-foreground">Traffic Share</dt>
+                      <dd className="font-semibold text-foreground">{activeTier.typicalShare}</dd>
+                    </div>
+                    <div className="pt-1">
+                      <dt className="text-muted-foreground">Runtime Stack</dt>
+                      <dd className="mt-1.5 rounded-lg border border-border bg-card p-2.5 text-[11px] leading-relaxed text-foreground">
+                        {activeTier.techStack}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-12">
+            <ComputeSavingsCalculator />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

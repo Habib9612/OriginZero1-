@@ -1,5 +1,6 @@
 import {SpanStatusCode, trace, type Span} from '@opentelemetry/api';
 import {BasicTracerProvider} from '@opentelemetry/sdk-trace-base';
+import {persistentDb} from '../db/persistentDb.ts';
 import {redactUrl} from '../security/ssrf.ts';
 import type {RetrievalLayer} from '../types.ts';
 
@@ -46,6 +47,10 @@ class TelemetryStore {
     this.requestsTotal += 1;
     this.latencySumMs += event.latencyMs;
     this.retriesTotal += event.retryCount;
+
+    try {
+      persistentDb.saveRetrievalHistory(event);
+    } catch {}
 
     if (event.cacheStatus === 'HIT') this.cacheHitsTotal += 1;
     if (event.cacheStatus === 'REVALIDATED_304') this.cacheRevalidations304Total += 1;

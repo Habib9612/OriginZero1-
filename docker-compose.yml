@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - PYTHON_SERVICE_URL=http://python-engine:8000
+      - PYTHON_SERVICE_TOKEN=oz_internal_secret_token_12345
+      - VALKEY_URL=redis://valkey:6379
+    depends_on:
+      - python-engine
+      - valkey
+    restart: unless-stopped
+
+  python-engine:
+    build:
+      context: ./python-engine
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHON_SERVICE_TOKEN=oz_internal_secret_token_12345
+    restart: unless-stopped
+
+  valkey:
+    image: valkey/valkey:7.2-alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped

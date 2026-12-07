@@ -107,6 +107,14 @@ function sanitizeOptionalHttpUrl(rawUrl: string | undefined): string | null {
   }
 }
 
+export class ConfigurationError extends Error {
+  readonly code = 'CONFIG_ERROR';
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConfigurationError';
+  }
+}
+
 export function loadOriginZeroConfig(
   env: NodeJS.ProcessEnv = process.env,
   argv: string[] = process.argv
@@ -136,7 +144,25 @@ export function loadOriginZeroConfig(
   const singleKey = env.ORIGINZERO_API_KEY?.trim();
   const apiKeys = Array.from(new Set(singleKey ? [...multiKeys, singleKey] : multiKeys));
 
-  const requireApiKey = parseBooleanFlag(env.ORIGINZERO_REQUIRE_API_KEY, false);
+  // NODE_ENV=production must always require API-key authentication.
+  // ORIGINZERO_REQUIRE_API_KEY=false must not disable authentication in production.
+  const requireApiKey = isProduction ? true : parseBooleanFlag(env.ORIGINZERO_REQUIRE_API_KEY, false);
+
+  const rawAdminKey = env.ORIGINZERO_ADMIN_KEY?.trim() || null;
+  if (isProduction) {
+    if (!rawAdminKey) {
+      throw new ConfigurationError(
+        'Production startup failed: ORIGINZERO_ADMIN_KEY is required in production mode.'
+      );
+    }
+    if (rawAdminKey.length < 16) {
+      throw new ConfigurationError(
+        'Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode.'
+      );
+    }
+  }
+  const adminKey = rawAdminKey;
+
   const browserEnabled =
     parseBooleanFlag(env.BROWSER_SERVICE_ENABLED, true) &&
     parseBooleanFlag(env.ORIGINZERO_LIVE_ENABLED, true);
@@ -169,9 +195,9 @@ export function loadOriginZeroConfig(
           : 'generated_ephemeral',
       sessionTtlSeconds: clampInt(env.ORIGINZERO_SESSION_TTL_SECONDS, 43200, 300, 604800),
       apiKeys,
-      adminKey: env.ORIGINZERO_ADMIN_KEY?.trim() || null,
+      adminKey,
       requireApiKey,
-      allowAnonymousPreviewFallback: !requireApiKey,
+      allowAnonymousPreviewFallback: isProduction ? false : !requireApiKey,
       previewConcurrencyLimit: clampInt(env.ORIGINZERO_API_PREVIEW_CONCURRENCY, 4, 1, 32),
       tenantConcurrencyLimit: clampInt(env.ORIGINZERO_API_TENANT_CONCURRENCY, 12, 1, 64),
     },

@@ -1,11 +1,14 @@
 import crypto from 'node:crypto';
 import {LRUCache} from 'lru-cache';
 import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
+import {persistentDb} from '../db/persistentDb.ts';
 import {decideEdgeAction, evaluateContentQuality} from '../layers/edge.ts';
 import {computeContentHash, GhostCache, type GhostLookupResult} from '../layers/ghost.ts';
 import {executeLiteHttp, type LiteHttpResult, UpstreamHttpError} from '../layers/lite.ts';
 import {createBrowserRenderer, type BrowserRenderer} from '../layers/live.ts';
+import {pythonServiceClient} from '../python/pythonClient.ts';
 import {logStructured, telemetryStore, withSpan} from '../observability/telemetry.ts';
+import type {SourceIntelligenceRegistry} from '../registry/service.ts';
 import {
   CircuitOpenError,
   classifyRetryableError,
@@ -14,6 +17,7 @@ import {
   OriginCircuitBreaker,
   withRetry,
 } from '../reliability/resilience.ts';
+import {sanitizeUrlForRegistry} from '../registry/pathMatcher.ts';
 import {
   normalizeAndValidateUrlSyntax,
   redactUrl,
@@ -55,6 +59,7 @@ export class IntelligenceEngine {
   readonly browserRenderer: BrowserRenderer;
   readonly circuitBreaker: OriginCircuitBreaker;
   readonly config: OriginZeroConfig;
+  readonly registry?: SourceIntelligenceRegistry;
   private readonly originProfiles: LRUCache<string, OriginProfile>;
   private readonly globalSemaphore: ConcurrencySemaphore;
   private readonly tenantSemaphores = new Map<string, ConcurrencySemaphore>();
@@ -64,8 +69,10 @@ export class IntelligenceEngine {
     ghost?: GhostCache;
     browserRenderer?: BrowserRenderer;
     globalConcurrency?: number;
+    registry?: SourceIntelligenceRegistry;
   } = {}) {
     this.config = options.config ?? loadOriginZeroConfig();
+    this.registry = options.registry;
     this.ghost =
       options.ghost ??
       new GhostCache({
@@ -78,6 +85,23 @@ export class IntelligenceEngine {
       options.browserRenderer ?? createBrowserRenderer(this.config.browserService);
     this.circuitBreaker = new OriginCircuitBreaker(4, 30_000);
     this.originProfiles = new LRUCache<string, OriginProfile>({max: 2000});
+    try {
+      const rows = persistentDb.listIntelligenceProfiles();
+      rows.forEach((r) => {
+        this.originProfiles.set(r.hostname, {
+          hostname: r.hostname,
+          recommendedTier: r.recommended_tier,
+          requiresBrowser: Boolean(r.requires_browser),
+          knownFeedUrl: r.known_feed_url,
+          avgQualityScore: r.avg_quality_score,
+          avgLatencyMs: r.avg_latency_ms,
+          successCount: r.success_count,
+          failureCount: r.failure_count,
+          lastStatus: r.last_status,
+          lastUpdatedAt: r.last_updated_at,
+        });
+      });
+    } catch {}
     this.globalSemaphore = new ConcurrencySemaphore(
       options.globalConcurrency ?? this.config.request.maxConcurrency
     );
@@ -105,36 +129,46 @@ export class IntelligenceEngine {
     knownFeedUrl: string | null,
     succeeded: boolean
   ): void {
-    const existing = this.originProfiles.get(hostname);
-    if (!existing) {
-      this.originProfiles.set(hostname, {
-        hostname,
-        recommendedTier: tierCode,
-        requiresBrowser: tierCode === 'tier_3_browser',
-        knownFeedUrl,
-        avgQualityScore: qualityScore,
-        avgLatencyMs: latencyMs,
-        successCount: succeeded ? 1 : 0,
-        failureCount: succeeded ? 0 : 1,
-        lastStatus: httpStatus,
-        lastUpdatedAt: Date.now(),
-      });
-      return;
+    let safeFeedUrl: string | null = null;
+    if (knownFeedUrl) {
+      try {
+        safeFeedUrl = sanitizeUrlForRegistry(knownFeedUrl);
+      } catch {
+        safeFeedUrl = null;
+      }
     }
 
-    const total = existing.successCount + existing.failureCount + 1;
-    this.originProfiles.set(hostname, {
-      hostname,
-      recommendedTier: tierCode,
-      requiresBrowser: tierCode === 'tier_3_browser',
-      knownFeedUrl: knownFeedUrl ?? existing.knownFeedUrl,
-      avgQualityScore: Math.round((existing.avgQualityScore * (total - 1) + qualityScore) / total),
-      avgLatencyMs: Math.round((existing.avgLatencyMs * (total - 1) + latencyMs) / total),
-      successCount: existing.successCount + (succeeded ? 1 : 0),
-      failureCount: existing.failureCount + (succeeded ? 0 : 1),
-      lastStatus: httpStatus,
-      lastUpdatedAt: Date.now(),
-    });
+    const existing = this.originProfiles.get(hostname);
+    const updated: OriginProfile = existing
+      ? {
+          hostname,
+          recommendedTier: tierCode,
+          requiresBrowser: tierCode === 'tier_3_browser',
+          knownFeedUrl: safeFeedUrl ?? existing.knownFeedUrl,
+          avgQualityScore: Math.round((existing.avgQualityScore * (existing.successCount + existing.failureCount) + qualityScore) / (existing.successCount + existing.failureCount + 1)),
+          avgLatencyMs: Math.round((existing.avgLatencyMs * (existing.successCount + existing.failureCount) + latencyMs) / (existing.successCount + existing.failureCount + 1)),
+          successCount: existing.successCount + (succeeded ? 1 : 0),
+          failureCount: existing.failureCount + (succeeded ? 0 : 1),
+          lastStatus: httpStatus,
+          lastUpdatedAt: Date.now(),
+        }
+      : {
+          hostname,
+          recommendedTier: tierCode,
+          requiresBrowser: tierCode === 'tier_3_browser',
+          knownFeedUrl: safeFeedUrl,
+          avgQualityScore: qualityScore,
+          avgLatencyMs: latencyMs,
+          successCount: succeeded ? 1 : 0,
+          failureCount: succeeded ? 0 : 1,
+          lastStatus: httpStatus,
+          lastUpdatedAt: Date.now(),
+        };
+
+    this.originProfiles.set(hostname, updated);
+    try {
+      persistentDb.saveIntelligenceProfile(updated);
+    } catch {}
   }
 
   async retrieve(input: RetrieveExecutionInput): Promise<RetrievalResult> {
@@ -217,6 +251,24 @@ export class IntelligenceEngine {
               failed: false,
               timestamp: new Date().toISOString(),
             });
+            this.registry?.recordRetrievalObservation({
+              tenantId: input.tenantId,
+              url: entry.url,
+              hostname,
+              selectedLayer: 'ghost_cache',
+              tierCode: 'tier_1_feed',
+              cacheStatus: 'HIT',
+              httpStatus: entry.httpStatus,
+              latencyMs: totalMs,
+              qualityScore: entry.qualityScore,
+              contentHash: entry.contentHash,
+              contentType: entry.contentType,
+              cacheControl: entry.cacheControl,
+              etag: entry.etag,
+              lastModified: entry.lastModified,
+              fallbackUsed: false,
+              failed: false,
+            });
 
             return {
               live: true,
@@ -279,39 +331,93 @@ export class IntelligenceEngine {
               : {};
 
           const liteStart = performance.now();
-          let liteResult: LiteHttpResult;
+          let liteResult: LiteHttpResult | undefined;
+          let pythonUsed = false;
+
+          // Attempt Python microservice extraction first if configured and healthy
           try {
-            const retried = await withRetry(
-              () =>
-                withSpan('originzero.lite.fetch', {'originzero.hostname': hostname}, () =>
-                  executeLiteHttp(validatedUrl.toString(), {
-                    ...conditionalHeaders,
-                    timeoutMs: this.config.request.timeoutMs,
-                    maxBytes: this.config.request.maxBytes,
-                    maxRedirects: this.config.request.maxRedirects,
-                    userAgent: this.config.request.userAgent,
-                    signal: input.signal,
-                    ssrfOptions: input.ssrfOptions,
-                  })
-                ),
-              {
-                maxAttempts: this.config.request.retryMaxAttempts,
-                baseDelayMs: 120,
-                maxDelayMs: 1200,
-                signal: input.signal,
-                onRetry: () => telemetryStore.recordRetry(),
-              }
-            );
-            liteResult = retried.value;
-            retryCount = retried.retryCount;
-            this.circuitBreaker.recordSuccess(hostname);
-          } catch (err) {
-            const cls = classifyRetryableError(err);
-            if (!(err instanceof SsrfBlockedError) && cls.retryable) {
-              this.circuitBreaker.recordFailure(hostname);
+            const pyRes = await pythonServiceClient.extract(validatedUrl.toString(), {
+              engine: 'auto',
+              timeoutMs: 6000,
+              signal: input.signal,
+            });
+            if (pyRes && pyRes.success) {
+              const extraction = pythonServiceClient.convertToLiteExtraction(pyRes);
+              liteResult = {
+                notModified: false,
+                finalUrl: pyRes.url,
+                redirectChain: [],
+                httpStatus: 200,
+                contentType: 'text/html; charset=utf-8',
+                cacheControl: 'public, max-age=300',
+                durationMs: pyRes.latencyMs,
+                rawBytes: pyRes.content.length,
+                extraction,
+              };
+              pythonUsed = true;
+              steps.push({
+                stage: `Python Engine (${pyRes.engine})`,
+                outcome: 'hit',
+                durationMs: pyRes.latencyMs,
+                qualityScore: extraction.wordCount > 50 ? 85 : 60,
+                detail: `Successfully extracted via Python microservice (${pyRes.engine}, ${extraction.wordCount} words).`,
+              });
             }
-            telemetryStore.recordExtractionFailure();
-            throw err;
+          } catch {
+            // Fall back to native LITE HTTP
+          }
+
+          if (!liteResult) {
+            try {
+              const retried = await withRetry(
+                () =>
+                  withSpan('originzero.lite.fetch', {'originzero.hostname': hostname}, () =>
+                    executeLiteHttp(validatedUrl.toString(), {
+                      ...conditionalHeaders,
+                      timeoutMs: this.config.request.timeoutMs,
+                      maxBytes: this.config.request.maxBytes,
+                      maxRedirects: this.config.request.maxRedirects,
+                      userAgent: this.config.request.userAgent,
+                      signal: input.signal,
+                      ssrfOptions: input.ssrfOptions,
+                    })
+                  ),
+                {
+                  maxAttempts: this.config.request.retryMaxAttempts,
+                  baseDelayMs: 120,
+                  maxDelayMs: 1200,
+                  signal: input.signal,
+                  onRetry: () => telemetryStore.recordRetry(),
+                }
+              );
+              liteResult = retried.value;
+              retryCount = retried.retryCount;
+              this.circuitBreaker.recordSuccess(hostname);
+            } catch (err) {
+              const cls = classifyRetryableError(err);
+              if (!(err instanceof SsrfBlockedError) && cls.retryable) {
+                this.circuitBreaker.recordFailure(hostname);
+              }
+              telemetryStore.recordExtractionFailure();
+              this.registry?.recordRetrievalObservation({
+                tenantId: input.tenantId,
+                url: validatedUrl.toString(),
+                hostname,
+                selectedLayer: 'lite_http',
+                tierCode: 'tier_2_http',
+                cacheStatus: 'MISS',
+                httpStatus: err instanceof UpstreamHttpError ? err.httpStatus : 0,
+                latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+                qualityScore: 0,
+                contentHash: '',
+                contentType: '',
+                cacheControl: 'none',
+                fallbackUsed: false,
+                timedOut: cls.reason.toUpperCase().includes('TIMEOUT'),
+                failed: true,
+              });
+              throw err;
+            }
           }
 
           // Handle HTTP 304 Not Modified revalidation!
@@ -357,6 +463,24 @@ export class IntelligenceEngine {
                 browserExecuted: false,
                 failed: false,
                 timestamp: new Date().toISOString(),
+              });
+              this.registry?.recordRetrievalObservation({
+                tenantId: input.tenantId,
+                url: refreshed.url,
+                hostname,
+                selectedLayer: 'ghost_revalidated',
+                tierCode: 'tier_1_feed',
+                cacheStatus: 'REVALIDATED_304',
+                httpStatus: 304,
+                latencyMs: totalMs,
+                qualityScore: refreshed.qualityScore,
+                contentHash: refreshed.contentHash,
+                contentType: refreshed.contentType,
+                cacheControl: liteResult.cacheControl,
+                etag: refreshed.etag,
+                lastModified: refreshed.lastModified,
+                fallbackUsed: false,
+                failed: false,
               });
 
               return {
@@ -624,6 +748,28 @@ export class IntelligenceEngine {
             failed: resultStatus !== 'success',
             timestamp: new Date().toISOString(),
           });
+          this.registry?.recordRetrievalObservation({
+            tenantId: input.tenantId,
+            url: activeFinalUrl,
+            hostname,
+            selectedLayer,
+            tierCode,
+            cacheStatus,
+            httpStatus: activeStatus,
+            latencyMs: totalMs,
+            qualityScore: finalQuality.score,
+            contentHash,
+            contentType: activeContentType,
+            cacheControl: activeCacheControl,
+            etag: activeEtag,
+            lastModified: activeLastModified,
+            fallbackUsed,
+            alternateFeedUrl: activeExtraction.alternateFeedUrl,
+            hasJsonLd: activeExtraction.hasJsonLd,
+            jsonLdType: (activeExtraction.structuredJson.jsonLdType as string | null) ?? null,
+            canonicalUrl: activeExtraction.canonicalUrl,
+            failed: resultStatus !== 'success',
+          });
 
           logStructured('info', 'retrieval_completed', {
             requestId,
@@ -686,6 +832,7 @@ export class IntelligenceEngine {
   }
 
   async close(): Promise<void> {
+    this.registry?.close();
     await Promise.all([this.ghost.close(), this.browserRenderer.close()]);
   }
 }

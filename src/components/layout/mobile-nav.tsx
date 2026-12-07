@@ -1,0 +1,48 @@
+import { useState } from 'react';
+import { Menu, X } from 'lucide-react';
+import { mainNav } from '@/src/config/navigation';
+import { siteConfig } from '@/src/config/site';
+import { buttonVariants } from '@/src/components/ui/button';
+import { cn } from '@/src/lib/utils';
+
+export function MobileNav() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="lg:hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
+        className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted"
+      >
+        {open ? <X className="size-4" /> : <Menu className="size-4" />}
+      </button>
+
+      {open && (
+        <div className="fixed inset-x-0 top-16 z-50 border-b border-border bg-background/95 p-6 backdrop-blur-xl shadow-float">
+          <nav aria-label="Mobile" className="flex flex-col gap-3">
+            {mainNav.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={() => setOpen(false)}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                {item.label}
+              </a>
+            ))}
+            <a
+              href={siteConfig.cta.primary.href}
+              onClick={() => setOpen(false)}
+              className={cn(buttonVariants({ size: 'lg' }), 'mt-2 w-full justify-center')}
+            >
+              {siteConfig.cta.primary.label}
+            </a>
+          </nav>
+        </div>
+      )}
+    </div>
+  );
+}

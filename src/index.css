@@ -1,19 +1,155 @@
 @import "tailwindcss";
 
-@theme {
+/* ==========================================================================
+   ORIGINZERO THEME TOKENS (tweakcn / Radix Monochrome Apple-Style Light)
+   ========================================================================== */
+:root {
+  /* Neutral Accent */
+  --primary: #111111;
+  --primary-foreground: #ffffff;
+  --brand-accent: #111111;
+  --brand-glow: transparent;
+
+  /* Surfaces (#FFFFFF everywhere) */
+  --background: #ffffff;
+  --foreground: #111111;
+  --card: #ffffff;
+  --card-foreground: #111111;
+  --popover: #ffffff;
+  --popover-foreground: #111111;
+  --muted: #ffffff;
+  --muted-foreground: #6b7280;
+  --secondary: #ffffff;
+  --secondary-foreground: #111111;
+  --accent: #f7f7f7;
+  --accent-foreground: #111111;
+  --inverse: #ffffff;
+  --inverse-foreground: #111111;
+
+  /* Hairline Borders */
+  --border: #eaeaea;
+  --input: #eaeaea;
+  --ring: #111111;
+
+  /* Monochrome Feedback */
+  --destructive: #111111;
+  --success: #111111;
+  --warning: #6b7280;
+
+  /* Shape */
+  --radius: 0.75rem;
+}
+
+@theme inline {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.35);
+  --radius-2xl: calc(var(--radius) * 1.75);
+  --radius-3xl: calc(var(--radius) * 2.25);
+
+  --shadow-soft: none;
+  --shadow-float: none;
+}
+
+@utility container-page {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+  @media (width >= 40rem) {
+    padding-inline: 2rem;
+  }
 }
 
 @layer base {
-  body {
-    font-family: var(--font-sans);
-    background-color: #fafafa;
-    color: #09090b;
+  * {
+    @apply border-border outline-ring/50;
   }
 
-  h1, h2, h3, h4 {
-    font-family: var(--font-display);
+  html {
+    @apply scroll-smooth font-sans bg-background text-foreground;
+    -webkit-text-size-adjust: 100%;
   }
+
+  body {
+    @apply bg-background text-foreground antialiased overflow-x-hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+    color: #111111;
+  }
+
+  ::selection {
+    background: rgb(17 17 17 / 0.1);
+    color: #111111;
+  }
+
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+      content-visibility 0.3s cubic-bezier(0.16, 1, 0.3, 1) allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    details::details-content {
+      transition: none;
+    }
+  }
+}
+
+:root {
+  interpolate-size: allow-keywords;
+}
+
+/* Custom minimal scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #ffffff;
+}
+::-webkit-scrollbar-thumb {
+  background: #e5e5e5;
+  border-radius: 9999px;
 }

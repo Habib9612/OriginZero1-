@@ -213,6 +213,81 @@ export function normalizeAndValidateUrlSyntax(
   return parsed;
 }
 
+export function getEffectivePort(url: URL): string {
+  if (url.port) return url.port;
+  if (url.protocol === 'https:') return '443';
+  if (url.protocol === 'http:') return '80';
+  return '';
+}
+
+function normalizeHostForOrigin(hostname: string): string {
+  return hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+}
+
+export function isSameOrigin(a: URL, b: URL): boolean {
+  if (a.protocol !== b.protocol) return false;
+  if (normalizeHostForOrigin(a.hostname) !== normalizeHostForOrigin(b.hostname)) return false;
+  return getEffectivePort(a) === getEffectivePort(b);
+}
+
+function isApexOrWwwMatch(aHost: string, bHost: string): boolean {
+  if (aHost === bHost) return true;
+  if (net.isIP(aHost) || net.isIP(bHost)) return false;
+  if (bHost === `www.${aHost}` && aHost.includes('.')) return true;
+  if (aHost === `www.${bHost}` && bHost.includes('.')) return true;
+  return false;
+}
+
+/**
+ * Validates HTTP redirect transitions across discovery hops:
+ * - Blocks protocol downgrades (https -> http) and non-HTTP(S) schemes.
+ * - Allows same-origin redirects and standard apex <-> www host canonicalization.
+ * - Allows http:80 -> https:443 upgrades, while blocking arbitrary port switches.
+ */
+export function assertSafeRedirectTarget(
+  fromUrl: URL,
+  toUrl: URL,
+  initialEffectivePort: string
+): void {
+  if (toUrl.protocol !== 'http:' && toUrl.protocol !== 'https:') {
+    throw new SsrfBlockedError(`Redirect to unsupported protocol ${toUrl.protocol} blocked.`);
+  }
+
+  if (fromUrl.protocol === 'https:' && toUrl.protocol === 'http:') {
+    throw new SsrfBlockedError('HTTPS-to-HTTP redirect downgrade is blocked.');
+  }
+
+  const fromHost = normalizeHostForOrigin(fromUrl.hostname);
+  const toHost = normalizeHostForOrigin(toUrl.hostname);
+  if (!isApexOrWwwMatch(fromHost, toHost)) {
+    throw new SsrfBlockedError(
+      `Cross-origin redirect from ${fromHost} to ${toHost} is blocked.`
+    );
+  }
+
+  const fromPort = getEffectivePort(fromUrl);
+  const toPort = getEffectivePort(toUrl);
+
+  if (fromUrl.protocol === 'http:' && toUrl.protocol === 'https:') {
+    if (fromPort !== '80' || toPort !== '443' || initialEffectivePort !== '80') {
+      throw new SsrfBlockedError(
+        `Unsafe cross-port HTTP-to-HTTPS redirect (${fromPort} -> ${toPort}) is blocked.`
+      );
+    }
+    return;
+  }
+
+  const matchesInitialOrUpgraded =
+    toPort === initialEffectivePort ||
+    (toUrl.protocol === 'https:' && toPort === '443' && initialEffectivePort === '80');
+
+  if (toPort !== fromPort || !matchesInitialOrUpgraded) {
+    throw new SsrfBlockedError(
+      `Cross-port redirect (${fromPort} -> ${toPort}) is blocked.`
+    );
+  }
+}
+
 export async function resolveAndPinPublicUrl(
   rawUrl: string,
   options: SsrfValidationOptions = {}

@@ -1,4 +1,5 @@
-import {useState} from 'react';
+import { useState } from 'react';
+import { cn } from '@/src/lib/utils';
 
 interface WorkloadProfile {
   id: string;
@@ -13,7 +14,7 @@ const WORKLOAD_PROFILES: WorkloadProfile[] = [
   {
     id: 'research',
     label: 'Research & Docs Agents',
-    description: 'Documentation sites, Wikipedia, blogs, PDFs, and knowledge bases.',
+    description: 'Documentation sites, Wikipedia, technical blogs, and knowledge bases.',
     feedShare: 0.25,
     httpShare: 0.65,
     browserShare: 0.1,
@@ -21,23 +22,23 @@ const WORKLOAD_PROFILES: WorkloadProfile[] = [
   {
     id: 'monitoring',
     label: 'News & Feed Monitoring',
-    description: 'RSS/Atom feeds, press rooms, changelogs, and public JSON APIs.',
+    description: 'RSS/Atom feeds, press releases, changelogs, and public JSON APIs.',
     feedShare: 0.55,
     httpShare: 0.37,
     browserShare: 0.08,
   },
   {
     id: 'commerce',
-    label: 'Product & Dynamic Apps',
-    description: 'Mixed SaaS dashboards, storefront pages, and client-rendered portals.',
+    label: 'Dynamic Web & Storefronts',
+    description: 'Interactive SaaS dashboards, shopping portals, and client-rendered apps.',
     feedShare: 0.18,
     httpShare: 0.48,
     browserShare: 0.34,
   },
   {
     id: 'balanced',
-    label: 'General Agent Mix',
-    description: 'Balanced cross-web traffic across static, feed, and interactive sites.',
+    label: 'Balanced General Mix',
+    description: 'Representative cross-web traffic across static, feed, and interactive domains.',
     feedShare: 0.32,
     httpShare: 0.53,
     browserShare: 0.15,
@@ -64,7 +65,7 @@ function formatNumber(val: number): string {
 }
 
 export function ComputeSavingsCalculator() {
-  const [volumeIdx, setVolumeIdx] = useState(3); // 500,000 requests/mo
+  const [volumeIdx, setVolumeIdx] = useState(3);
   const [profileId, setProfileId] = useState('balanced');
 
   const monthlyRequests = VOLUME_STEPS[volumeIdx];
@@ -82,8 +83,6 @@ export function ComputeSavingsCalculator() {
 
   const monthlySavings = Math.max(0, browserOnlyCost - originZeroCost);
   const savingsPct = Math.round((monthlySavings / browserOnlyCost) * 100);
-
-  // Estimate Chromium browser seconds avoided (~1.6s per avoided browser launch)
   const avoidedBrowserCalls = feedReqs + httpReqs;
   const browserHoursSaved = Math.round((avoidedBrowserCalls * 1.6) / 3600);
   const avgOriginZeroLatencyMs = Math.round(
@@ -91,26 +90,27 @@ export function ComputeSavingsCalculator() {
   );
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden">
+    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
       <div className="grid grid-cols-1 lg:grid-cols-12">
-        {/* Left Controls */}
-        <div className="lg:col-span-6 border-b lg:border-b-0 lg:border-r border-zinc-200 p-6 sm:p-8">
-          <h3 className="font-display text-xl font-semibold text-zinc-950">
-            Estimate your monthly compute savings
+        {/* Controls */}
+        <div className="border-b border-border p-6 sm:p-8 lg:col-span-6 lg:border-r lg:border-b-0">
+          <p className="font-mono text-xs uppercase tracking-wider text-primary">
+            Compute Economics
+          </p>
+          <h3 className="mt-2 font-display text-xl font-semibold text-foreground">
+            Model your monthly browser savings
           </h3>
-          <p className="mt-2 text-sm leading-relaxed text-zinc-600">
-            Adjust your monthly retrieval volume and workload mix to see how much headless browser
-            compute OriginZero eliminates.
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Adjust monthly retrieval volume and workload mix to estimate headless Chromium compute avoided.
           </p>
 
-          {/* Volume Slider */}
-          <div className="mt-7">
+          <div className="mt-7 rounded-xl border border-border bg-muted/40 p-4">
             <div className="flex items-baseline justify-between gap-4">
-              <label htmlFor="volume-slider" className="text-xs font-medium text-zinc-700">
-                Monthly agent web requests
+              <label htmlFor="volume-slider" className="text-xs font-medium text-foreground">
+                Monthly Agent Requests
               </label>
-              <span className="font-mono text-lg font-semibold tabular-nums text-zinc-950">
-                {formatNumber(monthlyRequests)} / mo
+              <span className="font-mono text-lg font-semibold tabular-nums text-primary">
+                {formatNumber(monthlyRequests)}
               </span>
             </div>
             <input
@@ -121,9 +121,9 @@ export function ComputeSavingsCalculator() {
               step={1}
               value={volumeIdx}
               onChange={(e) => setVolumeIdx(Number(e.target.value))}
-              className="mt-3 w-full accent-[#1D4ED8] cursor-pointer"
+              className="mt-4 h-1.5 w-full cursor-pointer rounded-lg bg-border accent-primary"
             />
-            <div className="mt-1.5 flex justify-between font-mono text-[11px] tabular-nums text-zinc-400">
+            <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-muted-foreground">
               <span>50k</span>
               <span>250k</span>
               <span>1M</span>
@@ -131,10 +131,9 @@ export function ComputeSavingsCalculator() {
             </div>
           </div>
 
-          {/* Workload Selector */}
-          <div className="mt-7">
-            <div className="text-xs font-medium text-zinc-700">Agent workload profile</div>
-            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="mt-6">
+            <p className="mb-2.5 text-xs font-medium text-foreground">Workload Profile</p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {WORKLOAD_PROFILES.map((item) => {
                 const active = item.id === profileId;
                 return (
@@ -142,106 +141,105 @@ export function ComputeSavingsCalculator() {
                     key={item.id}
                     type="button"
                     onClick={() => setProfileId(item.id)}
-                    className={`rounded-lg border px-3.5 py-2.5 text-left transition-colors duration-150 ${
+                    className={cn(
+                      'rounded-xl border p-3.5 text-left transition-all duration-150 cursor-pointer',
                       active
-                        ? 'border-[#1D4ED8] bg-blue-50/60 text-zinc-950'
-                        : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
-                    }`}
+                        ? 'border-primary bg-accent/60 ring-1 ring-primary/30'
+                        : 'border-border bg-background hover:bg-muted/50'
+                    )}
                   >
-                    <div className="text-xs font-semibold">{item.label}</div>
-                    <div className="mt-0.5 text-[11px] leading-snug text-zinc-500">
-                      {Math.round((1 - item.browserShare) * 100)}% served without browser
+                    <div className="text-xs font-semibold text-foreground">{item.label}</div>
+                    <div className="mt-1 font-mono text-[11px] text-primary tabular-nums">
+                      {Math.round((1 - item.browserShare) * 100)}% without browser
                     </div>
                   </button>
                 );
               })}
             </div>
-            <p className="mt-3 text-xs text-zinc-500">{profile.description}</p>
+            <p className="mt-3 text-xs text-muted-foreground">{profile.description}</p>
           </div>
         </div>
 
-        {/* Right Savings Output */}
-        <div className="lg:col-span-6 bg-[#FAFAFA] p-6 sm:p-8 flex flex-col justify-between">
+        {/* Results */}
+        <div className="flex flex-col justify-between bg-muted/25 p-6 sm:p-8 lg:col-span-6">
           <div>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-zinc-200 pb-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-border pb-6">
               <div>
-                <div className="text-xs font-medium text-zinc-500">Projected monthly savings</div>
-                <div className="mt-1 font-mono text-3xl font-bold tabular-nums text-emerald-700 sm:text-4xl">
-                  {formatCurrency(monthlySavings)}
-                  <span className="ml-2 text-base font-medium text-zinc-600">
-                    ({savingsPct}% less)
+                <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                  Projected Monthly Savings
+                </p>
+                <div className="mt-2 flex items-baseline gap-2.5 font-mono text-3xl font-semibold tabular-nums text-foreground sm:text-4xl">
+                  <span>{formatCurrency(monthlySavings)}</span>
+                  <span className="text-sm font-medium text-primary">
+                    {savingsPct}% lower
                   </span>
                 </div>
               </div>
-              <div className="text-right">
-                <div className="text-xs text-zinc-500">Browser runtime avoided</div>
-                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-zinc-950">
-                  {formatNumber(browserHoursSaved)} hrs / mo
-                </div>
+              <div className="text-left sm:text-right">
+                <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                  Browser Hours Avoided
+                </p>
+                <p className="mt-2 font-mono text-lg font-semibold tabular-nums text-foreground">
+                  {formatNumber(browserHoursSaved)} hrs/mo
+                </p>
               </div>
             </div>
 
-            {/* Side-by-side Spend Bars */}
-            <div className="mt-6 space-y-4">
-              <div>
+            <div className="mt-6 space-y-3.5">
+              <div className="rounded-xl border border-border bg-card p-4">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-zinc-600">
-                    Browser-Only Fleet (100% headless Chromium)
-                  </span>
-                  <span className="font-mono font-medium tabular-nums text-zinc-900">
-                    {formatCurrency(browserOnlyCost)} / mo · ~1,650 ms avg
+                  <span className="font-medium text-muted-foreground">Browser-Only Fleet (100% Chromium)</span>
+                  <span className="font-mono font-semibold tabular-nums text-foreground">
+                    {formatCurrency(browserOnlyCost)} / mo · ~1,650 ms
                   </span>
                 </div>
-                <div className="mt-2 h-2.5 w-full rounded-full bg-zinc-200 overflow-hidden">
-                  <div className="h-full w-full rounded-full bg-zinc-500" />
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F0F0F0]">
+                  <div className="h-full w-full rounded-full bg-[#6B7280]" />
                 </div>
               </div>
 
-              <div>
+              <div className="rounded-xl border border-[#111111] bg-[#FFFFFF] p-4">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-zinc-950">
-                    OriginZero Adaptive Routing
-                  </span>
-                  <span className="font-mono font-semibold tabular-nums text-[#1D4ED8]">
-                    {formatCurrency(originZeroCost)} / mo · {avgOriginZeroLatencyMs} ms avg
+                  <span className="font-semibold text-[#111111]">OriginZero Adaptive Routing</span>
+                  <span className="font-mono font-semibold tabular-nums text-[#111111]">
+                    {formatCurrency(originZeroCost)} / mo · {avgOriginZeroLatencyMs} ms
                   </span>
                 </div>
-                <div className="mt-2 h-2.5 w-full rounded-full bg-zinc-200 overflow-hidden">
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F0F0F0]">
                   <div
-                    className="h-full rounded-full bg-[#1D4ED8] transition-all duration-200"
-                    style={{width: `${Math.max(6, Math.round((originZeroCost / browserOnlyCost) * 100))}%`}}
+                    className="h-full rounded-full bg-[#111111] transition-all duration-300"
+                    style={{ width: `${Math.max(8, Math.round((originZeroCost / browserOnlyCost) * 100))}%` }}
                   />
                 </div>
               </div>
             </div>
 
-            {/* Tier Distribution Table */}
-            <div className="mt-7 border-t border-zinc-200 pt-5">
-              <div className="text-xs font-semibold text-zinc-700">
-                Execution routing breakdown
-              </div>
-              <div className="mt-3 divide-y divide-zinc-200 text-xs">
-                <div className="flex items-center justify-between py-2">
-                  <span className="text-zinc-600">
-                    Tier 1 · Structured Feeds & Edge Cache ({Math.round(profile.feedShare * 100)}%)
+            <div className="mt-6 border-t border-border pt-5">
+              <p className="mb-3 font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                Tier Allocation Breakdown
+              </p>
+              <div className="divide-y divide-border text-xs">
+                <div className="flex items-center justify-between py-2.5">
+                  <span className="text-muted-foreground">
+                    Tier 1 · GHOST & Feeds ({Math.round(profile.feedShare * 100)}%)
                   </span>
-                  <span className="font-mono tabular-nums text-zinc-900">
+                  <span className="font-mono tabular-nums text-foreground">
                     {formatNumber(feedReqs)} req · {formatCurrency((feedReqs / 1000) * TIER_1_RATE_PER_1K)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between py-2">
-                  <span className="text-zinc-600">
-                    Tier 2 · Direct HTTP + Parser ({Math.round(profile.httpShare * 100)}%)
+                <div className="flex items-center justify-between py-2.5">
+                  <span className="text-muted-foreground">
+                    Tier 2 · Direct HTTP & EDGE ({Math.round(profile.httpShare * 100)}%)
                   </span>
-                  <span className="font-mono tabular-nums text-zinc-900">
+                  <span className="font-mono tabular-nums text-foreground">
                     {formatNumber(httpReqs)} req · {formatCurrency((httpReqs / 1000) * TIER_2_RATE_PER_1K)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between py-2">
-                  <span className="text-zinc-600">
-                    Tier 3 · Managed Browser Fallback ({Math.round(profile.browserShare * 100)}%)
+                <div className="flex items-center justify-between py-2.5">
+                  <span className="text-muted-foreground">
+                    Tier 3 · LIVE Chromium ({Math.round(profile.browserShare * 100)}%)
                   </span>
-                  <span className="font-mono tabular-nums text-zinc-900">
+                  <span className="font-mono tabular-nums text-foreground">
                     {formatNumber(browserReqs)} req · {formatCurrency((browserReqs / 1000) * TIER_3_RATE_PER_1K)}
                   </span>
                 </div>
@@ -249,13 +247,10 @@ export function ComputeSavingsCalculator() {
             </div>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-zinc-200 flex items-center justify-between gap-4 text-xs text-zinc-500">
-            <span>No Chromium idle pools to maintain</span>
-            <a
-              href="#access"
-              className="whitespace-nowrap shrink-0 font-semibold text-[#1D4ED8] hover:underline underline-offset-4"
-            >
-              Lock in early pricing
+          <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
+            <span className="font-mono">Zero idle browser pool seats</span>
+            <a href="#access" className="font-medium text-primary hover:underline">
+              Request Pilot Key →
             </a>
           </div>
         </div>

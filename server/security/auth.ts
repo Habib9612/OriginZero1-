@@ -1,16 +1,8 @@
 import crypto from 'node:crypto';
 import type {NextFunction, Request, Response} from 'express';
 import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
+import {persistentDb} from '../db/persistentDb.ts';
 import type {TenantContext} from '../types.ts';
-
-interface StoredKeyRecord {
-  keyHash: string;
-  tenantId: string;
-  label: string;
-  isAdmin: boolean;
-  concurrencyLimit: number;
-  createdAt: string;
-}
 
 function constantTimeMatch(aHex: string, bHex: string): boolean {
   const aBuf = Buffer.from(aHex, 'hex');
@@ -20,7 +12,6 @@ function constantTimeMatch(aHex: string, bHex: string): boolean {
 }
 
 export class AuthRegistry {
-  private readonly keyRecords = new Map<string, StoredKeyRecord>();
   private readonly config: OriginZeroConfig['auth'];
 
   constructor(authConfig?: OriginZeroConfig['auth']) {
@@ -28,26 +19,34 @@ export class AuthRegistry {
 
     if (this.config.adminKey) {
       const keyHash = this.digestApiSecret(this.config.adminKey);
-      this.keyRecords.set(keyHash, {
-        keyHash,
-        tenantId: 'admin:root',
-        label: 'Configured Admin Key',
-        isAdmin: true,
-        concurrencyLimit: 32,
-        createdAt: new Date().toISOString(),
-      });
+      const existing = persistentDb.getApiKey(keyHash);
+      if (!existing) {
+        persistentDb.saveApiKey({
+          keyHash,
+          tenantId: 'admin:root',
+          label: 'Configured Admin Key',
+          isAdmin: true,
+          isRevoked: false,
+          concurrencyLimit: 32,
+          createdAt: new Date().toISOString(),
+        });
+      }
     }
 
     this.config.apiKeys.forEach((rawKey, idx) => {
       const keyHash = this.digestApiSecret(rawKey);
-      this.keyRecords.set(keyHash, {
-        keyHash,
-        tenantId: `tenant:${keyHash.slice(0, 12)}`,
-        label: `Configured Key #${idx + 1}`,
-        isAdmin: false,
-        concurrencyLimit: Math.max(this.config.tenantConcurrencyLimit, 16),
-        createdAt: new Date().toISOString(),
-      });
+      const existing = persistentDb.getApiKey(keyHash);
+      if (!existing) {
+        persistentDb.saveApiKey({
+          keyHash,
+          tenantId: `tenant:${keyHash.slice(0, 12)}`,
+          label: `Configured Key #${idx + 1}`,
+          isAdmin: false,
+          isRevoked: false,
+          concurrencyLimit: Math.max(this.config.tenantConcurrencyLimit, 16),
+          createdAt: new Date().toISOString(),
+        });
+      }
     });
   }
 
@@ -128,14 +127,18 @@ export class AuthRegistry {
     const keyHash = this.digestApiSecret(rawSecret);
     const tenantId = `tenant:${keyHash.slice(0, 12)}`;
     const createdAt = new Date().toISOString();
-    this.keyRecords.set(keyHash, {
+    const concurrencyLimit = this.config.tenantConcurrencyLimit;
+
+    persistentDb.saveApiKey({
       keyHash,
       tenantId,
       label,
       isAdmin: false,
-      concurrencyLimit: this.config.tenantConcurrencyLimit,
+      isRevoked: false,
+      concurrencyLimit,
       createdAt,
     });
+
     return {apiKey: rawSecret, tenantId, label, createdAt};
   }
 
@@ -143,26 +146,29 @@ export class AuthRegistry {
     const trimmed = rawKey.trim();
     if (!trimmed) return null;
     const candidateHash = this.digestApiSecret(trimmed);
-    for (const [storedHash, record] of this.keyRecords.entries()) {
-      if (constantTimeMatch(candidateHash, storedHash)) {
-        return {
-          tenantId: record.tenantId,
-          authMode: record.isAdmin ? 'admin_key' : 'api_key',
-          label: record.label,
-          concurrencyLimit: record.concurrencyLimit,
-        };
-      }
+    const record = persistentDb.getApiKey(candidateHash);
+    if (!record || record.isRevoked) return null;
+
+    if (constantTimeMatch(candidateHash, record.keyHash)) {
+      return {
+        tenantId: record.tenantId,
+        authMode: record.isAdmin ? 'admin_key' : 'api_key',
+        label: record.label,
+        concurrencyLimit: record.concurrencyLimit,
+      };
     }
     return null;
   }
 
-  listKeySummaries(): Array<{tenantId: string; label: string; isAdmin: boolean; createdAt: string}> {
-    return Array.from(this.keyRecords.values()).map((r) => ({
-      tenantId: r.tenantId,
-      label: r.label,
-      isAdmin: r.isAdmin,
-      createdAt: r.createdAt,
-    }));
+  listKeySummaries(): Array<{tenantId: string; label: string; isAdmin: boolean; isRevoked: boolean; createdAt: string}> {
+    return persistentDb.listApiKeys();
+  }
+
+  revokeApiKeyByRaw(rawKey: string): boolean {
+    const trimmed = rawKey.trim();
+    if (!trimmed) return false;
+    const candidateHash = this.digestApiSecret(trimmed);
+    return persistentDb.revokeApiKey(candidateHash);
   }
 
   hasAdminConfigured(): boolean {
@@ -197,13 +203,15 @@ export function createAuthMiddleware(
         (req as Request & {tenant?: TenantContext}).tenant = apiTenant;
         return next();
       }
-      const sessTenant = registry.verifyPreviewSessionToken(token);
-      if (sessTenant) {
-        (req as Request & {tenant?: TenantContext}).tenant = sessTenant;
-        return next();
+      if (!registry.isStrictApiKeyRequired()) {
+        const sessTenant = registry.verifyPreviewSessionToken(token);
+        if (sessTenant) {
+          (req as Request & {tenant?: TenantContext}).tenant = sessTenant;
+          return next();
+        }
       }
       return res.status(401).json({
-        error: 'Invalid or expired authentication token.',
+        error: 'Invalid, revoked, or expired authentication token.',
         code: 'UNAUTHORIZED',
       });
     }
@@ -215,8 +223,6 @@ export function createAuthMiddleware(
       });
     }
 
-    // For same-origin browser preview requests when no token was supplied yet,
-    // isolate by HMAC fingerprint of IP + User-Agent so preview tenants stay partitioned.
     if (allowFallback) {
       const origin = req.header('origin');
       const secFetchSite = req.header('sec-fetch-site');

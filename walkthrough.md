@@ -22,52 +22,19 @@
 
 ---
 
-## PoC Verification
+## Python Retrieval Microservice & Open-Source Integration
 
-### 1. Redirect & Sub-Resource SSRF to Cloud Metadata Endpoint
+### 1. Integrated Python Open-Source Projects (`python-engine/`)
+| Project | Purpose in OriginZero | License | Integration Status |
+|---|---|---|---|
+| **Trafilatura** | High-precision article, text, and metadata extraction | BSD-3-Clause | Integrated as primary Python extraction provider (`/v1/extract`) |
+| **Crawl4AI** | Advanced structural web retrieval and markdown conversion | Apache 2.0 | Integrated as secondary/auto-escalation extraction provider |
+| **Scrapling** | Adaptive extraction for changing website structures | MIT | Integrated as adaptive selector extraction provider |
+| **Crawlee Python** | Future batch crawling & queued jobs | Apache 2.0 | Prepared as optional module (not loaded by default) |
 
-#### Summary
-| Field | Value |
-|---|---|
-| Issue Type | Server-Side Request Forgery via HTTP Redirect & Browser Sub-Request |
-| Impact | High |
-| Affected File | `server/layers/lite.ts` & `server/layers/live.ts` |
-| Test Scenario | `GET /redirect-ssrf` returning `302 Location: http://169.254.169.254/latest/meta-data/`, and `/spa` executing `fetch('http://169.254.169.254/latest/meta-data/')` inside Chromium |
+### 2. Architecture & Communication
+- **Microservice Boundary**: `python-engine/` runs FastAPI + Uvicorn on Python 3.11 with pinned dependencies (`requirements.txt`) and a secure `Dockerfile`.
+- **Internal Authentication**: Node.js backend communicates with the Python engine over internal HTTP using `X-OriginZero-Python-Token`.
+- **Graceful Fallback**: If the Python service is offline, disabled (`PYTHON_SERVICE_ENABLED=false`), or unreachable, the Node.js backend (`server/python/pythonClient.ts`) fails safe and seamlessly continues operation using native LITE, EDGE, GHOST, and Playwright layers.
+- **Docker Compose**: Orchestrates `app` (Node.js + Vite), `python-engine` (FastAPI + open-source extractors), and `valkey` (Valkey 7.2 distributed cache).
 
-#### How It Was Fixed
-`executeLiteHttp` sets `maxRedirections: 0`, parses `Location` on 3xx responses, and passes every hop through `resolveAndPinPublicUrl`. `LocalPlaywrightRenderer` intercepts every browser request with `context.route('**/*', ...)` and aborts any request resolving to a restricted IP.
-
-#### Step-by-Step Trace
-| Step | What Happens in the Code | Outcome |
-|---|---|---|
-| 1 | `IntelligenceEngine.retrieve` accepts target URL and validates initial host via `normalizeAndValidateUrlSyntax` | Initial host checked |
-| 2 | `executeLiteHttp` receives `302` with `Location: http://169.254.169.254/latest/meta-data/`, loops to hop 1, and invokes `resolveAndPinPublicUrl` | Redirect target inspected |
-| 3 | `isPrivateOrRestrictedIp('169.254.169.254')` matches link-local `169.254.0.0/16` and throws `SsrfBlockedError` (HTTP `400`) | **Handled Safely** |
-
-#### Conclusion
-**Fix Verified** - Neither HTTP redirect chains nor JavaScript sub-requests inside Playwright Chromium can reach internal, loopback, or cloud metadata addresses.
-
----
-
-### 2. Cross-Tenant Cache Isolation
-
-#### Summary
-| Field | Value |
-|---|---|
-| Issue Type | Missing Tenant Isolation in Cache Lookup & Invalidation |
-| Impact | Medium |
-| Affected File | `server/layers/ghost.ts` & `server/security/auth.ts` |
-| Test Scenario | Tenant A caches `/article`; Tenant B requests `/article` and calls `/api/cache/invalidate` |
-
-#### How It Was Fixed
-Every GHOST cache key embeds a SHA-256 digest of the authenticated `tenantId`, and `lookup` / `invalidate` verify `entry.tenantId === tenantId` before returning or deleting records.
-
-#### Step-by-Step Trace
-| Step | What Happens in the Code | Outcome |
-|---|---|---|
-| 1 | `createAuthMiddleware` verifies `Authorization: Bearer <key>` or preview session token into `req.tenant.tenantId` | Tenant identity resolved |
-| 2 | `GhostCache.buildKey(tenantId, url)` computes tenant-scoped key `oz:ghost:v1:<tenantHash>:<urlHash>` | Namespaces partitioned |
-| 3 | Tenant B hits `MISS`, and Tenant B invalidation removes `0` entries from Tenant A | **Handled Safely** |
-
-#### Conclusion
-**Fix Verified** - Tenants cannot read or evict another tenant's cached extractions.
