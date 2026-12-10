@@ -1,16 +1,19 @@
 {
-  "name": "react-example",
+  "name": "originzero",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
     "start": "NODE_ENV=production node server.ts",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/originzero.test.ts tests/originzero_python.test.ts tests/originzero_comprehensive.test.ts tests/originzero_registry.test.ts tests/benchmark.test.ts tests/originzero_audit_regression.test.ts",
+    "test": "node scripts/assemble-persistentDb.mjs && node --test tests/originzero.test.ts tests/originzero_python.test.ts tests/originzero_comprehensive.test.ts tests/originzero_registry.test.ts tests/usage_ledger.test.ts tests/production_security.test.ts tests/benchmark.test.ts tests/originzero_audit_regression.test.ts",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "secrets:generate": "tsx server/config/provisionSecrets.ts",
+    "assemble:db": "node scripts/assemble-persistentDb.mjs",
+    "postinstall": "node scripts/assemble-persistentDb.mjs"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
@@ -52,5 +55,10 @@
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "@types/express": "^4.17.21"
+  },
+  "description": "Intelligent web retrieval infrastructure for AI agents",
+  "optionalDependencies": {
+    "@infisical/sdk": "^4.0.6",
+    "resend": "^4.0.0"
   }
 }
