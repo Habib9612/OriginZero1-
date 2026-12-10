@@ -1,0 +1,14 @@
+title = "OriginZero gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public client config and intentional fixtures"
+paths = [
+  '''firebase-applet-config\.json$''',
+  '''src/firebase/config\.ts$''',
+]
+regexes = [
+  '''gitleaks:allow''',
+]
