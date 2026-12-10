@@ -23,6 +23,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 # Create non-root user
 RUN groupadd --system --gid 1001 originzero \
@@ -37,8 +38,12 @@ COPY --from=builder /app/server ./server
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/tsconfig.json ./
 
-# Ensure the app can write its SQLite DB and cache if needed
-RUN mkdir -p /app/data && chown -R originzero:originzero /app
+# Install lightweight headless Chromium shell + OS dependencies for LIVE fallback
+# Note: LIVE automatically disables gracefully if container memory < ORIGINZERO_LIVE_MIN_MEMORY_MB (512 MB).
+RUN npx playwright-core install chromium-headless-shell --with-deps \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /app/data /ms-playwright \
+ && chown -R originzero:originzero /app /ms-playwright
 
 USER originzero
 
@@ -48,4 +53,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
-CMD ["node", "--import", "tsx", "server.ts"]
+CMD ["node", "server.ts"]

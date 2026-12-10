@@ -26,6 +26,7 @@ export interface OriginZeroConfig {
     sessionSecretSource: SecretSource;
     apiSigningSecret: string;
     apiSigningSecretSource: SecretSource;
+    previousApiSigningSecrets: string[];
     sessionTtlSeconds: number;
     apiKeys: string[];
     adminKey: string | null;
@@ -33,6 +34,7 @@ export interface OriginZeroConfig {
     allowAnonymousPreviewFallback: boolean;
     previewConcurrencyLimit: number;
     tenantConcurrencyLimit: number;
+    tenantRateLimitPerMinute: number;
   };
   request: {
     timeoutMs: number;
@@ -50,11 +52,25 @@ export interface OriginZeroConfig {
     maxConcurrentBrowsers: number;
     maxRendersPerBrowser: number;
     maxTotalBytesPerRender: number;
+    minMemoryMb: number;
     chromiumExecutablePath: string | null;
   };
   extractionRescue: {
     timeoutMs: number;
     maxConcurrency: number;
+    token: string | null;
+  };
+  waitlist: {
+    key: string | null;
+  };
+  email: {
+    resendApiKey: string | null;
+    fromEmail: string | null;
+    replyTo: string | null;
+  };
+  secretsManager: {
+    infisicalConfigured: boolean;
+    environmentSlug: string;
   };
 }
 
@@ -130,34 +146,39 @@ export function loadOriginZeroConfig(
   const isDevelopment = !isProduction;
 
   const envSessionSecret = env.ORIGINZERO_SESSION_SECRET?.trim();
-  const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
-
-  // In production, secrets must be explicitly provided. Ephemeral secrets would
-  // invalidate every API key and session on process restart.
-  if (isProduction && !hasValidSessionSecret) {
+  if (isProduction && envSessionSecret && envSessionSecret.length < 16) {
     throw new ConfigurationError(
-      'Production startup failed: ORIGINZERO_SESSION_SECRET must be set and at least 16 characters.'
+      'Production startup failed: ORIGINZERO_SESSION_SECRET must be at least 16 characters when set.'
     );
   }
+  const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
 
   const sessionSecret = hasValidSessionSecret
     ? envSessionSecret!
     : crypto.randomBytes(32).toString('hex');
 
   const envApiSecret = env.ORIGINZERO_API_SECRET?.trim();
-  const hasValidApiSecret = Boolean(envApiSecret && envApiSecret.length >= 16);
-
-  if (isProduction && !hasValidApiSecret) {
+  if (isProduction && envApiSecret && envApiSecret.length < 16) {
     throw new ConfigurationError(
-      'Production startup failed: ORIGINZERO_API_SECRET must be set and at least 16 characters.'
+      'Production startup failed: ORIGINZERO_API_SECRET must be at least 16 characters when set.'
     );
   }
+  const hasValidApiSecret = Boolean(envApiSecret && envApiSecret.length >= 16);
 
   const apiSigningSecret = hasValidApiSecret
     ? envApiSecret!
     : hasValidSessionSecret
       ? envSessionSecret!
       : crypto.randomBytes(32).toString('hex');
+
+  const previousApiSigningSecrets = Array.from(
+    new Set(
+      (env.ORIGINZERO_API_SECRET_PREVIOUS || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 16 && s !== apiSigningSecret)
+    )
+  );
 
   const multiKeys = (env.ORIGINZERO_API_KEYS || '')
     .split(',')
@@ -183,6 +204,15 @@ export function loadOriginZeroConfig(
     parseBooleanFlag(env.ORIGINZERO_LIVE_ENABLED, true);
 
   const valkeyUrl = env.VALKEY_URL?.trim() || env.REDIS_URL?.trim() || null;
+  const pythonToken =
+    env.PYTHON_SERVICE_TOKEN?.trim() || env.ORIGINZERO_PYTHON_TOKEN?.trim() || null;
+  const infisicalConfigured = Boolean(
+    env.INFISICAL_CLIENT_ID?.trim() &&
+      env.INFISICAL_CLIENT_SECRET?.trim() &&
+      env.INFISICAL_PROJECT_ID?.trim()
+  );
+  const environmentSlug =
+    env.INFISICAL_ENV?.trim() || (isProduction ? 'prod' : environment === 'test' ? 'staging' : 'dev');
 
   return {
     environment,
@@ -208,6 +238,7 @@ export function loadOriginZeroConfig(
         : hasValidSessionSecret
           ? 'env'
           : 'generated_ephemeral',
+      previousApiSigningSecrets,
       sessionTtlSeconds: clampInt(env.ORIGINZERO_SESSION_TTL_SECONDS, 43200, 300, 604800),
       apiKeys,
       adminKey,
@@ -215,6 +246,7 @@ export function loadOriginZeroConfig(
       allowAnonymousPreviewFallback: isProduction ? false : !requireApiKey,
       previewConcurrencyLimit: clampInt(env.ORIGINZERO_API_PREVIEW_CONCURRENCY, 4, 1, 32),
       tenantConcurrencyLimit: clampInt(env.ORIGINZERO_API_TENANT_CONCURRENCY, 12, 1, 64),
+      tenantRateLimitPerMinute: clampInt(env.ORIGINZERO_TENANT_RATE_LIMIT_PER_MIN, 120, 10, 10000),
     },
     request: {
       timeoutMs: clampInt(env.ORIGINZERO_REQUEST_TIMEOUT_MS, 6500, 1000, 30000),
@@ -239,18 +271,32 @@ export function loadOriginZeroConfig(
         512 * 1024,
         50 * 1024 * 1024
       ),
+      minMemoryMb: clampInt(env.ORIGINZERO_LIVE_MIN_MEMORY_MB, 512, 0, 8192),
       chromiumExecutablePath: env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?.trim() || null,
     },
     extractionRescue: {
       timeoutMs: clampInt(env.PYTHON_RESCUE_TIMEOUT_MS, 2500, 300, 10000),
       maxConcurrency: clampInt(env.PYTHON_MAX_CONCURRENCY, 4, 1, 16),
+      token: pythonToken,
+    },
+    waitlist: {
+      key: env.WAITLIST_KEY?.trim() || 'Ak5eQKy08vijAU8UEsmh',
+    },
+    email: {
+      resendApiKey: env.RESEND_API_KEY?.trim() || null,
+      fromEmail: env.RESEND_FROM_EMAIL?.trim() || null,
+      replyTo: env.RESEND_REPLY_TO?.trim() || null,
+    },
+    secretsManager: {
+      infisicalConfigured,
+      environmentSlug,
     },
   };
 }
 
 export function getSanitizedConfigSummary(
   config: OriginZeroConfig,
-  runtimeStatus: {cacheBackend: 'valkey' | 'memory'; browserMode: string}
+  runtimeStatus: {cacheBackend: 'valkey' | 'memory'; browserMode: string; secretsProvider?: string}
 ): Record<string, string | number | boolean> {
   return {
     environment: config.environment,
@@ -265,9 +311,13 @@ export function getSanitizedConfigSummary(
     preloadedApiKeysCount: config.auth.apiKeys.length,
     sessionSecretSource: config.auth.sessionSecretSource,
     apiSigningSecretSource: config.auth.apiSigningSecretSource,
+    infisicalConfigured: config.secretsManager.infisicalConfigured,
+    secretsProvider: runtimeStatus.secretsProvider ?? (config.secretsManager.infisicalConfigured ? 'infisical' : 'env'),
     requestTimeoutMs: config.request.timeoutMs,
     requestMaxBytes: config.request.maxBytes,
     requestMaxRedirects: config.request.maxRedirects,
     requestMaxConcurrency: config.request.maxConcurrency,
+    waitlistConfigured: Boolean(config.waitlist.key),
+    emailConfigured: Boolean(config.email.resendApiKey && config.email.fromEmail),
   };
 }

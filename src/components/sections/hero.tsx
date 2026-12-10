@@ -6,6 +6,18 @@ import { heroData } from '@/src/data/home';
 import { cn } from '@/src/lib/utils';
 
 export function Hero() {
+  const handleJoinWaitlistClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    const section = document.getElementById('access');
+    if (section) {
+      section.scrollIntoView({ behavior: 'smooth' });
+      setTimeout(() => {
+        const emailInput = document.getElementById('access-email') as HTMLInputElement | null;
+        emailInput?.focus();
+      }, 350);
+    }
+  };
+
   return (
     <section className="relative bg-[#FFFFFF] pt-16 pb-20 sm:pt-24 sm:pb-28">
       <div className="container-page flex flex-col items-center text-center">
@@ -23,10 +35,11 @@ export function Hero() {
 
         <div className="mt-9 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
           <a
-            href={siteConfig.cta.primary.href}
+            href={siteConfig.cta.waitlist.href}
+            onClick={handleJoinWaitlistClick}
             className={cn(buttonVariants({ size: 'xl' }), 'w-full sm:w-auto')}
           >
-            <span>{siteConfig.cta.primary.label}</span>
+            <span>{siteConfig.cta.waitlist.label}</span>
             <ArrowRight className="size-4" aria-hidden="true" />
           </a>
           <a

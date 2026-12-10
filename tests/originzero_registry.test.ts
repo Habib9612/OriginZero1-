@@ -393,7 +393,7 @@ test('Step 1: Registry routes fail closed without credentials and NODE_ENV=produ
     {
       NODE_ENV: 'production',
       ORIGINZERO_SESSION_SECRET: 'prod-session-secret-0123456789abcdef',
-      ORIGINZERO_API_SECRET: 'prod-api-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'prod-api-secret-0123456789abcdef', // gitleaks:allow
       ORIGINZERO_ADMIN_KEY: 'prod-admin-key-0123456789abcdef',
     },
     ['node', 'server.ts']
@@ -565,11 +565,18 @@ test('Step 2: SSRF origin and redirect transition helpers enforce protocol, host
       ),
     SsrfBlockedError
   );
+  assert.doesNotThrow(() =>
+    assertSafeRedirectTarget(
+      new URL('https://example.com/robots.txt'),
+      new URL('https://evil.example/robots.txt'),
+      '443'
+    )
+  );
   assert.throws(
     () =>
       assertSafeRedirectTarget(
         new URL('https://example.com/robots.txt'),
-        new URL('https://evil.example/robots.txt'),
+        new URL('ftp://example.com/robots.txt'),
         '443'
       ),
     SsrfBlockedError

@@ -34,6 +34,23 @@ interface RetrievalHistoryItem {
   timestamp: string;
 }
 
+interface ServerApiKeySummary {
+  tenantId: string;
+  label: string;
+  isAdmin: boolean;
+  isRevoked: boolean;
+  concurrencyLimit: number;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+interface TenantUsageSummary {
+  requestsCount: number;
+  cacheHitsCount: number;
+  costUnitsSum: number;
+  failedCount: number;
+}
+
 export function DeveloperPortal() {
   const {
     user,
@@ -49,6 +66,11 @@ export function DeveloperPortal() {
 
   const [activeTab, setActiveTab] = useState<PortalTab>('keys');
   const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [serverAuthPolicy, setServerAuthPolicy] = useState<{
+    requireApiKey: boolean;
+    adminConfigured: boolean;
+    liveStatus: string;
+  } | null>(null);
 
   // In-memory connected API key authentication (never written to localStorage/sessionStorage/cookies)
   const [connectedApiKey, setConnectedApiKey] = useState<string | null>(null);
@@ -61,6 +83,10 @@ export function DeveloperPortal() {
   const [rawIssuedKey, setRawIssuedKey] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
   const [loadingKeys, setLoadingKeys] = useState(false);
+  const [serverKeys, setServerKeys] = useState<ServerApiKeySummary[]>([]);
+  const [connectedTenantId, setConnectedTenantId] = useState<string | null>(null);
+  const [connectedAuthMode, setConnectedAuthMode] = useState<string | null>(null);
+  const [tenantUsage, setTenantUsage] = useState<TenantUsageSummary | null>(null);
 
   // Playground state
   const [pgUrl, setPgUrl] = useState('https://news.ycombinator.com/rss');
@@ -79,8 +105,29 @@ export function DeveloperPortal() {
   const [benchLoading, setBenchLoading] = useState(false);
   const [benchResults, setBenchResults] = useState<any>(null);
 
+  const fetchServerAuthPolicy = async () => {
+    try {
+      const res = await fetch('/api/health');
+      if (res.ok) {
+        const data = await res.json();
+        const policy = {
+          requireApiKey: Boolean(data?.auth?.requireApiKey),
+          adminConfigured: Boolean(data?.auth?.adminConfigured),
+          liveStatus: String(data?.layers?.live || 'unknown'),
+        };
+        setServerAuthPolicy(policy);
+        return policy;
+      }
+    } catch {}
+    return null;
+  };
+
   const initSession = async () => {
     if (sessionToken) return sessionToken;
+    const policy = serverAuthPolicy ?? (await fetchServerAuthPolicy());
+    if (policy?.requireApiKey) {
+      return null;
+    }
     try {
       const res = await fetch('/api/auth/session', { method: 'POST' });
       if (res.ok) {
@@ -113,16 +160,24 @@ export function DeveloperPortal() {
 
   const loadKeysAndMetrics = async (activeKey?: string | null) => {
     setLoadingKeys(true);
+    await fetchServerAuthPolicy();
     const token = activeKey !== undefined ? activeKey : (connectedApiKey || (await initSession()));
     if (!token) {
+      setServerKeys([]);
+      setConnectedTenantId(null);
+      setConnectedAuthMode(null);
+      setTenantUsage(null);
+      setHistoryItems([]);
       setLoadingKeys(false);
       return;
     }
 
     try {
-      const [histRes, dbRes] = await Promise.all([
+      const [histRes, dbRes, keysRes, usageRes] = await Promise.all([
         fetch('/api/history', { headers: getHeaders(token) }),
         fetch('/api/db/health', { headers: getHeaders(token) }),
+        fetch('/api/keys', { headers: getHeaders(token) }),
+        fetch('/api/usage', { headers: getHeaders(token) }),
       ]);
 
       if (histRes.ok) {
@@ -132,6 +187,16 @@ export function DeveloperPortal() {
       if (dbRes.ok) {
         const d = await dbRes.json();
         setDbHealth(d);
+      }
+      if (keysRes.ok) {
+        const k = await keysRes.json();
+        setServerKeys(Array.isArray(k.keys) ? k.keys : []);
+        setConnectedTenantId(k.tenantId || null);
+        setConnectedAuthMode(k.authMode || null);
+      }
+      if (usageRes.ok) {
+        const u = await usageRes.json();
+        setTenantUsage(u.totals || null);
       }
     } catch {} finally {
       setLoadingKeys(false);
@@ -228,6 +293,35 @@ export function DeveloperPortal() {
       await revokeApiKeyInFirestore(keyId);
     } catch (err) {
       console.error('Failed to revoke Firestore key:', err);
+    }
+  };
+
+  const handleRevokeServerKey = async (targetTenantId: string) => {
+    const token = await getEffectiveToken();
+    if (!token) {
+      setKeyAuthError('Authentication required to revoke API keys.');
+      return;
+    }
+    try {
+      const res = await fetch('/api/keys/revoke', {
+        method: 'POST',
+        headers: getHeaders(token),
+        body: JSON.stringify({ tenantId: targetTenantId }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setKeyAuthError(data?.error || `Revocation failed (HTTP ${res.status}).`);
+        return;
+      }
+      setKeySuccessMessage(`Revoked credential for ${targetTenantId}.`);
+      setTimeout(() => setKeySuccessMessage(null), 4000);
+      if (connectedTenantId === targetTenantId && connectedAuthMode !== 'admin_key') {
+        handleDisconnectApiKey();
+        return;
+      }
+      await loadKeysAndMetrics(token);
+    } catch {
+      setKeyAuthError('Network error revoking API key.');
     }
   };
 
@@ -535,9 +629,22 @@ export function DeveloperPortal() {
             )}
 
             <div className="rounded-xl border border-border bg-background/60 p-6">
-              <h4 className="font-display text-base font-semibold text-foreground">Generate Developer API Key</h4>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-display text-base font-semibold text-foreground">Generate Developer API Key</h4>
+                {serverAuthPolicy && (
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {serverAuthPolicy.requireApiKey
+                      ? serverAuthPolicy.adminConfigured
+                        ? 'Production Auth · Admin Key Required to Mint'
+                        : 'Production Auth · Admin Key Unconfigured'
+                      : serverAuthPolicy.adminConfigured
+                        ? 'Admin Key Required to Mint'
+                        : 'Preview Mode'}
+                  </span>
+                )}
+              </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                API keys authenticate agent requests and apply per-tenant concurrency limits.
+                API keys authenticate agent requests, enforce rate limits, and isolate cache/usage per tenant.
                 {user ? ' Synced automatically to Firebase Firestore.' : ''}
               </p>
 
@@ -580,6 +687,35 @@ export function DeveloperPortal() {
               )}
             </div>
 
+            {tenantUsage && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 font-mono text-xs">
+                <div className="rounded-xl border border-border bg-background/60 p-4">
+                  <span className="text-muted-foreground">Tenant Requests</span>
+                  <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
+                    {tenantUsage.requestsCount}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-border bg-background/60 p-4">
+                  <span className="text-muted-foreground">GHOST Cache Hits</span>
+                  <div className="mt-1 text-base font-semibold tabular-nums text-primary">
+                    {tenantUsage.cacheHitsCount}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-border bg-background/60 p-4">
+                  <span className="text-muted-foreground">Usage Cost Units</span>
+                  <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
+                    {tenantUsage.costUnitsSum.toFixed(2)}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-border bg-background/60 p-4">
+                  <span className="text-muted-foreground">Failed Calls</span>
+                  <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
+                    {tenantUsage.failedCount}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="rounded-xl border border-border bg-background/60 p-6">
               <h4 className="font-display text-base font-semibold text-foreground">Active Tenant Keys</h4>
               {loadingKeys ? (
@@ -597,13 +733,41 @@ export function DeveloperPortal() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border text-foreground">
-                      <tr>
-                        <td className="py-3 text-primary">preview:session</td>
-                        <td className="py-3">Interactive Studio Pilot</td>
-                        <td className="py-3 text-muted-foreground">SQLite Local</td>
-                        <td className="py-3 text-success font-medium">Active</td>
-                        <td className="py-3 text-right text-muted-foreground">Default</td>
-                      </tr>
+                      {sessionToken && !connectedApiKey && (
+                        <tr>
+                          <td className="py-3 text-primary">preview:session</td>
+                          <td className="py-3">Interactive Studio Pilot</td>
+                          <td className="py-3 text-muted-foreground">Ephemeral Session</td>
+                          <td className="py-3 text-success font-medium">Active</td>
+                          <td className="py-3 text-right text-muted-foreground">Default</td>
+                        </tr>
+                      )}
+                      {serverKeys.map((k) => (
+                        <tr key={`${k.tenantId}-${k.createdAt}`}>
+                          <td className="py-3 text-primary">{k.tenantId}</td>
+                          <td className="py-3">{k.label}</td>
+                          <td className="py-3 text-muted-foreground">SQLite Server</td>
+                          <td className={cn('py-3 font-medium', k.isRevoked ? 'text-destructive' : 'text-success')}>
+                            {k.isRevoked ? 'revoked' : 'active'}
+                          </td>
+                          <td className="py-3 text-right">
+                            {k.isAdmin ? (
+                              <span className="text-muted-foreground">Admin</span>
+                            ) : !k.isRevoked ? (
+                              <button
+                                type="button"
+                                onClick={() => handleRevokeServerKey(k.tenantId)}
+                                className="inline-flex items-center gap-1 text-xs text-destructive hover:underline cursor-pointer"
+                              >
+                                <Trash2 className="size-3" />
+                                <span>Revoke</span>
+                              </button>
+                            ) : (
+                              <span className="text-muted-foreground">Revoked</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
                       {fbKeys.map((k) => (
                         <tr key={k.keyId}>
                           <td className="py-3 text-primary">{k.keyId}</td>
@@ -628,6 +792,13 @@ export function DeveloperPortal() {
                           </td>
                         </tr>
                       ))}
+                      {!sessionToken && serverKeys.length === 0 && fbKeys.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="py-6 text-center text-muted-foreground">
+                            Connect an API key above to inspect tenant credentials and usage.
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
                 </div>

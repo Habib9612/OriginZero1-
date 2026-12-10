@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Reveal } from '@/src/components/shared/reveal';
 import { buttonVariants } from '@/src/components/ui/button';
+import { siteConfig } from '@/src/config/site';
 import { ctaData } from '@/src/data/home';
 import { useFirebase } from '@/src/firebase/FirebaseContext';
 import { cn } from '@/src/lib/utils';
@@ -32,11 +33,25 @@ export function Cta({
 
     setSubmitting(true);
     try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const referralCode = urlParams.get('ref')?.trim() || undefined;
+      const utmSource = urlParams.get('utm_source')?.trim() || undefined;
+      const utmCampaign = urlParams.get('utm_campaign')?.trim() || undefined;
+      const signupPage = window.location.pathname || '/';
+
       const [res] = await Promise.all([
         fetch('/api/waitlist', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email.trim(), workload, volume }),
+          body: JSON.stringify({
+            email: email.trim(),
+            workload,
+            volume,
+            referralCode,
+            utmSource,
+            utmCampaign,
+            signupPage,
+          }),
         }),
         addWaitlistEntry({ email: email.trim(), workload, volume }).catch((fbErr) => {
           console.warn('Firestore waitlist sync notice:', fbErr);
@@ -102,13 +117,20 @@ export function Cta({
                       </button>
                     </div>
                   ) : (
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form
+                      action={siteConfig.waitlistActionUrl}
+                      method="POST"
+                      data-waitlist-key={siteConfig.waitlistKey}
+                      onSubmit={handleSubmit}
+                      className="space-y-4"
+                    >
                       <div>
                         <label htmlFor="access-email" className="mb-1.5 block font-mono text-xs text-[#6B7280]">
                           Work Email
                         </label>
                         <input
                           id="access-email"
+                          name="email"
                           type="email"
                           required
                           value={email}
@@ -165,7 +187,7 @@ export function Cta({
                         disabled={submitting}
                         className={cn(buttonVariants({ size: 'xl' }), 'w-full cursor-pointer')}
                       >
-                        <span>{submitting ? 'Submitting...' : 'Request API Access'}</span>
+                        <span>{submitting ? 'Submitting...' : 'Join Waitlist'}</span>
                         <ArrowRight className="size-4" aria-hidden="true" />
                       </button>
                     </form>

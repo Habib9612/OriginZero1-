@@ -533,6 +533,27 @@ export class RemoteBrowserServiceRenderer implements BrowserRenderer {
   }
 }
 
+export function getContainerMemoryMb(): number {
+  const osMemMb = Math.floor(os.totalmem() / (1024 * 1024));
+  const cgroupFiles = [
+    '/sys/fs/cgroup/memory.max',
+    '/sys/fs/cgroup/memory/memory.limit_in_bytes',
+  ];
+  for (const file of cgroupFiles) {
+    try {
+      const raw = fs.readFileSync(file, 'utf8').trim();
+      if (!raw || raw === 'max') continue;
+      const bytes = Number(raw);
+      if (Number.isFinite(bytes) && bytes > 0 && bytes < os.totalmem()) {
+        return Math.floor(bytes / (1024 * 1024));
+      }
+    } catch {
+      // Ignore cgroup read errors on non-cgroup hosts
+    }
+  }
+  return osMemMb;
+}
+
 export function createBrowserRenderer(
   browserConfig?: OriginZeroConfig['browserService']
 ): BrowserRenderer {
@@ -547,6 +568,12 @@ export function createBrowserRenderer(
   }
   const executablePath = findChromiumExecutable(cfg.chromiumExecutablePath);
   if (executablePath) {
+    const containerMemMb = getContainerMemoryMb();
+    if (cfg.minMemoryMb > 0 && containerMemMb < cfg.minMemoryMb) {
+      return new DisabledBrowserRenderer(
+        `LIVE local Chromium disabled because container RAM (${containerMemMb} MB) is below ORIGINZERO_LIVE_MIN_MEMORY_MB (${cfg.minMemoryMb} MB); increase container memory or set BROWSER_SERVICE_URL.`
+      );
+    }
     return new LocalPlaywrightRenderer(cfg.maxConcurrentBrowsers, executablePath, cfg.timeoutMs, {
       maxRendersPerBrowser: cfg.maxRendersPerBrowser,
       maxTotalBytesPerRender: cfg.maxTotalBytesPerRender,

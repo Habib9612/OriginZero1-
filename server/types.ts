@@ -36,10 +36,20 @@ export const WaitlistRequestSchema = z.object({
   email: z.string().trim().email('Please enter a valid work email address.').max(254),
   workload: z.string().trim().min(1, 'Please select a workload type.').max(120),
   volume: z.string().trim().min(1, 'Please select monthly volume.').max(120),
+  referralCode: z.string().trim().max(128).optional(),
+  utmSource: z.string().trim().max(128).optional(),
+  utmCampaign: z.string().trim().max(128).optional(),
+  signupPage: z.string().trim().max(256).optional(),
 });
 
 export const CreateApiKeySchema = z.object({
   label: z.string().trim().min(2, 'Key label must be at least 2 characters.').max(64),
+});
+
+export const EmailTestRequestSchema = z.object({
+  to: z.string().trim().email('Please enter a valid recipient email address.').max(254),
+  subject: z.string().trim().min(1).max(160).optional(),
+  message: z.string().trim().min(1).max(2000).optional(),
 });
 
 export interface TraceStep {

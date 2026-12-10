@@ -55,7 +55,7 @@ print(response.markdown[:400])`,
     label: 'cURL',
     filename: 'request.sh',
     code: `curl -X POST https://api.originzero.dev/api/retrieve \\
-  -H "Authorization: Bearer oz_live_your_key" \\
+  -H "Authorization: Bearer <ORIGINZERO_API_KEY>" \\
   -H "Content-Type: application/json" \\
   -d '{
     "url": "https://linear.app/changelog",

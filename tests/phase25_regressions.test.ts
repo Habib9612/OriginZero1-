@@ -73,7 +73,7 @@ before(async () => {
     ORIGINZERO_ADMIN_KEY: ADMIN_KEY,
     ORIGINZERO_REQUIRE_API_KEY: 'false',
     ORIGINZERO_SESSION_SECRET: 'phase25-session-secret-0123456789abcdef',
-    ORIGINZERO_API_SECRET: 'phase25-api-secret-0123456789abcdef',
+    ORIGINZERO_API_SECRET: 'phase25-api-secret-0123456789abcdef', // gitleaks:allow
     BROWSER_SERVICE_ENABLED: 'false',
   });
 
