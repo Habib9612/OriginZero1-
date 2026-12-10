@@ -11,7 +11,7 @@ export function checkDatabaseHealth(): {status: string; dbPath: string; sizeByte
     const stats = fs.statSync(DB_PATH);
     return {
       status: 'healthy',
-      dbPath: DB_PATH,
+      dbPath: path.basename(DB_PATH),
       sizeBytes: stats.size,
       tables: [
         'users',
@@ -26,12 +26,14 @@ export function checkDatabaseHealth(): {status: string; dbPath: string; sizeByte
         'sir_path_profiles',
         'sir_freshness_observations',
         'sir_discovery_schedule',
+        'benchmark_runs',
+        'benchmark_results',
       ],
     };
-  } catch (err) {
+  } catch {
     return {
       status: 'unhealthy',
-      dbPath: DB_PATH,
+      dbPath: path.basename(DB_PATH),
       sizeBytes: 0,
       tables: [],
     };
@@ -43,13 +45,14 @@ export function createDatabaseBackup(): {success: boolean; backupPath: string; s
     fs.mkdirSync(BACKUP_DIR, {recursive: true});
   }
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backupPath = path.join(BACKUP_DIR, `originzero-backup-${timestamp}.db`);
+  const fileName = `originzero-backup-${timestamp}.db`;
+  const backupPath = path.join(BACKUP_DIR, fileName);
   try {
     fs.copyFileSync(DB_PATH, backupPath);
     const stats = fs.statSync(backupPath);
     return {
       success: true,
-      backupPath,
+      backupPath: fileName,
       sizeBytes: stats.size,
     };
   } catch {

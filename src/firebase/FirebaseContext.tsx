@@ -7,6 +7,7 @@ import {
 } from 'firebase/auth';
 import {
   doc,
+  getDoc,
   setDoc,
   collection,
   onSnapshot,
@@ -74,22 +75,27 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       setAuthReady(true);
 
       if (currentUser) {
-        // Sync user profile document
+        // Sync user profile document without mutating immutable createdAt on existing accounts
         const userDocRef = doc(db, 'users', currentUser.uid);
         const now = new Date().toISOString();
         try {
-          await setDoc(
-            userDocRef,
-            {
+          const existingSnap = await getDoc(userDocRef);
+          if (existingSnap.exists()) {
+            await updateDoc(userDocRef, {
+              displayName: currentUser.displayName || 'Developer',
+              photoURL: currentUser.photoURL || '',
+              updatedAt: now,
+            });
+          } else {
+            await setDoc(userDocRef, {
               uid: currentUser.uid,
               email: currentUser.email || '',
               displayName: currentUser.displayName || 'Developer',
               photoURL: currentUser.photoURL || '',
               updatedAt: now,
               createdAt: now,
-            },
-            { merge: true }
-          );
+            });
+          }
         } catch (error) {
           console.warn('User profile sync skipped or failed:', error);
         }

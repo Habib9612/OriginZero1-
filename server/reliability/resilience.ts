@@ -82,8 +82,14 @@ export function classifyRetryableError(err: unknown): {retryable: boolean; retry
     return {retryable: false, reason: e.code || 'non_retryable'};
   }
 
-  const msg = (e.message || '').toLowerCase();
-  const code = (e.code || '').toUpperCase();
+  const msg = (typeof e.message === 'string' ? e.message : '').toLowerCase();
+  const code = typeof e.code === 'string' ? e.code.toUpperCase() : '';
+  const isTimeout =
+    e.name === 'TimeoutError' ||
+    (e.name === 'DOMException' && (msg.includes('timeout') || msg.includes('timed out'))) ||
+    msg.includes('timeout') ||
+    msg.includes('timed out');
+
   if (
     code === 'ECONNRESET' ||
     code === 'ETIMEDOUT' ||
@@ -93,12 +99,11 @@ export function classifyRetryableError(err: unknown): {retryable: boolean; retry
     code === 'UND_ERR_HEADERS_TIMEOUT' ||
     code === 'UND_ERR_BODY_TIMEOUT' ||
     code === 'UND_ERR_SOCKET' ||
-    e.name === 'TimeoutError' ||
-    msg.includes('timeout') ||
+    isTimeout ||
     msg.includes('socket') ||
     msg.includes('econnreset')
   ) {
-    return {retryable: true, reason: code || 'transient_network'};
+    return {retryable: true, reason: code || (isTimeout ? 'TIMEOUT' : 'transient_network')};
   }
 
   return {retryable: false, reason: code || 'permanent_error'};

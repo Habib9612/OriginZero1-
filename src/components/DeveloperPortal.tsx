@@ -121,8 +121,8 @@ export function DeveloperPortal() {
 
     try {
       const [histRes, dbRes] = await Promise.all([
-        fetch('/api/history', { headers: { Authorization: `Bearer ${token}` } }),
-        fetch('/api/db/health', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/history', { headers: getHeaders(token) }),
+        fetch('/api/db/health', { headers: getHeaders(token) }),
       ]);
 
       if (histRes.ok) {
@@ -314,13 +314,8 @@ export function DeveloperPortal() {
   };
 
   const handleBackupDb = async () => {
-    const token = await getEffectiveToken();
-    if (!token) {
-      setBackupMessage({ text: 'Authentication required to create a backup.', ok: false });
-      setTimeout(() => setBackupMessage(null), 5000);
-      return;
-    }
     try {
+      const token = await getEffectiveToken();
       const res = await fetch('/api/db/backup', {
         method: 'POST',
         headers: getHeaders(token),
@@ -328,12 +323,11 @@ export function DeveloperPortal() {
       if (res.ok) {
         const data = await res.json();
         setBackupMessage({
-          text: `Snapshot saved: ${String(data.backupPath || '').split('/').pop()} (${Math.round(data.sizeBytes / 1024)} KB)`,
+          text: `Snapshot saved: ${data.backupPath.split('/').pop()} (${Math.round(data.sizeBytes / 1024)} KB)`,
           ok: true,
         });
       } else {
-        const errData = await res.json().catch(() => null);
-        setBackupMessage({ text: errData?.error || 'Backup creation failed', ok: false });
+        setBackupMessage({ text: 'Backup creation failed', ok: false });
       }
     } catch {
       setBackupMessage({ text: 'Backup request error', ok: false });
