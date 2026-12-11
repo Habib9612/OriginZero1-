@@ -120,7 +120,7 @@ export function Cta({
                     <form
                       action={siteConfig.waitlistActionUrl}
                       method="POST"
-                      data-waitlist-key={siteConfig.waitlistKey}
+                      {...(siteConfig.waitlistKey ? { 'data-waitlist-key': siteConfig.waitlistKey } : {})}
                       onSubmit={handleSubmit}
                       className="space-y-4"
                     >

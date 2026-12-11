@@ -36,6 +36,7 @@ interface RetrievalHistoryItem {
 
 interface ServerApiKeySummary {
   tenantId: string;
+  keyPrefix: string | null;
   label: string;
   isAdmin: boolean;
   isRevoked: boolean;
@@ -726,8 +727,9 @@ export function DeveloperPortal() {
                     <thead className="border-b border-border text-muted-foreground uppercase">
                       <tr>
                         <th className="pb-3 font-medium">Key Identifier</th>
+                        <th className="pb-3 font-medium">Prefix</th>
                         <th className="pb-3 font-medium">Label</th>
-                        <th className="pb-3 font-medium">Persistence</th>
+                        <th className="pb-3 font-medium">Last Used</th>
                         <th className="pb-3 font-medium">Status</th>
                         <th className="pb-3 font-medium text-right">Actions</th>
                       </tr>
@@ -736,8 +738,9 @@ export function DeveloperPortal() {
                       {sessionToken && !connectedApiKey && (
                         <tr>
                           <td className="py-3 text-primary">preview:session</td>
+                          <td className="py-3 text-muted-foreground">oz_sess_...</td>
                           <td className="py-3">Interactive Studio Pilot</td>
-                          <td className="py-3 text-muted-foreground">Ephemeral Session</td>
+                          <td className="py-3 text-muted-foreground">Session active</td>
                           <td className="py-3 text-success font-medium">Active</td>
                           <td className="py-3 text-right text-muted-foreground">Default</td>
                         </tr>
@@ -745,8 +748,11 @@ export function DeveloperPortal() {
                       {serverKeys.map((k) => (
                         <tr key={`${k.tenantId}-${k.createdAt}`}>
                           <td className="py-3 text-primary">{k.tenantId}</td>
+                          <td className="py-3 text-muted-foreground">{k.keyPrefix || 'oz_***'}</td>
                           <td className="py-3">{k.label}</td>
-                          <td className="py-3 text-muted-foreground">SQLite Server</td>
+                          <td className="py-3 text-muted-foreground">
+                            {k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleString() : 'Never'}
+                          </td>
                           <td className={cn('py-3 font-medium', k.isRevoked ? 'text-destructive' : 'text-success')}>
                             {k.isRevoked ? 'revoked' : 'active'}
                           </td>
@@ -771,6 +777,7 @@ export function DeveloperPortal() {
                       {fbKeys.map((k) => (
                         <tr key={k.keyId}>
                           <td className="py-3 text-primary">{k.keyId}</td>
+                          <td className="py-3 text-muted-foreground">{k.prefix || 'oz_***'}</td>
                           <td className="py-3">{k.label}</td>
                           <td className="py-3 text-muted-foreground">Firestore Cloud</td>
                           <td className={cn('py-3 font-medium', k.status === 'active' ? 'text-success' : 'text-destructive')}>
@@ -794,7 +801,7 @@ export function DeveloperPortal() {
                       ))}
                       {!sessionToken && serverKeys.length === 0 && fbKeys.length === 0 && (
                         <tr>
-                          <td colSpan={5} className="py-6 text-center text-muted-foreground">
+                          <td colSpan={6} className="py-6 text-center text-muted-foreground">
                             Connect an API key above to inspect tenant credentials and usage.
                           </td>
                         </tr>

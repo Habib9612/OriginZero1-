@@ -4,10 +4,13 @@
  */
 export class TenantRateLimiter {
   private readonly hits = new Map<string, number[]>();
-  constructor(
-    private readonly limitPerMin: number,
-    private readonly windowMs = 60_000
-  ) {}
+  private readonly limitPerMin: number;
+  private readonly windowMs: number;
+
+  constructor(limitPerMin: number, windowMs = 60_000) {
+    this.limitPerMin = limitPerMin;
+    this.windowMs = windowMs;
+  }
 
   check(tenantId: string): {
     allowed: boolean;

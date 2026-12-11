@@ -14,6 +14,8 @@ test('ResendEmailService stays unconfigured without RESEND_API_KEY and RESEND_FR
   const cfg = loadOriginZeroConfig(
     {
       NODE_ENV: 'production',
+      ORIGINZERO_SESSION_SECRET: 'resend-test-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'resend-test-api-secret-0123456789abcdef',
     },
     ['node', 'server.ts']
   );
@@ -41,6 +43,8 @@ test('ResendEmailService escapes HTML, uses idempotencyKey, and handles { data, 
   const cfg = loadOriginZeroConfig(
     {
       NODE_ENV: 'production',
+      ORIGINZERO_SESSION_SECRET: 'resend-test-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'resend-test-api-secret-0123456789abcdef',
       RESEND_FROM_EMAIL: 'OriginZero <noreply@originzero.example>',
       RESEND_REPLY_TO: 'support@originzero.example',
     },
@@ -118,6 +122,8 @@ test('Email endpoints enforce authentication, admin privilege, and clean unconfi
     {
       NODE_ENV: 'production',
       ORIGINZERO_ADMIN_KEY: adminKey,
+      ORIGINZERO_SESSION_SECRET: 'resend-test-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'resend-test-api-secret-0123456789abcdef',
     },
     ['node', 'server.ts']
   );

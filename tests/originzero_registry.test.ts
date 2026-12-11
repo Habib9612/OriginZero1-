@@ -1061,9 +1061,12 @@ test('Step 5: Strict tenant isolation across all SIR endpoints, concurrent disco
 test('Task 1: Production configuration hardening & API key creation enforcement (7 cases)', async () => {
   const adminKey = 'prod-admin-master-key-0123456789';
 
+  const sessionSecret = 'prod-session-secret-0123456789';
+  const apiSecret = 'prod-api-secret-0123456789';
+
   // Case (a): NODE_ENV=production with ORIGINZERO_REQUIRE_API_KEY unset defaults requireApiKey=true
   const cfgA = loadOriginZeroConfig(
-    {NODE_ENV: 'production', ORIGINZERO_ADMIN_KEY: adminKey},
+    {NODE_ENV: 'production', ORIGINZERO_ADMIN_KEY: adminKey, ORIGINZERO_SESSION_SECRET: sessionSecret, ORIGINZERO_API_SECRET: apiSecret},
     ['node', 'server.ts']
   );
   assert.equal(cfgA.isProduction, true);
@@ -1072,21 +1075,21 @@ test('Task 1: Production configuration hardening & API key creation enforcement 
 
   // Case (b): NODE_ENV=production with ORIGINZERO_REQUIRE_API_KEY=true enforces requireApiKey=true
   const cfgB = loadOriginZeroConfig(
-    {NODE_ENV: 'production', ORIGINZERO_REQUIRE_API_KEY: 'true', ORIGINZERO_ADMIN_KEY: adminKey},
+    {NODE_ENV: 'production', ORIGINZERO_REQUIRE_API_KEY: 'true', ORIGINZERO_ADMIN_KEY: adminKey, ORIGINZERO_SESSION_SECRET: sessionSecret, ORIGINZERO_API_SECRET: apiSecret},
     ['node', 'server.ts']
   );
   assert.equal(cfgB.auth.requireApiKey, true);
 
   // Case (c): NODE_ENV=production with ORIGINZERO_REQUIRE_API_KEY=false CANNOT disable authentication
   const cfgC = loadOriginZeroConfig(
-    {NODE_ENV: 'production', ORIGINZERO_REQUIRE_API_KEY: 'false', ORIGINZERO_ADMIN_KEY: adminKey},
+    {NODE_ENV: 'production', ORIGINZERO_REQUIRE_API_KEY: 'false', ORIGINZERO_ADMIN_KEY: adminKey, ORIGINZERO_SESSION_SECRET: sessionSecret, ORIGINZERO_API_SECRET: apiSecret},
     ['node', 'server.ts']
   );
   assert.equal(cfgC.auth.requireApiKey, true);
   assert.equal(cfgC.auth.allowAnonymousPreviewFallback, false);
 
   // Case (d): Unset ORIGINZERO_ADMIN_KEY allows production boot (fail-closed admin routes), while explicit < 16 char key fails clearly
-  const cfgNoAdmin = loadOriginZeroConfig({NODE_ENV: 'production'}, ['node', 'server.ts']);
+  const cfgNoAdmin = loadOriginZeroConfig({NODE_ENV: 'production', ORIGINZERO_SESSION_SECRET: sessionSecret, ORIGINZERO_API_SECRET: apiSecret}, ['node', 'server.ts']);
   assert.equal(cfgNoAdmin.isProduction, true);
   assert.equal(cfgNoAdmin.auth.requireApiKey, true);
   assert.equal(cfgNoAdmin.auth.allowAnonymousPreviewFallback, false);

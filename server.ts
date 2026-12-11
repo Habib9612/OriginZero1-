@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import express, {type Request} from 'express';
@@ -7,10 +8,11 @@ import {
   loadOriginZeroConfig,
   type OriginZeroConfig,
 } from './server/config/env.ts';
-import {bootstrapRuntimeSecrets} from './server/config/secretsManager.ts';
 import {IntelligenceEngine, mapRetrievalErrorToHttp} from './server/intelligence/routerEngine.ts';
 import {logStructured, telemetryStore} from './server/observability/telemetry.ts';
-import {AuthRegistry, createAuthMiddleware, TenantRateLimiter} from './server/security/auth.ts';
+import {AuthRegistry, createAuthMiddleware} from './server/security/auth.ts';
+import {TenantRateLimiter} from './server/security/rateLimiter.ts';
+import {ResendEmailService} from './server/email/resendService.ts';
 import {
   CacheInvalidateSchema,
   CreateApiKeySchema,
@@ -21,12 +23,14 @@ import {
 } from './server/types.ts';
 import {checkDatabaseHealth, createDatabaseBackup} from './server/db/maintenance.ts';
 import {persistentDb} from './server/db/persistentDb.ts';
-import {ResendEmailService} from './server/email/resendService.ts';
 import {createRegistryRouter} from './server/registry/routes.ts';
 import {createBenchmarkRouter} from './server/benchmark/routes.ts';
 import {SourceIntelligenceRegistry} from './server/registry/service.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const projectRoot = fs.existsSync(path.resolve(__dirname, 'dist'))
+  ? __dirname
+  : path.resolve(__dirname, '..');
 const waitlistSubmissions: Array<{email: string; workload: string; volume: string; submittedAt: string}> = [];
 
 type RequestWithTenant = Request & {tenant?: TenantContext};
@@ -36,7 +40,6 @@ export async function createOriginZeroApp(options: {
   allowLoopbackForTests?: boolean;
   skipVite?: boolean;
   enableRegistryScheduler?: boolean;
-  secretsProvider?: 'infisical' | 'env';
 } = {}) {
   const config = options.config ?? loadOriginZeroConfig();
   if (config.isProduction && config.auth.adminKey && config.auth.adminKey.trim().length < 16) {
@@ -46,6 +49,69 @@ export async function createOriginZeroApp(options: {
   }
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  // Baseline HTTP security headers
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    if (config.isProduction) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Cache-Control', 'no-store');
+    }
+    next();
+  });
+
+  // Strict CORS allowlist on /api/* (never wildcard on authenticated API endpoints)
+  const allowedCorsOrigins = new Set(config.security.corsAllowedOrigins);
+  app.use('/api', (req, res, next) => {
+    const reqOrigin = req.header('origin');
+    if (!reqOrigin) {
+      return next();
+    }
+
+    res.setHeader('Vary', 'Origin');
+    let parsedOrigin: string | null = null;
+    try {
+      parsedOrigin = new URL(reqOrigin).origin;
+    } catch {
+      parsedOrigin = null;
+    }
+
+    const hostHeader = (req.header('x-forwarded-host') || req.header('host') || '').split(',')[0].trim();
+    const protoHeader = (req.header('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+    const selfOrigin = hostHeader ? `${protoHeader}://${hostHeader}` : null;
+    const isSameHost = Boolean(parsedOrigin && selfOrigin && parsedOrigin === selfOrigin);
+    const isExplicitlyAllowed = Boolean(parsedOrigin && allowedCorsOrigins.has(parsedOrigin));
+
+    if (isExplicitlyAllowed || isSameHost) {
+      res.setHeader('Access-Control-Allow-Origin', parsedOrigin!);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Authorization, Content-Type, X-API-Key, X-OriginZero-Preview'
+      );
+      res.setHeader('Access-Control-Max-Age', '600');
+      if (req.method === 'OPTIONS') {
+        return res.status(204).end();
+      }
+      return next();
+    }
+
+    if (req.method === 'OPTIONS') {
+      return res.status(403).json({
+        error: 'Origin not allowed by CORS policy.',
+        code: 'CORS_FORBIDDEN',
+      });
+    }
+    return next();
+  });
+
   app.use(express.json({limit: '64kb'}));
   app.use((err: unknown, _req: Request, res: express.Response, next: express.NextFunction) => {
     if (err instanceof SyntaxError && 'status' in err && (err as {status?: number}).status === 400) {
@@ -57,12 +123,9 @@ export async function createOriginZeroApp(options: {
     return next(err);
   });
 
-  const authRegistry = new AuthRegistry(config.auth);
-  const rateLimiter = new TenantRateLimiter(config.auth.tenantRateLimitPerMinute);
-  const rateLimitTenant = rateLimiter.middleware();
-  const secretsProvider =
-    options.secretsProvider ?? (config.secretsManager.infisicalConfigured ? 'infisical' : 'env');
   const emailService = new ResendEmailService(config);
+  const authRegistry = new AuthRegistry(config.auth);
+  const tenantRateLimiter = new TenantRateLimiter(config.auth.tenantRateLimitPerMin);
   const registry = new SourceIntelligenceRegistry({
     enabled: process.env.ORIGINZERO_REGISTRY_ENABLED !== 'false',
     schedulerEnabled: Boolean(options.enableRegistryScheduler),
@@ -83,7 +146,6 @@ export async function createOriginZeroApp(options: {
       status: 'ok',
       engine: 'originzero-v2',
       environment: config.environment,
-      secretsProvider,
       cacheBackend,
       browserMode,
       layers: {
@@ -111,17 +173,8 @@ export async function createOriginZeroApp(options: {
     return res.status(201).json(session);
   });
 
-  app.get('/api/keys', requireTenantAuth, (req, res) => {
-    const tenant = (req as RequestWithTenant).tenant!;
-    return res.json({
-      tenantId: tenant.tenantId,
-      authMode: tenant.authMode,
-      keys: authRegistry.listKeySummaries(tenant),
-    });
-  });
-
   // Issues a scoped tenant API key (requires admin key when ORIGINZERO_ADMIN_KEY is configured or in production).
-  app.post('/api/keys', requireTenantAuth, rateLimitTenant, (req, res) => {
+  app.post('/api/keys', requireTenantAuth, (req, res) => {
     const tenant = (req as RequestWithTenant).tenant;
     if (config.isProduction || authRegistry.hasAdminConfigured()) {
       if (!authRegistry.hasAdminConfigured()) {
@@ -154,7 +207,51 @@ export async function createOriginZeroApp(options: {
     return res.status(201).json(issued);
   });
 
-  app.post('/api/retrieve', requireTenantAuth, rateLimitTenant, async (req, res) => {
+
+  app.get('/api/keys', requireTenantAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const all = authRegistry.listKeySummaries();
+    const keys =
+      tenant.authMode === 'admin_key'
+        ? all
+        : all.filter((k) => k.tenantId === tenant.tenantId);
+    // Never return keyHash or raw secrets.
+    return res.json({
+      tenantId: tenant.tenantId,
+      authMode: tenant.authMode,
+      keys: keys.map((k) => ({
+        tenantId: k.tenantId,
+        keyPrefix: k.keyPrefix,
+        label: k.label,
+        isAdmin: k.isAdmin,
+        isRevoked: k.isRevoked,
+        concurrencyLimit: k.concurrencyLimit,
+        createdAt: k.createdAt,
+        lastUsedAt: k.lastUsedAt,
+      })),
+    });
+  });
+
+  app.get('/api/usage', requireTenantAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const rows =
+      tenant.authMode === 'admin_key' && typeof req.query.tenantId === 'string'
+        ? persistentDb.getUsageStatistics(req.query.tenantId)
+        : persistentDb.getUsageStatistics(tenant.tenantId);
+    const totals = rows.reduce(
+      (acc, r) => {
+        acc.requestsCount += r.requestsCount || 0;
+        acc.cacheHitsCount += r.cacheHitsCount || 0;
+        acc.costUnitsSum += r.costUnitsSum || 0;
+        acc.failedCount += r.failedCount || 0;
+        return acc;
+      },
+      {requestsCount: 0, cacheHitsCount: 0, costUnitsSum: 0, failedCount: 0}
+    );
+    return res.json({tenantId: tenant.tenantId, days: rows, totals});
+  });
+
+  app.post('/api/retrieve', requireTenantAuth, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
     const parsed = RetrieveRequestSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -174,6 +271,18 @@ export async function createOriginZeroApp(options: {
     res.on('close', onClose);
 
     try {
+      const rate = tenantRateLimiter.check(tenant.tenantId);
+      res.set('X-RateLimit-Limit', String(rate.limit));
+      res.set('X-RateLimit-Remaining', String(rate.remaining));
+      res.set('X-RateLimit-Reset', String(Math.ceil(rate.resetAt / 1000)));
+      if (!rate.allowed) {
+        return res.status(429).json({
+          error: 'Tenant rate limit exceeded. Retry after the reset window.',
+          code: 'RATE_LIMITED',
+          retryable: true,
+        });
+      }
+
       const result = await engine.retrieve({
         tenantId: tenant.tenantId,
         tenantConcurrencyLimit: tenant.concurrencyLimit,
@@ -271,52 +380,38 @@ export async function createOriginZeroApp(options: {
     }
   });
 
-  app.get('/api/usage', requireTenantAuth, (req, res) => {
-    const tenant = (req as RequestWithTenant).tenant!;
-    const daily = persistentDb.getUsageStatistics(tenant.tenantId);
-    const totals = daily.reduce(
-      (acc, row) => ({
-        requestsCount: acc.requestsCount + row.requestsCount,
-        cacheHitsCount: acc.cacheHitsCount + row.cacheHitsCount,
-        costUnitsSum: Number((acc.costUnitsSum + row.costUnitsSum).toFixed(4)),
-        failedCount: acc.failedCount + row.failedCount,
-      }),
-      {requestsCount: 0, cacheHitsCount: 0, costUnitsSum: 0, failedCount: 0}
-    );
-    return res.json({
-      tenantId: tenant.tenantId,
-      totals,
-      daily,
-    });
-  });
-
   app.post('/api/keys/revoke', requireTenantAuth, (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
-    const {apiKey, tenantId: targetTenantId} = req.body || {};
+    const body = (req.body || {}) as {apiKey?: unknown; tenantId?: unknown};
+    const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+    const targetTenantId = typeof body.tenantId === 'string' ? body.tenantId.trim() : '';
 
-    if (typeof apiKey === 'string' && apiKey.trim()) {
-      const result = authRegistry.revokeApiKeyForTenant(apiKey, tenant);
-      if (result.forbidden) {
+    if (!apiKey && !targetTenantId) {
+      return res.status(400).json({
+        error: 'Provide apiKey or tenantId for revocation.',
+        code: 'VALIDATION_ERROR',
+      });
+    }
+
+    if (apiKey) {
+      const outcome = authRegistry.revokeApiKeyForTenant(apiKey, tenant);
+      if (outcome.forbidden) {
         return res.status(403).json({
           error: 'Cannot revoke an API key belonging to another tenant.',
           code: 'FORBIDDEN',
         });
       }
-      return res.json({ok: true, revoked: result.revoked});
+      return res.json({ok: true, revoked: outcome.revoked});
     }
 
-    if (typeof targetTenantId === 'string' && targetTenantId.trim()) {
-      const result = authRegistry.revokeTenantById(targetTenantId.trim(), tenant);
-      if (result.forbidden) {
-        return res.status(403).json({
-          error: 'Cannot revoke an API key belonging to another tenant.',
-          code: 'FORBIDDEN',
-        });
-      }
-      return res.json({ok: true, revoked: result.revoked});
+    const outcome = authRegistry.revokeApiKeysForTenantId(targetTenantId, tenant);
+    if (outcome.forbidden) {
+      return res.status(403).json({
+        error: 'Cannot revoke an API key belonging to another tenant or root admin.',
+        code: 'FORBIDDEN',
+      });
     }
-
-    return res.status(400).json({error: 'API key or tenantId required for revocation.', code: 'VALIDATION_ERROR'});
+    return res.json({ok: true, revoked: outcome.revoked, tenantId: targetTenantId});
   });
 
   app.get('/api/db/health', requireTenantAuth, (_req, res) => {
@@ -325,7 +420,7 @@ export async function createOriginZeroApp(options: {
 
   app.post('/api/db/backup', requireTenantAuth, (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
-    if ((config.isProduction || Boolean(config.auth.adminKey)) && tenant.authMode !== 'admin_key') {
+    if ((config.isProduction || authRegistry.hasAdminConfigured()) && tenant.authMode !== 'admin_key') {
       return res.status(403).json({
         error: 'Admin API key required to trigger database backups.',
         code: 'FORBIDDEN',
@@ -335,10 +430,9 @@ export async function createOriginZeroApp(options: {
     return res.json(result);
   });
 
-  app.post('/api/benchmark', requireTenantAuth, rateLimitTenant, async (req, res) => {
-    const targetUrl = typeof req.body?.url === 'string' && req.body.url.trim()
-      ? req.body.url.trim()
-      : 'https://example.com';
+  app.post('/api/benchmark', requireTenantAuth, async (req, res) => {
+    const parsedUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    const targetUrl = parsedUrl || 'https://example.com';
     const tenant = (req as RequestWithTenant).tenant!;
 
     const startTime = performance.now();
@@ -355,8 +449,7 @@ export async function createOriginZeroApp(options: {
 
       const totalMs = Math.max(1, Math.round(performance.now() - startTime));
       const isHttpOk = (result.httpStatus >= 200 && result.httpStatus < 300) || result.httpStatus === 304;
-      const success = isHttpOk && result.decision?.resultStatus === 'success';
-      const resultStatus = result.decision?.resultStatus ?? (success ? 'success' : 'failed');
+      const isSuccess = isHttpOk && result.decision.resultStatus === 'success';
 
       return res.json({
         url: targetUrl,
@@ -365,20 +458,15 @@ export async function createOriginZeroApp(options: {
         results: [
           {
             engine: 'OriginZero Auto (Hybrid)',
-            success,
+            success: isSuccess,
             httpStatus: result.httpStatus,
-            resultStatus,
+            resultStatus: result.decision.resultStatus,
             p50LatencyMs: totalMs,
             p95LatencyMs: totalMs,
             qualityScore: result.qualityScore,
             freshness: result.cacheStatus === 'HIT' ? 'Cached' : 'Real-time',
-            browserFallbackFreq: result.selectedLayer === 'live_browser' ? '100%' : '0%',
-            resourceConsumption:
-              result.selectedLayer === 'live_browser'
-                ? 'High (Headless Chromium)'
-                : result.tierCode === 'tier_1_feed'
-                  ? 'Minimal (Feed / Cache)'
-                  : 'Low (Adaptive HTTP + Readability)',
+            browserFallbackFreq: result.fallbackUsed ? '100%' : '0%',
+            resourceConsumption: `Adaptive (${result.selectedLayer})`,
           },
         ],
       });
@@ -387,6 +475,7 @@ export async function createOriginZeroApp(options: {
       return res.status(mapped.status).json({
         error: mapped.error,
         code: mapped.code,
+        retryable: mapped.retryable,
       });
     }
   });
@@ -415,54 +504,27 @@ export async function createOriginZeroApp(options: {
       });
     }
 
-    let waitlistSynced = false;
-    const waitlistKey = config.waitlist.key;
-    if (waitlistKey && config.environment !== 'test') {
+    let emailQueued = false;
+    if (emailService.isConfigured()) {
       try {
-        const body = new URLSearchParams({
-          email: parsed.data.email,
-          workload: parsed.data.workload,
-          volume: parsed.data.volume,
-          ...(parsed.data.referralCode ? {referral_code: parsed.data.referralCode} : {}),
-          ...(parsed.data.utmSource ? {utm_source: parsed.data.utmSource} : {}),
-          ...(parsed.data.utmCampaign ? {utm_campaign: parsed.data.utmCampaign} : {}),
-          ...(parsed.data.signupPage ? {signup_page: parsed.data.signupPage} : {}),
+        const mail = await emailService.sendWaitlistWelcomeEmail({
+          email: record.email,
+          workload: record.workload,
+          volume: record.volume,
+          submittedAt: record.submittedAt,
         });
-        const upstreamRes = await fetch(
-          `https://waitlister.me/s/${encodeURIComponent(waitlistKey)}`,
-          {
-            method: 'POST',
-            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-            body: body.toString(),
-            signal: AbortSignal.timeout(4500),
-          }
-        );
-        waitlistSynced = upstreamRes.ok || (upstreamRes.status >= 300 && upstreamRes.status < 400);
-        if (!waitlistSynced) {
-          logStructured('warn', 'waitlist_provider_sync_failed', {
-            status: upstreamRes.status,
-          });
+        emailQueued = mail.sent;
+        if (!mail.sent) {
+          logStructured('warn', 'waitlist_email_not_sent', {reason: mail.reason || 'unknown'});
         }
-      } catch (syncErr) {
-        logStructured('warn', 'waitlist_provider_sync_failed', {
-          error: syncErr instanceof Error ? syncErr.message : 'Upstream waitlist error',
+      } catch (mailErr) {
+        logStructured('warn', 'waitlist_email_failed', {
+          error: mailErr instanceof Error ? mailErr.message : 'Unknown mail error',
         });
       }
     }
 
-    let emailNotificationQueued = false;
-    if (emailService.isConfigured() && config.environment !== 'test') {
-      emailNotificationQueued = true;
-      void emailService.sendWaitlistWelcomeEmail(record);
-    }
-
-    return res.status(201).json({
-      ok: true,
-      submission: record,
-      waitlistSynced,
-      emailQueued: emailNotificationQueued,
-      emailNotificationQueued,
-    });
+    return res.status(201).json({ok: true, submission: record, emailQueued});
   });
 
   app.get('/api/email/status', requireTenantAuth, (_req, res) => {
@@ -471,9 +533,9 @@ export async function createOriginZeroApp(options: {
 
   app.post('/api/email/test', requireTenantAuth, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
-    if ((config.isProduction || Boolean(config.auth.adminKey)) && tenant.authMode !== 'admin_key') {
+    if ((config.isProduction || authRegistry.hasAdminConfigured()) && tenant.authMode !== 'admin_key') {
       return res.status(403).json({
-        error: 'Admin API key required to send test emails.',
+        error: 'Admin API key required to send test transactional emails.',
         code: 'FORBIDDEN',
       });
     }
@@ -481,30 +543,21 @@ export async function createOriginZeroApp(options: {
     const parsed = EmailTestRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({
-        error: parsed.error.issues[0]?.message || 'Invalid email payload.',
+        error: parsed.error.issues[0]?.message || 'Invalid email test payload.',
         code: 'VALIDATION_ERROR',
-      });
-    }
-
-    if (!emailService.isConfigured()) {
-      return res.status(503).json({
-        error: 'Email delivery is not configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL on the server.',
-        code: 'EMAIL_NOT_CONFIGURED',
       });
     }
 
     const result = await emailService.sendTestEmail(parsed.data);
     if (!result.sent) {
-      return res.status(result.statusCode || 502).json({
-        error: result.error || 'Email delivery failed.',
-        code: 'EMAIL_DELIVERY_FAILED',
+      return res.status(result.statusCode || 503).json({
+        ok: false,
+        sent: false,
+        error: result.reason || 'Email delivery unavailable.',
+        code: result.statusCode === 503 ? 'EMAIL_UNCONFIGURED' : 'EMAIL_SEND_FAILED',
       });
     }
-
-    return res.status(200).json({
-      ok: true,
-      id: result.id,
-    });
+    return res.json({ok: true, sent: true, id: result.id});
   });
 
   app.use(
@@ -519,13 +572,8 @@ export async function createOriginZeroApp(options: {
   app.use(
     '/api/benchmarks',
     requireTenantAuth,
-    rateLimitTenant,
-    createBenchmarkRouter(engine, {allowLocalFixtures: options.allowLoopbackForTests})
+    createBenchmarkRouter(engine)
   );
-
-  app.use('/api', (_req, res) => {
-    return res.status(404).json({error: 'API route not found.', code: 'NOT_FOUND'});
-  });
 
   if (!options.skipVite) {
     if (!config.isProduction) {
@@ -615,15 +663,7 @@ export class ErrorOverlay {}
         }
       });
     } else {
-      const distPath = path.resolve(__dirname, 'dist');
-      app.use(
-        '/assets',
-        express.static(path.join(distPath, 'assets'), {
-          index: false,
-          maxAge: '1y',
-          immutable: true,
-        })
-      );
+      const distPath = path.resolve(projectRoot, 'dist');
       app.use(express.static(distPath, {index: false}));
       app.get('*', (_req, res) => {
         res.set({
@@ -631,10 +671,7 @@ export class ErrorOverlay {}
           Pragma: 'no-cache',
           Expires: '0',
         });
-        res.sendFile(path.join(distPath, 'index.html'), {
-          etag: false,
-          lastModified: false,
-        });
+        res.sendFile(path.join(distPath, 'index.html'));
       });
     }
   }
@@ -646,50 +683,48 @@ const isEntryPoint =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isEntryPoint) {
-  (async () => {
-    try {
-      const secretsStatus = await bootstrapRuntimeSecrets();
-      const bootConfig = loadOriginZeroConfig();
-      const {app, engine, config} = await createOriginZeroApp({
-        config: bootConfig,
-        secretsProvider: secretsStatus.provider,
-        enableRegistryScheduler: process.env.ORIGINZERO_REGISTRY_SCHEDULER_ENABLED !== 'false',
-      });
-
-      const server = app.listen(config.server.port, '0.0.0.0', () => {
-        const summary = getSanitizedConfigSummary(config, {
-          cacheBackend: engine.ghost.getBackendMode(),
-          browserMode: engine.browserRenderer.mode,
-          secretsProvider: secretsStatus.provider,
+  try {
+    const {bootstrapRuntimeSecrets} = await import('./server/config/secretsManager.ts');
+    await bootstrapRuntimeSecrets();
+    const bootConfig = loadOriginZeroConfig();
+    createOriginZeroApp({
+      config: bootConfig,
+      enableRegistryScheduler: process.env.ORIGINZERO_REGISTRY_SCHEDULER_ENABLED !== 'false',
+    })
+      .then(({app, engine, config}) => {
+        const server = app.listen(config.server.port, '0.0.0.0', () => {
+          const summary = getSanitizedConfigSummary(config, {
+            cacheBackend: engine.ghost.getBackendMode(),
+            browserMode: engine.browserRenderer.mode,
+          });
+          logStructured('info', 'originzero_startup', summary);
+          if (config.isProduction && !config.auth.adminKey) {
+            logStructured('warn', 'originzero_production_no_admin_key', {
+              note: 'ORIGINZERO_ADMIN_KEY unset in production; API key minting and DB backups remain disabled fail-closed.',
+            });
+          }
+          if (config.isProduction && config.auth.sessionSecretSource === 'generated_ephemeral') {
+            logStructured('warn', 'originzero_production_ephemeral_secret', {
+              note: 'ORIGINZERO_SESSION_SECRET unset in production; using ephemeral per-process CSPRNG secret.',
+            });
+          }
+          console.log(`OriginZero server listening on http://0.0.0.0:${config.server.port}`);
         });
-        logStructured('info', 'originzero_startup', summary);
-        if (config.isProduction && !config.auth.adminKey) {
-          logStructured('warn', 'originzero_production_no_admin_key', {
-            note: 'ORIGINZERO_ADMIN_KEY unset in production; API key minting and DB backups remain disabled fail-closed.',
-          });
-        }
-        if (
-          config.isProduction &&
-          (config.auth.sessionSecretSource === 'generated_ephemeral' ||
-            config.auth.apiSigningSecretSource === 'generated_ephemeral')
-        ) {
-          logStructured('warn', 'originzero_production_ephemeral_secret', {
-            note: 'ORIGINZERO_SESSION_SECRET / ORIGINZERO_API_SECRET unset in production; using ephemeral per-process CSPRNG secrets.',
-          });
-        }
-        console.log(`OriginZero server listening on http://0.0.0.0:${config.server.port}`);
-      });
 
-      const shutdown = async () => {
-        server.close();
-        await engine.close();
-        process.exit(0);
-      };
-      process.on('SIGTERM', () => void shutdown());
-      process.on('SIGINT', () => void shutdown());
-    } catch (err) {
-      console.error('Fatal startup error in OriginZero:', err instanceof Error ? err.message : err);
-      process.exit(1);
-    }
-  })();
+        const shutdown = async () => {
+          server.close();
+          await engine.close();
+          process.exit(0);
+        };
+        process.on('SIGTERM', () => void shutdown());
+        process.on('SIGINT', () => void shutdown());
+      })
+      .catch((err) => {
+        console.error('Fatal startup error in OriginZero:', err instanceof Error ? err.message : err);
+        process.exit(1);
+      });
+  } catch (err) {
+    console.error('Fatal startup error in OriginZero:', err instanceof Error ? err.message : err);
+    process.exit(1);
+  }
 }

@@ -1,6 +1,10 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import type {Duplex} from 'node:stream';
 import {chromium, type Browser, type BrowserContext} from 'playwright-core';
 import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
 import {
@@ -8,7 +12,15 @@ import {
   ConcurrencySemaphore,
   RequestCancelledError,
 } from '../reliability/resilience.ts';
-import {resolveAndPinPublicUrl, SsrfBlockedError, type SsrfValidationOptions} from '../security/ssrf.ts';
+import {
+  assertSafePort,
+  assertSafeRedirectTarget,
+  getEffectivePort,
+  resolveAndPinPublicUrl,
+  SsrfBlockedError,
+  type PinnedResolution,
+  type SsrfValidationOptions,
+} from '../security/ssrf.ts';
 import {extractFromHtml, type LiteExtraction} from './lite.ts';
 
 export interface LiveRenderOptions {
@@ -157,10 +169,286 @@ export interface LiveBrowserPoolStats {
   totalDisconnectRecoveries: number;
 }
 
+interface ProxySessionPolicy {
+  secret: string;
+  ssrfOptions?: SsrfValidationOptions;
+  initialPort: string;
+  onBlocked?: (reason: string) => void;
+}
+
+function timingSafeStrEqual(a: string, b: string): boolean {
+  const aBuf = Buffer.from(a, 'utf8');
+  const bBuf = Buffer.from(b, 'utf8');
+  if (aBuf.length !== bBuf.length) return false;
+  return crypto.timingSafeEqual(aBuf, bBuf);
+}
+
+function createStaticPinnedLookup(pinned: PinnedResolution) {
+  return (
+    _hostname: string,
+    _opts: unknown,
+    callback: (err: NodeJS.ErrnoException | null, address: string | Array<{address: string; family: number}>, family?: number) => void
+  ) => {
+    if (typeof _opts === 'object' && _opts !== null && (_opts as {all?: boolean}).all) {
+      callback(null, [{address: pinned.address, family: pinned.family}]);
+      return;
+    }
+    callback(null, pinned.address, pinned.family);
+  };
+}
+
+/**
+ * Local forward HTTP/CONNECT proxy that keeps Chromium from resolving DNS or
+ * opening direct outbound sockets. Every HTTP request and CONNECT tunnel is
+ * authenticated per BrowserContext, validated with SSRF + port checks, and
+ * connected exclusively to the pinned IP address resolved by Node.
+ */
+class PinnedBrowserEgressProxy {
+  private server: http.Server | null = null;
+  private listeningPort = 0;
+  private startPromise: Promise<number> | null = null;
+  private readonly sessions = new Map<string, ProxySessionPolicy>();
+
+  get port(): number {
+    return this.listeningPort;
+  }
+
+  registerSession(policy: ProxySessionPolicy): {id: string; secret: string} {
+    const id = `ozp_${crypto.randomBytes(12).toString('hex')}`;
+    this.sessions.set(id, policy);
+    return {id, secret: policy.secret};
+  }
+
+  unregisterSession(id: string): void {
+    this.sessions.delete(id);
+  }
+
+  private authenticate(headerVal: string | undefined): ProxySessionPolicy | null {
+    if (!headerVal || !headerVal.startsWith('Basic ')) return null;
+    try {
+      const decoded = Buffer.from(headerVal.slice(6).trim(), 'base64').toString('utf8');
+      const sep = decoded.indexOf(':');
+      if (sep <= 0) return null;
+      const user = decoded.slice(0, sep);
+      const pass = decoded.slice(sep + 1);
+      const session = this.sessions.get(user);
+      if (!session || !timingSafeStrEqual(pass, session.secret)) return null;
+      return session;
+    } catch {
+      return null;
+    }
+  }
+
+  async ensureStarted(): Promise<number> {
+    if (this.server && this.listeningPort > 0) {
+      return this.listeningPort;
+    }
+    if (this.startPromise) {
+      return this.startPromise;
+    }
+
+    this.startPromise = new Promise<number>((resolve, reject) => {
+      const srv = http.createServer((req, res) => {
+        void this.handleHttpRequest(req, res);
+      });
+
+      srv.on('connect', (req, clientSocket, head) => {
+        void this.handleConnectRequest(req, clientSocket, head);
+      });
+
+      srv.on('upgrade', (_req, socket) => {
+        socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+      });
+
+      srv.once('error', (err) => {
+        if (!this.listeningPort) {
+          this.startPromise = null;
+          reject(err);
+        }
+      });
+
+      srv.listen(0, '127.0.0.1', () => {
+        const addr = srv.address();
+        if (!addr || typeof addr === 'string') {
+          this.startPromise = null;
+          srv.close();
+          reject(new Error('Pinned egress proxy failed to bind loopback address.'));
+          return;
+        }
+        this.server = srv;
+        this.listeningPort = addr.port;
+        resolve(addr.port);
+      });
+    });
+
+    return this.startPromise;
+  }
+
+  private async handleHttpRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const session = this.authenticate(req.headers['proxy-authorization']);
+    if (!session) {
+      res.writeHead(407, {'Proxy-Authenticate': 'Basic realm="OriginZero"'});
+      res.end('Proxy authentication required.');
+      return;
+    }
+
+    if (req.headers.upgrade) {
+      session.onBlocked?.(`Blocked unsupported upgrade protocol: ${req.headers.upgrade}`);
+      res.writeHead(403, {
+        'Content-Type': 'text/plain',
+        'X-OriginZero-SSRF-Blocked': '1',
+      });
+      res.end('Protocol upgrade requests are blocked.');
+      return;
+    }
+
+    const rawTarget = req.url || '';
+    let pinned: PinnedResolution;
+    try {
+      pinned = await resolveAndPinPublicUrl(rawTarget, session.ssrfOptions);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Blocked by SSRF policy.';
+      session.onBlocked?.(msg);
+      res.writeHead(403, {
+        'Content-Type': 'text/plain',
+        'X-OriginZero-SSRF-Blocked': '1',
+      });
+      res.end(msg);
+      return;
+    }
+
+    const cleanHeaders: http.OutgoingHttpHeaders = {};
+    for (const [k, v] of Object.entries(req.headers)) {
+      const lower = k.toLowerCase();
+      if (lower === 'proxy-authorization' || lower === 'proxy-connection') continue;
+      cleanHeaders[k] = v;
+    }
+    cleanHeaders.host = pinned.url.host;
+
+    const port = Number(getEffectivePort(pinned.url));
+    const upstreamReq = http.request(
+      {
+        host: pinned.address,
+        port,
+        family: pinned.family,
+        method: req.method || 'GET',
+        path: `${pinned.url.pathname}${pinned.url.search}` || '/',
+        headers: cleanHeaders,
+        lookup: createStaticPinnedLookup(pinned) as unknown as typeof import('node:dns').lookup,
+      },
+      async (upstreamRes) => {
+        // Validate any HTTP redirect target before passing 3xx back to Chromium
+        const status = upstreamRes.statusCode ?? 200;
+        if (status >= 300 && status < 400 && upstreamRes.headers.location) {
+          try {
+            const nextUrl = new URL(upstreamRes.headers.location, pinned.url);
+            assertSafeRedirectTarget(pinned.url, nextUrl, session.initialPort);
+            await resolveAndPinPublicUrl(nextUrl.toString(), session.ssrfOptions);
+          } catch (redirErr) {
+            upstreamRes.destroy();
+            const msg = redirErr instanceof Error ? redirErr.message : 'Unsafe redirect blocked.';
+            session.onBlocked?.(msg);
+            if (!res.headersSent) {
+              res.writeHead(403, {
+                'Content-Type': 'text/plain',
+                'X-OriginZero-SSRF-Blocked': '1',
+              });
+            }
+            res.end(msg);
+            return;
+          }
+        }
+        res.writeHead(status, upstreamRes.headers);
+        upstreamRes.pipe(res);
+      }
+    );
+
+    upstreamReq.on('error', () => {
+      if (!res.headersSent) {
+        res.writeHead(502, {'Content-Type': 'text/plain'});
+      }
+      res.end('Upstream connection failed.');
+    });
+
+    req.pipe(upstreamReq);
+  }
+
+  private async handleConnectRequest(
+    req: http.IncomingMessage,
+    clientSocket: Duplex,
+    head: Buffer
+  ): Promise<void> {
+    const session = this.authenticate(req.headers['proxy-authorization']);
+    if (!session) {
+      clientSocket.write(
+        'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="OriginZero"\r\n\r\n'
+      );
+      clientSocket.destroy();
+      return;
+    }
+
+    const authority = (req.url || '').trim();
+    let pinned: PinnedResolution;
+    try {
+      const candidateUrl = new URL(`https://${authority}`);
+      assertSafePort(candidateUrl, session.ssrfOptions);
+      pinned = await resolveAndPinPublicUrl(candidateUrl.toString(), session.ssrfOptions);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Tunnel blocked by SSRF policy.';
+      session.onBlocked?.(msg);
+      clientSocket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      clientSocket.destroy();
+      return;
+    }
+
+    const port = Number(getEffectivePort(pinned.url));
+    const upstreamSocket = net.connect({
+      host: pinned.address,
+      port,
+      family: pinned.family,
+      lookup: createStaticPinnedLookup(pinned) as unknown as typeof import('node:dns').lookup,
+    });
+
+    upstreamSocket.once('connect', () => {
+      clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      if (head && head.length > 0) {
+        upstreamSocket.write(head);
+      }
+      upstreamSocket.pipe(clientSocket);
+      clientSocket.pipe(upstreamSocket);
+    });
+
+    upstreamSocket.on('error', () => {
+      if (!clientSocket.destroyed) {
+        clientSocket.write('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n');
+        clientSocket.destroy();
+      }
+    });
+
+    clientSocket.on('error', () => {
+      upstreamSocket.destroy();
+    });
+  }
+
+  async close(): Promise<void> {
+    this.sessions.clear();
+    const srv = this.server;
+    this.server = null;
+    this.listeningPort = 0;
+    this.startPromise = null;
+    if (srv) {
+      srv.closeAllConnections?.();
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
+  }
+}
+
 export class LocalPlaywrightRenderer implements BrowserRenderer {
   readonly mode = 'local_playwright' as const;
   private browserPromise: Promise<Browser> | null = null;
   private activeBrowser: Browser | null = null;
+  private readonly egressProxy = new PinnedBrowserEgressProxy();
   private readonly semaphore: ConcurrencySemaphore;
   private readonly executablePath?: string;
   private readonly defaultTimeoutMs: number;
@@ -200,7 +488,7 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
     };
   }
 
-  private async getBrowser(): Promise<Browser> {
+  private async getBrowser(proxyPort: number): Promise<Browser> {
     if (this.idleTimer) {
       clearTimeout(this.idleTimer);
       this.idleTimer = null;
@@ -226,6 +514,11 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
             '--disable-gpu',
             '--disable-extensions',
             '--disable-background-networking',
+            `--proxy-server=http://127.0.0.1:${proxyPort}`,
+            '--proxy-bypass-list=<-loopback>',
+            '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+            '--disable-features=AsyncDns,DnsOverHttps',
+            '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
           ],
         })
         .then((browser) => {
@@ -279,16 +572,32 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
 
     // Validate entry URL before touching Chromium
     const pinned = await resolveAndPinPublicUrl(rawUrl, options.ssrfOptions);
+    const initialEffectivePort = getEffectivePort(pinned.url);
+
+    // Fail closed if pinned egress proxy cannot be started
+    const proxyPort = await this.egressProxy.ensureStarted();
 
     if (!this.semaphore.tryAcquire()) {
       throw new ConcurrencyLimitError('LIVE browser pool is at capacity; retry shortly.');
     }
 
+    let blockedNavigationSsrfReason: string | null = null;
+    let lastProxyBlockedReason: string | null = null;
+    let mainFrameCompleted = false;
+    const proxySession = this.egressProxy.registerSession({
+      secret: crypto.randomBytes(16).toString('hex'),
+      ssrfOptions: options.ssrfOptions,
+      initialPort: initialEffectivePort,
+      onBlocked: (reason) => {
+        lastProxyBlockedReason = reason;
+      },
+    });
+
     let context: BrowserContext | null = null;
     let cumulativeBytes = 0;
     let byteBudgetExceeded = false;
     try {
-      const browser = await this.getBrowser();
+      const browser = await this.getBrowser(proxyPort);
       this.rendersSinceLaunch += 1;
       if (this.rendersSinceLaunch >= this.maxRendersPerBrowser) {
         this.needsRecycle = true;
@@ -300,13 +609,46 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
         javaScriptEnabled: true,
         ignoreHTTPSErrors: false,
         bypassCSP: false,
+        proxy: {
+          server: `http://127.0.0.1:${proxyPort}`,
+          username: proxySession.id,
+          password: proxySession.secret,
+        },
       });
 
-      // Enforce per-request SSRF + resource blocking + cumulative byte budget inside Chromium context
+      // Block all WebSocket channels inside headless extraction contexts
+      await context.routeWebSocket('**/*', (ws) => {
+        void ws.close({code: 1008, reason: 'Blocked by OriginZero SSRF policy'});
+      });
+
+      // Enforce per-request SSRF + redirect chain + port + resource blocking inside Chromium context
       await context.route('**/*', async (route) => {
         const req = route.request();
         const reqUrl = req.url();
         const resourceType = req.resourceType();
+
+        let isMainFrameNav = false;
+        try {
+          isMainFrameNav = req.isNavigationRequest() && req.frame().parentFrame() === null;
+        } catch {
+          isMainFrameNav = false;
+        }
+
+        // Block WebSocket / FTP / File / custom schemes explicitly
+        if (!reqUrl.startsWith('http://') && !reqUrl.startsWith('https://')) {
+          if (
+            (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:')) &&
+            !req.isNavigationRequest()
+          ) {
+            await route.continue().catch(() => {});
+            return;
+          }
+          if (isMainFrameNav && !blockedNavigationSsrfReason) {
+            blockedNavigationSsrfReason = `Blocked unsafe browser URL scheme: ${reqUrl.split(':')[0]}`;
+          }
+          await route.abort('blockedbyclient').catch(() => {});
+          return;
+        }
 
         // Block heavy non-textual assets to minimize bandwidth and CPU exhaustion
         if (resourceType === 'image' || resourceType === 'media' || resourceType === 'font') {
@@ -320,20 +662,21 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
           return;
         }
 
-        // Allow data/blob subresources from same page script runtime only if non-navigation
-        if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:')) {
-          if (req.isNavigationRequest()) {
-            await route.abort().catch(() => {});
-          } else {
-            await route.continue().catch(() => {});
-          }
-          return;
-        }
-
         try {
+          const prevReq = req.redirectedFrom();
+          if (prevReq) {
+            const fromUrl = new URL(prevReq.url());
+            const toUrl = new URL(reqUrl);
+            assertSafeRedirectTarget(fromUrl, toUrl, initialEffectivePort);
+          }
           await resolveAndPinPublicUrl(reqUrl, options.ssrfOptions);
           await route.continue().catch(() => {});
-        } catch {
+        } catch (err) {
+          if (isMainFrameNav) {
+            blockedNavigationSsrfReason =
+              blockedNavigationSsrfReason ??
+              (err instanceof Error ? err.message : 'Browser navigation blocked by SSRF policy.');
+          }
           await route.abort('blockedbyclient').catch(() => {});
         }
       });
@@ -370,15 +713,29 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
       };
       options.signal?.addEventListener('abort', abortHandler, {once: true});
 
+      mainFrameCompleted = false;
       try {
         const response = await page.goto(pinned.url.toString(), {
           waitUntil: 'domcontentloaded',
           timeout: timeoutMs,
         });
+        mainFrameCompleted = Boolean(response);
 
         // Allow brief hydration window without waiting indefinitely on long-polling sockets
         if (!byteBudgetExceeded) {
           await page.waitForLoadState('networkidle', {timeout: 1800}).catch(() => {});
+        }
+
+        if (blockedNavigationSsrfReason) {
+          throw new SsrfBlockedError(blockedNavigationSsrfReason);
+        }
+
+        if (
+          response &&
+          response.status() === 403 &&
+          response.headers()['x-originzero-ssrf-blocked'] === '1'
+        ) {
+          throw new SsrfBlockedError(lastProxyBlockedReason || 'Browser navigation blocked by SSRF policy.');
         }
 
         const finalUrl = page.url();
@@ -399,6 +756,18 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
         options.signal?.removeEventListener('abort', abortHandler);
       }
     } catch (err) {
+      if (blockedNavigationSsrfReason) {
+        throw new SsrfBlockedError(blockedNavigationSsrfReason);
+      }
+      if (
+        lastProxyBlockedReason &&
+        !mainFrameCompleted &&
+        !(err instanceof RequestCancelledError) &&
+        !(err instanceof SsrfBlockedError)
+      ) {
+        // Only escalate proxy block if main frame itself failed rather than an isolated background subresource
+        throw new SsrfBlockedError(lastProxyBlockedReason);
+      }
       if (err instanceof SsrfBlockedError || err instanceof RequestCancelledError) {
         throw err;
       }
@@ -417,20 +786,21 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
         error: err instanceof Error ? err.message : 'Browser rendering failed.',
       };
     } finally {
+      this.egressProxy.unregisterSession(proxySession.id);
       if (context) {
         await context.close().catch(() => {});
       }
       this.semaphore.release();
       if (this.needsRecycle && this.semaphore.getActiveCount() === 0) {
         this.totalRecycles += 1;
-        await this.close();
+        await this.closeBrowserOnly();
       } else {
         this.scheduleIdleClose();
       }
     }
   }
 
-  async close(): Promise<void> {
+  private async closeBrowserOnly(): Promise<void> {
     if (this.idleTimer) {
       clearTimeout(this.idleTimer);
       this.idleTimer = null;
@@ -451,6 +821,11 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
         this.closingIntentionally = false;
       }
     }
+  }
+
+  async close(): Promise<void> {
+    await this.closeBrowserOnly();
+    await this.egressProxy.close();
   }
 }
 
@@ -555,7 +930,8 @@ export function getContainerMemoryMb(): number {
 }
 
 export function createBrowserRenderer(
-  browserConfig?: OriginZeroConfig['browserService']
+  browserConfig?: OriginZeroConfig['browserService'],
+  getMemoryMb: () => number = getContainerMemoryMb
 ): BrowserRenderer {
   const cfg = browserConfig ?? loadOriginZeroConfig().browserService;
   if (!cfg.enabled) {
@@ -568,7 +944,7 @@ export function createBrowserRenderer(
   }
   const executablePath = findChromiumExecutable(cfg.chromiumExecutablePath);
   if (executablePath) {
-    const containerMemMb = getContainerMemoryMb();
+    const containerMemMb = getMemoryMb();
     if (cfg.minMemoryMb > 0 && containerMemMb < cfg.minMemoryMb) {
       return new DisabledBrowserRenderer(
         `LIVE local Chromium disabled because container RAM (${containerMemMb} MB) is below ORIGINZERO_LIVE_MIN_MEMORY_MB (${cfg.minMemoryMb} MB); increase container memory or set BROWSER_SERVICE_URL.`

@@ -245,7 +245,16 @@ export class PersistentDatabase {
     this.migrateSirTenantScoping();
     this.migrateBenchmarkSchema();
     this.migrateUsageLedgerSchema();
+    this.migrateApiKeysSchema();
     this.ensureSirIndexes();
+  }
+
+  /** Additive non-secret key_prefix column on api_keys (idempotent). */
+  private migrateApiKeysSchema(): void {
+    const keyCols = this.getTableColumns('api_keys');
+    if (!keyCols.has('key_prefix')) {
+      this.db.exec(`ALTER TABLE api_keys ADD COLUMN key_prefix TEXT`);
+    }
   }
 
   private migrateBenchmarkSchema(): void {
@@ -477,6 +486,7 @@ export class PersistentDatabase {
   // API Keys
   saveApiKey(record: {
     keyHash: string;
+    keyPrefix?: string | null;
     tenantId: string;
     label: string;
     isAdmin: boolean;
@@ -485,11 +495,12 @@ export class PersistentDatabase {
     createdAt: string;
   }): void {
     const stmt = this.db.prepare(`
-      INSERT OR REPLACE INTO api_keys (key_hash, tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT OR REPLACE INTO api_keys (key_hash, key_prefix, tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       record.keyHash,
+      record.keyPrefix ?? null,
       record.tenantId,
       record.label,
       record.isAdmin ? 1 : 0,
@@ -501,6 +512,7 @@ export class PersistentDatabase {
 
   getApiKey(keyHash: string): {
     keyHash: string;
+    keyPrefix: string | null;
     tenantId: string;
     label: string;
     isAdmin: boolean;
@@ -514,6 +526,7 @@ export class PersistentDatabase {
     if (!row) return null;
     return {
       keyHash: row.key_hash,
+      keyPrefix: row.key_prefix ?? null,
       tenantId: row.tenant_id,
       label: row.label,
       isAdmin: Boolean(row.is_admin),
@@ -531,6 +544,7 @@ export class PersistentDatabase {
 
   listApiKeys(tenantId?: string): Array<{
     tenantId: string;
+    keyPrefix: string | null;
     label: string;
     isAdmin: boolean;
     isRevoked: boolean;
@@ -540,14 +554,15 @@ export class PersistentDatabase {
   }> {
     const stmt = tenantId
       ? this.db.prepare(
-          'SELECT tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at FROM api_keys WHERE tenant_id = ? ORDER BY created_at DESC'
+          'SELECT tenant_id, key_prefix, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at FROM api_keys WHERE tenant_id = ? ORDER BY created_at DESC'
         )
       : this.db.prepare(
-          'SELECT tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at FROM api_keys ORDER BY created_at DESC'
+          'SELECT tenant_id, key_prefix, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at FROM api_keys ORDER BY created_at DESC'
         );
     const rows = (tenantId ? stmt.all(tenantId) : stmt.all()) as any[];
     return rows.map((r) => ({
       tenantId: r.tenant_id,
+      keyPrefix: r.key_prefix ?? null,
       label: r.label,
       isAdmin: Boolean(r.is_admin),
       isRevoked: Boolean(r.is_revoked),
@@ -564,7 +579,9 @@ export class PersistentDatabase {
   }
 
   revokeApiKeysByTenantId(tenantId: string): boolean {
-    const stmt = this.db.prepare('UPDATE api_keys SET is_revoked = 1 WHERE tenant_id = ? AND is_revoked = 0');
+    const stmt = this.db.prepare(
+      'UPDATE api_keys SET is_revoked = 1 WHERE tenant_id = ? AND is_admin = 0 AND is_revoked = 0'
+    );
     const res = stmt.run(tenantId);
     return res.changes > 0;
   }

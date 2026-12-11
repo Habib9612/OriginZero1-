@@ -25,8 +25,8 @@ export interface OriginZeroConfig {
     sessionSecret: string;
     sessionSecretSource: SecretSource;
     apiSigningSecret: string;
+    apiSigningSecretPrevious: string | null;
     apiSigningSecretSource: SecretSource;
-    previousApiSigningSecrets: string[];
     sessionTtlSeconds: number;
     apiKeys: string[];
     adminKey: string | null;
@@ -34,7 +34,12 @@ export interface OriginZeroConfig {
     allowAnonymousPreviewFallback: boolean;
     previewConcurrencyLimit: number;
     tenantConcurrencyLimit: number;
-    tenantRateLimitPerMinute: number;
+    tenantRateLimitPerMin: number;
+  };
+  email: {
+    resendApiKey: string | null;
+    resendFromEmail: string | null;
+    resendReplyTo: string | null;
   };
   request: {
     timeoutMs: number;
@@ -52,25 +57,15 @@ export interface OriginZeroConfig {
     maxConcurrentBrowsers: number;
     maxRendersPerBrowser: number;
     maxTotalBytesPerRender: number;
-    minMemoryMb: number;
     chromiumExecutablePath: string | null;
+    minMemoryMb: number;
   };
   extractionRescue: {
     timeoutMs: number;
     maxConcurrency: number;
-    token: string | null;
   };
-  waitlist: {
-    key: string | null;
-  };
-  email: {
-    resendApiKey: string | null;
-    fromEmail: string | null;
-    replyTo: string | null;
-  };
-  secretsManager: {
-    infisicalConfigured: boolean;
-    environmentSlug: string;
+  security: {
+    corsAllowedOrigins: string[];
   };
 }
 
@@ -137,6 +132,57 @@ export class ConfigurationError extends Error {
   }
 }
 
+function parseMinMemoryMb(rawValue: string | undefined, fallback = 512): number {
+  if (rawValue === undefined || rawValue.trim() === '') return fallback;
+  const trimmed = rawValue.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    throw new ConfigurationError(
+      `Invalid ORIGINZERO_LIVE_MIN_MEMORY_MB "${rawValue}": must be a non-negative integer in MB.`
+    );
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 1_048_576) {
+    throw new ConfigurationError(
+      `Invalid ORIGINZERO_LIVE_MIN_MEMORY_MB "${rawValue}": must be between 0 and 1048576 MB.`
+    );
+  }
+  return parsed;
+}
+
+function parseCorsAllowedOrigins(rawValue: string | undefined): string[] {
+  if (!rawValue || !rawValue.trim()) return [];
+  const entries = rawValue
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const normalized: string[] = [];
+  for (const entry of entries) {
+    if (entry === '*') {
+      throw new ConfigurationError(
+        'Wildcard (*) is not permitted in ORIGINZERO_CORS_ORIGINS; specify explicit origin URLs.'
+      );
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(entry);
+    } catch {
+      throw new ConfigurationError(
+        `Invalid ORIGINZERO_CORS_ORIGINS entry "${entry}": must be a valid http:// or https:// origin.`
+      );
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new ConfigurationError(
+        `Invalid ORIGINZERO_CORS_ORIGINS protocol for "${entry}": only http:// and https:// are allowed.`
+      );
+    }
+    if (!normalized.includes(parsed.origin)) {
+      normalized.push(parsed.origin);
+    }
+  }
+  return normalized;
+}
+
 export function loadOriginZeroConfig(
   env: NodeJS.ProcessEnv = process.env,
   argv: string[] = process.argv
@@ -146,24 +192,28 @@ export function loadOriginZeroConfig(
   const isDevelopment = !isProduction;
 
   const envSessionSecret = env.ORIGINZERO_SESSION_SECRET?.trim();
-  if (isProduction && envSessionSecret && envSessionSecret.length < 16) {
+  const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
+
+  // In production, secrets must be explicitly provided. Ephemeral secrets would
+  // invalidate every API key and session on process restart.
+  if (isProduction && !hasValidSessionSecret) {
     throw new ConfigurationError(
-      'Production startup failed: ORIGINZERO_SESSION_SECRET must be at least 16 characters when set.'
+      'Production startup failed: ORIGINZERO_SESSION_SECRET must be set and at least 16 characters.'
     );
   }
-  const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
 
   const sessionSecret = hasValidSessionSecret
     ? envSessionSecret!
     : crypto.randomBytes(32).toString('hex');
 
   const envApiSecret = env.ORIGINZERO_API_SECRET?.trim();
-  if (isProduction && envApiSecret && envApiSecret.length < 16) {
+  const hasValidApiSecret = Boolean(envApiSecret && envApiSecret.length >= 16);
+
+  if (isProduction && !hasValidApiSecret) {
     throw new ConfigurationError(
-      'Production startup failed: ORIGINZERO_API_SECRET must be at least 16 characters when set.'
+      'Production startup failed: ORIGINZERO_API_SECRET must be set and at least 16 characters.'
     );
   }
-  const hasValidApiSecret = Boolean(envApiSecret && envApiSecret.length >= 16);
 
   const apiSigningSecret = hasValidApiSecret
     ? envApiSecret!
@@ -171,14 +221,12 @@ export function loadOriginZeroConfig(
       ? envSessionSecret!
       : crypto.randomBytes(32).toString('hex');
 
-  const previousApiSigningSecrets = Array.from(
-    new Set(
-      (env.ORIGINZERO_API_SECRET_PREVIOUS || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter((s) => s.length >= 16 && s !== apiSigningSecret)
-    )
-  );
+  const apiSigningSecretPrevious = env.ORIGINZERO_API_SECRET_PREVIOUS?.trim() || null;
+  if (apiSigningSecretPrevious && apiSigningSecretPrevious.length < 16) {
+    throw new ConfigurationError(
+      'ORIGINZERO_API_SECRET_PREVIOUS must be at least 16 characters when set.'
+    );
+  }
 
   const multiKeys = (env.ORIGINZERO_API_KEYS || '')
     .split(',')
@@ -204,15 +252,6 @@ export function loadOriginZeroConfig(
     parseBooleanFlag(env.ORIGINZERO_LIVE_ENABLED, true);
 
   const valkeyUrl = env.VALKEY_URL?.trim() || env.REDIS_URL?.trim() || null;
-  const pythonToken =
-    env.PYTHON_SERVICE_TOKEN?.trim() || env.ORIGINZERO_PYTHON_TOKEN?.trim() || null;
-  const infisicalConfigured = Boolean(
-    env.INFISICAL_CLIENT_ID?.trim() &&
-      env.INFISICAL_CLIENT_SECRET?.trim() &&
-      env.INFISICAL_PROJECT_ID?.trim()
-  );
-  const environmentSlug =
-    env.INFISICAL_ENV?.trim() || (isProduction ? 'prod' : environment === 'test' ? 'staging' : 'dev');
 
   return {
     environment,
@@ -233,12 +272,12 @@ export function loadOriginZeroConfig(
       sessionSecret,
       sessionSecretSource: hasValidSessionSecret ? 'env' : 'generated_ephemeral',
       apiSigningSecret,
+      apiSigningSecretPrevious,
       apiSigningSecretSource: hasValidApiSecret
         ? 'env'
         : hasValidSessionSecret
           ? 'env'
           : 'generated_ephemeral',
-      previousApiSigningSecrets,
       sessionTtlSeconds: clampInt(env.ORIGINZERO_SESSION_TTL_SECONDS, 43200, 300, 604800),
       apiKeys,
       adminKey,
@@ -246,7 +285,12 @@ export function loadOriginZeroConfig(
       allowAnonymousPreviewFallback: isProduction ? false : !requireApiKey,
       previewConcurrencyLimit: clampInt(env.ORIGINZERO_API_PREVIEW_CONCURRENCY, 4, 1, 32),
       tenantConcurrencyLimit: clampInt(env.ORIGINZERO_API_TENANT_CONCURRENCY, 12, 1, 64),
-      tenantRateLimitPerMinute: clampInt(env.ORIGINZERO_TENANT_RATE_LIMIT_PER_MIN, 120, 10, 10000),
+      tenantRateLimitPerMin: clampInt(env.ORIGINZERO_TENANT_RATE_LIMIT_PER_MIN, 120, 1, 10000),
+    },
+    email: {
+      resendApiKey: env.RESEND_API_KEY?.trim() || null,
+      resendFromEmail: env.RESEND_FROM_EMAIL?.trim() || null,
+      resendReplyTo: env.RESEND_REPLY_TO?.trim() || null,
     },
     request: {
       timeoutMs: clampInt(env.ORIGINZERO_REQUEST_TIMEOUT_MS, 6500, 1000, 30000),
@@ -271,32 +315,22 @@ export function loadOriginZeroConfig(
         512 * 1024,
         50 * 1024 * 1024
       ),
-      minMemoryMb: clampInt(env.ORIGINZERO_LIVE_MIN_MEMORY_MB, 512, 0, 8192),
       chromiumExecutablePath: env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?.trim() || null,
+      minMemoryMb: parseMinMemoryMb(env.ORIGINZERO_LIVE_MIN_MEMORY_MB, 512),
     },
     extractionRescue: {
       timeoutMs: clampInt(env.PYTHON_RESCUE_TIMEOUT_MS, 2500, 300, 10000),
       maxConcurrency: clampInt(env.PYTHON_MAX_CONCURRENCY, 4, 1, 16),
-      token: pythonToken,
     },
-    waitlist: {
-      key: env.WAITLIST_KEY?.trim() || 'Ak5eQKy08vijAU8UEsmh',
-    },
-    email: {
-      resendApiKey: env.RESEND_API_KEY?.trim() || null,
-      fromEmail: env.RESEND_FROM_EMAIL?.trim() || null,
-      replyTo: env.RESEND_REPLY_TO?.trim() || null,
-    },
-    secretsManager: {
-      infisicalConfigured,
-      environmentSlug,
+    security: {
+      corsAllowedOrigins: parseCorsAllowedOrigins(env.ORIGINZERO_CORS_ORIGINS),
     },
   };
 }
 
 export function getSanitizedConfigSummary(
   config: OriginZeroConfig,
-  runtimeStatus: {cacheBackend: 'valkey' | 'memory'; browserMode: string; secretsProvider?: string}
+  runtimeStatus: {cacheBackend: 'valkey' | 'memory'; browserMode: string}
 ): Record<string, string | number | boolean> {
   return {
     environment: config.environment,
@@ -306,18 +340,16 @@ export function getSanitizedConfigSummary(
     cacheTtlSeconds: config.valkey.cacheTtlSeconds,
     browserMode: runtimeStatus.browserMode,
     browserServiceConfigured: Boolean(config.browserService.url),
+    liveMinMemoryMb: config.browserService.minMemoryMb,
+    corsOriginsCount: config.security.corsAllowedOrigins.length,
     requireApiKey: config.auth.requireApiKey,
     adminConfigured: Boolean(config.auth.adminKey),
     preloadedApiKeysCount: config.auth.apiKeys.length,
     sessionSecretSource: config.auth.sessionSecretSource,
     apiSigningSecretSource: config.auth.apiSigningSecretSource,
-    infisicalConfigured: config.secretsManager.infisicalConfigured,
-    secretsProvider: runtimeStatus.secretsProvider ?? (config.secretsManager.infisicalConfigured ? 'infisical' : 'env'),
     requestTimeoutMs: config.request.timeoutMs,
     requestMaxBytes: config.request.maxBytes,
     requestMaxRedirects: config.request.maxRedirects,
     requestMaxConcurrency: config.request.maxConcurrency,
-    waitlistConfigured: Boolean(config.waitlist.key),
-    emailConfigured: Boolean(config.email.resendApiKey && config.email.fromEmail),
   };
 }

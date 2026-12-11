@@ -4,6 +4,7 @@ import {Agent} from 'undici';
 
 export interface SsrfValidationOptions {
   allowLoopbackForTests?: boolean;
+  dnsLookup?: (hostname: string) => Promise<Array<{address: string; family: number}>>;
 }
 
 export interface PinnedResolution {
@@ -220,6 +221,88 @@ export function getEffectivePort(url: URL): string {
   return '';
 }
 
+const RESTRICTED_SERVICE_PORTS = new Set([
+  21, // FTP
+  22, // SSH
+  23, // Telnet
+  25, // SMTP
+  53, // DNS
+  69, // TFTP
+  110, // POP3
+  111, // RPCbind
+  135, // MSRPC
+  137, // NetBIOS
+  138,
+  139,
+  143, // IMAP
+  161, // SNMP
+  389, // LDAP
+  445, // SMB
+  465, // SMTPS
+  512,
+  513,
+  514, // syslog/rsh
+  587, // SMTP submission
+  636, // LDAPS
+  873, // rsync
+  993, // IMAPS
+  995, // POP3S
+  1080, // SOCKS proxy
+  1433, // MSSQL
+  1521, // Oracle
+  2049, // NFS
+  2375, // Docker plaintext
+  2376, // Docker TLS
+  3128, // Squid
+  3306, // MySQL
+  3389, // RDP
+  5432, // PostgreSQL
+  5900, // VNC
+  6379, // Redis / Valkey
+  6443, // Kubernetes API
+  9000, // PHP-FPM / Portainer
+  9200, // Elasticsearch
+  10250, // Kubelet
+  11211, // Memcached
+  27017, // MongoDB
+]);
+
+const TEST_BLOCKED_INFRA_PORTS = new Set([
+  1433, 1521, 2049, 2375, 2376, 3306, 3389, 5432, 5900, 6379, 6443, 9200, 10250, 11211, 27017,
+]);
+
+export function assertSafePort(
+  url: URL,
+  options: SsrfValidationOptions = {}
+): void {
+  const effectivePortStr = getEffectivePort(url);
+  const portNum = Number(effectivePortStr);
+  if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+    throw new SsrfBlockedError(`Target port "${effectivePortStr}" is invalid.`);
+  }
+
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  const isLoopback =
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    host.endsWith('.localhost');
+
+  if (options.allowLoopbackForTests && isLoopback) {
+    if (TEST_BLOCKED_INFRA_PORTS.has(portNum)) {
+      throw new SsrfBlockedError(`Restricted infrastructure port ${portNum} is blocked.`);
+    }
+    return;
+  }
+
+  if (portNum < 1024 && portNum !== 80 && portNum !== 443) {
+    throw new SsrfBlockedError(`Restricted privileged port ${portNum} is blocked.`);
+  }
+  if (RESTRICTED_SERVICE_PORTS.has(portNum)) {
+    throw new SsrfBlockedError(`Restricted service port ${portNum} is blocked.`);
+  }
+}
+
 function normalizeHostForOrigin(hostname: string): string {
   return hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
 }
@@ -289,6 +372,7 @@ export async function resolveAndPinPublicUrl(
   options: SsrfValidationOptions = {}
 ): Promise<PinnedResolution> {
   const parsed = normalizeAndValidateUrlSyntax(rawUrl, options);
+  assertSafePort(parsed, options);
   const host = parsed.hostname.replace(/^\[|\]$/g, '');
 
   const ipType = net.isIP(host);
@@ -301,7 +385,9 @@ export async function resolveAndPinPublicUrl(
 
   let records: Array<{address: string; family: number}>;
   try {
-    records = await dns.lookup(host, {all: true});
+    records = options.dnsLookup
+      ? await options.dnsLookup(host)
+      : await dns.lookup(host, {all: true});
   } catch {
     throw new SsrfBlockedError(`Could not resolve hostname ${host}.`);
   }

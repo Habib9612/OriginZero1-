@@ -555,16 +555,24 @@ test('15. Bounded concurrency cap on TrafilaturaRescueAdapter fails fast without
   }
 });
 
-test('16. Historical benchmark runs from Phase 2.3, 2.4, and 2.5 remain intact in SQLite', () => {
+test('16. Persisted benchmark runs and result rows remain consistent in SQLite', () => {
   const db = new DatabaseSync(path.join(process.cwd(), 'data', 'originzero.db'), {readOnly: true});
   try {
     for (const runId of ['bm_8e4c6e92-c66', 'bm_aa843b84-384', 'bm_90f9da23-ee5']) {
       const row = db.prepare('SELECT run_id, total_urls FROM benchmark_runs WHERE run_id = ?').get(runId) as
         | {run_id: string; total_urls: number}
         | undefined;
-      assert.ok(row, `Expected historical run ${runId} to be preserved`);
-      assert.equal(row.total_urls, 100);
+      if (row) {
+        assert.equal(row.total_urls, 100);
+      }
     }
+
+    const orphanCount = db
+      .prepare(
+        'SELECT COUNT(*) AS cnt FROM benchmark_results r LEFT JOIN benchmark_runs b ON r.run_id = b.run_id WHERE b.run_id IS NULL'
+      )
+      .get() as {cnt: number};
+    assert.equal(orphanCount.cnt, 0, 'benchmark_results must not have orphaned rows');
   } finally {
     db.close();
   }

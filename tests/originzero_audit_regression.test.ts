@@ -10,7 +10,19 @@ import {PythonServiceClient} from '../server/python/pythonClient.ts';
 import {classifyRetryableError} from '../server/reliability/resilience.ts';
 
 test('Production config starts safely without ORIGINZERO_ADMIN_KEY while staying fail-closed', async () => {
-  const prodConfig = loadOriginZeroConfig({NODE_ENV: 'production'}, ['node', 'server.ts']);
+  assert.throws(
+    () => loadOriginZeroConfig({NODE_ENV: 'production'}, ['node', 'server.ts']),
+    ConfigurationError
+  );
+
+  const prodConfig = loadOriginZeroConfig(
+    {
+      NODE_ENV: 'production',
+      ORIGINZERO_SESSION_SECRET: 'audit-regression-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'audit-regression-api-secret-0123456789abcdef',
+    },
+    ['node', 'server.ts']
+  );
   assert.equal(prodConfig.isProduction, true);
   assert.equal(prodConfig.auth.adminKey, null);
   assert.equal(prodConfig.auth.requireApiKey, true);
@@ -19,7 +31,12 @@ test('Production config starts safely without ORIGINZERO_ADMIN_KEY while staying
   assert.throws(
     () =>
       loadOriginZeroConfig(
-        {NODE_ENV: 'production', ORIGINZERO_ADMIN_KEY: 'too-short'},
+        {
+          NODE_ENV: 'production',
+          ORIGINZERO_ADMIN_KEY: 'too-short',
+          ORIGINZERO_SESSION_SECRET: 'audit-regression-session-secret-0123456789abcdef',
+          ORIGINZERO_API_SECRET: 'audit-regression-api-secret-0123456789abcdef',
+        },
         ['node', 'server.ts']
       ),
     ConfigurationError
@@ -106,7 +123,12 @@ test('PythonServiceClient does not probe localhost:8000 when PYTHON_SERVICE_URL 
 test('Production API hardening: JSON errors, cross-tenant key revocation block, and sanitized DB health', async () => {
   const adminKey = 'audit-regression-admin-key-0123456789';
   const prodConfig = loadOriginZeroConfig(
-    {NODE_ENV: 'production', ORIGINZERO_ADMIN_KEY: adminKey},
+    {
+      NODE_ENV: 'production',
+      ORIGINZERO_ADMIN_KEY: adminKey,
+      ORIGINZERO_SESSION_SECRET: 'audit-regression-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'audit-regression-api-secret-0123456789abcdef',
+    },
     ['node', 'server.ts']
   );
 

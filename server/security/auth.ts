@@ -11,26 +11,36 @@ function constantTimeMatch(aHex: string, bHex: string): boolean {
   return crypto.timingSafeEqual(aBuf, bBuf);
 }
 
+function deriveSafeKeyPrefix(rawKey: string): string {
+  const trimmed = rawKey.trim();
+  if (trimmed.length >= 20 && (trimmed.startsWith('oz_live_') || trimmed.startsWith('oz_admin_'))) {
+    return `${trimmed.slice(0, 12)}...`;
+  }
+  if (trimmed.length >= 24) {
+    return `${trimmed.slice(0, 6)}...`;
+  }
+  return 'oz_***';
+}
+
 export class AuthRegistry {
   private readonly config: OriginZeroConfig['auth'];
-  private readonly lastTouchCache = new Map<string, number>();
 
   constructor(authConfig?: OriginZeroConfig['auth']) {
     this.config = authConfig ?? loadOriginZeroConfig().auth;
 
     if (this.config.adminKey) {
       const keyHash = this.digestApiSecret(this.config.adminKey);
-      persistentDb.revokeStaleAdminKeys(keyHash);
       const existing = persistentDb.getApiKey(keyHash);
-      if (!existing || existing.isRevoked) {
+      if (!existing) {
         persistentDb.saveApiKey({
           keyHash,
+          keyPrefix: deriveSafeKeyPrefix(this.config.adminKey),
           tenantId: 'admin:root',
           label: 'Configured Admin Key',
           isAdmin: true,
           isRevoked: false,
           concurrencyLimit: 32,
-          createdAt: existing?.createdAt ?? new Date().toISOString(),
+          createdAt: new Date().toISOString(),
         });
       }
     }
@@ -41,6 +51,7 @@ export class AuthRegistry {
       if (!existing) {
         persistentDb.saveApiKey({
           keyHash,
+          keyPrefix: deriveSafeKeyPrefix(rawKey),
           tenantId: `tenant:${keyHash.slice(0, 12)}`,
           label: `Configured Key #${idx + 1}`,
           isAdmin: false,
@@ -52,27 +63,20 @@ export class AuthRegistry {
     });
   }
 
-  private digestApiSecret(secret: string, signingSecret = this.config.apiSigningSecret): string {
-    return crypto.createHmac('sha256', signingSecret).update(secret).digest('hex');
+  private digestApiSecret(secret: string, signingSecret?: string): string {
+    const key = signingSecret ?? this.config.apiSigningSecret;
+    return crypto.createHmac('sha256', key).update(secret).digest('hex');
   }
 
-  private findMatchingApiKeyRecord(rawKey: string) {
-    const trimmed = rawKey.trim();
-    if (!trimmed) return null;
-
-    const candidateSecrets = [
-      this.config.apiSigningSecret,
-      ...(this.config.previousApiSigningSecrets || []),
-    ];
-
-    for (const secret of candidateSecrets) {
-      const candidateHash = this.digestApiSecret(trimmed, secret);
-      const record = persistentDb.getApiKey(candidateHash);
-      if (record && constantTimeMatch(candidateHash, record.keyHash)) {
-        return record;
-      }
+  /** Candidate hashes under current and previous API signing secrets (rotation safety). */
+  private candidateKeyHashes(rawKey: string): string[] {
+    const hashes = [this.digestApiSecret(rawKey)];
+    const prev = this.config.apiSigningSecretPrevious;
+    if (prev) {
+      const alt = this.digestApiSecret(rawKey, prev);
+      if (alt !== hashes[0]) hashes.push(alt);
     }
-    return null;
+    return hashes;
   }
 
   derivePreviewFingerprint(ip: string | undefined, userAgent: string | undefined): string {
@@ -143,15 +147,23 @@ export class AuthRegistry {
     }
   }
 
-  issueTenantApiKey(label: string): {apiKey: string; tenantId: string; label: string; createdAt: string} {
+  issueTenantApiKey(label: string): {
+    apiKey: string;
+    keyPrefix: string;
+    tenantId: string;
+    label: string;
+    createdAt: string;
+  } {
     const rawSecret = `oz_live_${crypto.randomBytes(24).toString('base64url')}`;
     const keyHash = this.digestApiSecret(rawSecret);
+    const keyPrefix = deriveSafeKeyPrefix(rawSecret);
     const tenantId = `tenant:${keyHash.slice(0, 12)}`;
     const createdAt = new Date().toISOString();
     const concurrencyLimit = this.config.tenantConcurrencyLimit;
 
     persistentDb.saveApiKey({
       keyHash,
+      keyPrefix,
       tenantId,
       label,
       isAdmin: false,
@@ -160,145 +172,91 @@ export class AuthRegistry {
       createdAt,
     });
 
-    return {apiKey: rawSecret, tenantId, label, createdAt};
+    return {apiKey: rawSecret, keyPrefix, tenantId, label, createdAt};
   }
 
   verifyApiKey(rawKey: string): TenantContext | null {
-    const record = this.findMatchingApiKeyRecord(rawKey);
-    if (!record || record.isRevoked) return null;
-
-    const now = Date.now();
-    const lastTouch = this.lastTouchCache.get(record.keyHash) ?? 0;
-    if (now - lastTouch >= 60_000) {
-      this.lastTouchCache.set(record.keyHash, now);
-      try {
-        persistentDb.touchApiKeyLastUsed(record.keyHash, new Date(now).toISOString());
-      } catch {}
+    const trimmed = rawKey.trim();
+    if (!trimmed) return null;
+    for (const candidateHash of this.candidateKeyHashes(trimmed)) {
+      const record = persistentDb.getApiKey(candidateHash);
+      if (!record || record.isRevoked) continue;
+      if (constantTimeMatch(candidateHash, record.keyHash)) {
+        persistentDb.touchApiKeyLastUsed(record.keyHash);
+        return {
+          tenantId: record.tenantId,
+          authMode: record.isAdmin ? 'admin_key' : 'api_key',
+          label: record.label,
+          concurrencyLimit: record.concurrencyLimit,
+        };
+      }
     }
-
-    return {
-      tenantId: record.tenantId,
-      authMode: record.isAdmin ? 'admin_key' : 'api_key',
-      label: record.label,
-      concurrencyLimit: record.concurrencyLimit,
-    };
+    return null;
   }
 
-  listKeySummaries(requester?: TenantContext) {
-    if (!requester || requester.authMode === 'admin_key') {
-      return persistentDb.listApiKeys();
-    }
-    if (requester.authMode === 'api_key') {
-      return persistentDb.listApiKeys(requester.tenantId);
-    }
-    return [];
+  listKeySummaries(tenantId?: string): Array<{
+    tenantId: string;
+    keyPrefix: string | null;
+    label: string;
+    isAdmin: boolean;
+    isRevoked: boolean;
+    concurrencyLimit: number;
+    createdAt: string;
+    lastUsedAt: string | null;
+  }> {
+    return persistentDb.listApiKeys(tenantId);
   }
 
   revokeApiKeyByRaw(rawKey: string): boolean {
-    const record = this.findMatchingApiKeyRecord(rawKey);
-    if (!record) return false;
-    return persistentDb.revokeApiKey(record.keyHash);
+    const trimmed = rawKey.trim();
+    if (!trimmed) return false;
+    let revoked = false;
+    for (const candidateHash of this.candidateKeyHashes(trimmed)) {
+      if (persistentDb.revokeApiKey(candidateHash)) revoked = true;
+    }
+    return revoked;
   }
 
   revokeApiKeyForTenant(
     rawKey: string,
     requester: TenantContext
   ): {revoked: boolean; forbidden: boolean} {
-    const record = this.findMatchingApiKeyRecord(rawKey);
-    if (!record) return {revoked: false, forbidden: false};
-    if (requester.authMode !== 'admin_key' && record.tenantId !== requester.tenantId) {
-      return {revoked: false, forbidden: true};
+    const trimmed = rawKey.trim();
+    if (!trimmed) return {revoked: false, forbidden: false};
+    for (const candidateHash of this.candidateKeyHashes(trimmed)) {
+      const record = persistentDb.getApiKey(candidateHash);
+      if (!record) continue;
+      if (record.isAdmin || (requester.authMode !== 'admin_key' && record.tenantId !== requester.tenantId)) {
+        return {revoked: false, forbidden: true};
+      }
+      return {
+        revoked: persistentDb.revokeApiKey(candidateHash),
+        forbidden: false,
+      };
     }
-    return {
-      revoked: persistentDb.revokeApiKey(record.keyHash),
-      forbidden: false,
-    };
+    return {revoked: false, forbidden: false};
   }
 
-  revokeTenantById(
+  revokeApiKeysForTenantId(
     targetTenantId: string,
     requester: TenantContext
   ): {revoked: boolean; forbidden: boolean} {
-    if (targetTenantId === 'admin:root' && requester.authMode !== 'admin_key') {
+    const cleaned = targetTenantId.trim();
+    if (!cleaned) return {revoked: false, forbidden: false};
+    if (cleaned === 'admin:root') {
       return {revoked: false, forbidden: true};
     }
-    if (requester.authMode !== 'admin_key' && targetTenantId !== requester.tenantId) {
+    if (requester.authMode !== 'admin_key' && cleaned !== requester.tenantId) {
       return {revoked: false, forbidden: true};
     }
     return {
-      revoked: persistentDb.revokeApiKeysByTenantId(targetTenantId),
+      revoked: persistentDb.revokeApiKeysByTenantId(cleaned),
       forbidden: false,
     };
   }
 
   hasAdminConfigured(): boolean {
     return Boolean(this.config.adminKey);
-  }
-}
-
-export class TenantRateLimiter {
-  private readonly windows = new Map<string, {count: number; resetAtMs: number}>();
-  private readonly maxPerMinute: number;
-
-  constructor(maxPerMinute = 120) {
-    this.maxPerMinute = Math.max(1, maxPerMinute);
-  }
-
-  consume(tenant: TenantContext): {
-    allowed: boolean;
-    limit: number;
-    remaining: number;
-    resetEpochSeconds: number;
-  } {
-    const limit = tenant.authMode === 'admin_key' ? this.maxPerMinute * 5 : this.maxPerMinute;
-    const now = Date.now();
-    const existing = this.windows.get(tenant.tenantId);
-    if (!existing || now >= existing.resetAtMs) {
-      const resetAtMs = now + 60_000;
-      this.windows.set(tenant.tenantId, {count: 1, resetAtMs});
-      return {
-        allowed: true,
-        limit,
-        remaining: Math.max(0, limit - 1),
-        resetEpochSeconds: Math.ceil(resetAtMs / 1000),
-      };
-    }
-
-    if (existing.count >= limit) {
-      return {
-        allowed: false,
-        limit,
-        remaining: 0,
-        resetEpochSeconds: Math.ceil(existing.resetAtMs / 1000),
-      };
-    }
-
-    existing.count += 1;
-    return {
-      allowed: true,
-      limit,
-      remaining: Math.max(0, limit - existing.count),
-      resetEpochSeconds: Math.ceil(existing.resetAtMs / 1000),
-    };
-  }
-
-  middleware() {
-    return (req: Request, res: Response, next: NextFunction) => {
-      const tenant = (req as Request & {tenant?: TenantContext}).tenant;
-      if (!tenant) return next();
-      const result = this.consume(tenant);
-      res.set('X-RateLimit-Limit', String(result.limit));
-      res.set('X-RateLimit-Remaining', String(result.remaining));
-      res.set('X-RateLimit-Reset', String(result.resetEpochSeconds));
-      if (!result.allowed) {
-        return res.status(429).json({
-          error: 'Tenant rate limit exceeded; retry after the current window resets.',
-          code: 'RATE_LIMITED',
-          retryable: true,
-        });
-      }
-      return next();
-    };
   }
 }
 
@@ -328,6 +286,8 @@ export function createAuthMiddleware(
   registry: AuthRegistry,
   options: {allowAnonymousPreviewFallback?: boolean} = {}
 ) {
+  // allowAnonymousPreviewFallback is retained for backward compatibility with
+  // tests that pass the option, but the silent same-origin path has been removed.
   const _allowFallback =
     options.allowAnonymousPreviewFallback ?? !registry.isStrictApiKeyRequired();
 
@@ -340,6 +300,8 @@ export function createAuthMiddleware(
         return next();
       }
 
+      // Preview session tokens are accepted whenever strict API-key mode is off,
+      // or when the caller explicitly allowed preview fallback.
       if (!registry.isStrictApiKeyRequired() || _allowFallback) {
         const sessTenant = registry.verifyPreviewSessionToken(token);
         if (sessTenant) {
@@ -354,6 +316,7 @@ export function createAuthMiddleware(
       });
     }
 
+    // No credential presented.
     if (registry.isStrictApiKeyRequired()) {
       return res.status(401).json({
         error: 'API key required. Provide Authorization: Bearer <key> or X-API-Key.',
@@ -361,6 +324,9 @@ export function createAuthMiddleware(
       });
     }
 
+    // Development convenience: still allow unauthenticated health/metrics only if
+    // the route itself does not use this middleware. For protected routes we now
+    // require an explicit preview session token.
     return res.status(401).json({
       error:
         'Authentication required. Call POST /api/auth/session to obtain a preview token, or provide an API key.',
