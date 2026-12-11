@@ -67,6 +67,11 @@ export interface OriginZeroConfig {
   security: {
     corsAllowedOrigins: string[];
   };
+  billing: {
+    stripeSecretKey: string | null;
+    stripeWebhookSecret: string | null;
+    appPublicUrl: string | null;
+  };
 }
 
 function clampInt(
@@ -324,6 +329,11 @@ export function loadOriginZeroConfig(
     },
     security: {
       corsAllowedOrigins: parseCorsAllowedOrigins(env.ORIGINZERO_CORS_ORIGINS),
+    },
+    billing: {
+      stripeSecretKey: env.STRIPE_SECRET_KEY?.trim() || null,
+      stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET?.trim() || null,
+      appPublicUrl: sanitizeOptionalHttpUrl(env.ORIGINZERO_PUBLIC_URL || env.APP_URL),
     },
   };
 }

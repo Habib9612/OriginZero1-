@@ -3,10 +3,12 @@ import { Menu, X } from 'lucide-react';
 import { mainNav } from '@/src/config/navigation';
 import { siteConfig } from '@/src/config/site';
 import { buttonVariants } from '@/src/components/ui/button';
+import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { cn } from '@/src/lib/utils';
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
+  const { authenticated, navigate } = useCustomerAuth();
 
   return (
     <div className="lg:hidden">
@@ -34,9 +36,20 @@ export function MobileNav() {
               </a>
             ))}
             <a
+              href={authenticated ? '/console' : '/login'}
+              onClick={(e) => {
+                e.preventDefault();
+                setOpen(false);
+                navigate(authenticated ? '/console' : '/login');
+              }}
+              className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'mt-2 w-full justify-center')}
+            >
+              {authenticated ? 'Open Workspace Console' : 'Customer Sign In'}
+            </a>
+            <a
               href={siteConfig.cta.primary.href}
               onClick={() => setOpen(false)}
-              className={cn(buttonVariants({ size: 'lg' }), 'mt-2 w-full justify-center')}
+              className={cn(buttonVariants({ size: 'lg' }), 'w-full justify-center')}
             >
               {siteConfig.cta.primary.label}
             </a>

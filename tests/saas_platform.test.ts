@@ -1,0 +1,723 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import http from 'node:http';
+import type {AddressInfo} from 'node:net';
+import test from 'node:test';
+import {createOriginZeroApp} from '../server.ts';
+import {loadOriginZeroConfig} from '../server/config/env.ts';
+import {persistentDb} from '../server/db/persistentDb.ts';
+import type {DispatchTokenHookPayload} from '../server/security/customerAuth.ts';
+
+function extractCookieValue(setCookieHeader: string | null, cookieName: string): string | null {
+  if (!setCookieHeader) return null;
+  const parts = setCookieHeader.split(';')[0]?.trim() || '';
+  const eqIdx = parts.indexOf('=');
+  if (eqIdx <= 0) return null;
+  if (parts.slice(0, eqIdx) !== cookieName) return null;
+  return `${cookieName}=${parts.slice(eqIdx + 1)}`;
+}
+
+function buildStripeSignatureHeader(rawBody: string, secret: string, tsSec?: number): string {
+  const timestamp = tsSec ?? Math.floor(Date.now() / 1000);
+  const digest = crypto
+    .createHmac('sha256', secret)
+    .update(`${timestamp}.${rawBody}`, 'utf8')
+    .digest('hex');
+  return `t=${timestamp},v1=${digest}`;
+}
+
+test('SaaS Platform & Phase B: Auth, Verification, Reset, Sessions, CSRF, Cross-Tenant Isolation, Legacy Keys, Telemetry & Billing', async () => {
+  const dispatchedTokens: DispatchTokenHookPayload[] = [];
+  const webhookSecret = 'whsec_test_originzero_secret_0123456789abcdef';
+  const adminKey = 'saas-test-admin-key-0123456789abcdef';
+
+  const cfg = loadOriginZeroConfig(
+    {
+      NODE_ENV: 'production',
+      ORIGINZERO_ADMIN_KEY: adminKey,
+      ORIGINZERO_SESSION_SECRET: 'saas-test-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'saas-test-api-secret-0123456789abcdef',
+      STRIPE_WEBHOOK_SECRET: webhookSecret,
+      ORIGINZERO_APP_PUBLIC_URL: 'https://originzero.test',
+    },
+    ['node', 'server.ts']
+  );
+
+  const targetServer = http.createServer((req, res) => {
+    if (req.url === '/article') {
+      res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
+      res.end(`
+        <!doctype html>
+        <html>
+          <head><title>OriginZero SaaS Verification Page</title></head>
+          <body>
+            <article>
+              <h1>OriginZero Verification Article</h1>
+              <p>This verification document validates live HTTP retrieval, semantic HTML extraction quality scoring, request history persistence, and per-project analytics counters across the entire pipeline.</p>
+              <p>Every request is traced through GHOST, LITE, EDGE, LIVE, and SIR intelligence records with complete tenant isolation, immutable audit trails, and real-time latency accounting.</p>
+              <p>Teams rely on OriginZero to deliver clean Markdown payloads directly from modern websites without brittle selectors or stale snapshots.</p>
+            </article>
+          </body>
+        </html>
+      `);
+      return;
+    }
+    res.writeHead(404, {'Content-Type': 'text/plain'});
+    res.end('Not found');
+  });
+
+  await new Promise<void>((resolve) => targetServer.listen(0, '127.0.0.1', resolve));
+  const targetPort = (targetServer.address() as AddressInfo).port;
+  const targetUrl = `http://127.0.0.1:${targetPort}/article`;
+
+  const {app, engine, authRegistry, customerAuth, tenantRateLimiter} = await createOriginZeroApp({
+    config: cfg,
+    skipVite: true,
+    enableRegistryScheduler: false,
+    allowLoopbackForTests: true,
+    onDispatchAuthToken: (payload) => {
+      dispatchedTokens.push(payload);
+    },
+  });
+
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const emailA = `founder-${suffix}@originzero.test`;
+  const emailB = `peer-${suffix}@originzero.test`;
+  const passwordInitial = 'StrongPass!2026A';
+  const passwordUpdated = 'RotatedPass!2026B';
+
+  try {
+    // 0. Unauthenticated access to protected routes must be rejected
+    for (const protectedPath of ['/api/auth/me', '/api/projects', '/api/requests', '/api/overview', '/api/settings']) {
+      const unauthRes = await fetch(`${baseUrl}${protectedPath}`);
+      assert.equal(unauthRes.status, 401, `Expected 401 for unauthenticated GET ${protectedPath}`);
+    }
+
+    // 1. Weak password rejected (400)
+    const weakRegRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        name: 'Founder Test',
+        email: emailA,
+        password: 'short',
+      }),
+    });
+    assert.equal(weakRegRes.status, 400);
+
+    // 2. Register Customer A -> HttpOnly cookie + CSRF + default org + FREE subscription + verification token
+    const regARes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        name: 'Founder Alice',
+        email: emailA,
+        password: passwordInitial,
+        organizationName: `Acme Labs ${suffix}`,
+      }),
+    });
+    assert.equal(regARes.status, 201);
+    const setCookieA = regARes.headers.get('set-cookie') || '';
+    assert.ok(setCookieA.includes('HttpOnly'), 'Session cookie must set HttpOnly');
+    let cookieA = extractCookieValue(setCookieA, 'oz_customer_sess')!;
+    assert.ok(cookieA, 'Expected oz_customer_sess HttpOnly cookie on register');
+    const regAJson = (await regARes.json()) as {
+      user: {id: string; email: string; emailVerified: boolean; defaultOrgId: string};
+      organization: {orgId: string; name: string};
+      csrfToken: string;
+      verificationEmailSent: boolean;
+    };
+    assert.ok(regAJson.user?.id);
+    assert.equal(regAJson.user.emailVerified, false);
+    let csrfA = regAJson.csrfToken;
+    const orgIdA = regAJson.organization.orgId;
+    assert.ok(csrfA.length >= 16);
+
+    // 3. Duplicate registration rejected (409)
+    const dupRegRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        name: 'Founder Alice',
+        email: emailA,
+        password: passwordInitial,
+      }),
+    });
+    assert.equal(dupRegRes.status, 409);
+
+    // 4. Verify Email via single-use dispatched verification token
+    const verifyTokenEntry = dispatchedTokens.find(
+      (d) => d.email === emailA && d.purpose === 'email_verification'
+    );
+    assert.ok(verifyTokenEntry?.token, 'Expected verification token dispatched on registration');
+
+    const verifyRes = await fetch(`${baseUrl}/api/auth/verify-email`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({token: verifyTokenEntry.token}),
+    });
+    assert.equal(verifyRes.status, 200);
+
+    // Token replay must fail (single-use)
+    const replayVerifyRes = await fetch(`${baseUrl}/api/auth/verify-email`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({token: verifyTokenEntry.token}),
+    });
+    assert.equal(replayVerifyRes.status, 400);
+
+    // GET /api/auth/me reflects emailVerified: true and never exposes sensitive hashes
+    const meRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: {Cookie: cookieA},
+    });
+    assert.equal(meRes.status, 200);
+    const meText = await meRes.text();
+    assert.equal(meText.includes('passwordHash'), false);
+    assert.equal(meText.includes('password_hash'), false);
+    const meJson = JSON.parse(meText) as {
+      authenticated: boolean;
+      user: {emailVerified: boolean};
+      organizations: Array<{orgId: string}>;
+      onboarding: {hasProject: boolean; hasApiKey: boolean; hasSuccessfulRequest: boolean};
+    };
+    assert.equal(meJson.authenticated, true);
+    assert.equal(meJson.user.emailVerified, true);
+    assert.equal(meJson.organizations.length, 1);
+    assert.equal(meJson.onboarding.hasProject, false);
+
+    // 4b. Verify expired session cookie is rejected cleanly (401)
+    const expiredRawToken = `oz_csess_expired_${crypto.randomBytes(24).toString('base64url')}`;
+    const expiredTokenHash = crypto
+      .createHmac('sha256', cfg.auth.sessionSecret)
+      .update(expiredRawToken)
+      .digest('hex');
+    persistentDb.saveCustomerSession({
+      sessionId: `sess_exp_${suffix}`,
+      userId: regAJson.user.id,
+      tokenHash: expiredTokenHash,
+      activeOrgId: orgIdA,
+      csrfToken: 'csrf_expired_check',
+      userAgent: null,
+      ipAddress: null,
+      expiresAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    const expiredSessRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: {Cookie: `oz_customer_sess=${expiredRawToken}`},
+    });
+    assert.equal(expiredSessRes.status, 401);
+
+    // 5. Forgot Password non-enumeration & Password Reset invalidates prior sessions
+    const unknownForgotRes = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: `nonexistent-${suffix}@originzero.test`}),
+    });
+    assert.equal(unknownForgotRes.status, 200);
+    const unknownForgotJson = (await unknownForgotRes.json()) as {ok: boolean; message: string};
+
+    const forgotRes = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: emailA}),
+    });
+    assert.equal(forgotRes.status, 200);
+    const knownForgotJson = (await forgotRes.json()) as {ok: boolean; message: string};
+    assert.equal(knownForgotJson.message, unknownForgotJson.message);
+
+    const resetTokenEntry = dispatchedTokens.find(
+      (d) => d.email === emailA && d.purpose === 'password_reset'
+    );
+    assert.ok(resetTokenEntry?.token, 'Expected password reset token dispatched');
+
+    const resetRes = await fetch(`${baseUrl}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({token: resetTokenEntry.token, password: passwordUpdated}),
+    });
+    assert.equal(resetRes.status, 200);
+
+    // Old session cookieA must now be rejected on protected routes
+    const oldSessRes = await fetch(`${baseUrl}/api/projects`, {
+      headers: {Cookie: cookieA},
+    });
+    assert.equal(oldSessRes.status, 401);
+
+    // Invalid login rejected
+    const badLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: emailA, password: passwordInitial}),
+    });
+    assert.equal(badLoginRes.status, 401);
+
+    // Login with updated password preserves existing single organization (no duplicate tenants!)
+    const loginARes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: emailA, password: passwordUpdated}),
+    });
+    assert.equal(loginARes.status, 200);
+    cookieA = extractCookieValue(loginARes.headers.get('set-cookie'), 'oz_customer_sess')!;
+    assert.ok(cookieA);
+    const loginAJson = (await loginARes.json()) as {
+      csrfToken: string;
+      organizations: Array<{orgId: string}>;
+    };
+    csrfA = loginAJson.csrfToken;
+    assert.equal(loginAJson.organizations.length, 1);
+    assert.equal(loginAJson.organizations[0].orgId, orgIdA);
+
+    // Logout & Session Revocation check
+    const tempLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: emailA, password: passwordUpdated}),
+    });
+    assert.equal(tempLoginRes.status, 200);
+    const tempCookie = extractCookieValue(tempLoginRes.headers.get('set-cookie'), 'oz_customer_sess')!;
+    const tempLoginJson = (await tempLoginRes.json()) as {csrfToken: string};
+
+    const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: {Cookie: tempCookie, 'X-CSRF-Token': tempLoginJson.csrfToken},
+    });
+    assert.equal(logoutRes.status, 200);
+    const revokedMeRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: {Cookie: tempCookie},
+    });
+    assert.equal(revokedMeRes.status, 401);
+
+    // 6. CSRF check on mutating cookie routes
+    const noCsrfProjRes = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieA,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({name: 'No CSRF Project', environment: 'development'}),
+    });
+    assert.equal(noCsrfProjRes.status, 403);
+
+    // Create Project #1 and Project #2 (reaches FREE plan cap of 2 projects)
+    const createProj1Res = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieA,
+        'X-CSRF-Token': csrfA,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Primary Scraper',
+        environment: 'production',
+      }),
+    });
+    assert.equal(createProj1Res.status, 201);
+
+    const createProjRes = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieA,
+        'X-CSRF-Token': csrfA,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Staging Crawler',
+        environment: 'development',
+      }),
+    });
+    assert.equal(createProjRes.status, 201);
+    const projJson = (await createProjRes.json()) as {
+      project: {projectId: string; name: string; environment: string};
+    };
+    const projectIdA = projJson.project.projectId;
+    assert.ok(projectIdA.startsWith('proj_'));
+
+    const createProj3Res = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieA,
+        'X-CSRF-Token': csrfA,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({name: 'Third Project', environment: 'production'}),
+    });
+    assert.equal(createProj3Res.status, 201);
+
+    // Exceeding FREE plan project limit (4th project) must fail with 403 PLAN_LIMIT_REACHED
+    const limitProjRes = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieA,
+        'X-CSRF-Token': csrfA,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({name: 'Fourth Project', environment: 'production'}),
+    });
+    assert.equal(limitProjRes.status, 403);
+
+    // 7. Issue API Keys (development -> oz_test_), rename, and rotate
+    const devKeyRes = await fetch(`${baseUrl}/api/keys`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieA,
+        'X-CSRF-Token': csrfA,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        label: 'Dev Worker Key',
+        projectId: projectIdA,
+        environment: 'development',
+      }),
+    });
+    assert.equal(devKeyRes.status, 201);
+    const devKeyJson = (await devKeyRes.json()) as {
+      keyId: string;
+      apiKey: string;
+      keyPrefix: string;
+      environment: string;
+    };
+    assert.ok(devKeyJson.apiKey.startsWith('oz_test_'));
+    assert.equal(devKeyJson.environment, 'development');
+
+    // Rename key
+    const renameKeyRes = await fetch(`${baseUrl}/api/keys/${devKeyJson.keyId}`, {
+      method: 'PATCH',
+      headers: {
+        Cookie: cookieA,
+        'X-CSRF-Token': csrfA,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({label: 'Staging Worker Key'}),
+    });
+    assert.equal(renameKeyRes.status, 200);
+
+    // Rotate key -> old key immediately invalidated (401), new key works
+    const rotateKeyRes = await fetch(`${baseUrl}/api/keys/${devKeyJson.keyId}/rotate`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieA,
+        'X-CSRF-Token': csrfA,
+        'Content-Type': 'application/json',
+      },
+    });
+    assert.equal(rotateKeyRes.status, 201);
+    const rotatedKeyJson = (await rotateKeyRes.json()) as {
+      keyId: string;
+      apiKey: string;
+      rotatedFromKeyId: string;
+      revokedPrevious: boolean;
+    };
+    assert.equal(rotatedKeyJson.rotatedFromKeyId, devKeyJson.keyId);
+    assert.equal(rotatedKeyJson.revokedPrevious, true);
+    assert.notEqual(rotatedKeyJson.apiKey, devKeyJson.apiKey);
+
+    const staleKeyAttempt = await fetch(`${baseUrl}/api/retrieve`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${devKeyJson.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({url: targetUrl, policy: 'fast'}),
+    });
+    assert.equal(staleKeyAttempt.status, 401);
+
+    // 8. Real Loopback Retrieval using rotated API key -> verify Explorer, Trace, Overview & Analytics
+    const retrieveRes = await fetch(`${baseUrl}/api/retrieve`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${rotatedKeyJson.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({url: targetUrl, policy: 'balanced'}),
+    });
+    assert.equal(retrieveRes.status, 200);
+    const retrieveJson = (await retrieveRes.json()) as {
+      requestId: string;
+      httpStatus: number;
+      markdown: string;
+      structuredJson?: Record<string, unknown>;
+      decision: {resultStatus: string};
+    };
+    assert.equal(retrieveJson.httpStatus, 200);
+    assert.equal(retrieveJson.decision.resultStatus, 'success');
+    assert.ok(
+      retrieveJson.markdown.includes('live HTTP retrieval') ||
+        String(retrieveJson.structuredJson?.title || '').includes('OriginZero')
+    );
+
+    // Legacy customer API key compatibility (pre-org key without orgId/projectId)
+    const legacyKey = authRegistry.issueTenantApiKey(`Legacy Tenant ${suffix}`);
+    assert.ok(legacyKey.apiKey.startsWith('oz_live_'));
+    const legacyRetrieveRes = await fetch(`${baseUrl}/api/retrieve`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${legacyKey.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({url: targetUrl, policy: 'lowest_latency'}),
+    });
+    assert.equal(legacyRetrieveRes.status, 200);
+
+    // Explorer list scoped to User A's project
+    const explorerRes = await fetch(
+      `${baseUrl}/api/requests?projectId=${encodeURIComponent(projectIdA)}`,
+      {headers: {Cookie: cookieA}}
+    );
+    assert.equal(explorerRes.status, 200);
+    const explorerJson = (await explorerRes.json()) as {
+      total: number;
+      items: Array<{requestId: string; projectId: string | null; resultStatus: string}>;
+    };
+    assert.ok(explorerJson.total >= 1);
+    const recorded = explorerJson.items.find((i) => i.requestId === retrieveJson.requestId);
+    assert.ok(recorded, 'Expected newly executed retrieval in /api/requests explorer');
+    assert.equal(recorded.projectId, projectIdA);
+
+    // Explorer detail trace drawer
+    const detailRes = await fetch(
+      `${baseUrl}/api/requests/${encodeURIComponent(retrieveJson.requestId)}`,
+      {headers: {Cookie: cookieA}}
+    );
+    assert.equal(detailRes.status, 200);
+    const detailJson = (await detailRes.json()) as {
+      request: {requestId: string; steps: Array<{step: string}>; markdownPreview: string | null};
+    };
+    assert.ok(Array.isArray(detailJson.request.steps) && detailJson.request.steps.length > 0);
+    assert.ok((detailJson.request.markdownPreview || '').includes('live HTTP retrieval'));
+
+    // Overview & Analytics real aggregations
+    const overviewRes = await fetch(`${baseUrl}/api/overview`, {headers: {Cookie: cookieA}});
+    assert.equal(overviewRes.status, 200);
+    const overviewJson = (await overviewRes.json()) as {
+      kpis: {totalRequests: number};
+      onboarding: {hasSuccessfulRequest: boolean; hasProject: boolean; hasApiKey: boolean};
+    };
+    assert.ok(overviewJson.kpis.totalRequests >= 1);
+    assert.equal(overviewJson.onboarding.hasSuccessfulRequest, true);
+    assert.equal(overviewJson.onboarding.hasProject, true);
+    assert.equal(overviewJson.onboarding.hasApiKey, true);
+
+    const analyticsRes = await fetch(`${baseUrl}/api/analytics?days=7`, {
+      headers: {Cookie: cookieA},
+    });
+    assert.equal(analyticsRes.status, 200);
+    const analyticsJson = (await analyticsRes.json()) as {
+      totalRequests: number;
+    };
+    assert.ok(analyticsJson.totalRequests >= 1);
+
+    // 9. Cross-tenant isolation: User B cannot view User A's request trace or mutate User A's key/project
+    const regBRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        name: 'Peer Bob',
+        email: emailB,
+        password: passwordInitial,
+      }),
+    });
+    assert.equal(regBRes.status, 201);
+    const cookieB = extractCookieValue(regBRes.headers.get('set-cookie'), 'oz_customer_sess')!;
+    const regBJson = (await regBRes.json()) as {csrfToken: string};
+
+    const crossHistoryRes = await fetch(`${baseUrl}/api/requests`, {
+      headers: {Cookie: cookieB},
+    });
+    assert.equal(crossHistoryRes.status, 200);
+    const crossHistoryJson = (await crossHistoryRes.json()) as {
+      items: Array<{requestId: string}>;
+    };
+    assert.equal(
+      crossHistoryJson.items.some((r) => r.requestId === retrieveJson.requestId),
+      false
+    );
+
+    const crossDetailRes = await fetch(
+      `${baseUrl}/api/requests/${encodeURIComponent(retrieveJson.requestId)}`,
+      {headers: {Cookie: cookieB}}
+    );
+    assert.equal(crossDetailRes.status, 404);
+
+    const crossProjPatchRes = await fetch(`${baseUrl}/api/projects/${projectIdA}`, {
+      method: 'PATCH',
+      headers: {
+        Cookie: cookieB,
+        'X-CSRF-Token': regBJson.csrfToken,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({name: 'Hijacked'}),
+    });
+    assert.equal(crossProjPatchRes.status, 403);
+
+    const crossRenameKeyRes = await fetch(`${baseUrl}/api/keys/${rotatedKeyJson.keyId}`, {
+      method: 'PATCH',
+      headers: {
+        Cookie: cookieB,
+        'X-CSRF-Token': regBJson.csrfToken,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({label: 'Hijacked Key'}),
+    });
+    assert.equal(crossRenameKeyRes.status, 403);
+
+    const crossRotateRes = await fetch(`${baseUrl}/api/keys/${rotatedKeyJson.keyId}/rotate`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieB,
+        'X-CSRF-Token': regBJson.csrfToken,
+      },
+    });
+    assert.equal(crossRotateRes.status, 403);
+
+    const crossRevokeRes = await fetch(`${baseUrl}/api/keys/revoke`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieB,
+        'X-CSRF-Token': regBJson.csrfToken,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({keyId: rotatedKeyJson.keyId}),
+    });
+    assert.equal(crossRevokeRes.status, 403);
+
+    // 10. Billing Summary, Fail-Closed Checkout, & Signed Idempotent Webhook Processing
+    const billingBeforeRes = await fetch(`${baseUrl}/api/billing/summary`, {
+      headers: {Cookie: cookieA},
+    });
+    assert.equal(billingBeforeRes.status, 200);
+    const billingBeforeJson = (await billingBeforeRes.json()) as {
+      billingConfigured: boolean;
+      subscription: {planCode: string};
+      usage: {requestsUsed: number};
+    };
+    assert.equal(billingBeforeJson.billingConfigured, false);
+    assert.equal(billingBeforeJson.subscription.planCode, 'FREE');
+    assert.ok(billingBeforeJson.usage.requestsUsed >= 1);
+
+    const checkoutRes = await fetch(`${baseUrl}/api/billing/checkout-intent`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieA,
+        'X-CSRF-Token': csrfA,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({planCode: 'PRO'}),
+    });
+    assert.equal(checkoutRes.status, 503);
+
+    const checkoutEventBody = JSON.stringify({
+      id: `evt_checkout_${suffix}`,
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          customer: `cus_${suffix}`,
+          subscription: `sub_${suffix}`,
+          status: 'active',
+          metadata: {orgId: orgIdA, planCode: 'PRO'},
+        },
+      },
+    });
+
+    const badSigRes = await fetch(`${baseUrl}/api/webhooks/billing`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Stripe-Signature': 't=1700000000,v1=deadbeef',
+      },
+      body: checkoutEventBody,
+    });
+    assert.equal(badSigRes.status, 401);
+
+    const validSigHeader = buildStripeSignatureHeader(checkoutEventBody, webhookSecret);
+    const goodWebhookRes = await fetch(`${baseUrl}/api/webhooks/billing`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Stripe-Signature': validSigHeader,
+      },
+      body: checkoutEventBody,
+    });
+    assert.equal(goodWebhookRes.status, 200);
+    const goodWebhookJson = (await goodWebhookRes.json()) as {
+      received: boolean;
+      processed: boolean;
+      planCode: string;
+    };
+    assert.equal(goodWebhookJson.received, true);
+    assert.equal(goodWebhookJson.processed, true);
+    assert.equal(goodWebhookJson.planCode, 'PRO');
+
+    const replayWebhookRes = await fetch(`${baseUrl}/api/webhooks/billing`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Stripe-Signature': validSigHeader,
+      },
+      body: checkoutEventBody,
+    });
+    assert.equal(replayWebhookRes.status, 200);
+    const replayWebhookJson = (await replayWebhookRes.json()) as {duplicate: boolean};
+    assert.equal(replayWebhookJson.duplicate, true);
+
+    const invoiceBody = JSON.stringify({
+      id: `evt_inv_${suffix}`,
+      type: 'invoice.paid',
+      data: {
+        object: {
+          id: `in_${suffix}`,
+          amount_paid: 4900,
+          currency: 'usd',
+          metadata: {orgId: orgIdA, planCode: 'PRO'},
+        },
+      },
+    });
+    const invSig = buildStripeSignatureHeader(invoiceBody, webhookSecret);
+    const invWebhookRes = await fetch(`${baseUrl}/api/webhooks/billing`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Stripe-Signature': invSig,
+      },
+      body: invoiceBody,
+    });
+    assert.equal(invWebhookRes.status, 200);
+
+    const billingAfterRes = await fetch(`${baseUrl}/api/billing/summary`, {
+      headers: {Cookie: cookieA},
+    });
+    assert.equal(billingAfterRes.status, 200);
+    const billingAfterJson = (await billingAfterRes.json()) as {
+      subscription: {planCode: string; maxProjects: number};
+      invoices: Array<{amountCents: number; status: string}>;
+    };
+    assert.equal(billingAfterJson.subscription.planCode, 'PRO');
+    assert.equal(billingAfterJson.subscription.maxProjects, 15);
+    assert.ok(billingAfterJson.invoices.some((i) => i.amountCents === 4900 && i.status === 'paid'));
+
+    // 11. Revoke all sessions for User A -> subsequent /api/auth/me returns 401
+    const revokeAllRes = await fetch(`${baseUrl}/api/auth/sessions/revoke-all`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieA,
+        'X-CSRF-Token': csrfA,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({keepCurrent: false}),
+    });
+    assert.equal(revokeAllRes.status, 200);
+    const afterRevokeAllMe = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: {Cookie: cookieA},
+    });
+    assert.equal(afterRevokeAllMe.status, 401);
+  } finally {
+    await Promise.allSettled([engine.close(), customerAuth.close(), tenantRateLimiter.close()]);
+    server.closeAllConnections?.();
+    targetServer.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise<void>((resolve) => targetServer.close(() => resolve()));
+  }
+});

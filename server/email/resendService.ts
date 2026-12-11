@@ -234,6 +234,67 @@ export class ResendEmailService {
       text: message,
     });
   }
+
+  async sendEmailVerification(input: {
+    to: string;
+    name: string;
+    verifyUrl: string;
+    token: string;
+  }): Promise<EmailSendResult> {
+    if (!this.isConfigured() || !this.fromEmail) {
+      return {sent: false, statusCode: 503, reason: 'resend_unconfigured'};
+    }
+    const recipient = input.to.trim();
+    const safeName = escapeHtml(input.name || 'Developer');
+    const safeUrl = escapeHtml(input.verifyUrl);
+    const html = [
+      '<div style="font-family:sans-serif;line-height:1.5;color:#111">',
+      '<h2 style="margin-bottom:8px">Verify your OriginZero email</h2>',
+      `<p>Hi ${safeName}, confirm your email address to activate your OriginZero workspace.</p>`,
+      `<p><a href="${safeUrl}" style="display:inline-block;padding:10px 18px;background:#111;color:#fff;text-decoration:none;border-radius:999px">Verify Email</a></p>`,
+      `<p style="font-size:12px;color:#666">Or copy this verification link: ${safeUrl}</p>`,
+      '</div>',
+    ].join('');
+    const text = `Hi ${input.name || 'Developer'},\n\nVerify your OriginZero email address:\n${input.verifyUrl}\n`;
+    return this.dispatchWithRetry({
+      from: this.fromEmail,
+      to: [recipient],
+      ...(this.replyTo ? {replyTo: this.replyTo} : {}),
+      subject: 'Verify your OriginZero account',
+      html,
+      text,
+    });
+  }
+
+  async sendPasswordReset(input: {
+    to: string;
+    name: string;
+    resetUrl: string;
+  }): Promise<EmailSendResult> {
+    if (!this.isConfigured() || !this.fromEmail) {
+      return {sent: false, statusCode: 503, reason: 'resend_unconfigured'};
+    }
+    const recipient = input.to.trim();
+    const safeName = escapeHtml(input.name || 'Developer');
+    const safeUrl = escapeHtml(input.resetUrl);
+    const html = [
+      '<div style="font-family:sans-serif;line-height:1.5;color:#111">',
+      '<h2 style="margin-bottom:8px">Reset your OriginZero password</h2>',
+      `<p>Hi ${safeName}, we received a request to reset your OriginZero password. This link expires in 30 minutes.</p>`,
+      `<p><a href="${safeUrl}" style="display:inline-block;padding:10px 18px;background:#111;color:#fff;text-decoration:none;border-radius:999px">Reset Password</a></p>`,
+      `<p style="font-size:12px;color:#666">If you did not request this, you can safely ignore this email.</p>`,
+      '</div>',
+    ].join('');
+    const text = `Hi ${input.name || 'Developer'},\n\nReset your OriginZero password (valid for 30 minutes):\n${input.resetUrl}\n`;
+    return this.dispatchWithRetry({
+      from: this.fromEmail,
+      to: [recipient],
+      ...(this.replyTo ? {replyTo: this.replyTo} : {}),
+      subject: 'Reset your OriginZero password',
+      html,
+      text,
+    });
+  }
 }
 
 export function isResendConfigured(

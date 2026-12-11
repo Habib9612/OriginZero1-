@@ -3,6 +3,10 @@ import type {NextFunction, Request, Response} from 'express';
 import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
 import {persistentDb} from '../db/persistentDb.ts';
 import type {TenantContext} from '../types.ts';
+import {
+  type CustomerAuthService,
+  verifyCsrfForCustomerSession,
+} from './customerAuth.ts';
 
 function constantTimeMatch(aHex: string, bHex: string): boolean {
   const aBuf = Buffer.from(aHex, 'hex');
@@ -13,7 +17,12 @@ function constantTimeMatch(aHex: string, bHex: string): boolean {
 
 function deriveSafeKeyPrefix(rawKey: string): string {
   const trimmed = rawKey.trim();
-  if (trimmed.length >= 20 && (trimmed.startsWith('oz_live_') || trimmed.startsWith('oz_admin_'))) {
+  if (
+    trimmed.length >= 20 &&
+    (trimmed.startsWith('oz_live_') ||
+      trimmed.startsWith('oz_test_') ||
+      trimmed.startsWith('oz_admin_'))
+  ) {
     return `${trimmed.slice(0, 12)}...`;
   }
   if (trimmed.length >= 24) {
@@ -147,32 +156,129 @@ export class AuthRegistry {
     }
   }
 
-  issueTenantApiKey(label: string): {
+  issueTenantApiKey(
+    label: string,
+    opts?: {
+      orgId?: string | null;
+      projectId?: string | null;
+      userId?: string | null;
+      environment?: 'development' | 'production';
+      rotatedFromKeyId?: string | null;
+      concurrencyLimit?: number;
+    }
+  ): {
     apiKey: string;
+    keyId: string;
     keyPrefix: string;
     tenantId: string;
+    orgId: string | null;
+    projectId: string | null;
+    environment: 'development' | 'production';
     label: string;
     createdAt: string;
   } {
-    const rawSecret = `oz_live_${crypto.randomBytes(24).toString('base64url')}`;
+    const environment = opts?.environment === 'development' ? 'development' : 'production';
+    const rawPrefix = environment === 'production' ? 'oz_live_' : 'oz_test_';
+    const rawSecret = `${rawPrefix}${crypto.randomBytes(24).toString('base64url')}`;
     const keyHash = this.digestApiSecret(rawSecret);
     const keyPrefix = deriveSafeKeyPrefix(rawSecret);
-    const tenantId = `tenant:${keyHash.slice(0, 12)}`;
+    const keyId = `key_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    const orgId = opts?.orgId ?? null;
+    const tenantId = orgId ?? `tenant:${keyHash.slice(0, 12)}`;
     const createdAt = new Date().toISOString();
-    const concurrencyLimit = this.config.tenantConcurrencyLimit;
+    const concurrencyLimit = opts?.concurrencyLimit ?? this.config.tenantConcurrencyLimit;
 
     persistentDb.saveApiKey({
       keyHash,
+      keyId,
       keyPrefix,
       tenantId,
+      orgId,
+      projectId: opts?.projectId ?? null,
+      userId: opts?.userId ?? null,
+      environment,
       label,
       isAdmin: false,
       isRevoked: false,
       concurrencyLimit,
       createdAt,
+      rotatedFromKeyId: opts?.rotatedFromKeyId ?? null,
     });
 
-    return {apiKey: rawSecret, keyPrefix, tenantId, label, createdAt};
+    return {
+      apiKey: rawSecret,
+      keyId,
+      keyPrefix,
+      tenantId,
+      orgId,
+      projectId: opts?.projectId ?? null,
+      environment,
+      label,
+      createdAt,
+    };
+  }
+
+  rotateTenantApiKey(
+    keyId: string,
+    requester: TenantContext,
+    opts?: {revokeOldImmediately?: boolean}
+  ): {
+    ok: boolean;
+    forbidden?: boolean;
+    notFound?: boolean;
+    issued?: ReturnType<AuthRegistry['issueTenantApiKey']>;
+    revokedPrevious?: boolean;
+  } {
+    const existing = persistentDb.getApiKeyById(keyId);
+    if (!existing) {
+      return {ok: false, notFound: true};
+    }
+    if (
+      existing.isAdmin ||
+      (requester.authMode !== 'admin_key' &&
+        existing.tenantId !== requester.tenantId &&
+        existing.orgId !== requester.orgId)
+    ) {
+      return {ok: false, forbidden: true};
+    }
+    if (existing.isRevoked) {
+      return {ok: false, notFound: true};
+    }
+
+    const issued = this.issueTenantApiKey(existing.label, {
+      orgId: existing.orgId ?? existing.tenantId,
+      projectId: existing.projectId,
+      userId: requester.userId ?? existing.userId,
+      environment: existing.environment,
+      rotatedFromKeyId: existing.keyId,
+      concurrencyLimit: existing.concurrencyLimit,
+    });
+
+    let revokedPrevious = false;
+    if (opts?.revokeOldImmediately !== false) {
+      revokedPrevious = persistentDb.revokeApiKeyById(existing.keyId);
+    }
+
+    return {ok: true, issued, revokedPrevious};
+  }
+
+  renameTenantApiKey(
+    keyId: string,
+    newLabel: string,
+    requester: TenantContext
+  ): {ok: boolean; forbidden?: boolean; notFound?: boolean} {
+    const existing = persistentDb.getApiKeyById(keyId);
+    if (!existing) return {ok: false, notFound: true};
+    if (
+      existing.isAdmin ||
+      (requester.authMode !== 'admin_key' &&
+        existing.tenantId !== requester.tenantId &&
+        existing.orgId !== requester.orgId)
+    ) {
+      return {ok: false, forbidden: true};
+    }
+    const updated = persistentDb.renameApiKey(keyId, newLabel.trim());
+    return {ok: updated};
   }
 
   verifyApiKey(rawKey: string): TenantContext | null {
@@ -188,23 +294,18 @@ export class AuthRegistry {
           authMode: record.isAdmin ? 'admin_key' : 'api_key',
           label: record.label,
           concurrencyLimit: record.concurrencyLimit,
+          orgId: record.orgId ?? record.tenantId,
+          projectId: record.projectId,
+          apiKeyId: record.keyId,
+          userId: record.userId,
         };
       }
     }
     return null;
   }
 
-  listKeySummaries(tenantId?: string): Array<{
-    tenantId: string;
-    keyPrefix: string | null;
-    label: string;
-    isAdmin: boolean;
-    isRevoked: boolean;
-    concurrencyLimit: number;
-    createdAt: string;
-    lastUsedAt: string | null;
-  }> {
-    return persistentDb.listApiKeys(tenantId);
+  listKeySummaries(tenantId?: string, projectId?: string) {
+    return persistentDb.listApiKeys(tenantId, {projectId});
   }
 
   revokeApiKeyByRaw(rawKey: string): boolean {
@@ -215,6 +316,26 @@ export class AuthRegistry {
       if (persistentDb.revokeApiKey(candidateHash)) revoked = true;
     }
     return revoked;
+  }
+
+  revokeApiKeyByIdForTenant(
+    keyId: string,
+    requester: TenantContext
+  ): {revoked: boolean; forbidden: boolean; notFound?: boolean} {
+    const existing = persistentDb.getApiKeyById(keyId);
+    if (!existing) return {revoked: false, forbidden: false, notFound: true};
+    if (
+      existing.isAdmin ||
+      (requester.authMode !== 'admin_key' &&
+        existing.tenantId !== requester.tenantId &&
+        existing.orgId !== requester.orgId)
+    ) {
+      return {revoked: false, forbidden: true};
+    }
+    return {
+      revoked: persistentDb.revokeApiKeyById(keyId),
+      forbidden: false,
+    };
   }
 
   revokeApiKeyForTenant(
@@ -284,10 +405,11 @@ export function extractBearerOrApiKey(req: Request): string | null {
  */
 export function createAuthMiddleware(
   registry: AuthRegistry,
-  options: {allowAnonymousPreviewFallback?: boolean} = {}
+  options: {
+    allowAnonymousPreviewFallback?: boolean;
+    customerAuth?: CustomerAuthService;
+  } = {}
 ) {
-  // allowAnonymousPreviewFallback is retained for backward compatibility with
-  // tests that pass the option, but the silent same-origin path has been removed.
   const _allowFallback =
     options.allowAnonymousPreviewFallback ?? !registry.isStrictApiKeyRequired();
 
@@ -300,8 +422,6 @@ export function createAuthMiddleware(
         return next();
       }
 
-      // Preview session tokens are accepted whenever strict API-key mode is off,
-      // or when the caller explicitly allowed preview fallback.
       if (!registry.isStrictApiKeyRequired() || _allowFallback) {
         const sessTenant = registry.verifyPreviewSessionToken(token);
         if (sessTenant) {
@@ -316,20 +436,24 @@ export function createAuthMiddleware(
       });
     }
 
-    // No credential presented.
+    if (options.customerAuth) {
+      const custTenant = options.customerAuth.resolveCustomerSessionFromRequest(req);
+      if (custTenant) {
+        (req as Request & {tenant?: TenantContext}).tenant = custTenant;
+        return verifyCsrfForCustomerSession(req, res, next);
+      }
+    }
+
     if (registry.isStrictApiKeyRequired()) {
       return res.status(401).json({
-        error: 'API key required. Provide Authorization: Bearer <key> or X-API-Key.',
+        error: 'Authentication required. Sign in to your workspace or provide an API key.',
         code: 'UNAUTHORIZED',
       });
     }
 
-    // Development convenience: still allow unauthenticated health/metrics only if
-    // the route itself does not use this middleware. For protected routes we now
-    // require an explicit preview session token.
     return res.status(401).json({
       error:
-        'Authentication required. Call POST /api/auth/session to obtain a preview token, or provide an API key.',
+        'Authentication required. Sign in, call POST /api/auth/session, or provide an API key.',
       code: 'UNAUTHORIZED',
     });
   };

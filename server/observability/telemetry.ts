@@ -14,7 +14,15 @@ export interface RecordedRetrievalMetric {
   requestId: string;
   traceId: string;
   tenantId: string;
+  projectId?: string | null;
+  apiKeyId?: string | null;
   hostname: string;
+  url?: string | null;
+  policy?: string | null;
+  httpStatus?: number | null;
+  resultStatus?: string | null;
+  errorCode?: string | null;
+  errorMessage?: string | null;
   layer: RetrievalLayer;
   cacheStatus: string;
   latencyMs: number;
@@ -26,6 +34,10 @@ export interface RecordedRetrievalMetric {
   /** Optional override; otherwise derived from layer + failed */
   costUnits?: number;
   estimatedCostPer1k?: string;
+  stepsJson?: string | null;
+  decisionJson?: string | null;
+  markdownPreview?: string | null;
+  contentType?: string | null;
 }
 
 class TelemetryStore {

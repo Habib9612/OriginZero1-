@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -21,6 +22,12 @@ import {
   type TenantContext,
   WaitlistRequestSchema,
 } from './server/types.ts';
+import {CustomerAuthService, type DispatchTokenHookPayload} from './server/security/customerAuth.ts';
+import {
+  checkApiKeyAllowance,
+  checkRetrievalAllowance,
+} from './server/billing/billingService.ts';
+import {createBillingWebhookHandler, createSaasRouter} from './server/routes/saasRoutes.ts';
 import {checkDatabaseHealth, createDatabaseBackup} from './server/db/maintenance.ts';
 import {persistentDb} from './server/db/persistentDb.ts';
 import {createRegistryRouter} from './server/registry/routes.ts';
@@ -40,6 +47,7 @@ export async function createOriginZeroApp(options: {
   allowLoopbackForTests?: boolean;
   skipVite?: boolean;
   enableRegistryScheduler?: boolean;
+  onDispatchAuthToken?: (payload: DispatchTokenHookPayload) => void;
 } = {}) {
   const config = options.config ?? loadOriginZeroConfig();
   if (config.isProduction && config.auth.adminKey && config.auth.adminKey.trim().length < 16) {
@@ -91,10 +99,11 @@ export async function createOriginZeroApp(options: {
 
     if (isExplicitlyAllowed || isSameHost) {
       res.setHeader('Access-Control-Allow-Origin', parsedOrigin!);
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Authorization, Content-Type, X-API-Key, X-OriginZero-Preview'
+        'Authorization, Content-Type, X-API-Key, X-OriginZero-Preview, X-CSRF-Token'
       );
       res.setHeader('Access-Control-Max-Age', '600');
       if (req.method === 'OPTIONS') {
@@ -112,6 +121,13 @@ export async function createOriginZeroApp(options: {
     return next();
   });
 
+  // Raw-body Stripe-compatible webhook signature verification BEFORE express.json()
+  app.post(
+    '/api/webhooks/billing',
+    express.raw({type: 'application/json', limit: '256kb'}),
+    createBillingWebhookHandler(config)
+  );
+
   app.use(express.json({limit: '64kb'}));
   app.use((err: unknown, _req: Request, res: express.Response, next: express.NextFunction) => {
     if (err instanceof SyntaxError && 'status' in err && (err as {status?: number}).status === 400) {
@@ -125,7 +141,16 @@ export async function createOriginZeroApp(options: {
 
   const emailService = new ResendEmailService(config);
   const authRegistry = new AuthRegistry(config.auth);
-  const tenantRateLimiter = new TenantRateLimiter(config.auth.tenantRateLimitPerMin);
+  const customerAuth = new CustomerAuthService({
+    config,
+    emailService,
+    onDispatchToken: options.onDispatchAuthToken,
+  });
+  const tenantRateLimiter = new TenantRateLimiter(
+    config.auth.tenantRateLimitPerMin,
+    60_000,
+    {valkeyUrl: config.valkey.url}
+  );
   const registry = new SourceIntelligenceRegistry({
     enabled: process.env.ORIGINZERO_REGISTRY_ENABLED !== 'false',
     schedulerEnabled: Boolean(options.enableRegistryScheduler),
@@ -134,9 +159,11 @@ export async function createOriginZeroApp(options: {
   const engine = new IntelligenceEngine({config, registry});
   const requireTenantAuth = createAuthMiddleware(authRegistry, {
     allowAnonymousPreviewFallback: config.auth.allowAnonymousPreviewFallback,
+    customerAuth,
   });
   const requireRegistryAuth = createAuthMiddleware(authRegistry, {
     allowAnonymousPreviewFallback: false,
+    customerAuth,
   });
 
   app.get('/api/health', (_req, res) => {
@@ -173,28 +200,35 @@ export async function createOriginZeroApp(options: {
     return res.status(201).json(session);
   });
 
-  // Issues a scoped tenant API key (requires admin key when ORIGINZERO_ADMIN_KEY is configured or in production).
+  // Issues a scoped tenant API key.
+  // Signed-in workspace customers (customer_session) can mint keys scoped to their own org/project;
+  // raw external callers require admin_key when admin is configured or in production.
   app.post('/api/keys', requireTenantAuth, (req, res) => {
     const tenant = (req as RequestWithTenant).tenant;
-    if (config.isProduction || authRegistry.hasAdminConfigured()) {
-      if (!authRegistry.hasAdminConfigured()) {
-        return res.status(403).json({
-          error: 'Admin API key is not configured on this server.',
-          code: 'FORBIDDEN',
+    const isCustomerSession = tenant?.authMode === 'customer_session' && Boolean(tenant.orgId);
+
+    if (!isCustomerSession) {
+      if (config.isProduction || authRegistry.hasAdminConfigured()) {
+        if (!authRegistry.hasAdminConfigured()) {
+          return res.status(403).json({
+            error: 'Admin API key is not configured on this server.',
+            code: 'FORBIDDEN',
+          });
+        }
+        if (tenant?.authMode !== 'admin_key') {
+          return res.status(403).json({
+            error: 'Admin API key required to mint new tenant keys.',
+            code: 'FORBIDDEN',
+          });
+        }
+      } else if (!tenant || (tenant.authMode !== 'preview_session' && tenant.authMode !== 'api_key')) {
+        return res.status(401).json({
+          error: 'Authentication required to create API keys.',
+          code: 'UNAUTHORIZED',
         });
       }
-      if (tenant?.authMode !== 'admin_key') {
-        return res.status(403).json({
-          error: 'Admin API key required to mint new tenant keys.',
-          code: 'FORBIDDEN',
-        });
-      }
-    } else if (!tenant || (tenant.authMode !== 'preview_session' && tenant.authMode !== 'api_key')) {
-      return res.status(401).json({
-        error: 'Authentication required to create API keys.',
-        code: 'UNAUTHORIZED',
-      });
     }
+
     const parsed = CreateApiKeySchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
@@ -202,33 +236,146 @@ export async function createOriginZeroApp(options: {
         code: 'VALIDATION_ERROR',
       });
     }
-    const issued = authRegistry.issueTenantApiKey(parsed.data.label);
+
+    const orgId = isCustomerSession ? tenant!.orgId! : null;
+    let projectId = parsed.data.projectId?.trim() || null;
+    let environment = parsed.data.environment ?? 'production';
+
+    if (isCustomerSession && orgId) {
+      const allowance = checkApiKeyAllowance(orgId);
+      if (!allowance.allowed) {
+        return res.status(403).json({
+          error: allowance.reason,
+          code: 'PLAN_LIMIT_REACHED',
+        });
+      }
+      if (projectId) {
+        const project = persistentDb.getProject(projectId);
+        if (!project || project.orgId !== orgId) {
+          return res.status(403).json({
+            error: 'Cannot bind API key to a project outside your organization.',
+            code: 'FORBIDDEN',
+          });
+        }
+        if (!parsed.data.environment) {
+          environment = project.environment;
+        }
+      }
+    }
+
+    const issued = authRegistry.issueTenantApiKey(parsed.data.label, {
+      orgId,
+      projectId,
+      userId: tenant?.userId ?? null,
+      environment,
+    });
+
+    if (orgId) {
+      persistentDb.recordAuditLog({
+        auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+        orgId,
+        userId: tenant?.userId ?? null,
+        action: 'api_key.created',
+        resourceType: 'api_key',
+        resourceId: issued.keyId,
+        metadata: {label: issued.label, environment: issued.environment, projectId},
+        ipAddress: req.ip ?? null,
+      });
+    }
+
     logStructured('info', 'api_key_issued', {tenantId: issued.tenantId, label: issued.label});
     return res.status(201).json(issued);
   });
 
-
   app.get('/api/keys', requireTenantAuth, (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
-    const all = authRegistry.listKeySummaries();
+    const projectId =
+      typeof req.query.projectId === 'string' && req.query.projectId.trim()
+        ? req.query.projectId.trim()
+        : undefined;
+    const all = authRegistry.listKeySummaries(
+      tenant.authMode === 'admin_key' ? undefined : tenant.tenantId,
+      projectId
+    );
     const keys =
       tenant.authMode === 'admin_key'
         ? all
-        : all.filter((k) => k.tenantId === tenant.tenantId);
+        : all.filter((k) => k.tenantId === tenant.tenantId || (tenant.orgId && k.orgId === tenant.orgId));
     // Never return keyHash or raw secrets.
     return res.json({
       tenantId: tenant.tenantId,
       authMode: tenant.authMode,
       keys: keys.map((k) => ({
+        keyId: k.keyId,
         tenantId: k.tenantId,
+        orgId: k.orgId,
+        projectId: k.projectId,
+        environment: k.environment,
         keyPrefix: k.keyPrefix,
         label: k.label,
         isAdmin: k.isAdmin,
         isRevoked: k.isRevoked,
+        revokedAt: k.revokedAt,
         concurrencyLimit: k.concurrencyLimit,
         createdAt: k.createdAt,
         lastUsedAt: k.lastUsedAt,
       })),
+    });
+  });
+
+  app.patch('/api/keys/:keyId', requireTenantAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
+    if (label.length < 2 || label.length > 64) {
+      return res.status(400).json({
+        error: 'Key label must be between 2 and 64 characters.',
+        code: 'VALIDATION_ERROR',
+      });
+    }
+    const outcome = authRegistry.renameTenantApiKey(req.params.keyId, label, tenant);
+    if (outcome.forbidden) {
+      return res.status(403).json({error: 'Forbidden: key belongs to another tenant.', code: 'FORBIDDEN'});
+    }
+    if (outcome.notFound) {
+      return res.status(404).json({error: 'API key not found.', code: 'NOT_FOUND'});
+    }
+    return res.json({ok: outcome.ok, keyId: req.params.keyId, label});
+  });
+
+  app.post('/api/keys/:keyId/rotate', requireTenantAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const revokePrevious = req.body?.revokePrevious !== false;
+    const outcome = authRegistry.rotateTenantApiKey(req.params.keyId, tenant, {
+      revokeOldImmediately: revokePrevious,
+    });
+    if (outcome.forbidden) {
+      return res.status(403).json({
+        error: 'Forbidden: cannot rotate a key outside your workspace.',
+        code: 'FORBIDDEN',
+      });
+    }
+    if (outcome.notFound || !outcome.issued) {
+      return res.status(404).json({
+        error: 'Active API key not found for rotation.',
+        code: 'NOT_FOUND',
+      });
+    }
+    if (tenant.orgId || outcome.issued.orgId) {
+      persistentDb.recordAuditLog({
+        auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+        orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
+        userId: tenant.userId ?? null,
+        action: 'api_key.rotated',
+        resourceType: 'api_key',
+        resourceId: outcome.issued.keyId,
+        metadata: {rotatedFromKeyId: req.params.keyId, revokedPrevious: outcome.revokedPrevious},
+        ipAddress: req.ip ?? null,
+      });
+    }
+    return res.status(201).json({
+      ...outcome.issued,
+      rotatedFromKeyId: req.params.keyId,
+      revokedPrevious: Boolean(outcome.revokedPrevious),
     });
   });
 
@@ -262,6 +409,32 @@ export async function createOriginZeroApp(options: {
       });
     }
 
+    const requestedProjectId =
+      typeof req.body?.projectId === 'string' && req.body.projectId.trim()
+        ? req.body.projectId.trim()
+        : null;
+    let effectiveProjectId = tenant.projectId ?? null;
+    if (requestedProjectId) {
+      const proj = persistentDb.getProject(requestedProjectId);
+      const allowedOrg = tenant.orgId || tenant.tenantId;
+      if (!proj || (proj.orgId !== allowedOrg && tenant.authMode !== 'admin_key')) {
+        return res.status(403).json({
+          error: 'Forbidden: projectId does not belong to this workspace.',
+          code: 'FORBIDDEN',
+        });
+      }
+      effectiveProjectId = proj.projectId;
+    }
+
+    const quota = checkRetrievalAllowance(tenant.tenantId);
+    if (!quota.allowed) {
+      return res.status(402).json({
+        error: quota.reason || 'Monthly quota reached.',
+        code: 'QUOTA_EXCEEDED',
+        retryable: false,
+      });
+    }
+
     const abortController = new AbortController();
     const onClose = () => {
       if (!res.writableFinished) {
@@ -271,7 +444,7 @@ export async function createOriginZeroApp(options: {
     res.on('close', onClose);
 
     try {
-      const rate = tenantRateLimiter.check(tenant.tenantId);
+      const rate = await tenantRateLimiter.checkAsync(tenant.tenantId);
       res.set('X-RateLimit-Limit', String(rate.limit));
       res.set('X-RateLimit-Remaining', String(rate.remaining));
       res.set('X-RateLimit-Reset', String(Math.ceil(rate.resetAt / 1000)));
@@ -286,6 +459,8 @@ export async function createOriginZeroApp(options: {
       const result = await engine.retrieve({
         tenantId: tenant.tenantId,
         tenantConcurrencyLimit: tenant.concurrencyLimit,
+        projectId: effectiveProjectId,
+        apiKeyId: tenant.apiKeyId ?? null,
         url: parsed.data.url,
         policy: parsed.data.policy,
         bypassCache: parsed.data.bypassCache,
@@ -382,15 +557,38 @@ export async function createOriginZeroApp(options: {
 
   app.post('/api/keys/revoke', requireTenantAuth, (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
-    const body = (req.body || {}) as {apiKey?: unknown; tenantId?: unknown};
+    const body = (req.body || {}) as {apiKey?: unknown; tenantId?: unknown; keyId?: unknown};
     const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
     const targetTenantId = typeof body.tenantId === 'string' ? body.tenantId.trim() : '';
+    const keyId = typeof body.keyId === 'string' ? body.keyId.trim() : '';
 
-    if (!apiKey && !targetTenantId) {
+    if (!apiKey && !targetTenantId && !keyId) {
       return res.status(400).json({
-        error: 'Provide apiKey or tenantId for revocation.',
+        error: 'Provide keyId, apiKey, or tenantId for revocation.',
         code: 'VALIDATION_ERROR',
       });
+    }
+
+    if (keyId) {
+      const outcome = authRegistry.revokeApiKeyByIdForTenant(keyId, tenant);
+      if (outcome.forbidden) {
+        return res.status(403).json({
+          error: 'Cannot revoke an API key belonging to another tenant.',
+          code: 'FORBIDDEN',
+        });
+      }
+      if (tenant.orgId && outcome.revoked) {
+        persistentDb.recordAuditLog({
+          auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+          orgId: tenant.orgId,
+          userId: tenant.userId ?? null,
+          action: 'api_key.revoked',
+          resourceType: 'api_key',
+          resourceId: keyId,
+          ipAddress: req.ip ?? null,
+        });
+      }
+      return res.json({ok: true, revoked: outcome.revoked, keyId});
     }
 
     if (apiKey) {
@@ -575,6 +773,15 @@ export async function createOriginZeroApp(options: {
     createBenchmarkRouter(engine)
   );
 
+  app.use(
+    createSaasRouter({
+      config,
+      customerAuth,
+      requireTenantAuth,
+      engine,
+    })
+  );
+
   if (!options.skipVite) {
     if (!config.isProduction) {
       app.get('/@vite/client', (_req, res) => {
@@ -676,7 +883,7 @@ export class ErrorOverlay {}
     }
   }
 
-  return {app, engine, authRegistry, registry, config};
+  return {app, engine, authRegistry, customerAuth, tenantRateLimiter, registry, config};
 }
 
 const isEntryPoint =
@@ -691,7 +898,7 @@ if (isEntryPoint) {
       config: bootConfig,
       enableRegistryScheduler: process.env.ORIGINZERO_REGISTRY_SCHEDULER_ENABLED !== 'false',
     })
-      .then(({app, engine, config}) => {
+      .then(({app, engine, customerAuth, tenantRateLimiter, config}) => {
         const server = app.listen(config.server.port, '0.0.0.0', () => {
           const summary = getSanitizedConfigSummary(config, {
             cacheBackend: engine.ghost.getBackendMode(),
@@ -713,7 +920,11 @@ if (isEntryPoint) {
 
         const shutdown = async () => {
           server.close();
-          await engine.close();
+          await Promise.allSettled([
+            engine.close(),
+            customerAuth.close(),
+            tenantRateLimiter.close(),
+          ]);
           process.exit(0);
         };
         process.on('SIGTERM', () => void shutdown());

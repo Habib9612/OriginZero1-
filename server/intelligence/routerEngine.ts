@@ -44,6 +44,8 @@ import type {
 export interface RetrieveExecutionInput {
   tenantId: string;
   tenantConcurrencyLimit: number;
+  projectId?: string | null;
+  apiKeyId?: string | null;
   url: string;
   policy: PolicyMode;
   bypassCache?: boolean;
@@ -256,7 +258,13 @@ export class IntelligenceEngine {
               requestId,
               traceId,
               tenantId: input.tenantId,
+              projectId: input.projectId ?? null,
+              apiKeyId: input.apiKeyId ?? null,
               hostname,
+              url: redactUrl(entry.url),
+              policy: input.policy,
+              httpStatus: entry.httpStatus,
+              resultStatus: 'success',
               layer: 'ghost_cache',
               cacheStatus: 'HIT',
               latencyMs: totalMs,
@@ -265,6 +273,10 @@ export class IntelligenceEngine {
               browserExecuted: false,
               failed: false,
               timestamp: new Date().toISOString(),
+              stepsJson: JSON.stringify(steps),
+              decisionJson: JSON.stringify(decision),
+              markdownPreview: entry.markdown.slice(0, 4000),
+              contentType: entry.contentType,
             });
             this.registry?.recordRetrievalObservation({
               tenantId: input.tenantId,
@@ -393,6 +405,47 @@ export class IntelligenceEngine {
                 this.circuitBreaker.recordFailure(hostname);
               }
               telemetryStore.recordExtractionFailure();
+              const failDurationMs = Math.max(1, Math.round(performance.now() - startedAt));
+              const failErrMsg = err instanceof Error ? err.message : 'Upstream HTTP retrieval failed.';
+              const failStatus = err instanceof UpstreamHttpError ? err.httpStatus : null;
+              const failCode =
+                err instanceof SsrfBlockedError
+                  ? err.code
+                  : err instanceof UpstreamHttpError
+                    ? `UPSTREAM_HTTP_${err.httpStatus}`
+                    : cls.reason.toUpperCase();
+              const failSteps: TraceStep[] = [
+                ...steps,
+                {
+                  stage: 'LITE Direct HTTP Fetch',
+                  outcome: 'error',
+                  durationMs: failDurationMs,
+                  detail: failErrMsg,
+                },
+              ];
+              telemetryStore.recordRetrieval({
+                requestId,
+                traceId,
+                tenantId: input.tenantId,
+                projectId: input.projectId ?? null,
+                apiKeyId: input.apiKeyId ?? null,
+                hostname,
+                url: redactUrl(validatedUrl.toString()),
+                policy: input.policy,
+                httpStatus: failStatus,
+                resultStatus: 'failed',
+                errorCode: failCode,
+                errorMessage: failErrMsg,
+                layer: 'lite_http',
+                cacheStatus: 'MISS',
+                latencyMs: failDurationMs,
+                qualityScore: 0,
+                retryCount,
+                browserExecuted: false,
+                failed: true,
+                timestamp: new Date().toISOString(),
+                stepsJson: JSON.stringify(failSteps),
+              });
               this.registry?.recordRetrievalObservation({
                 tenantId: input.tenantId,
                 url: validatedUrl.toString(),
@@ -401,7 +454,7 @@ export class IntelligenceEngine {
                 tierCode: 'tier_2_http',
                 cacheStatus: 'MISS',
                 httpStatus: err instanceof UpstreamHttpError ? err.httpStatus : 0,
-                latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+                latencyMs: failDurationMs,
                 qualityScore: 0,
                 contentHash: '',
                 contentType: '',
@@ -448,7 +501,13 @@ export class IntelligenceEngine {
                 requestId,
                 traceId,
                 tenantId: input.tenantId,
+                projectId: input.projectId ?? null,
+                apiKeyId: input.apiKeyId ?? null,
                 hostname,
+                url: redactUrl(refreshed.url),
+                policy: input.policy,
+                httpStatus: 304,
+                resultStatus: 'success',
                 layer: 'ghost_revalidated',
                 cacheStatus: 'REVALIDATED_304',
                 latencyMs: totalMs,
@@ -457,6 +516,10 @@ export class IntelligenceEngine {
                 browserExecuted: false,
                 failed: false,
                 timestamp: new Date().toISOString(),
+                stepsJson: JSON.stringify(steps),
+                decisionJson: JSON.stringify(decision),
+                markdownPreview: refreshed.markdown.slice(0, 4000),
+                contentType: refreshed.contentType,
               });
               this.registry?.recordRetrievalObservation({
                 tenantId: input.tenantId,
@@ -841,7 +904,15 @@ export class IntelligenceEngine {
             requestId,
             traceId,
             tenantId: input.tenantId,
+            projectId: input.projectId ?? null,
+            apiKeyId: input.apiKeyId ?? null,
             hostname,
+            url: redactUrl(activeFinalUrl),
+            policy: input.policy,
+            httpStatus: activeStatus,
+            resultStatus,
+            errorCode: resultStatus !== 'success' ? `HTTP_${activeStatus || 0}_${resultStatus.toUpperCase()}` : null,
+            errorMessage: resultStatus !== 'success' ? explainableReason : null,
             layer: selectedLayer,
             cacheStatus,
             latencyMs: totalMs,
@@ -850,6 +921,10 @@ export class IntelligenceEngine {
             browserExecuted,
             failed: resultStatus !== 'success',
             timestamp: new Date().toISOString(),
+            stepsJson: JSON.stringify(steps),
+            decisionJson: JSON.stringify(decision),
+            markdownPreview: activeExtraction.markdown.slice(0, 4000),
+            contentType: activeContentType,
           });
           this.registry?.recordRetrievalObservation({
             tenantId: input.tenantId,

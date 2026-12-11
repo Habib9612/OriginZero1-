@@ -4,10 +4,12 @@ import { MobileNav } from '@/src/components/layout/mobile-nav';
 import { buttonVariants } from '@/src/components/ui/button';
 import { mainNav } from '@/src/config/navigation';
 import { siteConfig } from '@/src/config/site';
+import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { cn } from '@/src/lib/utils';
 
 export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
+  const { authenticated, navigate } = useCustomerAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -54,8 +56,18 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        {/* Zone 3: 1 Primary CTA Action */}
+        {/* Zone 3: Customer Console + Primary CTA Action */}
         <div className="flex items-center gap-3 shrink-0">
+          <a
+            href={authenticated ? '/console' : '/login'}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate(authenticated ? '/console' : '/login');
+            }}
+            className="hidden sm:inline-flex text-sm font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground whitespace-nowrap px-2 py-1.5"
+          >
+            {authenticated ? 'Console' : 'Sign In'}
+          </a>
           <a
             href={siteConfig.cta.primary.href}
             onClick={handlePrimaryClick}

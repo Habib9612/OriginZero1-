@@ -240,12 +240,112 @@ export class PersistentDatabase {
         error_msg TEXT,
         FOREIGN KEY(run_id) REFERENCES benchmark_runs(run_id)
       );
+      CREATE TABLE IF NOT EXISTS customer_sessions (
+        session_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        token_hash TEXT UNIQUE NOT NULL,
+        active_org_id TEXT,
+        csrf_token TEXT NOT NULL,
+        user_agent TEXT,
+        ip_address TEXT,
+        expires_at TEXT NOT NULL,
+        revoked_at TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS auth_tokens (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        purpose TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        used_at TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS organizations (
+        org_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        owner_user_id TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS organization_members (
+        org_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'owner',
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (org_id, user_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS projects (
+        project_id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        environment TEXT NOT NULL DEFAULT 'development',
+        created_by_user_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS subscriptions (
+        org_id TEXT PRIMARY KEY,
+        plan_code TEXT NOT NULL DEFAULT 'FREE',
+        status TEXT NOT NULL DEFAULT 'active',
+        provider TEXT,
+        provider_customer_id TEXT,
+        provider_subscription_id TEXT,
+        monthly_request_limit INTEGER NOT NULL DEFAULT 10000,
+        monthly_credit_limit REAL NOT NULL DEFAULT 5000,
+        max_projects INTEGER NOT NULL DEFAULT 3,
+        max_api_keys INTEGER NOT NULL DEFAULT 10,
+        retention_days INTEGER NOT NULL DEFAULT 30,
+        current_period_start TEXT NOT NULL,
+        current_period_end TEXT NOT NULL,
+        cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS invoices (
+        invoice_id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL,
+        plan_code TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'usd',
+        status TEXT NOT NULL,
+        period_start TEXT NOT NULL,
+        period_end TEXT NOT NULL,
+        external_invoice_id TEXT,
+        external_url TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS webhook_events (
+        event_id TEXT PRIMARY KEY,
+        provider TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        payload_hash TEXT NOT NULL,
+        processed_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        audit_id TEXT PRIMARY KEY,
+        org_id TEXT,
+        user_id TEXT,
+        action TEXT NOT NULL,
+        resource_type TEXT NOT NULL,
+        resource_id TEXT,
+        metadata_json TEXT NOT NULL DEFAULT '{}',
+        ip_address TEXT,
+        created_at TEXT NOT NULL
+      );
     `);
 
     this.migrateSirTenantScoping();
     this.migrateBenchmarkSchema();
     this.migrateUsageLedgerSchema();
     this.migrateApiKeysSchema();
+    this.migrateCustomerSaasSchema();
     this.ensureSirIndexes();
   }
 
@@ -255,6 +355,74 @@ export class PersistentDatabase {
     if (!keyCols.has('key_prefix')) {
       this.db.exec(`ALTER TABLE api_keys ADD COLUMN key_prefix TEXT`);
     }
+    const keyAdditions: Array<[string, string]> = [
+      ['key_id', 'TEXT'],
+      ['org_id', 'TEXT'],
+      ['project_id', 'TEXT'],
+      ['user_id', 'TEXT'],
+      ['environment', "TEXT DEFAULT 'development'"],
+      ['revoked_at', 'TEXT'],
+      ['rotated_from_key_id', 'TEXT'],
+    ];
+    for (const [col, def] of keyAdditions) {
+      if (!keyCols.has(col)) {
+        this.db.exec(`ALTER TABLE api_keys ADD COLUMN ${col} ${def}`);
+      }
+    }
+    // Backfill key_id deterministically from non-secret prefix+hash slice for legacy rows
+    this.db.exec(`
+      UPDATE api_keys
+      SET key_id = 'key_' || substr(key_hash, 1, 16)
+      WHERE key_id IS NULL
+    `);
+  }
+
+  private migrateCustomerSaasSchema(): void {
+    const userCols = this.getTableColumns('users');
+    const userAdditions: Array<[string, string]> = [
+      ['name', 'TEXT'],
+      ['email_verified', 'INTEGER NOT NULL DEFAULT 0'],
+      ['email_verified_at', 'TEXT'],
+      ['default_org_id', 'TEXT'],
+      ['updated_at', 'TEXT'],
+    ];
+    for (const [col, def] of userAdditions) {
+      if (!userCols.has(col)) {
+        this.db.exec(`ALTER TABLE users ADD COLUMN ${col} ${def}`);
+      }
+    }
+
+    const histCols = this.getTableColumns('retrieval_history');
+    const histAdditions: Array<[string, string]> = [
+      ['project_id', 'TEXT'],
+      ['api_key_id', 'TEXT'],
+      ['url', 'TEXT'],
+      ['policy', 'TEXT'],
+      ['http_status', 'INTEGER'],
+      ['result_status', 'TEXT'],
+      ['error_code', 'TEXT'],
+      ['error_message', 'TEXT'],
+      ['steps_json', 'TEXT'],
+      ['decision_json', 'TEXT'],
+      ['markdown_preview', 'TEXT'],
+      ['content_type', 'TEXT'],
+    ];
+    for (const [col, def] of histAdditions) {
+      if (!histCols.has(col)) {
+        this.db.exec(`ALTER TABLE retrieval_history ADD COLUMN ${col} ${def}`);
+      }
+    }
+
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_api_keys_key_id ON api_keys(key_id);
+      CREATE INDEX IF NOT EXISTS idx_api_keys_org ON api_keys(org_id);
+      CREATE INDEX IF NOT EXISTS idx_api_keys_project ON api_keys(project_id);
+      CREATE INDEX IF NOT EXISTS idx_projects_org ON projects(org_id);
+      CREATE INDEX IF NOT EXISTS idx_sessions_user ON customer_sessions(user_id);
+      CREATE INDEX IF NOT EXISTS idx_hist_tenant_ts ON retrieval_history(tenant_id, timestamp DESC);
+      CREATE INDEX IF NOT EXISTS idx_hist_project_ts ON retrieval_history(project_id, timestamp DESC);
+      CREATE INDEX IF NOT EXISTS idx_audit_org_ts ON audit_logs(org_id, created_at DESC);
+    `);
   }
 
   private migrateBenchmarkSchema(): void {
@@ -486,55 +654,72 @@ export class PersistentDatabase {
   // API Keys
   saveApiKey(record: {
     keyHash: string;
+    keyId?: string;
     keyPrefix?: string | null;
     tenantId: string;
+    orgId?: string | null;
+    projectId?: string | null;
+    userId?: string | null;
+    environment?: 'development' | 'production';
     label: string;
     isAdmin: boolean;
     isRevoked?: boolean;
     concurrencyLimit: number;
     createdAt: string;
+    rotatedFromKeyId?: string | null;
   }): void {
+    const keyId = record.keyId ?? `key_${record.keyHash.slice(0, 16)}`;
     const stmt = this.db.prepare(`
-      INSERT OR REPLACE INTO api_keys (key_hash, key_prefix, tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT OR REPLACE INTO api_keys (
+        key_hash, key_id, key_prefix, tenant_id, org_id, project_id, user_id,
+        environment, label, is_admin, is_revoked, concurrency_limit, created_at, rotated_from_key_id
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       record.keyHash,
+      keyId,
       record.keyPrefix ?? null,
       record.tenantId,
+      record.orgId ?? null,
+      record.projectId ?? null,
+      record.userId ?? null,
+      record.environment ?? 'development',
       record.label,
       record.isAdmin ? 1 : 0,
       record.isRevoked ? 1 : 0,
       record.concurrencyLimit,
-      record.createdAt
+      record.createdAt,
+      record.rotatedFromKeyId ?? null
     );
   }
 
   getApiKey(keyHash: string): {
     keyHash: string;
+    keyId: string;
     keyPrefix: string | null;
     tenantId: string;
+    orgId: string | null;
+    projectId: string | null;
+    userId: string | null;
+    environment: 'development' | 'production';
     label: string;
     isAdmin: boolean;
     isRevoked: boolean;
+    revokedAt: string | null;
     concurrencyLimit: number;
     createdAt: string;
     lastUsedAt: string | null;
   } | null {
     const stmt = this.db.prepare('SELECT * FROM api_keys WHERE key_hash = ?');
     const row = stmt.get(keyHash) as any;
-    if (!row) return null;
-    return {
-      keyHash: row.key_hash,
-      keyPrefix: row.key_prefix ?? null,
-      tenantId: row.tenant_id,
-      label: row.label,
-      isAdmin: Boolean(row.is_admin),
-      isRevoked: Boolean(row.is_revoked),
-      concurrencyLimit: row.concurrency_limit,
-      createdAt: row.created_at,
-      lastUsedAt: row.last_used_at ?? null,
-    };
+    return row ? mapApiKeyRow(row) : null;
+  }
+
+  getApiKeyById(keyId: string): ReturnType<PersistentDatabase['getApiKey']> {
+    const stmt = this.db.prepare('SELECT * FROM api_keys WHERE key_id = ?');
+    const row = stmt.get(keyId) as any;
+    return row ? mapApiKeyRow(row) : null;
   }
 
   touchApiKeyLastUsed(keyHash: string, usedAt = new Date().toISOString()): void {
@@ -542,55 +727,106 @@ export class PersistentDatabase {
     stmt.run(usedAt, keyHash);
   }
 
-  listApiKeys(tenantId?: string): Array<{
+  listApiKeys(
+    tenantId?: string,
+    filter?: {projectId?: string; includeRevoked?: boolean}
+  ): Array<{
+    keyId: string;
     tenantId: string;
+    orgId: string | null;
+    projectId: string | null;
+    environment: 'development' | 'production';
     keyPrefix: string | null;
     label: string;
     isAdmin: boolean;
     isRevoked: boolean;
+    revokedAt: string | null;
     concurrencyLimit: number;
     createdAt: string;
     lastUsedAt: string | null;
   }> {
-    const stmt = tenantId
-      ? this.db.prepare(
-          'SELECT tenant_id, key_prefix, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at FROM api_keys WHERE tenant_id = ? ORDER BY created_at DESC'
-        )
-      : this.db.prepare(
-          'SELECT tenant_id, key_prefix, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at FROM api_keys ORDER BY created_at DESC'
-        );
-    const rows = (tenantId ? stmt.all(tenantId) : stmt.all()) as any[];
+    const clauses: string[] = [];
+    const params: Array<string> = [];
+    if (tenantId) {
+      clauses.push('(tenant_id = ? OR org_id = ?)');
+      params.push(tenantId, tenantId);
+    }
+    if (filter?.projectId) {
+      clauses.push('project_id = ?');
+      params.push(filter.projectId);
+    }
+    if (filter?.includeRevoked === false) {
+      clauses.push('is_revoked = 0');
+    }
+    const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+    const stmt = this.db.prepare(
+      `SELECT key_id, tenant_id, org_id, project_id, environment, key_prefix, label, is_admin, is_revoked, revoked_at, concurrency_limit, created_at, last_used_at FROM api_keys ${whereSql} ORDER BY created_at DESC`
+    );
+    const rows = stmt.all(...params) as any[];
     return rows.map((r) => ({
+      keyId: r.key_id || 'key_legacy',
       tenantId: r.tenant_id,
+      orgId: r.org_id ?? null,
+      projectId: r.project_id ?? null,
+      environment: r.environment === 'production' ? 'production' : 'development',
       keyPrefix: r.key_prefix ?? null,
       label: r.label,
       isAdmin: Boolean(r.is_admin),
       isRevoked: Boolean(r.is_revoked),
+      revokedAt: r.revoked_at ?? null,
       concurrencyLimit: r.concurrency_limit,
       createdAt: r.created_at,
       lastUsedAt: r.last_used_at ?? null,
     }));
   }
 
+  renameApiKey(keyId: string, label: string): boolean {
+    const res = this.db
+      .prepare('UPDATE api_keys SET label = ? WHERE key_id = ? AND is_admin = 0')
+      .run(label, keyId);
+    return res.changes > 0;
+  }
+
   revokeApiKey(keyHash: string): boolean {
-    const stmt = this.db.prepare('UPDATE api_keys SET is_revoked = 1 WHERE key_hash = ? AND is_revoked = 0');
-    const res = stmt.run(keyHash);
+    const now = new Date().toISOString();
+    const stmt = this.db.prepare(
+      'UPDATE api_keys SET is_revoked = 1, revoked_at = ? WHERE key_hash = ? AND is_revoked = 0'
+    );
+    const res = stmt.run(now, keyHash);
+    return res.changes > 0;
+  }
+
+  revokeApiKeyById(keyId: string): boolean {
+    const now = new Date().toISOString();
+    const stmt = this.db.prepare(
+      'UPDATE api_keys SET is_revoked = 1, revoked_at = ? WHERE key_id = ? AND is_admin = 0 AND is_revoked = 0'
+    );
+    const res = stmt.run(now, keyId);
     return res.changes > 0;
   }
 
   revokeApiKeysByTenantId(tenantId: string): boolean {
+    const now = new Date().toISOString();
     const stmt = this.db.prepare(
-      'UPDATE api_keys SET is_revoked = 1 WHERE tenant_id = ? AND is_admin = 0 AND is_revoked = 0'
+      'UPDATE api_keys SET is_revoked = 1, revoked_at = ? WHERE (tenant_id = ? OR org_id = ?) AND is_admin = 0 AND is_revoked = 0'
     );
-    const res = stmt.run(tenantId);
+    const res = stmt.run(now, tenantId, tenantId);
     return res.changes > 0;
   }
 
+  countActiveApiKeysForOrg(orgId: string): number {
+    const row = this.db
+      .prepare('SELECT COUNT(*) AS cnt FROM api_keys WHERE (org_id = ? OR tenant_id = ?) AND is_revoked = 0 AND is_admin = 0')
+      .get(orgId, orgId) as {cnt?: number} | undefined;
+    return Number(row?.cnt ?? 0);
+  }
+
   revokeStaleAdminKeys(activeKeyHash: string): void {
+    const now = new Date().toISOString();
     const stmt = this.db.prepare(
-      "UPDATE api_keys SET is_revoked = 1 WHERE tenant_id = 'admin:root' AND label = 'Configured Admin Key' AND key_hash != ? AND is_revoked = 0"
+      "UPDATE api_keys SET is_revoked = 1, revoked_at = ? WHERE tenant_id = 'admin:root' AND label = 'Configured Admin Key' AND key_hash != ? AND is_revoked = 0"
     );
-    stmt.run(activeKeyHash);
+    stmt.run(now, activeKeyHash);
   }
 
   // Waitlist
@@ -618,7 +854,15 @@ export class PersistentDatabase {
     requestId: string;
     traceId: string;
     tenantId: string;
+    projectId?: string | null;
+    apiKeyId?: string | null;
     hostname: string;
+    url?: string | null;
+    policy?: string | null;
+    httpStatus?: number | null;
+    resultStatus?: string | null;
+    errorCode?: string | null;
+    errorMessage?: string | null;
     layer: string;
     cacheStatus: string;
     latencyMs: number;
@@ -629,6 +873,10 @@ export class PersistentDatabase {
     timestamp: string;
     costUnits?: number;
     estimatedCostPer1k?: string;
+    stepsJson?: string | null;
+    decisionJson?: string | null;
+    markdownPreview?: string | null;
+    contentType?: string | null;
   }): void {
     const costUnits = typeof record.costUnits === 'number' ? record.costUnits : 0;
     const estimatedCostPer1k = record.estimatedCostPer1k ?? '$0.00';
@@ -640,15 +888,25 @@ export class PersistentDatabase {
 
     const stmt = this.db.prepare(`
       INSERT OR REPLACE INTO retrieval_history
-      (request_id, trace_id, tenant_id, hostname, layer, cache_status, latency_ms, quality_score,
-       retry_count, browser_executed, failed, timestamp, cost_units, estimated_cost_per_1k)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (request_id, trace_id, tenant_id, project_id, api_key_id, hostname, url, policy, http_status,
+       result_status, error_code, error_message, layer, cache_status, latency_ms, quality_score,
+       retry_count, browser_executed, failed, timestamp, cost_units, estimated_cost_per_1k,
+       steps_json, decision_json, markdown_preview, content_type)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       record.requestId,
       record.traceId,
       record.tenantId,
+      record.projectId ?? null,
+      record.apiKeyId ?? null,
       record.hostname,
+      record.url ?? null,
+      record.policy ?? null,
+      typeof record.httpStatus === 'number' ? record.httpStatus : null,
+      record.resultStatus ?? (record.failed ? 'failed' : 'success'),
+      record.errorCode ?? null,
+      record.errorMessage ?? null,
       record.layer,
       record.cacheStatus,
       record.latencyMs,
@@ -658,7 +916,11 @@ export class PersistentDatabase {
       record.failed ? 1 : 0,
       record.timestamp,
       costUnits,
-      estimatedCostPer1k
+      estimatedCostPer1k,
+      record.stepsJson ?? null,
+      record.decisionJson ?? null,
+      record.markdownPreview ?? null,
+      record.contentType ?? null
     );
 
     // Daily rollup only on first observation of this request_id (no double-count on REPLACE).
@@ -1250,6 +1512,1047 @@ export class PersistentDatabase {
     };
   }
 
+  // ===========================================================================
+  // Customer Auth, Organizations, Projects, Billing, Explorer & Analytics
+  // ===========================================================================
+
+  createUser(record: {
+    id: string;
+    email: string;
+    name: string;
+    passwordHash: string;
+    role?: string;
+    emailVerified?: boolean;
+    defaultOrgId?: string | null;
+    createdAt?: string;
+  }): void {
+    const now = record.createdAt ?? new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO users (id, email, name, password_hash, role, email_verified, email_verified_at, default_org_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        record.id,
+        record.email.trim().toLowerCase(),
+        record.name.trim(),
+        record.passwordHash,
+        record.role ?? 'customer',
+        record.emailVerified ? 1 : 0,
+        record.emailVerified ? now : null,
+        record.defaultOrgId ?? null,
+        now,
+        now
+      );
+  }
+
+  getUserByEmail(email: string): {
+    id: string;
+    email: string;
+    name: string | null;
+    passwordHash: string | null;
+    role: string;
+    emailVerified: boolean;
+    emailVerifiedAt: string | null;
+    defaultOrgId: string | null;
+    createdAt: string;
+  } | null {
+    const row = this.db
+      .prepare('SELECT * FROM users WHERE lower(email) = lower(?)')
+      .get(email.trim()) as any;
+    return row ? mapUserRow(row) : null;
+  }
+
+  getUserById(userId: string): ReturnType<PersistentDatabase['getUserByEmail']> {
+    const row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    return row ? mapUserRow(row) : null;
+  }
+
+  updateUserProfile(userId: string, updates: {name?: string; defaultOrgId?: string}): boolean {
+    const now = new Date().toISOString();
+    const parts: string[] = ['updated_at = ?'];
+    const params: any[] = [now];
+    if (updates.name !== undefined) {
+      parts.push('name = ?');
+      params.push(updates.name.trim());
+    }
+    if (updates.defaultOrgId !== undefined) {
+      parts.push('default_org_id = ?');
+      params.push(updates.defaultOrgId);
+    }
+    params.push(userId);
+    const res = this.db.prepare(`UPDATE users SET ${parts.join(', ')} WHERE id = ?`).run(...params);
+    return res.changes > 0;
+  }
+
+  markUserEmailVerified(userId: string): boolean {
+    const now = new Date().toISOString();
+    const res = this.db
+      .prepare('UPDATE users SET email_verified = 1, email_verified_at = ?, updated_at = ? WHERE id = ?')
+      .run(now, now, userId);
+    return res.changes > 0;
+  }
+
+  updateUserPasswordHash(userId: string, passwordHash: string): boolean {
+    const now = new Date().toISOString();
+    const res = this.db
+      .prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
+      .run(passwordHash, now, userId);
+    return res.changes > 0;
+  }
+
+  saveAuthToken(record: {
+    tokenHash: string;
+    userId: string;
+    purpose: 'email_verification' | 'password_reset';
+    expiresAt: string;
+    createdAt?: string;
+  }): void {
+    const now = record.createdAt ?? new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO auth_tokens (token_hash, user_id, purpose, expires_at, used_at, created_at)
+         VALUES (?, ?, ?, ?, NULL, ?)`
+      )
+      .run(record.tokenHash, record.userId, record.purpose, record.expiresAt, now);
+  }
+
+  consumeAuthToken(
+    tokenHash: string,
+    purpose: 'email_verification' | 'password_reset'
+  ): {userId: string} | null {
+    const now = new Date().toISOString();
+    return this.runInTransaction(() => {
+      const row = this.db
+        .prepare(
+          `SELECT * FROM auth_tokens WHERE token_hash = ? AND purpose = ? AND used_at IS NULL`
+        )
+        .get(tokenHash, purpose) as any;
+      if (!row) return null;
+      if (String(row.expires_at) <= now) return null;
+      const upd = this.db
+        .prepare('UPDATE auth_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL')
+        .run(now, tokenHash);
+      if (upd.changes === 0) return null;
+      return {userId: String(row.user_id)};
+    });
+  }
+
+  saveCustomerSession(record: {
+    sessionId: string;
+    userId: string;
+    tokenHash: string;
+    activeOrgId: string;
+    csrfToken: string;
+    userAgent: string | null;
+    ipAddress: string | null;
+    expiresAt: string;
+    createdAt?: string;
+  }): void {
+    const now = record.createdAt ?? new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO customer_sessions
+         (session_id, user_id, token_hash, active_org_id, csrf_token, user_agent, ip_address, expires_at, revoked_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`
+      )
+      .run(
+        record.sessionId,
+        record.userId,
+        record.tokenHash,
+        record.activeOrgId,
+        record.csrfToken,
+        record.userAgent,
+        record.ipAddress,
+        record.expiresAt,
+        now
+      );
+  }
+
+  getCustomerSessionByTokenHash(tokenHash: string): {
+    sessionId: string;
+    userId: string;
+    activeOrgId: string | null;
+    csrfToken: string;
+    userAgent: string | null;
+    ipAddress: string | null;
+    expiresAt: string;
+    revokedAt: string | null;
+    createdAt: string;
+  } | null {
+    const row = this.db
+      .prepare('SELECT * FROM customer_sessions WHERE token_hash = ?')
+      .get(tokenHash) as any;
+    if (!row) return null;
+    return {
+      sessionId: row.session_id,
+      userId: row.user_id,
+      activeOrgId: row.active_org_id ?? null,
+      csrfToken: row.csrf_token,
+      userAgent: row.user_agent ?? null,
+      ipAddress: row.ip_address ?? null,
+      expiresAt: row.expires_at,
+      revokedAt: row.revoked_at ?? null,
+      createdAt: row.created_at,
+    };
+  }
+
+  listCustomerSessionsForUser(userId: string): Array<{
+    sessionId: string;
+    activeOrgId: string | null;
+    userAgent: string | null;
+    ipAddress: string | null;
+    expiresAt: string;
+    revokedAt: string | null;
+    createdAt: string;
+  }> {
+    const rows = this.db
+      .prepare(
+        `SELECT session_id, active_org_id, user_agent, ip_address, expires_at, revoked_at, created_at
+         FROM customer_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`
+      )
+      .all(userId) as any[];
+    return rows.map((r) => ({
+      sessionId: r.session_id,
+      activeOrgId: r.active_org_id ?? null,
+      userAgent: r.user_agent ?? null,
+      ipAddress: r.ip_address ?? null,
+      expiresAt: r.expires_at,
+      revokedAt: r.revoked_at ?? null,
+      createdAt: r.created_at,
+    }));
+  }
+
+  revokeCustomerSessionById(sessionId: string, userId: string): boolean {
+    const now = new Date().toISOString();
+    const res = this.db
+      .prepare(
+        'UPDATE customer_sessions SET revoked_at = ? WHERE session_id = ? AND user_id = ? AND revoked_at IS NULL'
+      )
+      .run(now, sessionId, userId);
+    return res.changes > 0;
+  }
+
+  revokeAllCustomerSessionsForUser(userId: string, exceptSessionId?: string): number {
+    const now = new Date().toISOString();
+    if (exceptSessionId) {
+      const res = this.db
+        .prepare(
+          'UPDATE customer_sessions SET revoked_at = ? WHERE user_id = ? AND session_id != ? AND revoked_at IS NULL'
+        )
+        .run(now, userId, exceptSessionId);
+      return Number(res.changes);
+    }
+    const res = this.db
+      .prepare('UPDATE customer_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
+      .run(now, userId);
+    return Number(res.changes);
+  }
+
+  createOrganizationWithOwner(record: {
+    orgId: string;
+    name: string;
+    slug: string;
+    ownerUserId: string;
+    createdAt?: string;
+  }): void {
+    const now = record.createdAt ?? new Date().toISOString();
+    this.runInTransaction(() => {
+      this.db
+        .prepare(
+          'INSERT INTO organizations (org_id, name, slug, owner_user_id, created_at) VALUES (?, ?, ?, ?, ?)'
+        )
+        .run(record.orgId, record.name.trim(), record.slug, record.ownerUserId, now);
+      this.db
+        .prepare(
+          'INSERT INTO organization_members (org_id, user_id, role, created_at) VALUES (?, ?, ?, ?)'
+        )
+        .run(record.orgId, record.ownerUserId, 'owner', now);
+    });
+  }
+
+  getOrganization(orgId: string): {
+    orgId: string;
+    name: string;
+    slug: string;
+    ownerUserId: string;
+    createdAt: string;
+  } | null {
+    const row = this.db
+      .prepare('SELECT * FROM organizations WHERE org_id = ?')
+      .get(orgId) as any;
+    if (!row) return null;
+    return {
+      orgId: row.org_id,
+      name: row.name,
+      slug: row.slug,
+      ownerUserId: row.owner_user_id,
+      createdAt: row.created_at,
+    };
+  }
+
+  listOrganizationsForUser(userId: string): Array<{
+    orgId: string;
+    name: string;
+    slug: string;
+    role: string;
+    createdAt: string;
+  }> {
+    const rows = this.db
+      .prepare(
+        `SELECT o.org_id, o.name, o.slug, m.role, o.created_at
+         FROM organizations o
+         JOIN organization_members m ON m.org_id = o.org_id
+         WHERE m.user_id = ?
+         ORDER BY o.created_at ASC`
+      )
+      .all(userId) as any[];
+    return rows.map((r) => ({
+      orgId: r.org_id,
+      name: r.name,
+      slug: r.slug,
+      role: r.role,
+      createdAt: r.created_at,
+    }));
+  }
+
+  updateOrganizationName(orgId: string, name: string): boolean {
+    const res = this.db
+      .prepare('UPDATE organizations SET name = ? WHERE org_id = ?')
+      .run(name.trim(), orgId);
+    return res.changes > 0;
+  }
+
+  createProject(record: {
+    projectId: string;
+    orgId: string;
+    name: string;
+    environment: 'development' | 'production';
+    createdByUserId?: string | null;
+    createdAt?: string;
+  }): {
+    projectId: string;
+    orgId: string;
+    name: string;
+    environment: 'development' | 'production';
+    createdAt: string;
+    updatedAt: string;
+  } {
+    const now = record.createdAt ?? new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO projects (project_id, org_id, name, environment, created_by_user_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        record.projectId,
+        record.orgId,
+        record.name.trim(),
+        record.environment,
+        record.createdByUserId ?? null,
+        now,
+        now
+      );
+    return {
+      projectId: record.projectId,
+      orgId: record.orgId,
+      name: record.name.trim(),
+      environment: record.environment,
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
+
+  getProject(projectId: string): {
+    projectId: string;
+    orgId: string;
+    name: string;
+    environment: 'development' | 'production';
+    createdAt: string;
+    updatedAt: string;
+  } | null {
+    const row = this.db
+      .prepare('SELECT * FROM projects WHERE project_id = ?')
+      .get(projectId) as any;
+    if (!row) return null;
+    return {
+      projectId: row.project_id,
+      orgId: row.org_id,
+      name: row.name,
+      environment: row.environment === 'production' ? 'production' : 'development',
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  listProjectsForOrg(orgId: string): Array<{
+    projectId: string;
+    orgId: string;
+    name: string;
+    environment: 'development' | 'production';
+    createdAt: string;
+    updatedAt: string;
+    keyCount: number;
+    requestCount: number;
+    costUnitsSum: number;
+  }> {
+    const rows = this.db
+      .prepare(
+        `SELECT p.*,
+          (SELECT COUNT(*) FROM api_keys k WHERE k.project_id = p.project_id AND k.is_revoked = 0) AS key_count,
+          (SELECT COUNT(*) FROM retrieval_history h WHERE h.project_id = p.project_id) AS req_count,
+          (SELECT COALESCE(SUM(h.cost_units), 0) FROM retrieval_history h WHERE h.project_id = p.project_id) AS cost_sum
+         FROM projects p
+         WHERE p.org_id = ?
+         ORDER BY p.created_at DESC`
+      )
+      .all(orgId) as any[];
+    return rows.map((r) => ({
+      projectId: r.project_id,
+      orgId: r.org_id,
+      name: r.name,
+      environment: r.environment === 'production' ? 'production' : 'development',
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      keyCount: Number(r.key_count ?? 0),
+      requestCount: Number(r.req_count ?? 0),
+      costUnitsSum: Number(r.cost_sum ?? 0),
+    }));
+  }
+
+  updateProject(
+    projectId: string,
+    orgId: string,
+    updates: {name?: string; environment?: 'development' | 'production'}
+  ): boolean {
+    const now = new Date().toISOString();
+    const parts: string[] = ['updated_at = ?'];
+    const params: any[] = [now];
+    if (updates.name !== undefined) {
+      parts.push('name = ?');
+      params.push(updates.name.trim());
+    }
+    if (updates.environment !== undefined) {
+      parts.push('environment = ?');
+      params.push(updates.environment);
+    }
+    params.push(projectId, orgId);
+    const res = this.db
+      .prepare(`UPDATE projects SET ${parts.join(', ')} WHERE project_id = ? AND org_id = ?`)
+      .run(...params);
+    return res.changes > 0;
+  }
+
+  countProjectsForOrg(orgId: string): number {
+    const row = this.db
+      .prepare('SELECT COUNT(*) AS cnt FROM projects WHERE org_id = ?')
+      .get(orgId) as {cnt?: number} | undefined;
+    return Number(row?.cnt ?? 0);
+  }
+
+  queryRetrievalHistory(input: {
+    tenantId: string;
+    projectId?: string;
+    status?: string;
+    layer?: string;
+    cacheStatus?: string;
+    domain?: string;
+    search?: string;
+    errorType?: string;
+    fromIso?: string;
+    toIso?: string;
+    limit?: number;
+    offset?: number;
+  }): {
+    items: Array<{
+      requestId: string;
+      traceId: string;
+      projectId: string | null;
+      apiKeyId: string | null;
+      hostname: string;
+      url: string;
+      policy: string | null;
+      httpStatus: number | null;
+      resultStatus: string;
+      errorCode: string | null;
+      errorMessage: string | null;
+      layer: string;
+      cacheStatus: string;
+      latencyMs: number;
+      qualityScore: number;
+      retryCount: number;
+      browserExecuted: boolean;
+      failed: boolean;
+      costUnits: number;
+      estimatedCostPer1k: string;
+      timestamp: string;
+    }>;
+    total: number;
+  } {
+    const clauses: string[] = ['tenant_id = ?'];
+    const params: Array<string | number> = [input.tenantId];
+
+    if (input.projectId) {
+      clauses.push('project_id = ?');
+      params.push(input.projectId);
+    }
+    if (input.status === 'success') {
+      clauses.push('failed = 0');
+    } else if (input.status === 'failed') {
+      clauses.push('failed = 1');
+    } else if (input.status && input.status !== 'all') {
+      clauses.push('result_status = ?');
+      params.push(input.status);
+    }
+    if (input.layer && input.layer !== 'all') {
+      clauses.push('layer = ?');
+      params.push(input.layer);
+    }
+    if (input.cacheStatus && input.cacheStatus !== 'all') {
+      clauses.push('cache_status = ?');
+      params.push(input.cacheStatus);
+    }
+    if (input.domain) {
+      clauses.push('lower(hostname) LIKE ?');
+      params.push(`%${input.domain.trim().toLowerCase()}%`);
+    }
+    if (input.errorType && input.errorType !== 'all') {
+      clauses.push('error_code = ?');
+      params.push(input.errorType);
+    }
+    if (input.search) {
+      const q = `%${input.search.trim().toLowerCase()}%`;
+      clauses.push('(lower(request_id) LIKE ? OR lower(hostname) LIKE ? OR lower(COALESCE(url, \'\')) LIKE ?)');
+      params.push(q, q, q);
+    }
+    if (input.fromIso) {
+      clauses.push('timestamp >= ?');
+      params.push(input.fromIso);
+    }
+    if (input.toIso) {
+      clauses.push('timestamp <= ?');
+      params.push(input.toIso);
+    }
+
+    const whereSql = `WHERE ${clauses.join(' AND ')}`;
+    const totalRow = this.db
+      .prepare(`SELECT COUNT(*) AS cnt FROM retrieval_history ${whereSql}`)
+      .get(...params) as {cnt?: number} | undefined;
+    const total = Number(totalRow?.cnt ?? 0);
+
+    const limit = Math.max(1, Math.min(100, input.limit ?? 25));
+    const offset = Math.max(0, input.offset ?? 0);
+
+    const rows = this.db
+      .prepare(
+        `SELECT request_id, trace_id, project_id, api_key_id, hostname, url, policy, http_status,
+                result_status, error_code, error_message, layer, cache_status, latency_ms, quality_score,
+                retry_count, browser_executed, failed, cost_units, estimated_cost_per_1k, timestamp
+         FROM retrieval_history ${whereSql}
+         ORDER BY timestamp DESC
+         LIMIT ? OFFSET ?`
+      )
+      .all(...params, limit, offset) as any[];
+
+    return {
+      total,
+      items: rows.map((r) => ({
+        requestId: r.request_id,
+        traceId: r.trace_id,
+        projectId: r.project_id ?? null,
+        apiKeyId: r.api_key_id ?? null,
+        hostname: r.hostname,
+        url: r.url || `https://${r.hostname}/`,
+        policy: r.policy ?? null,
+        httpStatus: r.http_status !== null && r.http_status !== undefined ? Number(r.http_status) : null,
+        resultStatus: r.result_status || (r.failed ? 'failed' : 'success'),
+        errorCode: r.error_code ?? null,
+        errorMessage: r.error_message ?? null,
+        layer: r.layer,
+        cacheStatus: r.cache_status,
+        latencyMs: Number(r.latency_ms ?? 0),
+        qualityScore: Number(r.quality_score ?? 0),
+        retryCount: Number(r.retry_count ?? 0),
+        browserExecuted: Boolean(r.browser_executed),
+        failed: Boolean(r.failed),
+        costUnits: Number(r.cost_units ?? 0),
+        estimatedCostPer1k: String(r.estimated_cost_per_1k ?? '$0.00'),
+        timestamp: r.timestamp,
+      })),
+    };
+  }
+
+  getRetrievalDetail(tenantId: string, requestId: string): {
+    requestId: string;
+    traceId: string;
+    tenantId: string;
+    projectId: string | null;
+    apiKeyId: string | null;
+    hostname: string;
+    url: string;
+    policy: string | null;
+    httpStatus: number | null;
+    resultStatus: string;
+    errorCode: string | null;
+    errorMessage: string | null;
+    layer: string;
+    cacheStatus: string;
+    latencyMs: number;
+    qualityScore: number;
+    retryCount: number;
+    browserExecuted: boolean;
+    failed: boolean;
+    costUnits: number;
+    estimatedCostPer1k: string;
+    contentType: string | null;
+    steps: unknown[];
+    decision: Record<string, unknown> | null;
+    markdownPreview: string | null;
+    timestamp: string;
+  } | null {
+    const r = this.db
+      .prepare('SELECT * FROM retrieval_history WHERE request_id = ? AND tenant_id = ?')
+      .get(requestId, tenantId) as any;
+    if (!r) return null;
+    return {
+      requestId: r.request_id,
+      traceId: r.trace_id,
+      tenantId: r.tenant_id,
+      projectId: r.project_id ?? null,
+      apiKeyId: r.api_key_id ?? null,
+      hostname: r.hostname,
+      url: r.url || `https://${r.hostname}/`,
+      policy: r.policy ?? null,
+      httpStatus: r.http_status !== null && r.http_status !== undefined ? Number(r.http_status) : null,
+      resultStatus: r.result_status || (r.failed ? 'failed' : 'success'),
+      errorCode: r.error_code ?? null,
+      errorMessage: r.error_message ?? null,
+      layer: r.layer,
+      cacheStatus: r.cache_status,
+      latencyMs: Number(r.latency_ms ?? 0),
+      qualityScore: Number(r.quality_score ?? 0),
+      retryCount: Number(r.retry_count ?? 0),
+      browserExecuted: Boolean(r.browser_executed),
+      failed: Boolean(r.failed),
+      costUnits: Number(r.cost_units ?? 0),
+      estimatedCostPer1k: String(r.estimated_cost_per_1k ?? '$0.00'),
+      contentType: r.content_type ?? null,
+      steps: safeJsonParse<unknown[]>(r.steps_json, []),
+      decision: safeJsonParse<Record<string, unknown> | null>(r.decision_json, null),
+      markdownPreview: r.markdown_preview ?? null,
+      timestamp: r.timestamp,
+    };
+  }
+
+  getOverviewAndAnalytics(
+    tenantId: string,
+    opts: {projectId?: string; days?: number} = {}
+  ): {
+    days: number;
+    totalRequests: number;
+    successfulRequests: number;
+    failedRequests: number;
+    successRatePct: number;
+    cacheHits: number;
+    cacheHitRatePct: number;
+    browserExecutions: number;
+    browserEscalationRatePct: number;
+    avgLatencyMs: number;
+    p50LatencyMs: number;
+    p95LatencyMs: number;
+    avgQualityScore: number;
+    costUnitsTotal: number;
+    layerDistribution: Array<{layer: string; count: number; avgLatencyMs: number; pct: number}>;
+    domainBreakdown: Array<{hostname: string; requests: number; failures: number; avgLatencyMs: number; cacheHits: number}>;
+    dailySeries: Array<{
+      date: string;
+      requests: number;
+      failed: number;
+      cacheHits: number;
+      browserExecutions: number;
+      avgLatencyMs: number;
+      costUnits: number;
+    }>;
+  } {
+    const days = Math.max(1, Math.min(90, opts.days ?? 30));
+    const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
+    const clauses = ['tenant_id = ?', 'timestamp >= ?'];
+    const params: any[] = [tenantId, cutoff];
+    if (opts.projectId) {
+      clauses.push('project_id = ?');
+      params.push(opts.projectId);
+    }
+    const whereSql = `WHERE ${clauses.join(' AND ')}`;
+
+    const rows = this.db
+      .prepare(
+        `SELECT hostname, layer, cache_status, latency_ms, quality_score, browser_executed, failed, cost_units, timestamp
+         FROM retrieval_history ${whereSql} ORDER BY timestamp ASC`
+      )
+      .all(...params) as any[];
+
+    const totalRequests = rows.length;
+    let successfulRequests = 0;
+    let failedRequests = 0;
+    let cacheHits = 0;
+    let browserExecutions = 0;
+    let latencySum = 0;
+    let qualitySum = 0;
+    let costUnitsTotal = 0;
+    const latencies: number[] = [];
+
+    const layerMap = new Map<string, {count: number; latencySum: number}>();
+    const domainMap = new Map<string, {requests: number; failures: number; latencySum: number; cacheHits: number}>();
+    const dailyMap = new Map<string, {
+      requests: number;
+      failed: number;
+      cacheHits: number;
+      browserExecutions: number;
+      latencySum: number;
+      costUnits: number;
+    }>();
+
+    for (const r of rows) {
+      const failed = Boolean(r.failed);
+      const isHit = r.cache_status === 'HIT' || r.cache_status === 'REVALIDATED_304';
+      const browser = Boolean(r.browser_executed);
+      const lat = Number(r.latency_ms ?? 0);
+      const qual = Number(r.quality_score ?? 0);
+      const cost = Number(r.cost_units ?? 0);
+
+      if (failed) failedRequests += 1;
+      else successfulRequests += 1;
+      if (isHit) cacheHits += 1;
+      if (browser) browserExecutions += 1;
+      latencySum += lat;
+      qualitySum += qual;
+      costUnitsTotal += cost;
+      latencies.push(lat);
+
+      const lEntry = layerMap.get(r.layer) ?? {count: 0, latencySum: 0};
+      lEntry.count += 1;
+      lEntry.latencySum += lat;
+      layerMap.set(r.layer, lEntry);
+
+      const dEntry = domainMap.get(r.hostname) ?? {requests: 0, failures: 0, latencySum: 0, cacheHits: 0};
+      dEntry.requests += 1;
+      if (failed) dEntry.failures += 1;
+      if (isHit) dEntry.cacheHits += 1;
+      dEntry.latencySum += lat;
+      domainMap.set(r.hostname, dEntry);
+
+      const day = String(r.timestamp).slice(0, 10);
+      const dayEntry = dailyMap.get(day) ?? {
+        requests: 0,
+        failed: 0,
+        cacheHits: 0,
+        browserExecutions: 0,
+        latencySum: 0,
+        costUnits: 0,
+      };
+      dayEntry.requests += 1;
+      if (failed) dayEntry.failed += 1;
+      if (isHit) dayEntry.cacheHits += 1;
+      if (browser) dayEntry.browserExecutions += 1;
+      dayEntry.latencySum += lat;
+      dayEntry.costUnits += cost;
+      dailyMap.set(day, dayEntry);
+    }
+
+    latencies.sort((a, b) => a - b);
+    const p50LatencyMs = latencies.length ? latencies[Math.floor(latencies.length * 0.5)] : 0;
+    const p95LatencyMs = latencies.length
+      ? latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * 0.95))]
+      : 0;
+
+    return {
+      days,
+      totalRequests,
+      successfulRequests,
+      failedRequests,
+      successRatePct: totalRequests ? Number(((successfulRequests / totalRequests) * 100).toFixed(1)) : 0,
+      cacheHits,
+      cacheHitRatePct: totalRequests ? Number(((cacheHits / totalRequests) * 100).toFixed(1)) : 0,
+      browserExecutions,
+      browserEscalationRatePct: totalRequests ? Number(((browserExecutions / totalRequests) * 100).toFixed(1)) : 0,
+      avgLatencyMs: totalRequests ? Math.round(latencySum / totalRequests) : 0,
+      p50LatencyMs,
+      p95LatencyMs,
+      avgQualityScore: totalRequests ? Math.round(qualitySum / totalRequests) : 0,
+      costUnitsTotal: Number(costUnitsTotal.toFixed(2)),
+      layerDistribution: Array.from(layerMap.entries())
+        .map(([layer, stat]) => ({
+          layer,
+          count: stat.count,
+          avgLatencyMs: Math.round(stat.latencySum / stat.count),
+          pct: totalRequests ? Number(((stat.count / totalRequests) * 100).toFixed(1)) : 0,
+        }))
+        .sort((a, b) => b.count - a.count),
+      domainBreakdown: Array.from(domainMap.entries())
+        .map(([hostname, stat]) => ({
+          hostname,
+          requests: stat.requests,
+          failures: stat.failures,
+          avgLatencyMs: Math.round(stat.latencySum / stat.requests),
+          cacheHits: stat.cacheHits,
+        }))
+        .sort((a, b) => b.requests - a.requests)
+        .slice(0, 15),
+      dailySeries: Array.from(dailyMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, stat]) => ({
+          date,
+          requests: stat.requests,
+          failed: stat.failed,
+          cacheHits: stat.cacheHits,
+          browserExecutions: stat.browserExecutions,
+          avgLatencyMs: Math.round(stat.latencySum / stat.requests),
+          costUnits: Number(stat.costUnits.toFixed(2)),
+        })),
+    };
+  }
+
+  getSubscription(orgId: string): {
+    orgId: string;
+    planCode: string;
+    status: string;
+    provider: string | null;
+    providerCustomerId: string | null;
+    providerSubscriptionId: string | null;
+    monthlyRequestLimit: number;
+    monthlyCreditLimit: number;
+    maxProjects: number;
+    maxApiKeys: number;
+    retentionDays: number;
+    currentPeriodStart: string;
+    currentPeriodEnd: string;
+    cancelAtPeriodEnd: boolean;
+    updatedAt: string;
+  } | null {
+    const row = this.db.prepare('SELECT * FROM subscriptions WHERE org_id = ?').get(orgId) as any;
+    if (!row) return null;
+    return {
+      orgId: row.org_id,
+      planCode: row.plan_code,
+      status: row.status,
+      provider: row.provider ?? null,
+      providerCustomerId: row.provider_customer_id ?? null,
+      providerSubscriptionId: row.provider_subscription_id ?? null,
+      monthlyRequestLimit: Number(row.monthly_request_limit),
+      monthlyCreditLimit: Number(row.monthly_credit_limit),
+      maxProjects: Number(row.max_projects),
+      maxApiKeys: Number(row.max_api_keys),
+      retentionDays: Number(row.retention_days),
+      currentPeriodStart: row.current_period_start,
+      currentPeriodEnd: row.current_period_end,
+      cancelAtPeriodEnd: Boolean(row.cancel_at_period_end),
+      updatedAt: row.updated_at,
+    };
+  }
+
+  upsertSubscription(record: {
+    orgId: string;
+    planCode: string;
+    status: string;
+    provider?: string | null;
+    providerCustomerId?: string | null;
+    providerSubscriptionId?: string | null;
+    monthlyRequestLimit: number;
+    monthlyCreditLimit: number;
+    maxProjects: number;
+    maxApiKeys: number;
+    retentionDays: number;
+    currentPeriodStart: string;
+    currentPeriodEnd: string;
+    cancelAtPeriodEnd?: boolean;
+  }): void {
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO subscriptions (
+          org_id, plan_code, status, provider, provider_customer_id, provider_subscription_id,
+          monthly_request_limit, monthly_credit_limit, max_projects, max_api_keys, retention_days,
+          current_period_start, current_period_end, cancel_at_period_end, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        record.orgId,
+        record.planCode,
+        record.status,
+        record.provider ?? null,
+        record.providerCustomerId ?? null,
+        record.providerSubscriptionId ?? null,
+        record.monthlyRequestLimit,
+        record.monthlyCreditLimit,
+        record.maxProjects,
+        record.maxApiKeys,
+        record.retentionDays,
+        record.currentPeriodStart,
+        record.currentPeriodEnd,
+        record.cancelAtPeriodEnd ? 1 : 0,
+        now
+      );
+  }
+
+  getMonthlyUsageSummary(tenantId: string, periodStartIso: string): {
+    requestsCount: number;
+    cacheHitsCount: number;
+    costUnitsSum: number;
+    failedCount: number;
+  } {
+    const startDay = periodStartIso.slice(0, 10);
+    const row = this.db
+      .prepare(
+        `SELECT
+          COALESCE(SUM(requests_count), 0) AS reqs,
+          COALESCE(SUM(cache_hits_count), 0) AS hits,
+          COALESCE(SUM(cost_units_sum), 0) AS units,
+          COALESCE(SUM(failed_count), 0) AS failed
+         FROM usage_statistics WHERE tenant_id = ? AND date >= ?`
+      )
+      .get(tenantId, startDay) as any;
+    return {
+      requestsCount: Number(row?.reqs ?? 0),
+      cacheHitsCount: Number(row?.hits ?? 0),
+      costUnitsSum: Number(row?.units ?? 0),
+      failedCount: Number(row?.failed ?? 0),
+    };
+  }
+
+  saveInvoice(record: {
+    invoiceId: string;
+    orgId: string;
+    planCode: string;
+    amountCents: number;
+    currency?: string;
+    status: string;
+    periodStart: string;
+    periodEnd: string;
+    externalInvoiceId?: string | null;
+    externalUrl?: string | null;
+    createdAt?: string;
+  }): void {
+    const now = record.createdAt ?? new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO invoices (
+          invoice_id, org_id, plan_code, amount_cents, currency, status,
+          period_start, period_end, external_invoice_id, external_url, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        record.invoiceId,
+        record.orgId,
+        record.planCode,
+        record.amountCents,
+        record.currency ?? 'usd',
+        record.status,
+        record.periodStart,
+        record.periodEnd,
+        record.externalInvoiceId ?? null,
+        record.externalUrl ?? null,
+        now
+      );
+  }
+
+  listInvoicesForOrg(orgId: string): Array<{
+    invoiceId: string;
+    planCode: string;
+    amountCents: number;
+    currency: string;
+    status: string;
+    periodStart: string;
+    periodEnd: string;
+    externalUrl: string | null;
+    createdAt: string;
+  }> {
+    const rows = this.db
+      .prepare('SELECT * FROM invoices WHERE org_id = ? ORDER BY created_at DESC LIMIT 24')
+      .all(orgId) as any[];
+    return rows.map((r) => ({
+      invoiceId: r.invoice_id,
+      planCode: r.plan_code,
+      amountCents: Number(r.amount_cents ?? 0),
+      currency: r.currency || 'usd',
+      status: r.status,
+      periodStart: r.period_start,
+      periodEnd: r.period_end,
+      externalUrl: r.external_url ?? null,
+      createdAt: r.created_at,
+    }));
+  }
+
+  recordWebhookEventOnce(
+    eventId: string,
+    provider: string,
+    eventType: string,
+    payloadHash: string
+  ): boolean {
+    const now = new Date().toISOString();
+    const res = this.db
+      .prepare(
+        `INSERT OR IGNORE INTO webhook_events (event_id, provider, event_type, payload_hash, processed_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(eventId, provider, eventType, payloadHash, now);
+    return res.changes > 0;
+  }
+
+  recordAuditLog(record: {
+    auditId: string;
+    orgId?: string | null;
+    userId?: string | null;
+    action: string;
+    resourceType: string;
+    resourceId?: string | null;
+    metadata?: Record<string, unknown>;
+    ipAddress?: string | null;
+    createdAt?: string;
+  }): void {
+    const now = record.createdAt ?? new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO audit_logs (audit_id, org_id, user_id, action, resource_type, resource_id, metadata_json, ip_address, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        record.auditId,
+        record.orgId ?? null,
+        record.userId ?? null,
+        record.action,
+        record.resourceType,
+        record.resourceId ?? null,
+        JSON.stringify(record.metadata ?? {}),
+        record.ipAddress ?? null,
+        now
+      );
+  }
+
+  listAuditLogsForOrg(orgId: string, limit = 50): Array<{
+    auditId: string;
+    userId: string | null;
+    action: string;
+    resourceType: string;
+    resourceId: string | null;
+    metadata: Record<string, unknown>;
+    ipAddress: string | null;
+    createdAt: string;
+  }> {
+    const rows = this.db
+      .prepare('SELECT * FROM audit_logs WHERE org_id = ? ORDER BY created_at DESC LIMIT ?')
+      .all(orgId, Math.max(1, Math.min(200, limit))) as any[];
+    return rows.map((r) => ({
+      auditId: r.audit_id,
+      userId: r.user_id ?? null,
+      action: r.action,
+      resourceType: r.resource_type,
+      resourceId: r.resource_id ?? null,
+      metadata: safeJsonParse<Record<string, unknown>>(r.metadata_json, {}),
+      ipAddress: r.ip_address ?? null,
+      createdAt: r.created_at,
+    }));
+  }
+
   close(): void {
     try {
       this.db.close();
@@ -1385,6 +2688,40 @@ function mapScheduleRow(r: any): DiscoveryScheduleRecord {
     nextProbeAt: r.next_probe_at,
     backoffUntil: r.backoff_until ?? null,
     lastError: r.last_error ?? null,
+  };
+}
+
+function mapApiKeyRow(r: any) {
+  return {
+    keyHash: r.key_hash,
+    keyId: r.key_id || `key_${String(r.key_hash).slice(0, 16)}`,
+    keyPrefix: r.key_prefix ?? null,
+    tenantId: r.tenant_id,
+    orgId: r.org_id ?? null,
+    projectId: r.project_id ?? null,
+    userId: r.user_id ?? null,
+    environment: (r.environment === 'production' ? 'production' : 'development') as 'development' | 'production',
+    label: r.label,
+    isAdmin: Boolean(r.is_admin),
+    isRevoked: Boolean(r.is_revoked),
+    revokedAt: r.revoked_at ?? null,
+    concurrencyLimit: r.concurrency_limit,
+    createdAt: r.created_at,
+    lastUsedAt: r.last_used_at ?? null,
+  };
+}
+
+function mapUserRow(r: any) {
+  return {
+    id: r.id,
+    email: r.email,
+    name: r.name ?? null,
+    passwordHash: r.password_hash ?? null,
+    role: r.role || 'customer',
+    emailVerified: Boolean(r.email_verified),
+    emailVerifiedAt: r.email_verified_at ?? null,
+    defaultOrgId: r.default_org_id ?? null,
+    createdAt: r.created_at,
   };
 }
 

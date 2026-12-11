@@ -44,6 +44,8 @@ export const WaitlistRequestSchema = z.object({
 
 export const CreateApiKeySchema = z.object({
   label: z.string().trim().min(2, 'Key label must be at least 2 characters.').max(64),
+  projectId: z.string().trim().max(64).optional(),
+  environment: z.enum(['development', 'production']).optional(),
 });
 
 export const EmailTestRequestSchema = z.object({
@@ -132,9 +134,16 @@ export interface OriginProfile {
 
 export interface TenantContext {
   tenantId: string;
-  authMode: 'api_key' | 'admin_key' | 'preview_session';
+  authMode: 'api_key' | 'admin_key' | 'preview_session' | 'customer_session';
   label: string;
   concurrencyLimit: number;
+  orgId?: string;
+  projectId?: string | null;
+  apiKeyId?: string | null;
+  userId?: string | null;
+  sessionId?: string | null;
+  csrfToken?: string | null;
+  emailVerified?: boolean;
 }
 
 export interface CacheStats {

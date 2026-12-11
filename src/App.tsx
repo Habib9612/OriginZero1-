@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { ThemeProvider } from '@/src/components/providers/theme-provider';
+import { CustomerAuthProvider, useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
+import { CustomerAuthView } from '@/src/components/auth/CustomerAuthView';
+import { ConsoleShell } from '@/src/components/dashboard/ConsoleShell';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { Hero } from '@/src/components/sections/hero';
@@ -13,7 +16,7 @@ import { PricingPreview } from '@/src/components/sections/pricing-preview';
 import { Faq } from '@/src/components/sections/faq';
 import { Cta } from '@/src/components/sections/cta';
 
-export default function App() {
+function LandingPage() {
   const [volume, setVolume] = useState('100k – 1M requests / mo');
 
   const handleSelectTier = (tierName: string) => {
@@ -29,23 +32,72 @@ export default function App() {
   };
 
   return (
+    <div id="top" className="min-h-screen bg-background text-foreground">
+      <SiteHeader />
+      <main>
+        <Hero />
+        <LogoCloud />
+        <Features />
+        <ArchitectureSection />
+        <SdkSection />
+        <PortalSection />
+        <Testimonials />
+        <PricingPreview onSelectTier={handleSelectTier} />
+        <Faq />
+        <Cta volume={volume} setVolume={setVolume} />
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
+
+function OriginZeroRouter() {
+  const { ready, authenticated, routePath } = useCustomerAuth();
+
+  if (routePath === '/verify-email') {
+    return <CustomerAuthView initialMode="verify" />;
+  }
+  if (routePath === '/forgot-password') {
+    return <CustomerAuthView initialMode="forgot" />;
+  }
+  if (routePath === '/reset-password') {
+    return <CustomerAuthView initialMode="reset" />;
+  }
+
+  if (routePath === '/login' || routePath === '/register') {
+    if (!ready) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#FFFFFF] font-mono text-xs text-[#6B7280]">
+          Initializing workspace session...
+        </div>
+      );
+    }
+    if (authenticated) {
+      return <ConsoleShell />;
+    }
+    return <CustomerAuthView initialMode={routePath === '/register' ? 'register' : 'login'} />;
+  }
+
+  if (routePath === '/console' || routePath.startsWith('/console/')) {
+    if (!ready) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#FFFFFF] font-mono text-xs text-[#6B7280]">
+          Loading OriginZero workspace...
+        </div>
+      );
+    }
+    return authenticated ? <ConsoleShell /> : <CustomerAuthView initialMode="login" />;
+  }
+
+  return <LandingPage />;
+}
+
+export default function App() {
+  return (
     <ThemeProvider>
-      <div id="top" className="min-h-screen bg-background text-foreground">
-        <SiteHeader />
-        <main>
-          <Hero />
-          <LogoCloud />
-          <Features />
-          <ArchitectureSection />
-          <SdkSection />
-          <PortalSection />
-          <Testimonials />
-          <PricingPreview onSelectTier={handleSelectTier} />
-          <Faq />
-          <Cta volume={volume} setVolume={setVolume} />
-        </main>
-        <SiteFooter />
-      </div>
+      <CustomerAuthProvider>
+        <OriginZeroRouter />
+      </CustomerAuthProvider>
     </ThemeProvider>
   );
 }
