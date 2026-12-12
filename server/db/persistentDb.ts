@@ -342,6 +342,16 @@ export class PersistentDatabase {
         ip_address TEXT,
         created_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS beta_feedback (
+        feedback_id TEXT PRIMARY KEY,
+        org_id TEXT REFERENCES organizations(org_id) ON DELETE CASCADE,
+        user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+        category TEXT NOT NULL,
+        message TEXT NOT NULL,
+        url TEXT,
+        created_at TEXT NOT NULL
+      );
     `);
 
     this.migrateSirTenantScoping();
@@ -2979,6 +2989,29 @@ export class PersistentDatabase {
       ipAddress: r.ip_address ?? null,
       createdAt: r.created_at,
     }));
+  }
+
+  saveBetaFeedback(record: {
+    feedbackId: string;
+    orgId?: string | null;
+    userId?: string | null;
+    category: string;
+    message: string;
+    url?: string | null;
+  }): void {
+    const now = new Date().toISOString();
+    this.db.prepare(`
+      INSERT INTO beta_feedback (feedback_id, org_id, user_id, category, message, url, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      record.feedbackId,
+      record.orgId ?? null,
+      record.userId ?? null,
+      record.category,
+      record.message,
+      record.url ?? null,
+      now
+    );
   }
 
   close(): void {

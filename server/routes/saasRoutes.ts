@@ -873,6 +873,36 @@ export function createSaasRouter(deps: {
     }
   );
 
+  const FeedbackSchema = z.object({
+    category: z.enum(['bug', 'extraction', 'feature', 'integration']),
+    message: z.string().trim().min(5, 'Feedback message must be at least 5 characters.').max(1000),
+    url: z.string().trim().url('Enter a valid URL if applicable.').max(500).optional().or(z.literal('')),
+  });
+
+  router.post('/api/feedback', requireTenantAuth, verifyCsrfForCustomerSession, async (req: RequestWithTenant, res: Response) => {
+    const tenant = req.tenant;
+    if (!tenant || !tenant.orgId || !tenant.userId) {
+      return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
+    }
+    const parsed = FeedbackSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid feedback payload.',
+        code: 'VALIDATION_ERROR',
+      });
+    }
+    const feedbackId = `fb_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    persistentDb.saveBetaFeedback({
+      feedbackId,
+      orgId: tenant.orgId,
+      userId: tenant.userId,
+      category: parsed.data.category,
+      message: parsed.data.message,
+      url: parsed.data.url || null,
+    });
+    return res.status(201).json({ok: true, feedbackId});
+  });
+
   return router;
 }
 

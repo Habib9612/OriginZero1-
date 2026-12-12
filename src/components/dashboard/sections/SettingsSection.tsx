@@ -71,6 +71,13 @@ export function SettingsSection() {
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Beta Feedback state
+  const [fbCategory, setFbCategory] = useState<'bug' | 'extraction' | 'feature' | 'integration'>('extraction');
+  const [fbMessage, setFbMessage] = useState('');
+  const [fbUrl, setFbUrl] = useState('');
+  const [submittingFb, setSubmittingFb] = useState(false);
+  const [fbSuccess, setFbSuccess] = useState<string | null>(null);
+
   const loadSettings = useCallback(async () => {
     try {
       const res = await apiRequest<SettingsResponse>('/api/settings');
@@ -511,6 +518,99 @@ export function SettingsSection() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Beta Feedback Card */}
+      <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-4">
+        <div>
+          <h3 className="font-display text-sm font-semibold text-[#111111]">
+            Beta Developer Feedback &amp; Issue Report
+          </h3>
+          <p className="mt-0.5 text-xs text-[#6B7280]">
+            Report extraction challenges, missing features, bugs, or integration difficulties directly to the OriginZero engineering team.
+          </p>
+        </div>
+
+        {fbSuccess && (
+          <div className="flex items-center gap-2 rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 text-xs text-[#111111]">
+            <CheckCircle2 className="size-4 shrink-0 text-[#111111]" />
+            <span>{fbSuccess}</span>
+          </div>
+        )}
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSubmittingFb(true);
+            setFbSuccess(null);
+            setError(null);
+            try {
+              await apiRequest('/api/feedback', {
+                method: 'POST',
+                body: { category: fbCategory, message: fbMessage, url: fbUrl || undefined },
+              });
+              setFbMessage('');
+              setFbUrl('');
+              setFbSuccess('Beta feedback submitted successfully. Thank you for helping us improve OriginZero.');
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Failed to submit beta feedback.');
+            } finally {
+              setSubmittingFb(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="fb-cat" className="mb-1.5 block text-xs font-medium text-[#111111]">
+                Feedback Category
+              </label>
+              <select
+                id="fb-cat"
+                value={fbCategory}
+                onChange={(e) => setFbCategory(e.target.value as any)}
+                className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+              >
+                <option value="extraction">Extraction Quality / Readability Issue</option>
+                <option value="bug">Dashboard / Platform Bug</option>
+                <option value="feature">Feature Request</option>
+                <option value="integration">API / SDK Integration Difficulty</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="fb-url" className="mb-1.5 block text-xs font-medium text-[#111111]">
+                Target URL (Optional)
+              </label>
+              <input
+                id="fb-url"
+                type="url"
+                placeholder="https://example.com/article"
+                value={fbUrl}
+                onChange={(e) => setFbUrl(e.target.value)}
+                className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="fb-msg" className="mb-1.5 block text-xs font-medium text-[#111111]">
+              Details / Description
+            </label>
+            <textarea
+              id="fb-msg"
+              required
+              rows={3}
+              minLength={5}
+              placeholder="Describe what happened or what you expected..."
+              value={fbMessage}
+              onChange={(e) => setFbMessage(e.target.value)}
+              className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-3 text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+            />
+          </div>
+          <Button type="submit" disabled={submittingFb} className="min-h-[40px] cursor-pointer">
+            {submittingFb ? <RefreshCw className="size-4 animate-spin" /> : null}
+            <span>Submit Feedback</span>
+          </Button>
+        </form>
       </div>
     </div>
   );
