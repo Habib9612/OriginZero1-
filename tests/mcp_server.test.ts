@@ -5,7 +5,7 @@ import {persistentDb} from '../server/db/persistentDb.ts';
 
 test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Security', async (t) => {
   const {app, authRegistry} = await createOriginZeroApp({
-    allowLoopbackForTests: false, // Strict SSRF checks
+    allowLoopbackForTests: false,
     skipVite: true,
   });
 
@@ -18,18 +18,12 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
     server.close();
   });
 
-  // Provision Tenant A
   const keyA = authRegistry.issueTenantApiKey('MCP Tenant A');
-
-  // Provision Tenant B
   const keyB = authRegistry.issueTenantApiKey('MCP Tenant B');
-
-  // Provision Revoked Key
   const keyRevoked = authRegistry.issueTenantApiKey('MCP Revoked');
   persistentDb.revokeApiKeyById(keyRevoked.keyId);
 
   await t.test('1. Authentication: Rejects missing, invalid, or revoked API keys', async () => {
-    // Missing key
     const resNoAuth = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',
       headers: {'content-type': 'application/json', accept: 'application/json, text/event-stream'},
@@ -39,7 +33,6 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
     const bodyNoAuth = (await resNoAuth.json()) as any;
     assert.equal(bodyNoAuth.code, 'UNAUTHORIZED');
 
-    // Invalid key
     const resBadKey = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',
       headers: {
@@ -51,7 +44,6 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
     });
     assert.equal(resBadKey.status, 401);
 
-    // Revoked key
     const resRevoked = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',
       headers: {
@@ -64,8 +56,24 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
     assert.equal(resRevoked.status, 401);
   });
 
+  await t.test('1b. Authentication: Rejects API keys passed via query string', async () => {
+    const resQuery = await fetch(`${baseUrl}/mcp?apiKey=${encodeURIComponent(keyA.apiKey)}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/list'}),
+    });
+    assert.equal(resQuery.status, 401);
+    const body = (await resQuery.json()) as any;
+    assert.ok(
+      body.code === 'UNAUTHORIZED_QUERY_KEY' || body.code === 'UNAUTHORIZED',
+      `unexpected code ${body.code}`
+    );
+  });
+
   await t.test('2. Protocol: Streamable HTTP initialization and session management', async () => {
-    // Send Initialize Request with valid Key A
     const resInit = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',
       headers: {
@@ -94,8 +102,8 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
     assert.ok(initJson.result.capabilities.tools);
   });
 
-  await t.test('3. Tool Discovery: tools/list returns all 6 required tools', async () => {
-    const resList = await fetch(`${baseUrl}/mcp`, {
+  await t.test('2b. Session binding: key B cannot continue key A MCP session', async () => {
+    const resInit = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${keyA.apiKey}`,
@@ -104,9 +112,49 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
       },
       body: JSON.stringify({
         jsonrpc: '2.0',
-        id: 'list-1',
+        id: 'init-bind',
+        method: 'initialize',
+        params: {
+          protocolVersion: '2024-11-05',
+          capabilities: {},
+          clientInfo: {name: 'session-bind-test', version: '1.0.0'},
+        },
+      }),
+    });
+    assert.equal(resInit.status, 200);
+    const sessionId = resInit.headers.get('mcp-session-id');
+    assert.ok(sessionId, 'expected Mcp-Session-Id');
+    await resInit.arrayBuffer();
+
+    const resSteal = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${keyB.apiKey}`,
+        'mcp-session-id': sessionId!,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'steal-1',
         method: 'tools/list',
       }),
+    });
+    assert.ok(
+      resSteal.status === 403 || resSteal.status === 404,
+      `expected 403/404 got ${resSteal.status}`
+    );
+  });
+
+  await t.test('3. Tool Discovery: tools/list returns all 6 required tools', async () => {
+    const resList = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${keyA.apiKey}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({jsonrpc: '2.0', id: 'list-1', method: 'tools/list'}),
     });
 
     assert.equal(resList.status, 200);
@@ -135,10 +183,7 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
         jsonrpc: '2.0',
         id: 'fresh-1',
         method: 'tools/call',
-        params: {
-          name: 'check_freshness',
-          arguments: {url: 'https://example.com/test'},
-        },
+        params: {name: 'check_freshness', arguments: {url: 'https://example.com/test'}},
       }),
     });
 
@@ -148,7 +193,6 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
     const parsedData = JSON.parse(freshJson.result.content[0].text);
     assert.equal(parsedData.hostname, 'example.com');
 
-    // Inspect Source
     const resInspect = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',
       headers: {
@@ -160,10 +204,7 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
         jsonrpc: '2.0',
         id: 'inspect-1',
         method: 'tools/call',
-        params: {
-          name: 'inspect_source',
-          arguments: {url: 'https://example.com/test'},
-        },
+        params: {name: 'inspect_source', arguments: {url: 'https://example.com/test'}},
       }),
     });
 
@@ -175,7 +216,6 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
   });
 
   await t.test('5. Tenant Isolation: get_retrieval_trace rejects cross-tenant requests', async () => {
-    // Seed a trace under Tenant A
     const reqIdA = `oz_trace_a_${Date.now()}`;
     persistentDb.saveRetrievalHistory({
       requestId: reqIdA,
@@ -196,7 +236,6 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
       decisionJson: JSON.stringify({selectedLayer: 'lite_http', reason: 'Direct HTTP'}),
     });
 
-    // Tenant A accesses own trace: OK
     const resTraceA = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',
       headers: {
@@ -208,10 +247,7 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
         jsonrpc: '2.0',
         id: 'trace-a',
         method: 'tools/call',
-        params: {
-          name: 'get_retrieval_trace',
-          arguments: {request_id: reqIdA},
-        },
+        params: {name: 'get_retrieval_trace', arguments: {request_id: reqIdA}},
       }),
     });
     assert.equal(resTraceA.status, 200);
@@ -220,7 +256,6 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
     const traceAData = JSON.parse(traceAJson.result.content[0].text);
     assert.equal(traceAData.requestId, reqIdA);
 
-    // Tenant B attempts to access Tenant A's trace: Denied
     const resTraceB = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',
       headers: {
@@ -232,10 +267,7 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
         jsonrpc: '2.0',
         id: 'trace-b',
         method: 'tools/call',
-        params: {
-          name: 'get_retrieval_trace',
-          arguments: {request_id: reqIdA},
-        },
+        params: {name: 'get_retrieval_trace', arguments: {request_id: reqIdA}},
       }),
     });
     assert.equal(resTraceB.status, 200);
@@ -264,10 +296,7 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
           jsonrpc: '2.0',
           id: 'ssrf-test',
           method: 'tools/call',
-          params: {
-            name: 'retrieve_url',
-            arguments: {url: badUrl},
-          },
+          params: {name: 'retrieve_url', arguments: {url: badUrl}},
         }),
       });
 
@@ -284,14 +313,12 @@ test('MCP Server: Protocol, Authentication, Tools, Tenant Isolation & SSRF Secur
   });
 
   await t.test('7. Dashboard Helper Endpoints: /api/mcp/status and /api/mcp/test', async () => {
-    // Status endpoint
     const resStatus = await fetch(`${baseUrl}/api/mcp/status`);
     assert.equal(resStatus.status, 200);
     const statusJson = (await resStatus.json()) as any;
     assert.equal(statusJson.status, 'operational');
     assert.equal(statusJson.toolsCount, 6);
 
-    // Test endpoint with API Key
     const resTest = await fetch(`${baseUrl}/api/mcp/test`, {
       method: 'POST',
       headers: {
