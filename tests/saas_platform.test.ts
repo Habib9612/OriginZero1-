@@ -721,3 +721,782 @@ test('SaaS Platform & Phase B: Auth, Verification, Reset, Sessions, CSRF, Cross-
     await new Promise<void>((resolve) => targetServer.close(() => resolve()));
   }
 });
+
+test('Phase B.1 Security Remediation: Foreign keys, Verified-Email Gate, Logout CSRF, Preview Auth, Rotation Quota, RBAC, Benchmark Isolation & Cleanup', async () => {
+  // 1. SQLite foreign_key_list (including audit_logs), unique org slug & orphan write rejection
+  const expectedFkTables = [
+    'organizations',
+    'organization_members',
+    'projects',
+    'customer_sessions',
+    'auth_tokens',
+    'subscriptions',
+    'invoices',
+    'api_keys',
+    'audit_logs',
+  ];
+  for (const tbl of expectedFkTables) {
+    const fks = persistentDb.getTableForeignKeys(tbl);
+    assert.ok(fks.length > 0, `Expected foreign keys enabled on table ${tbl}`);
+  }
+  assert.throws(
+    () => {
+      persistentDb.createProject({
+        projectId: `proj_orphan_${crypto.randomUUID().slice(0, 8)}`,
+        orgId: 'org_nonexistent_fk_check',
+        name: 'Orphan Project',
+        environment: 'development',
+      });
+    },
+    /FOREIGN KEY constraint failed/i
+  );
+
+  // Registration transaction atomicity: rolling back mid-registration leaves zero orphan rows
+  const rbSuffix = crypto.randomUUID().slice(0, 8);
+  const rbEmail = `rollback-${rbSuffix}@originzero.test`;
+  const rbUserId = `usr_rb_${rbSuffix}`;
+  const rbOrgId = `org_rb_${rbSuffix}`;
+  assert.throws(() => {
+    persistentDb.runInTransaction(() => {
+      persistentDb.createUser({
+        id: rbUserId,
+        email: rbEmail,
+        name: 'Rollback User',
+        passwordHash: 'scrypt$salt$hash',
+        role: 'customer',
+        emailVerified: false,
+        defaultOrgId: rbOrgId,
+      });
+      persistentDb.createOrganizationWithOwner({
+        orgId: rbOrgId,
+        name: `Rollback Org ${rbSuffix}`,
+        slug: `rollback-org-${rbSuffix}`,
+        ownerUserId: rbUserId,
+      });
+      throw new Error('simulated_mid_registration_failure');
+    });
+  }, /simulated_mid_registration_failure/);
+  assert.equal(persistentDb.getUserByEmail(rbEmail), null);
+  assert.equal(persistentDb.getOrganization(rbOrgId), null);
+
+  // 2. Preview auth hardening:
+  // 2a. Production ignores ORIGINZERO_ALLOW_PREVIEW_AUTH=true
+  const prodIgnorePreviewCfg = loadOriginZeroConfig(
+    {
+      NODE_ENV: 'production',
+      ORIGINZERO_ALLOW_PREVIEW_AUTH: 'true',
+      ORIGINZERO_ADMIN_KEY: 'b1-prod-admin-key-0123456789abcdef',
+      ORIGINZERO_SESSION_SECRET: 'b1-prod-sess-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'b1-prod-api-secret-0123456789abcdef',
+    },
+    ['node', 'server.ts']
+  );
+  assert.equal(prodIgnorePreviewCfg.auth.allowPreviewAuth, false);
+
+  // 2b. Non-production defaults ORIGINZERO_ALLOW_PREVIEW_AUTH=false
+  const devCfg = loadOriginZeroConfig({NODE_ENV: 'development'}, ['node', 'server.ts']);
+  assert.equal(devCfg.auth.allowPreviewAuth, false);
+  const devBundle = await createOriginZeroApp({
+    config: devCfg,
+    skipVite: true,
+    enableRegistryScheduler: false,
+  });
+  const devServer = http.createServer(devBundle.app);
+  await new Promise<void>((resolve) => devServer.listen(0, '127.0.0.1', resolve));
+  const devBaseUrl = `http://127.0.0.1:${(devServer.address() as AddressInfo).port}`;
+  try {
+    const previewRes = await fetch(`${devBaseUrl}/api/auth/session`, {method: 'POST'});
+    assert.equal(previewRes.status, 403);
+    const previewJson = (await previewRes.json()) as {code: string};
+    assert.equal(previewJson.code, 'PREVIEW_AUTH_DISABLED');
+  } finally {
+    await Promise.allSettled([
+      devBundle.engine.close(),
+      devBundle.customerAuth.close(),
+      devBundle.tenantRateLimiter.close(),
+    ]);
+    devServer.closeAllConnections?.();
+    await new Promise<void>((resolve) => devServer.close(() => resolve()));
+  }
+
+  // 2c. Explicit dev ORIGINZERO_ALLOW_PREVIEW_AUTH=true can mint oz_test_, never oz_live_, and cannot access billing/settings
+  const devPreviewCfg = loadOriginZeroConfig(
+    {
+      NODE_ENV: 'development',
+      ORIGINZERO_ALLOW_PREVIEW_AUTH: 'true',
+    },
+    ['node', 'server.ts']
+  );
+  assert.equal(devPreviewCfg.auth.allowPreviewAuth, true);
+  const devPreviewBundle = await createOriginZeroApp({
+    config: devPreviewCfg,
+    skipVite: true,
+    enableRegistryScheduler: false,
+  });
+  const devPreviewServer = http.createServer(devPreviewBundle.app);
+  await new Promise<void>((resolve) => devPreviewServer.listen(0, '127.0.0.1', resolve));
+  const devPreviewBaseUrl = `http://127.0.0.1:${(devPreviewServer.address() as AddressInfo).port}`;
+  try {
+    const sessRes = await fetch(`${devPreviewBaseUrl}/api/auth/session`, {method: 'POST'});
+    assert.equal(sessRes.status, 201);
+    const sessJson = (await sessRes.json()) as {token: string};
+    assert.ok(sessJson.token);
+
+    const devKeyRes = await fetch(`${devPreviewBaseUrl}/api/keys`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${sessJson.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({label: 'Preview Dev Key', environment: 'development'}),
+    });
+    assert.equal(devKeyRes.status, 201);
+    const devKeyJson = (await devKeyRes.json()) as {apiKey: string};
+    assert.ok(devKeyJson.apiKey.startsWith('oz_test_'));
+
+    const prodKeyDenied = await fetch(`${devPreviewBaseUrl}/api/keys`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${sessJson.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({label: 'Preview Live Key', environment: 'production'}),
+    });
+    assert.equal(prodKeyDenied.status, 403);
+
+    assert.equal(
+      (
+        await fetch(`${devPreviewBaseUrl}/api/billing/summary`, {
+          headers: {Authorization: `Bearer ${sessJson.token}`},
+        })
+      ).status,
+      403
+    );
+    assert.equal(
+      (
+        await fetch(`${devPreviewBaseUrl}/api/settings`, {
+          headers: {Authorization: `Bearer ${sessJson.token}`},
+        })
+      ).status,
+      403
+    );
+  } finally {
+    await Promise.allSettled([
+      devPreviewBundle.engine.close(),
+      devPreviewBundle.customerAuth.close(),
+      devPreviewBundle.tenantRateLimiter.close(),
+    ]);
+    devPreviewServer.closeAllConnections?.();
+    await new Promise<void>((resolve) => devPreviewServer.close(() => resolve()));
+  }
+
+  // 3. Full Phase B.1 SaaS security flows in production mode with deterministic loopback target
+  const targetServer = http.createServer((req, res) => {
+    if (req.url === '/doc') {
+      res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
+      res.end(
+        '<!doctype html><html><head><title>B1 Verification Doc</title></head><body><main><h1>Phase B.1 Security Target</h1><p>This controlled HTML response tests verified customer retrieval, legacy oz_live_ key compatibility, and project-scoped request trace isolation cleanly without external network dependency.</p></main></body></html>'
+      );
+      return;
+    }
+    res.writeHead(404);
+    res.end('Not found');
+  });
+  await new Promise<void>((resolve) => targetServer.listen(0, '127.0.0.1', resolve));
+  const targetUrl = `http://127.0.0.1:${(targetServer.address() as AddressInfo).port}/doc`;
+
+  const dispatchedTokens: DispatchTokenHookPayload[] = [];
+  const cfg = loadOriginZeroConfig(
+    {
+      NODE_ENV: 'production',
+      ORIGINZERO_ADMIN_KEY: 'b1-test-admin-key-0123456789abcdef',
+      ORIGINZERO_SESSION_SECRET: 'b1-test-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'b1-test-api-secret-0123456789abcdef',
+      ORIGINZERO_APP_PUBLIC_URL: 'https://originzero.test',
+    },
+    ['node', 'server.ts']
+  );
+
+  const {app, engine, authRegistry, customerAuth, tenantRateLimiter} = await createOriginZeroApp({
+    config: cfg,
+    skipVite: true,
+    enableRegistryScheduler: false,
+    allowLoopbackForTests: true,
+    onDispatchAuthToken: (payload) => dispatchedTokens.push(payload),
+  });
+
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const ownerEmail = `b1-owner-${suffix}@originzero.test`;
+  const memberEmail = `b1-member-${suffix}@originzero.test`;
+  const password = 'StrongPass!2026B1';
+
+  try {
+    // Register unverified owner
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        name: 'B1 Owner',
+        email: ownerEmail,
+        password,
+        organizationName: `B1 Org ${suffix}`,
+      }),
+    });
+    assert.equal(regRes.status, 201);
+    const ownerCookie = extractCookieValue(regRes.headers.get('set-cookie'), 'oz_customer_sess')!;
+    const regJson = (await regRes.json()) as {
+      user: {id: string; emailVerified: boolean};
+      organization: {orgId: string; slug: string};
+      csrfToken: string;
+    };
+    assert.equal(regJson.user.emailVerified, false);
+    const ownerCsrf = regJson.csrfToken;
+    const orgId = regJson.organization.orgId;
+
+    // Duplicate organization slug is rejected by SQLite UNIQUE index
+    assert.throws(() => {
+      persistentDb.createOrganizationWithOwner({
+        orgId: `org_dup_slug_${suffix}`,
+        name: 'Duplicate Slug Org',
+        slug: regJson.organization.slug,
+        ownerUserId: regJson.user.id,
+      });
+    }, /UNIQUE constraint failed/i);
+
+    // 3a. Unverified email blocked on control-plane routes AND retrieval routes (403 EMAIL_NOT_VERIFIED)
+    const unverifiedChecks: Array<{method: string; path: string; body?: unknown}> = [
+      {method: 'POST', path: '/api/projects', body: {name: 'Blocked Proj', environment: 'development'}},
+      {method: 'POST', path: '/api/keys', body: {label: 'Blocked Key'}},
+      {method: 'GET', path: '/api/billing/summary'},
+      {method: 'POST', path: '/api/billing/checkout-intent', body: {planCode: 'PRO'}},
+      {method: 'PATCH', path: '/api/settings', body: {name: 'Still Blocked'}},
+      {method: 'POST', path: '/api/keys/revoke', body: {keyId: 'key_fake'}},
+      {method: 'POST', path: '/api/retrieve', body: {url: targetUrl, policy: 'lowest_latency'}},
+    ];
+    for (const chk of unverifiedChecks) {
+      const r = await fetch(`${baseUrl}${chk.path}`, {
+        method: chk.method,
+        headers: {
+          Cookie: ownerCookie,
+          'X-CSRF-Token': ownerCsrf,
+          ...(chk.body ? {'Content-Type': 'application/json'} : {}),
+        },
+        body: chk.body ? JSON.stringify(chk.body) : undefined,
+      });
+      assert.equal(r.status, 403, `Expected 403 EMAIL_NOT_VERIFIED for ${chk.method} ${chk.path}`);
+      const j = (await r.json()) as {code: string};
+      assert.equal(j.code, 'EMAIL_NOT_VERIFIED');
+    }
+
+    // Legacy oz_live_ API key remains operational on /api/retrieve without customer email verification
+    const legacyB1Key = authRegistry.issueTenantApiKey(`Legacy B1 ${suffix}`);
+    assert.ok(legacyB1Key.apiKey.startsWith('oz_live_'));
+    const legacyRetrieveRes = await fetch(`${baseUrl}/api/retrieve`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${legacyB1Key.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({url: targetUrl, policy: 'lowest_latency'}),
+    });
+    assert.equal(legacyRetrieveRes.status, 200);
+
+    // 3b. Single-active-token invalidation on resend-verification
+    const firstVerifyToken = dispatchedTokens.find(
+      (d) => d.email === ownerEmail && d.purpose === 'email_verification'
+    )?.token;
+    assert.ok(firstVerifyToken);
+
+    const resendRes = await fetch(`${baseUrl}/api/auth/resend-verification`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+      },
+    });
+    assert.equal(resendRes.status, 200);
+
+    const verifyTokensForOwner = dispatchedTokens.filter(
+      (d) => d.email === ownerEmail && d.purpose === 'email_verification'
+    );
+    assert.equal(verifyTokensForOwner.length, 2);
+    const secondVerifyToken = verifyTokensForOwner[1].token;
+
+    // First token must now be invalid (400)
+    const staleVerifyRes = await fetch(`${baseUrl}/api/auth/verify-email`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({token: firstVerifyToken}),
+    });
+    assert.equal(staleVerifyRes.status, 400);
+
+    // Second token succeeds (200)
+    const goodVerifyRes = await fetch(`${baseUrl}/api/auth/verify-email`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({token: secondVerifyToken}),
+    });
+    assert.equal(goodVerifyRes.status, 200);
+
+    // Verified customer session succeeds on /api/retrieve (and produces an org-level trace with projectId=null)
+    const orgLevelRetrieve = await fetch(`${baseUrl}/api/retrieve`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({url: targetUrl, policy: 'lowest_latency'}),
+    });
+    assert.equal(orgLevelRetrieve.status, 200);
+    const orgLevelRetrieveJson = (await orgLevelRetrieve.json()) as {requestId: string};
+
+    // 3c. POST /api/auth/logout rejects missing CSRF and preserves session until valid CSRF
+    const badLogoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: {Cookie: ownerCookie},
+    });
+    assert.equal(badLogoutRes.status, 403);
+    const badLogoutJson = (await badLogoutRes.json()) as {code: string};
+    assert.equal(badLogoutJson.code, 'CSRF_FORBIDDEN');
+
+    const stillLoggedInRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: {Cookie: ownerCookie},
+    });
+    assert.equal(stillLoggedInRes.status, 200);
+
+    const tempLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: ownerEmail, password}),
+    });
+    assert.equal(tempLogin.status, 200);
+    const tempCookie = extractCookieValue(tempLogin.headers.get('set-cookie'), 'oz_customer_sess')!;
+    const tempCsrf = ((await tempLogin.json()) as {csrfToken: string}).csrfToken;
+
+    const validLogoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: {Cookie: tempCookie, 'X-CSRF-Token': tempCsrf},
+    });
+    assert.equal(validLogoutRes.status, 200);
+    const afterLogoutMe = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: {Cookie: tempCookie},
+    });
+    assert.equal(afterLogoutMe.status, 401);
+
+    // 3d. Project-scoped API key isolation & full control-plane lockouts
+    const projARes = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({name: 'Project Alpha', environment: 'development'}),
+    });
+    assert.equal(projARes.status, 201);
+    const projA = ((await projARes.json()) as {project: {projectId: string}}).project.projectId;
+
+    const projBRes = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({name: 'Project Beta', environment: 'development'}),
+    });
+    assert.equal(projBRes.status, 201);
+    const projB = ((await projBRes.json()) as {project: {projectId: string}}).project.projectId;
+
+    const keyARes = await fetch(`${baseUrl}/api/keys`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({label: 'Alpha Key', projectId: projA, environment: 'development'}),
+    });
+    assert.equal(keyARes.status, 201);
+    const keyA = (await keyARes.json()) as {keyId: string; apiKey: string};
+
+    const keyBRes = await fetch(`${baseUrl}/api/keys`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({label: 'Beta Key', projectId: projB, environment: 'development'}),
+    });
+    assert.equal(keyBRes.status, 201);
+    const keyB = (await keyBRes.json()) as {keyId: string; apiKey: string};
+
+    // Machine api_key cannot access control-plane routes or mutate keys/projects/billing/settings/cache
+    const apiKeyDeniedChecks: Array<{method: string; path: string; body?: unknown}> = [
+      {method: 'GET', path: '/api/projects'},
+      {method: 'POST', path: '/api/projects', body: {name: 'Machine Proj'}},
+      {method: 'PATCH', path: `/api/projects/${projA}`, body: {name: 'Renamed By Key'}},
+      {method: 'GET', path: '/api/billing/summary'},
+      {method: 'POST', path: '/api/billing/checkout-intent', body: {planCode: 'PRO'}},
+      {method: 'GET', path: '/api/settings'},
+      {method: 'PATCH', path: '/api/settings', body: {name: 'Key Settings'}},
+      {method: 'POST', path: '/api/keys', body: {label: 'Escalated'}},
+      {method: 'PATCH', path: `/api/keys/${keyB.keyId}`, body: {label: 'Renamed'}},
+      {method: 'POST', path: `/api/keys/${keyB.keyId}/rotate`},
+      {method: 'POST', path: '/api/keys/revoke', body: {keyId: keyB.keyId}},
+      {method: 'POST', path: '/api/keys/revoke', body: {keyId: keyA.keyId}},
+      {method: 'POST', path: '/api/cache/invalidate', body: {all: true}},
+      {method: 'GET', path: `/api/keys?projectId=${encodeURIComponent(projB)}`},
+      {method: 'GET', path: `/api/history?projectId=${encodeURIComponent(projB)}`},
+      {method: 'POST', path: '/api/retrieve', body: {url: targetUrl, projectId: projB}},
+      {method: 'GET', path: `/api/requests/${encodeURIComponent(orgLevelRetrieveJson.requestId)}`},
+    ];
+    for (const chk of apiKeyDeniedChecks) {
+      const r = await fetch(`${baseUrl}${chk.path}`, {
+        method: chk.method,
+        headers: {
+          Authorization: `Bearer ${keyA.apiKey}`,
+          ...(chk.body ? {'Content-Type': 'application/json'} : {}),
+        },
+        body: chk.body ? JSON.stringify(chk.body) : undefined,
+      });
+      assert.equal(r.status, 403, `Expected 403 for project api_key on ${chk.method} ${chk.path}`);
+    }
+
+    const listKeysForA = await fetch(`${baseUrl}/api/keys`, {
+      headers: {Authorization: `Bearer ${keyA.apiKey}`},
+    });
+    assert.equal(listKeysForA.status, 200);
+    const listKeysJson = (await listKeysForA.json()) as {keys: Array<{keyId: string; projectId: string}>};
+    assert.equal(listKeysJson.keys.length, 1);
+    assert.equal(listKeysJson.keys[0].keyId, keyA.keyId);
+
+    // 3e. API key rotation at maxApiKeys quota (revokePrevious: false -> 403, revokePrevious: true -> 201)
+    const mintedExtraKeys: Array<{keyId: string}> = [];
+    for (let i = 3; i <= 10; i++) {
+      const kRes = await fetch(`${baseUrl}/api/keys`, {
+        method: 'POST',
+        headers: {
+          Cookie: ownerCookie,
+          'X-CSRF-Token': ownerCsrf,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({label: `Quota Key ${i}`, projectId: projA, environment: 'development'}),
+      });
+      assert.equal(kRes.status, 201);
+      mintedExtraKeys.push((await kRes.json()) as {keyId: string});
+    }
+
+    const overQuotaCreate = await fetch(`${baseUrl}/api/keys`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({label: 'Key 11', projectId: projA}),
+    });
+    assert.equal(overQuotaCreate.status, 403);
+
+    const overQuotaOverlapRotate = await fetch(`${baseUrl}/api/keys/${keyA.keyId}/rotate`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({revokePrevious: false}),
+    });
+    assert.equal(overQuotaOverlapRotate.status, 403);
+
+    const atomicRotateAtCap = await fetch(`${baseUrl}/api/keys/${keyA.keyId}/rotate`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({revokePrevious: true}),
+    });
+    assert.equal(atomicRotateAtCap.status, 201);
+    const rotatedKeyA = (await atomicRotateAtCap.json()) as {keyId: string; apiKey: string};
+
+    // Rename & revoke produce audit logs alongside created and rotated
+    const renameAuditRes = await fetch(`${baseUrl}/api/keys/${rotatedKeyA.keyId}`, {
+      method: 'PATCH',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({label: 'Alpha Rotated Label'}),
+    });
+    assert.equal(renameAuditRes.status, 200);
+
+    const revokeAuditRes = await fetch(`${baseUrl}/api/keys/revoke`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({keyId: mintedExtraKeys[0].keyId}),
+    });
+    assert.equal(revokeAuditRes.status, 200);
+
+    const settingsAuditRes = await fetch(`${baseUrl}/api/settings`, {
+      headers: {Cookie: ownerCookie},
+    });
+    assert.equal(settingsAuditRes.status, 200);
+    const settingsAuditJson = (await settingsAuditRes.json()) as {
+      auditLogs: Array<{action: string}>;
+    };
+    const loggedActions = new Set(settingsAuditJson.auditLogs.map((a) => a.action));
+    for (const expectedAction of [
+      'api_key.created',
+      'api_key.renamed',
+      'api_key.rotated',
+      'api_key.revoked',
+    ]) {
+      assert.ok(loggedActions.has(expectedAction), `Expected audit log entry for ${expectedAction}`);
+    }
+
+    // 3f. RBAC orgRole enforcement & membership removal revokes session (no defaultOrgId bypass)
+    const memberReg = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: 'B1 Member', email: memberEmail, password}),
+    });
+    assert.equal(memberReg.status, 201);
+    const memberCookieOwn = extractCookieValue(memberReg.headers.get('set-cookie'), 'oz_customer_sess')!;
+    const memberRegJson = (await memberReg.json()) as {
+      user: {id: string};
+      organization: {orgId: string};
+    };
+    const memberVerifyTok = dispatchedTokens.find(
+      (d) => d.email === memberEmail && d.purpose === 'email_verification'
+    )!.token;
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/auth/verify-email`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({token: memberVerifyTok}),
+        })
+      ).status,
+      200
+    );
+
+    persistentDb.upsertOrganizationMember(orgId, memberRegJson.user.id, 'member');
+    const memberSess = customerAuth.createSession({
+      userId: memberRegJson.user.id,
+      activeOrgId: orgId,
+      userAgent: 'test-suite',
+      ipAddress: '127.0.0.1',
+    });
+    const memberCookie = `oz_customer_sess=${encodeURIComponent(memberSess.rawToken)}`;
+
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/projects`, {
+          method: 'POST',
+          headers: {
+            Cookie: memberCookie,
+            'X-CSRF-Token': memberSess.csrfToken,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({name: 'Member Denied'}),
+        })
+      ).status,
+      403
+    );
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/settings`, {
+          method: 'PATCH',
+          headers: {
+            Cookie: memberCookie,
+            'X-CSRF-Token': memberSess.csrfToken,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({organizationName: 'Member Hijack'}),
+        })
+      ).status,
+      403
+    );
+
+    // 3g. Benchmark tenant & project isolation
+    const ownerRunId = `bench_owner_${suffix}`;
+    persistentDb.saveBenchmarkRun(
+      {
+        runId: ownerRunId,
+        tenantId: orgId,
+        projectId: projA,
+        startedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(),
+        datasetVersion: 'test-1.0',
+        totalUrls: 1,
+        successfulRetrievals: 1,
+        failedRetrievals: 0,
+        timeoutCount: 0,
+        successRate: 1,
+        avgLatencyMs: 25,
+        p50LatencyMs: 25,
+        p90LatencyMs: 25,
+        p95LatencyMs: 25,
+        p99LatencyMs: 25,
+      },
+      [
+        {
+          runId: ownerRunId,
+          itemId: 'item-1',
+          url: targetUrl,
+          category: 'static_html',
+          success: true,
+          layer: 'LITE',
+          latencyMs: 25,
+          qualityScore: 0.9,
+          cacheStatus: 'MISS',
+          titleMatch: true,
+        },
+      ]
+    );
+
+    const ownerBenchHistory = await fetch(`${baseUrl}/api/benchmarks/history`, {
+      headers: {Cookie: ownerCookie},
+    });
+    assert.equal(ownerBenchHistory.status, 200);
+    const ownerBenchHistoryJson = (await ownerBenchHistory.json()) as {
+      runs: Array<{runId: string}>;
+    };
+    assert.ok(ownerBenchHistoryJson.runs.some((r) => r.runId === ownerRunId));
+
+    // Other tenant (member in their own default org) cannot see owner's benchmark run in history or detail
+    const otherTenantBenchHistory = await fetch(`${baseUrl}/api/benchmarks/history`, {
+      headers: {Cookie: memberCookieOwn},
+    });
+    assert.equal(otherTenantBenchHistory.status, 200);
+    const otherTenantBenchJson = (await otherTenantBenchHistory.json()) as {
+      runs: Array<{runId: string}>;
+    };
+    assert.equal(otherTenantBenchJson.runs.some((r) => r.runId === ownerRunId), false);
+
+    const crossTenantBenchDetail = await fetch(
+      `${baseUrl}/api/benchmarks/run/${encodeURIComponent(ownerRunId)}`,
+      {headers: {Cookie: memberCookieOwn}}
+    );
+    assert.equal(crossTenantBenchDetail.status, 403);
+
+    // Project B key cannot view Project A's benchmark run, while Project A's rotated key can
+    const crossProjBenchDetail = await fetch(
+      `${baseUrl}/api/benchmarks/run/${encodeURIComponent(ownerRunId)}`,
+      {headers: {Authorization: `Bearer ${keyB.apiKey}`}}
+    );
+    assert.equal(crossProjBenchDetail.status, 403);
+
+    const sameProjBenchDetail = await fetch(
+      `${baseUrl}/api/benchmarks/run/${encodeURIComponent(ownerRunId)}`,
+      {headers: {Authorization: `Bearer ${rotatedKeyA.apiKey}`}}
+    );
+    assert.equal(sameProjBenchDetail.status, 200);
+
+    // Removing membership even on a user's defaultOrgId immediately invalidates their session
+    const memberOwnSess = customerAuth.createSession({
+      userId: memberRegJson.user.id,
+      activeOrgId: memberRegJson.organization.orgId,
+      userAgent: 'test-suite',
+      ipAddress: '127.0.0.1',
+    });
+    const memberOwnCookie = `oz_customer_sess=${encodeURIComponent(memberOwnSess.rawToken)}`;
+    assert.equal(
+      (await fetch(`${baseUrl}/api/auth/me`, {headers: {Cookie: memberOwnCookie}})).status,
+      200
+    );
+    persistentDb.removeOrganizationMember(memberRegJson.organization.orgId, memberRegJson.user.id);
+    assert.equal(
+      (await fetch(`${baseUrl}/api/auth/me`, {headers: {Cookie: memberOwnCookie}})).status,
+      401
+    );
+
+    // 3h. Auth token & session retention cleanup preserves valid rows and removes expired/old rows
+    const expiredTokHash = crypto.createHash('sha256').update(`exp-${suffix}`).digest('hex');
+    const validTokHash = crypto.createHash('sha256').update(`val-${suffix}`).digest('hex');
+    persistentDb.saveAuthToken({
+      tokenHash: expiredTokHash,
+      userId: regJson.user.id,
+      purpose: 'email_verification',
+      expiresAt: new Date(Date.now() - 3_600_000).toISOString(),
+    });
+    persistentDb.saveAuthToken({
+      tokenHash: validTokHash,
+      userId: regJson.user.id,
+      purpose: 'password_reset',
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    const expiredSessHash = crypto.createHash('sha256').update(`sess-exp-${suffix}`).digest('hex');
+    const validSessHash = crypto.createHash('sha256').update(`sess-val-${suffix}`).digest('hex');
+    persistentDb.saveCustomerSession({
+      sessionId: `sess_clean_exp_${suffix}`,
+      userId: regJson.user.id,
+      tokenHash: expiredSessHash,
+      activeOrgId: orgId,
+      csrfToken: 'csrf_exp',
+      userAgent: null,
+      ipAddress: null,
+      expiresAt: new Date(Date.now() - 3_600_000).toISOString(),
+    });
+    persistentDb.saveCustomerSession({
+      sessionId: `sess_clean_val_${suffix}`,
+      userId: regJson.user.id,
+      tokenHash: validSessHash,
+      activeOrgId: orgId,
+      csrfToken: 'csrf_val',
+      userAgent: null,
+      ipAddress: null,
+      expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    });
+
+    const cleanupRes = persistentDb.cleanupExpiredAuthState();
+    assert.ok(cleanupRes.deletedTokens >= 1);
+    assert.ok(cleanupRes.deletedSessions >= 1);
+    assert.ok(persistentDb.getCustomerSessionByTokenHash(validSessHash));
+    assert.equal(persistentDb.getCustomerSessionByTokenHash(expiredSessHash), null);
+    assert.ok(persistentDb.consumeAuthToken(validTokHash, 'password_reset'));
+
+    // 3i. Benchmark endpoints enforce monthly quota (402 QUOTA_EXCEEDED)
+    persistentDb.updateSubscriptionMonthlyLimit(orgId, 0);
+    const benchSingle = await fetch(`${baseUrl}/api/benchmark`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({url: targetUrl}),
+    });
+    assert.equal(benchSingle.status, 402);
+
+    const benchRun = await fetch(`${baseUrl}/api/benchmarks/run`, {
+      method: 'POST',
+      headers: {
+        Cookie: ownerCookie,
+        'X-CSRF-Token': ownerCsrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({subsetCategories: ['static_html']}),
+    });
+    assert.equal(benchRun.status, 402);
+  } finally {
+    await Promise.allSettled([engine.close(), customerAuth.close(), tenantRateLimiter.close()]);
+    server.closeAllConnections?.();
+    targetServer.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise<void>((resolve) => targetServer.close(() => resolve()));
+  }
+});

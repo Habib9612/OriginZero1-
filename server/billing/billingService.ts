@@ -142,6 +142,7 @@ export function getBillingSummaryForTenant(
   return {
     billingConfigured: Boolean(config.billing.stripeSecretKey && config.billing.stripeWebhookSecret),
     webhookConfigured: Boolean(config.billing.stripeWebhookSecret),
+    portalConfigured: Boolean(config.billing.stripeSecretKey),
     subscription: {
       ...sub,
       planName: plan.name,

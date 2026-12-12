@@ -29,6 +29,7 @@ export class PersistentDatabase {
       fs.mkdirSync(DATA_DIR, {recursive: true});
     }
     this.db = new DatabaseSync(dbPath);
+    this.db.exec('PRAGMA foreign_keys = ON');
     this.initTables();
   }
 
@@ -209,6 +210,8 @@ export class PersistentDatabase {
 
       CREATE TABLE IF NOT EXISTS benchmark_runs (
         run_id TEXT PRIMARY KEY,
+        tenant_id TEXT,
+        project_id TEXT,
         started_at TEXT NOT NULL,
         completed_at TEXT NOT NULL,
         dataset_version TEXT NOT NULL,
@@ -240,11 +243,37 @@ export class PersistentDatabase {
         error_msg TEXT,
         FOREIGN KEY(run_id) REFERENCES benchmark_runs(run_id)
       );
+      CREATE TABLE IF NOT EXISTS organizations (
+        org_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        slug TEXT UNIQUE NOT NULL,
+        owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS organization_members (
+        org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        role TEXT NOT NULL DEFAULT 'owner',
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (org_id, user_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS projects (
+        project_id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        environment TEXT NOT NULL DEFAULT 'development',
+        created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS customer_sessions (
         session_id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         token_hash TEXT UNIQUE NOT NULL,
-        active_org_id TEXT,
+        active_org_id TEXT REFERENCES organizations(org_id) ON DELETE SET NULL,
         csrf_token TEXT NOT NULL,
         user_agent TEXT,
         ip_address TEXT,
@@ -255,41 +284,15 @@ export class PersistentDatabase {
 
       CREATE TABLE IF NOT EXISTS auth_tokens (
         token_hash TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         purpose TEXT NOT NULL,
         expires_at TEXT NOT NULL,
         used_at TEXT,
         created_at TEXT NOT NULL
       );
 
-      CREATE TABLE IF NOT EXISTS organizations (
-        org_id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        slug TEXT NOT NULL,
-        owner_user_id TEXT NOT NULL,
-        created_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS organization_members (
-        org_id TEXT NOT NULL,
-        user_id TEXT NOT NULL,
-        role TEXT NOT NULL DEFAULT 'owner',
-        created_at TEXT NOT NULL,
-        PRIMARY KEY (org_id, user_id)
-      );
-
-      CREATE TABLE IF NOT EXISTS projects (
-        project_id TEXT PRIMARY KEY,
-        org_id TEXT NOT NULL,
-        name TEXT NOT NULL,
-        environment TEXT NOT NULL DEFAULT 'development',
-        created_by_user_id TEXT,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-
       CREATE TABLE IF NOT EXISTS subscriptions (
-        org_id TEXT PRIMARY KEY,
+        org_id TEXT PRIMARY KEY REFERENCES organizations(org_id) ON DELETE CASCADE,
         plan_code TEXT NOT NULL DEFAULT 'FREE',
         status TEXT NOT NULL DEFAULT 'active',
         provider TEXT,
@@ -308,7 +311,7 @@ export class PersistentDatabase {
 
       CREATE TABLE IF NOT EXISTS invoices (
         invoice_id TEXT PRIMARY KEY,
-        org_id TEXT NOT NULL,
+        org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
         plan_code TEXT NOT NULL,
         amount_cents INTEGER NOT NULL DEFAULT 0,
         currency TEXT NOT NULL DEFAULT 'usd',
@@ -330,8 +333,8 @@ export class PersistentDatabase {
 
       CREATE TABLE IF NOT EXISTS audit_logs (
         audit_id TEXT PRIMARY KEY,
-        org_id TEXT,
-        user_id TEXT,
+        org_id TEXT REFERENCES organizations(org_id) ON DELETE SET NULL,
+        user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
         action TEXT NOT NULL,
         resource_type TEXT NOT NULL,
         resource_id TEXT,
@@ -346,6 +349,7 @@ export class PersistentDatabase {
     this.migrateUsageLedgerSchema();
     this.migrateApiKeysSchema();
     this.migrateCustomerSaasSchema();
+    this.migrateForeignKeys();
     this.ensureSirIndexes();
   }
 
@@ -413,7 +417,24 @@ export class PersistentDatabase {
       }
     }
 
+    this.ensureCustomerSaasIndexes();
+  }
+
+  private ensureCustomerSaasIndexes(): void {
+    // Safely deduplicate any hypothetical conflicting slugs before adding UNIQUE index
+    const dupSlugs = this.db
+      .prepare('SELECT slug FROM organizations GROUP BY slug HAVING COUNT(*) > 1')
+      .all() as Array<{slug: string}>;
+    if (dupSlugs.length > 0) {
+      this.db.exec(`
+        UPDATE organizations
+        SET slug = slug || '-' || substr(org_id, 5, 4)
+        WHERE rowid NOT IN (SELECT MIN(rowid) FROM organizations GROUP BY slug)
+      `);
+    }
+
     this.db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_organizations_slug_unique ON organizations(slug);
       CREATE INDEX IF NOT EXISTS idx_api_keys_key_id ON api_keys(key_id);
       CREATE INDEX IF NOT EXISTS idx_api_keys_org ON api_keys(org_id);
       CREATE INDEX IF NOT EXISTS idx_api_keys_project ON api_keys(project_id);
@@ -425,7 +446,262 @@ export class PersistentDatabase {
     `);
   }
 
+  private hasForeignKeys(tableName: string): boolean {
+    const fks = this.db.prepare(`PRAGMA foreign_key_list(${tableName})`).all();
+    return fks.length > 0;
+  }
+
+  /**
+   * Idempotently upgrades pre-Phase-B.1 SQLite tables that were created without
+   * FOREIGN KEY constraints so PRAGMA foreign_keys = ON enforces integrity.
+   */
+  private migrateForeignKeys(): void {
+    const tablesToCheck = [
+      'organizations',
+      'organization_members',
+      'projects',
+      'customer_sessions',
+      'auth_tokens',
+      'subscriptions',
+      'invoices',
+      'api_keys',
+      'audit_logs',
+    ];
+    const needsMigration = tablesToCheck.some((t) => !this.hasForeignKeys(t));
+    if (!needsMigration) return;
+
+    this.db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      this.runInTransaction(() => {
+        if (!this.hasForeignKeys('organizations')) {
+          this.db.exec(`
+            CREATE TABLE organizations_fk (
+              org_id TEXT PRIMARY KEY,
+              name TEXT NOT NULL,
+              slug TEXT NOT NULL,
+              owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+              created_at TEXT NOT NULL
+            );
+            INSERT INTO organizations_fk (org_id, name, slug, owner_user_id, created_at)
+            SELECT org_id, name, slug, owner_user_id, created_at
+            FROM organizations
+            WHERE owner_user_id IN (SELECT id FROM users);
+            DROP TABLE organizations;
+            ALTER TABLE organizations_fk RENAME TO organizations;
+          `);
+        }
+
+        if (!this.hasForeignKeys('organization_members')) {
+          this.db.exec(`
+            CREATE TABLE organization_members_fk (
+              org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
+              user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              role TEXT NOT NULL DEFAULT 'owner',
+              created_at TEXT NOT NULL,
+              PRIMARY KEY (org_id, user_id)
+            );
+            INSERT INTO organization_members_fk (org_id, user_id, role, created_at)
+            SELECT org_id, user_id, role, created_at
+            FROM organization_members
+            WHERE org_id IN (SELECT org_id FROM organizations)
+              AND user_id IN (SELECT id FROM users);
+            DROP TABLE organization_members;
+            ALTER TABLE organization_members_fk RENAME TO organization_members;
+          `);
+        }
+
+        if (!this.hasForeignKeys('projects')) {
+          this.db.exec(`
+            CREATE TABLE projects_fk (
+              project_id TEXT PRIMARY KEY,
+              org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
+              name TEXT NOT NULL,
+              environment TEXT NOT NULL DEFAULT 'development',
+              created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL
+            );
+            INSERT INTO projects_fk (project_id, org_id, name, environment, created_by_user_id, created_at, updated_at)
+            SELECT project_id, org_id, name, environment,
+                   CASE WHEN created_by_user_id IN (SELECT id FROM users) THEN created_by_user_id ELSE NULL END,
+                   created_at, updated_at
+            FROM projects
+            WHERE org_id IN (SELECT org_id FROM organizations);
+            DROP TABLE projects;
+            ALTER TABLE projects_fk RENAME TO projects;
+          `);
+        }
+
+        if (!this.hasForeignKeys('customer_sessions')) {
+          this.db.exec(`
+            CREATE TABLE customer_sessions_fk (
+              session_id TEXT PRIMARY KEY,
+              user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              token_hash TEXT UNIQUE NOT NULL,
+              active_org_id TEXT REFERENCES organizations(org_id) ON DELETE SET NULL,
+              csrf_token TEXT NOT NULL,
+              user_agent TEXT,
+              ip_address TEXT,
+              expires_at TEXT NOT NULL,
+              revoked_at TEXT,
+              created_at TEXT NOT NULL
+            );
+            INSERT INTO customer_sessions_fk (session_id, user_id, token_hash, active_org_id, csrf_token, user_agent, ip_address, expires_at, revoked_at, created_at)
+            SELECT session_id, user_id, token_hash,
+                   CASE WHEN active_org_id IN (SELECT org_id FROM organizations) THEN active_org_id ELSE NULL END,
+                   csrf_token, user_agent, ip_address, expires_at, revoked_at, created_at
+            FROM customer_sessions
+            WHERE user_id IN (SELECT id FROM users);
+            DROP TABLE customer_sessions;
+            ALTER TABLE customer_sessions_fk RENAME TO customer_sessions;
+          `);
+        }
+
+        if (!this.hasForeignKeys('auth_tokens')) {
+          this.db.exec(`
+            CREATE TABLE auth_tokens_fk (
+              token_hash TEXT PRIMARY KEY,
+              user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              purpose TEXT NOT NULL,
+              expires_at TEXT NOT NULL,
+              used_at TEXT,
+              created_at TEXT NOT NULL
+            );
+            INSERT INTO auth_tokens_fk (token_hash, user_id, purpose, expires_at, used_at, created_at)
+            SELECT token_hash, user_id, purpose, expires_at, used_at, created_at
+            FROM auth_tokens
+            WHERE user_id IN (SELECT id FROM users);
+            DROP TABLE auth_tokens;
+            ALTER TABLE auth_tokens_fk RENAME TO auth_tokens;
+          `);
+        }
+
+        if (!this.hasForeignKeys('subscriptions')) {
+          this.db.exec(`
+            CREATE TABLE subscriptions_fk (
+              org_id TEXT PRIMARY KEY REFERENCES organizations(org_id) ON DELETE CASCADE,
+              plan_code TEXT NOT NULL DEFAULT 'FREE',
+              status TEXT NOT NULL DEFAULT 'active',
+              provider TEXT,
+              provider_customer_id TEXT,
+              provider_subscription_id TEXT,
+              monthly_request_limit INTEGER NOT NULL DEFAULT 10000,
+              monthly_credit_limit REAL NOT NULL DEFAULT 5000,
+              max_projects INTEGER NOT NULL DEFAULT 3,
+              max_api_keys INTEGER NOT NULL DEFAULT 10,
+              retention_days INTEGER NOT NULL DEFAULT 30,
+              current_period_start TEXT NOT NULL,
+              current_period_end TEXT NOT NULL,
+              cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+              updated_at TEXT NOT NULL
+            );
+            INSERT INTO subscriptions_fk (org_id, plan_code, status, provider, provider_customer_id, provider_subscription_id, monthly_request_limit, monthly_credit_limit, max_projects, max_api_keys, retention_days, current_period_start, current_period_end, cancel_at_period_end, updated_at)
+            SELECT org_id, plan_code, status, provider, provider_customer_id, provider_subscription_id, monthly_request_limit, monthly_credit_limit, max_projects, max_api_keys, retention_days, current_period_start, current_period_end, cancel_at_period_end, updated_at
+            FROM subscriptions
+            WHERE org_id IN (SELECT org_id FROM organizations);
+            DROP TABLE subscriptions;
+            ALTER TABLE subscriptions_fk RENAME TO subscriptions;
+          `);
+        }
+
+        if (!this.hasForeignKeys('invoices')) {
+          this.db.exec(`
+            CREATE TABLE invoices_fk (
+              invoice_id TEXT PRIMARY KEY,
+              org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
+              plan_code TEXT NOT NULL,
+              amount_cents INTEGER NOT NULL DEFAULT 0,
+              currency TEXT NOT NULL DEFAULT 'usd',
+              status TEXT NOT NULL,
+              period_start TEXT NOT NULL,
+              period_end TEXT NOT NULL,
+              external_invoice_id TEXT,
+              external_url TEXT,
+              created_at TEXT NOT NULL
+            );
+            INSERT INTO invoices_fk (invoice_id, org_id, plan_code, amount_cents, currency, status, period_start, period_end, external_invoice_id, external_url, created_at)
+            SELECT invoice_id, org_id, plan_code, amount_cents, currency, status, period_start, period_end, external_invoice_id, external_url, created_at
+            FROM invoices
+            WHERE org_id IN (SELECT org_id FROM organizations);
+            DROP TABLE invoices;
+            ALTER TABLE invoices_fk RENAME TO invoices;
+          `);
+        }
+
+        if (!this.hasForeignKeys('api_keys')) {
+          this.db.exec(`
+            CREATE TABLE api_keys_fk (
+              key_hash TEXT PRIMARY KEY,
+              tenant_id TEXT NOT NULL,
+              label TEXT NOT NULL,
+              is_admin INTEGER DEFAULT 0,
+              is_revoked INTEGER DEFAULT 0,
+              concurrency_limit INTEGER DEFAULT 12,
+              created_at TEXT NOT NULL,
+              last_used_at TEXT,
+              key_prefix TEXT,
+              key_id TEXT,
+              org_id TEXT REFERENCES organizations(org_id) ON DELETE CASCADE,
+              project_id TEXT REFERENCES projects(project_id) ON DELETE CASCADE,
+              user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+              environment TEXT DEFAULT 'development',
+              revoked_at TEXT,
+              rotated_from_key_id TEXT
+            );
+            INSERT INTO api_keys_fk (key_hash, tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, key_prefix, key_id, org_id, project_id, user_id, environment, revoked_at, rotated_from_key_id)
+            SELECT key_hash, tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, key_prefix, key_id,
+                   CASE WHEN org_id IN (SELECT org_id FROM organizations) THEN org_id ELSE NULL END,
+                   CASE WHEN project_id IN (SELECT project_id FROM projects) THEN project_id ELSE NULL END,
+                   CASE WHEN user_id IN (SELECT id FROM users) THEN user_id ELSE NULL END,
+                   environment, revoked_at, rotated_from_key_id
+            FROM api_keys;
+            DROP TABLE api_keys;
+            ALTER TABLE api_keys_fk RENAME TO api_keys;
+          `);
+        }
+
+        if (!this.hasForeignKeys('audit_logs')) {
+          this.db.exec(`
+            CREATE TABLE audit_logs_fk (
+              audit_id TEXT PRIMARY KEY,
+              org_id TEXT REFERENCES organizations(org_id) ON DELETE SET NULL,
+              user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+              action TEXT NOT NULL,
+              resource_type TEXT NOT NULL,
+              resource_id TEXT,
+              metadata_json TEXT NOT NULL DEFAULT '{}',
+              ip_address TEXT,
+              created_at TEXT NOT NULL
+            );
+            INSERT INTO audit_logs_fk (audit_id, org_id, user_id, action, resource_type, resource_id, metadata_json, ip_address, created_at)
+            SELECT audit_id,
+                   CASE WHEN org_id IN (SELECT org_id FROM organizations) THEN org_id ELSE NULL END,
+                   CASE WHEN user_id IN (SELECT id FROM users) THEN user_id ELSE NULL END,
+                   action, resource_type, resource_id, metadata_json, ip_address, created_at
+            FROM audit_logs;
+            DROP TABLE audit_logs;
+            ALTER TABLE audit_logs_fk RENAME TO audit_logs;
+          `);
+        }
+      });
+    } finally {
+      this.db.exec('PRAGMA foreign_keys = ON');
+    }
+    this.ensureCustomerSaasIndexes();
+  }
+
   private migrateBenchmarkSchema(): void {
+    const runCols = this.getTableColumns('benchmark_runs');
+    if (!runCols.has('tenant_id')) {
+      this.db.exec(`ALTER TABLE benchmark_runs ADD COLUMN tenant_id TEXT`);
+    }
+    if (!runCols.has('project_id')) {
+      this.db.exec(`ALTER TABLE benchmark_runs ADD COLUMN project_id TEXT`);
+    }
+    this.db.exec(
+      `CREATE INDEX IF NOT EXISTS idx_benchmark_runs_tenant ON benchmark_runs(tenant_id, started_at DESC)`
+    );
+
     const cols = this.getTableColumns('benchmark_results');
     const additions: Array<[string, string]> = [
       ['test_type', 'TEXT'],
@@ -1398,10 +1674,10 @@ export class PersistentDatabase {
 
     const insertRun = this.db.prepare(`
       INSERT OR REPLACE INTO benchmark_runs (
-        run_id, started_at, completed_at, dataset_version, total_urls,
+        run_id, tenant_id, project_id, started_at, completed_at, dataset_version, total_urls,
         successful_retrievals, failed_retrievals, timeout_count, success_rate,
         avg_latency_ms, p50_latency_ms, p90_latency_ms, p95_latency_ms, p99_latency_ms, metrics_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const insertResult = this.db.prepare(`
       INSERT INTO benchmark_results (
@@ -1413,6 +1689,8 @@ export class PersistentDatabase {
     this.runInTransaction(() => {
       insertRun.run(
         String(run.runId),
+        typeof run.tenantId === 'string' && run.tenantId.trim() ? run.tenantId.trim() : null,
+        typeof run.projectId === 'string' && run.projectId.trim() ? run.projectId.trim() : null,
         String(run.startedAt),
         String(run.completedAt),
         String(run.datasetVersion),
@@ -1455,13 +1733,33 @@ export class PersistentDatabase {
     });
   }
 
-  listBenchmarkRuns(limit = 20): any[] {
-    const rows = this.db.prepare(`
-      SELECT * FROM benchmark_runs ORDER BY started_at DESC LIMIT ?
-    `).all(limit) as any[];
+  listBenchmarkRuns(
+    limit = 20,
+    opts?: {tenantId?: string; projectId?: string; isAdmin?: boolean}
+  ): any[] {
+    const safeLimit = Math.max(1, Math.min(100, limit));
+    if (!opts?.isAdmin && !opts?.tenantId) {
+      return [];
+    }
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    if (!opts?.isAdmin && opts?.tenantId) {
+      clauses.push('tenant_id = ?');
+      params.push(opts.tenantId);
+    }
+    if (opts?.projectId) {
+      clauses.push('project_id = ?');
+      params.push(opts.projectId);
+    }
+    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const rows = this.db
+      .prepare(`SELECT * FROM benchmark_runs ${whereSql} ORDER BY started_at DESC LIMIT ?`)
+      .all(...params, safeLimit) as any[];
     return rows.map((r) => ({
       ...safeJsonParse(r.metrics_json, {}),
       runId: r.run_id,
+      tenantId: r.tenant_id ?? null,
+      projectId: r.project_id ?? null,
       startedAt: r.started_at,
       completedAt: r.completed_at,
     }));
@@ -1475,6 +1773,8 @@ export class PersistentDatabase {
       run: {
         ...safeJsonParse(runRow.metrics_json, {}),
         runId: runRow.run_id,
+        tenantId: runRow.tenant_id ?? null,
+        projectId: runRow.project_id ?? null,
         startedAt: runRow.started_at,
         completedAt: runRow.completed_at,
         structuredColumns: {
@@ -1609,12 +1909,20 @@ export class PersistentDatabase {
     createdAt?: string;
   }): void {
     const now = record.createdAt ?? new Date().toISOString();
-    this.db
-      .prepare(
-        `INSERT OR REPLACE INTO auth_tokens (token_hash, user_id, purpose, expires_at, used_at, created_at)
-         VALUES (?, ?, ?, ?, NULL, ?)`
-      )
-      .run(record.tokenHash, record.userId, record.purpose, record.expiresAt, now);
+    this.runInTransaction(() => {
+      this.db
+        .prepare(
+          'UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND purpose = ? AND used_at IS NULL'
+        )
+        .run(now, record.userId, record.purpose);
+
+      this.db
+        .prepare(
+          `INSERT OR REPLACE INTO auth_tokens (token_hash, user_id, purpose, expires_at, used_at, created_at)
+           VALUES (?, ?, ?, ?, NULL, ?)`
+        )
+        .run(record.tokenHash, record.userId, record.purpose, record.expiresAt, now);
+    });
   }
 
   consumeAuthToken(
@@ -1757,18 +2065,16 @@ export class PersistentDatabase {
     createdAt?: string;
   }): void {
     const now = record.createdAt ?? new Date().toISOString();
-    this.runInTransaction(() => {
-      this.db
-        .prepare(
-          'INSERT INTO organizations (org_id, name, slug, owner_user_id, created_at) VALUES (?, ?, ?, ?, ?)'
-        )
-        .run(record.orgId, record.name.trim(), record.slug, record.ownerUserId, now);
-      this.db
-        .prepare(
-          'INSERT INTO organization_members (org_id, user_id, role, created_at) VALUES (?, ?, ?, ?)'
-        )
-        .run(record.orgId, record.ownerUserId, 'owner', now);
-    });
+    this.db
+      .prepare(
+        'INSERT INTO organizations (org_id, name, slug, owner_user_id, created_at) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run(record.orgId, record.name.trim(), record.slug, record.ownerUserId, now);
+    this.db
+      .prepare(
+        'INSERT INTO organization_members (org_id, user_id, role, created_at) VALUES (?, ?, ?, ?)'
+      )
+      .run(record.orgId, record.ownerUserId, 'owner', now);
   }
 
   getOrganization(orgId: string): {
@@ -1813,6 +2119,128 @@ export class PersistentDatabase {
       slug: r.slug,
       role: r.role,
       createdAt: r.created_at,
+    }));
+  }
+
+  getOrganizationMember(orgId: string, userId: string): {orgId: string; userId: string; role: string} | null {
+    const row = this.db.prepare('SELECT * FROM organization_members WHERE org_id = ? AND user_id = ?').get(orgId, userId) as any;
+    return row ? {orgId: row.org_id, userId: row.user_id, role: row.role} : null;
+  }
+
+  upsertOrganizationMember(orgId: string, userId: string, role: string): void {
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO organization_members (org_id, user_id, role, created_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(org_id, user_id) DO UPDATE SET role = excluded.role`
+      )
+      .run(orgId, userId, role, now);
+  }
+
+  removeOrganizationMember(orgId: string, userId: string): boolean {
+    const res = this.db
+      .prepare('DELETE FROM organization_members WHERE org_id = ? AND user_id = ?')
+      .run(orgId, userId);
+    return Number(res.changes) > 0;
+  }
+
+  cleanupExpiredAuthState(options?: {
+    revokedSessionRetentionDays?: number;
+    usedTokenRetentionDays?: number;
+    nowIso?: string;
+  }): {deletedTokens: number; deletedSessions: number} {
+    const nowMs = options?.nowIso ? Date.parse(options.nowIso) : Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const revokedDays = Math.max(1, options?.revokedSessionRetentionDays ?? 7);
+    const usedTokenDays = Math.max(1, options?.usedTokenRetentionDays ?? 1);
+    const revokedCutoffIso = new Date(nowMs - revokedDays * 86_400_000).toISOString();
+    const usedTokenCutoffIso = new Date(nowMs - usedTokenDays * 86_400_000).toISOString();
+
+    return this.runInTransaction(() => {
+      const tokRes = this.db
+        .prepare(
+          `DELETE FROM auth_tokens
+           WHERE expires_at <= ?
+              OR (used_at IS NOT NULL AND used_at <= ?)`
+        )
+        .run(nowIso, usedTokenCutoffIso);
+
+      const sessRes = this.db
+        .prepare(
+          `DELETE FROM customer_sessions
+           WHERE expires_at <= ?
+              OR (revoked_at IS NOT NULL AND revoked_at <= ?)`
+        )
+        .run(nowIso, revokedCutoffIso);
+
+      return {
+        deletedTokens: Number(tokRes.changes),
+        deletedSessions: Number(sessRes.changes),
+      };
+    });
+  }
+
+  getTableForeignKeys(tableName: string): Array<Record<string, unknown>> {
+    const allowedTables = new Set([
+      'organizations',
+      'organization_members',
+      'projects',
+      'customer_sessions',
+      'auth_tokens',
+      'subscriptions',
+      'invoices',
+      'api_keys',
+      'audit_logs',
+    ]);
+    if (!allowedTables.has(tableName)) {
+      throw new Error(`Unsupported table name for foreign key inspection: ${tableName}`);
+    }
+    return this.db.prepare(`PRAGMA foreign_key_list(${tableName})`).all() as Array<
+      Record<string, unknown>
+    >;
+  }
+
+  updateSubscriptionMonthlyLimit(orgId: string, monthlyRequestLimit: number): boolean {
+    const res = this.db
+      .prepare('UPDATE subscriptions SET monthly_request_limit = ? WHERE org_id = ?')
+      .run(monthlyRequestLimit, orgId);
+    return Number(res.changes) > 0;
+  }
+
+  listRetrievalHistoryForTenant(
+    tenantId: string,
+    limit = 25,
+    projectId?: string
+  ): Array<{
+    requestId: string;
+    url: string;
+    layer: string;
+    cacheStatus: string;
+    latencyMs: number;
+    qualityScore: number;
+    timestamp: string;
+  }> {
+    const safeLimit = Math.max(1, Math.min(100, limit));
+    const rows = projectId
+      ? (this.db
+          .prepare(
+            'SELECT request_id, hostname, url, layer, cache_status, latency_ms, quality_score, timestamp FROM retrieval_history WHERE tenant_id = ? AND project_id = ? ORDER BY timestamp DESC LIMIT ?'
+          )
+          .all(tenantId, projectId, safeLimit) as any[])
+      : (this.db
+          .prepare(
+            'SELECT request_id, hostname, url, layer, cache_status, latency_ms, quality_score, timestamp FROM retrieval_history WHERE tenant_id = ? ORDER BY timestamp DESC LIMIT ?'
+          )
+          .all(tenantId, safeLimit) as any[]);
+    return rows.map((r) => ({
+      requestId: r.request_id,
+      url: r.url || `https://${r.hostname}/`,
+      layer: r.layer,
+      cacheStatus: r.cache_status,
+      latencyMs: Number(r.latency_ms ?? 0),
+      qualityScore: Number(r.quality_score ?? 0),
+      timestamp: r.timestamp,
     }));
   }
 

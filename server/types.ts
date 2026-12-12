@@ -25,6 +25,7 @@ export const RetrieveRequestSchema = z.object({
   bypassCache: z.boolean().optional().default(false),
   allowBrowser: z.boolean().optional(),
   maxAgeSeconds: z.number().int().min(0).max(86400).optional(),
+  projectId: z.string().trim().max(64).optional(),
 });
 
 export const CacheInvalidateSchema = z.object({
@@ -138,6 +139,7 @@ export interface TenantContext {
   label: string;
   concurrencyLimit: number;
   orgId?: string;
+  orgRole?: string | null;
   projectId?: string | null;
   apiKeyId?: string | null;
   userId?: string | null;

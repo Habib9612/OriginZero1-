@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ChevronLeft,
@@ -7,17 +7,32 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import {apiRequest} from '@/src/lib/apiClient';
-import {cn} from '@/src/lib/utils';
-import type {RequestDetail, RequestListItem} from '@/src/components/dashboard/types';
+import {
+  createColumnHelper,
+  flexRender,
+  tableFeatures,
+  useTable,
+} from '@tanstack/react-table';
+import { apiRequest } from '@/src/lib/apiClient';
+import { cn } from '@/src/lib/utils';
+import type {
+  ProjectSummary,
+  RequestDetail,
+  RequestListItem,
+} from '@/src/components/dashboard/types';
 
 interface RequestsSectionProps {
+  projects?: ProjectSummary[];
   selectedProjectId: string;
   inspectedRequestId: string | null;
   onInspectRequest: (requestId: string | null) => void;
 }
 
+const features = tableFeatures({});
+const columnHelper = createColumnHelper<typeof features, RequestListItem>();
+
 export function RequestsSection({
+  projects = [],
   selectedProjectId,
   inspectedRequestId,
   onInspectRequest,
@@ -38,6 +53,11 @@ export function RequestsSection({
   const [detail, setDetail] = useState<RequestDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  const projectMap = useMemo(
+    () => new Map(projects.map((p) => [p.projectId, p.name])),
+    [projects]
+  );
+
   const loadRequests = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -52,7 +72,7 @@ export function RequestsSection({
       if (layerFilter !== 'all') qs.set('layer', layerFilter);
       if (cacheFilter !== 'all') qs.set('cacheStatus', cacheFilter);
 
-      const res = await apiRequest<{items: RequestListItem[]; total: number}>(
+      const res = await apiRequest<{ items: RequestListItem[]; total: number }>(
         `/api/requests?${qs.toString()}`
       );
       setItems(res.items || []);
@@ -78,13 +98,96 @@ export function RequestsSection({
       return;
     }
     setDetailLoading(true);
-    apiRequest<{request: RequestDetail}>(
+    apiRequest<{ request: RequestDetail }>(
       `/api/requests/${encodeURIComponent(inspectedRequestId)}`
     )
       .then((res) => setDetail(res.request))
       .catch(() => setDetail(null))
       .finally(() => setDetailLoading(false));
   }, [inspectedRequestId]);
+
+  const columns = useMemo(
+    () =>
+      columnHelper.columns([
+        columnHelper.accessor('requestId', {
+        header: 'Request ID',
+        cell: (info) => <span className="font-medium text-[#111111]">{info.getValue()}</span>,
+      }),
+      columnHelper.accessor('url', {
+        header: 'Target URL',
+        cell: (info) => (
+          <div className="max-w-[200px] truncate text-[#6B7280]" title={info.getValue()}>
+            {info.getValue()}
+          </div>
+        ),
+      }),
+      columnHelper.accessor(
+        (row) => (row.projectId ? projectMap.get(row.projectId) || row.projectId : 'Workspace'),
+        {
+          id: 'project',
+          header: 'Project',
+          cell: (info) => <span className="text-[#6B7280]">{info.getValue()}</span>,
+        }
+      ),
+      columnHelper.accessor('layer', {
+        header: 'Layer',
+        cell: (info) => <span>{info.getValue()}</span>,
+      }),
+      columnHelper.accessor('cacheStatus', {
+        header: 'Cache',
+        cell: (info) => <span className="text-[#6B7280]">{info.getValue()}</span>,
+      }),
+      columnHelper.accessor('resultStatus', {
+        header: 'HTTP / Result',
+        cell: (info) => {
+          const r = info.row.original;
+          return (
+            <span className={r.failed ? 'font-semibold text-[#111111]' : 'text-[#6B7280]'}>
+              {r.httpStatus ?? '—'} · {r.resultStatus}
+            </span>
+          );
+        },
+      }),
+      columnHelper.accessor('errorCode', {
+        header: 'Error',
+        cell: (info) => {
+          const r = info.row.original;
+          const label = r.errorCode || r.errorMessage;
+          return (
+            <span
+              className="max-w-[140px] truncate block text-[#6B7280]"
+              title={label || undefined}
+            >
+              {r.errorCode || '—'}
+            </span>
+          );
+        },
+      }),
+      columnHelper.accessor('latencyMs', {
+        header: 'Latency',
+        cell: (info) => <span className="tabular-nums">{info.getValue()} ms</span>,
+      }),
+      columnHelper.accessor('qualityScore', {
+        header: 'Quality',
+        cell: (info) => <span className="tabular-nums">{info.getValue()}/100</span>,
+      }),
+      columnHelper.accessor('timestamp', {
+        header: () => <div className="text-right">Timestamp</div>,
+        cell: (info) => (
+          <div className="text-right tabular-nums text-[#6B7280]">
+            {new Date(info.getValue()).toLocaleString()}
+          </div>
+        ),
+      }),
+    ]),
+    [projectMap]
+  );
+
+  const table = useTable({
+    features,
+    data: items,
+    columns,
+  });
 
   return (
     <div className="space-y-6">
@@ -94,13 +197,13 @@ export function RequestsSection({
             Request Explorer
           </h2>
           <p className="mt-0.5 text-xs text-[#6B7280]">
-            Inspect every recorded retrieval request, policy, layer decision, timing trace, and extracted payload.
+            Inspect every recorded retrieval request, project attribution, layer decision, timing trace, error payload, and extracted output.
           </p>
         </div>
         <button
           type="button"
           onClick={() => void loadRequests()}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] cursor-pointer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] cursor-pointer"
         >
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
           <span>Refresh</span>
@@ -116,14 +219,14 @@ export function RequestsSection({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search URL, hostname, requestId..."
-            className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] py-2 pr-3 pl-8 text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+            className="min-h-[40px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] py-2 pr-3 pl-8 text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
           />
         </div>
         <select
           aria-label="Filter by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+          className="min-h-[40px] rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
         >
           <option value="all">Status: All</option>
           <option value="success">Success</option>
@@ -135,7 +238,7 @@ export function RequestsSection({
           aria-label="Filter by layer"
           value={layerFilter}
           onChange={(e) => setLayerFilter(e.target.value)}
-          className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+          className="min-h-[40px] rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
         >
           <option value="all">Layer: All</option>
           <option value="ghost_cache">ghost_cache</option>
@@ -149,7 +252,7 @@ export function RequestsSection({
           aria-label="Filter by cache status"
           value={cacheFilter}
           onChange={(e) => setCacheFilter(e.target.value)}
-          className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+          className="min-h-[40px] rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
         >
           <option value="all">Cache: All</option>
           <option value="HIT">HIT</option>
@@ -170,46 +273,41 @@ export function RequestsSection({
         <div className="overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
             <thead className="border-b border-[#EAEAEA] text-[#6B7280] uppercase">
-              <tr>
-                <th className="pb-3 pr-4 font-medium">Request ID</th>
-                <th className="pb-3 pr-4 font-medium">Target URL</th>
-                <th className="pb-3 pr-4 font-medium">Layer</th>
-                <th className="pb-3 pr-4 font-medium">Cache</th>
-                <th className="pb-3 pr-4 font-medium">HTTP / Result</th>
-                <th className="pb-3 pr-4 font-medium">Latency</th>
-                <th className="pb-3 pr-4 font-medium">Score</th>
-                <th className="pb-3 font-medium text-right">Timestamp</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAEAEA] text-[#111111]">
-              {items.map((r) => (
-                <tr
-                  key={r.requestId}
-                  onClick={() => onInspectRequest(r.requestId)}
-                  className={cn(
-                    'cursor-pointer transition-colors hover:bg-[#F7F7F7]',
-                    inspectedRequestId === r.requestId && 'bg-[#F7F7F7]'
-                  )}
-                >
-                  <td className="py-3 pr-4 font-medium">{r.requestId}</td>
-                  <td className="max-w-[230px] truncate py-3 pr-4 text-[#6B7280]">{r.url}</td>
-                  <td className="py-3 pr-4">{r.layer}</td>
-                  <td className="py-3 pr-4 text-[#6B7280]">{r.cacheStatus}</td>
-                  <td className="py-3 pr-4">
-                    <span className={r.failed ? 'font-semibold text-[#111111]' : 'text-[#6B7280]'}>
-                      {r.httpStatus ?? '—'} · {r.resultStatus}
-                    </span>
-                  </td>
-                  <td className="py-3 pr-4 tabular-nums">{r.latencyMs} ms</td>
-                  <td className="py-3 pr-4 tabular-nums">{r.qualityScore}/100</td>
-                  <td className="py-3 text-right tabular-nums text-[#6B7280]">
-                    {new Date(r.timestamp).toLocaleString()}
-                  </td>
+              {table.getHeaderGroups().map((hg) => (
+                <tr key={hg.id}>
+                  {hg.headers.map((header) => (
+                    <th key={header.id} className="pb-3 pr-4 last:pr-0 font-medium whitespace-nowrap">
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(header.column.columnDef.header, header.getContext())}
+                    </th>
+                  ))}
                 </tr>
               ))}
+            </thead>
+            <tbody className="divide-y divide-[#EAEAEA] text-[#111111]">
+              {table.getRowModel().rows.map((row) => {
+                const r = row.original;
+                return (
+                  <tr
+                    key={r.requestId}
+                    onClick={() => onInspectRequest(r.requestId)}
+                    className={cn(
+                      'cursor-pointer transition-colors hover:bg-[#F7F7F7]',
+                      inspectedRequestId === r.requestId && 'bg-[#F7F7F7]'
+                    )}
+                  >
+                    {row.getAllCells().map((cell) => (
+                      <td key={cell.id} className="py-3 pr-4 last:pr-0 whitespace-nowrap">
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
               {!loading && items.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-[#6B7280]">
+                  <td colSpan={columns.length} className="py-10 text-center text-[#6B7280]">
                     No requests recorded for these filters.
                   </td>
                 </tr>
@@ -221,14 +319,15 @@ export function RequestsSection({
         {/* Pagination */}
         <div className="mt-4 flex items-center justify-between border-t border-[#EAEAEA] pt-4 font-mono text-xs text-[#6B7280]">
           <span>
-            Showing {total === 0 ? 0 : offset + 1}–{Math.min(total, offset + items.length)} of {total}
+            Showing {total === 0 ? 0 : offset + 1}–{Math.min(total, offset + items.length)} of{' '}
+            {total}
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={offset === 0}
               onClick={() => setOffset(Math.max(0, offset - limit))}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#EAEAEA] px-2.5 py-1 text-[#111111] disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#EAEAEA] px-3 py-1 text-[#111111] disabled:opacity-40 cursor-pointer"
             >
               <ChevronLeft className="size-3.5" />
               <span>Prev</span>
@@ -237,7 +336,7 @@ export function RequestsSection({
               type="button"
               disabled={offset + limit >= total}
               onClick={() => setOffset(offset + limit)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#EAEAEA] px-2.5 py-1 text-[#111111] disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#EAEAEA] px-3 py-1 text-[#111111] disabled:opacity-40 cursor-pointer"
             >
               <span>Next</span>
               <ChevronRight className="size-3.5" />
@@ -261,7 +360,7 @@ export function RequestsSection({
                 type="button"
                 aria-label="Close request inspector"
                 onClick={() => onInspectRequest(null)}
-                className="rounded-lg border border-[#EAEAEA] p-1.5 text-[#6B7280] hover:text-[#111111] cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-[#EAEAEA] p-1.5 text-[#6B7280] hover:text-[#111111] cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -278,6 +377,12 @@ export function RequestsSection({
                   <div className="mt-1 break-all font-medium text-[#111111]">{detail.url}</div>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#6B7280]">
                     <span>Trace: {detail.traceId}</span>
+                    <span>
+                      Project:{' '}
+                      {detail.projectId
+                        ? projectMap.get(detail.projectId) || detail.projectId
+                        : 'Workspace'}
+                    </span>
                     <span>Policy: {detail.policy || 'balanced'}</span>
                     <span>Timestamp: {new Date(detail.timestamp).toLocaleString()}</span>
                   </div>
@@ -312,7 +417,9 @@ export function RequestsSection({
                   <div className="flex items-start gap-2.5 rounded-xl border border-[#111111]/30 bg-[#F7F7F7] p-4 font-mono text-xs text-[#111111]">
                     <AlertCircle className="mt-0.5 size-4 shrink-0" />
                     <div>
-                      <div className="font-semibold">{detail.errorCode || 'RETRIEVAL_ERROR'}</div>
+                      <div className="font-semibold">
+                        {detail.errorCode || 'RETRIEVAL_ERROR'}
+                      </div>
                       <p className="mt-1 text-[#6B7280]">{detail.errorMessage}</p>
                     </div>
                   </div>

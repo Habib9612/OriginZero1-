@@ -1,24 +1,35 @@
-import {useEffect, useState} from 'react';
-import {AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, RefreshCw} from 'lucide-react';
-import {Logo} from '@/src/components/shared/logo';
-import {Button} from '@/src/components/ui/button';
-import {useCustomerAuth} from '@/src/contexts/CustomerAuthContext';
-import {apiRequest} from '@/src/lib/apiClient';
+import { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Mail,
+  RefreshCw,
+} from 'lucide-react';
+import { Logo } from '@/src/components/shared/logo';
+import { Button } from '@/src/components/ui/button';
+import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
+import { apiRequest } from '@/src/lib/apiClient';
 
 export type AuthScreenMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify';
 
-export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
-  const {login, register, navigate, refreshAuth} = useCustomerAuth();
+export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode }) {
+  const { authenticated, user, login, register, navigate, refreshAuth } = useCustomerAuth();
   const [mode, setMode] = useState<AuthScreenMode>(initialMode);
   const [name, setName] = useState('');
   const [orgName, setOrgName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [token, setToken] = useState(() => {
     if (typeof window === 'undefined') return '';
     return new URLSearchParams(window.location.search).get('token') || '';
   });
   const [loading, setLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -26,6 +37,7 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
     setMode(initialMode);
     setError(null);
     setNotice(null);
+    setShowPassword(false);
   }, [initialMode]);
 
   useEffect(() => {
@@ -33,7 +45,7 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
       setLoading(true);
       apiRequest('/api/auth/verify-email', {
         method: 'POST',
-        body: {token},
+        body: { token },
       })
         .then(async () => {
           setNotice('Email address verified. Redirecting to your workspace console.');
@@ -46,6 +58,33 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
         .finally(() => setLoading(false));
     }
   }, [mode, token, navigate, refreshAuth]);
+
+  const handleResendVerification = async () => {
+    setError(null);
+    setNotice(null);
+    setResendLoading(true);
+    try {
+      const res = await apiRequest<{ ok: boolean; sent?: boolean; alreadyVerified?: boolean }>(
+        '/api/auth/resend-verification',
+        { method: 'POST' }
+      );
+      if (res.alreadyVerified) {
+        await refreshAuth();
+        setNotice('Your email address is already verified. Entering console...');
+        setTimeout(() => navigate('/console'), 800);
+      } else if (res.sent) {
+        setNotice('A fresh verification link has been sent to your email address.');
+      } else {
+        setNotice(
+          'Verification token generated, but outbound email delivery is not configured on this server.'
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to resend verification email.');
+    } finally {
+      setResendLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,9 +108,9 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
         }
         navigate('/console');
       } else if (mode === 'forgot') {
-        const res = await apiRequest<{message?: string}>('/api/auth/forgot-password', {
+        const res = await apiRequest<{ message?: string }>('/api/auth/forgot-password', {
           method: 'POST',
-          body: {email},
+          body: { email },
         });
         setNotice(
           res.message ||
@@ -80,7 +119,7 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
       } else if (mode === 'reset') {
         await apiRequest('/api/auth/reset-password', {
           method: 'POST',
-          body: {token, password},
+          body: { token, password },
         });
         setNotice('Password updated cleanly. Sign in with your new credentials.');
         setMode('login');
@@ -88,7 +127,7 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
       } else if (mode === 'verify') {
         await apiRequest('/api/auth/verify-email', {
           method: 'POST',
-          body: {token},
+          body: { token },
         });
         setNotice('Email verified successfully.');
         await refreshAuth();
@@ -104,20 +143,18 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
     <div className="min-h-screen bg-[#FFFFFF] text-[#111111] flex flex-col">
       <header className="border-b border-[#EAEAEA] bg-[#FFFFFF]">
         <div className="container-page flex h-16 items-center justify-between">
-          <a
+          <Logo
             href="/"
             onClick={(e) => {
               e.preventDefault();
               navigate('/');
             }}
-            className="inline-flex items-center gap-3"
-          >
-            <Logo />
-          </a>
+            className="min-h-[44px]"
+          />
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#6B7280] hover:text-[#111111] cursor-pointer"
+            className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-[#6B7280] hover:text-[#111111] cursor-pointer px-2"
           >
             <ArrowLeft className="size-3.5" />
             <span>Back to OriginZero</span>
@@ -125,8 +162,8 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
         </div>
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-7 sm:p-8">
+      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:py-12">
+        <div className="w-full max-w-md rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 sm:p-8">
           <p className="font-mono text-[11px] font-medium tracking-[0.14em] text-[#6B7280] uppercase">
             OriginZero Control Plane
           </p>
@@ -147,13 +184,13 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
             {mode === 'reset' &&
               'Choose a strong password of at least 8 characters. Active sessions will be revoked.'}
             {mode === 'verify' &&
-              'Confirming your verification token to activate your customer profile.'}
+              'Confirm your verification token to unlock project provisioning and API key issuance.'}
           </p>
 
           {error && (
             <div
               role="alert"
-              className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#111111]/20 bg-[#F7F7F7] p-3.5 text-xs text-[#111111]"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#111111]/25 bg-[#F7F7F7] p-3.5 text-xs text-[#111111]"
             >
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#111111]" />
               <span>{error}</span>
@@ -182,7 +219,7 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Ada Lovelace"
-                    className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -195,7 +232,7 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
                     placeholder="Acme AI Labs"
-                    className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
                   />
                 </div>
               </>
@@ -213,7 +250,7 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
-                  className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
                 />
               </div>
             )}
@@ -230,7 +267,7 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   placeholder="Paste token from email"
-                  className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
                 />
               </div>
             )}
@@ -249,26 +286,36 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
                         setError(null);
                         setNotice(null);
                       }}
-                      className="text-xs text-[#6B7280] hover:text-[#111111] cursor-pointer"
+                      className="text-xs text-[#6B7280] hover:text-[#111111] cursor-pointer py-1"
                     >
                       Forgot password?
                     </button>
                   )}
                 </div>
-                <input
-                  id="auth-password"
-                  type="password"
-                  required
-                  minLength={mode === 'login' ? 1 : 8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'login' ? 'Enter password' : 'Minimum 8 characters'}
-                  className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
-                />
+                <div className="relative">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={mode === 'login' ? 1 : 8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={mode === 'login' ? 'Enter password' : 'Minimum 8 characters'}
+                    className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] pl-3.5 pr-12 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute inset-y-0 right-1 flex min-w-[40px] items-center justify-center text-[#6B7280] hover:text-[#111111] cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
               </div>
             )}
 
-            <Button type="submit" disabled={loading} className="w-full h-10 cursor-pointer">
+            <Button type="submit" disabled={loading} className="w-full min-h-[44px] cursor-pointer">
               {loading ? (
                 <>
                   <RefreshCw className="size-4 animate-spin" />
@@ -289,6 +336,30 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
             </Button>
           </form>
 
+          {mode === 'verify' && authenticated && user && !user.emailVerified && (
+            <div className="mt-4 rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-3.5 text-xs">
+              <div className="font-medium text-[#111111]">
+                Signed in as <span className="font-mono">{user.email}</span>
+              </div>
+              <p className="mt-1 text-[#6B7280]">
+                Need a new link? Request a fresh verification token for this workspace email.
+              </p>
+              <button
+                type="button"
+                disabled={resendLoading}
+                onClick={() => void handleResendVerification()}
+                className="mt-2.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#111111] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-[#FFFFFF] disabled:opacity-50 cursor-pointer"
+              >
+                {resendLoading ? (
+                  <RefreshCw className="size-3.5 animate-spin" />
+                ) : (
+                  <Mail className="size-3.5" />
+                )}
+                <span>Resend Verification Email</span>
+              </button>
+            </div>
+          )}
+
           <div className="mt-6 border-t border-[#EAEAEA] pt-5 text-center text-xs text-[#6B7280]">
             {mode === 'login' ? (
               <span>
@@ -299,7 +370,7 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
                     setMode('register');
                     navigate('/register');
                   }}
-                  className="font-medium text-[#111111] hover:underline cursor-pointer"
+                  className="font-medium text-[#111111] hover:underline cursor-pointer py-1"
                 >
                   Create workspace account
                 </button>
@@ -313,7 +384,7 @@ export function CustomerAuthView({initialMode}: {initialMode: AuthScreenMode}) {
                     setMode('login');
                     navigate('/login');
                   }}
-                  className="font-medium text-[#111111] hover:underline cursor-pointer"
+                  className="font-medium text-[#111111] hover:underline cursor-pointer py-1"
                 >
                   Sign in
                 </button>

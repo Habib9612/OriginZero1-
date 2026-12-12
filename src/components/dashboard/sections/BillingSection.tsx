@@ -1,15 +1,16 @@
-import {useCallback, useEffect, useState} from 'react';
-import {AlertCircle, Check, CreditCard, RefreshCw} from 'lucide-react';
-import {Button} from '@/src/components/ui/button';
-import {apiRequest} from '@/src/lib/apiClient';
-import {cn} from '@/src/lib/utils';
-import type {BillingSummaryResponse} from '@/src/components/dashboard/types';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, Check, CreditCard, ExternalLink, RefreshCw } from 'lucide-react';
+import { Button } from '@/src/components/ui/button';
+import { apiRequest } from '@/src/lib/apiClient';
+import { cn } from '@/src/lib/utils';
+import type { BillingSummaryResponse } from '@/src/components/dashboard/types';
 
 export function BillingSection() {
   const [data, setData] = useState<BillingSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [portalBusy, setPortalBusy] = useState(false);
 
   const loadBilling = useCallback(async () => {
     setLoading(true);
@@ -34,7 +35,7 @@ export function BillingSection() {
     try {
       const res = await apiRequest<any>('/api/billing/checkout-intent', {
         method: 'POST',
-        body: {planCode},
+        body: { planCode },
       });
       if (res?.url) {
         window.location.assign(res.url);
@@ -45,6 +46,28 @@ export function BillingSection() {
           ? err.message
           : 'Live billing provider checkout is not configured yet.'
       );
+    }
+  };
+
+  const handlePortalIntent = async () => {
+    setActionMsg(null);
+    setError(null);
+    setPortalBusy(true);
+    try {
+      const res = await apiRequest<any>('/api/billing/portal-intent', {
+        method: 'POST',
+      });
+      if (res?.url) {
+        window.location.assign(res.url);
+      }
+    } catch (err) {
+      setActionMsg(
+        err instanceof Error
+          ? err.message
+          : 'Customer billing portal requires configured Stripe credentials.'
+      );
+    } finally {
+      setPortalBusy(false);
     }
   };
 
@@ -69,17 +92,28 @@ export function BillingSection() {
             Usage &amp; Billing
           </h2>
           <p className="mt-0.5 text-xs text-[#6B7280]">
-            Server-authoritative subscription state, monthly credit allowances, configurable product plans, and billing history.
+            Server-authoritative subscription quotas, monthly retrieval credit accounting, plan matrix, and invoice history.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadBilling()}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] cursor-pointer"
-        >
-          <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={portalBusy}
+            onClick={() => void handlePortalIntent()}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] disabled:opacity-60 cursor-pointer"
+          >
+            <ExternalLink className="size-3.5" />
+            <span>{portalBusy ? 'Opening Portal...' : 'Billing Portal'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadBilling()}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] cursor-pointer"
+          >
+            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -99,7 +133,7 @@ export function BillingSection() {
         <div className="flex items-start gap-2.5 rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 text-xs text-[#6B7280]">
           <CreditCard className="mt-0.5 size-4 shrink-0 text-[#111111]" />
           <span>
-            Payment processor credentials (`STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`) are not set on this server. Plan upgrades remain locked fail-closed until verified webhooks are active; no simulated charges are enabled.
+            Payment processor credentials (`STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`) are not configured on this server. Plan changes remain fail-closed until verified webhooks are active; no simulated charges are enabled.
           </span>
         </div>
       )}
@@ -118,7 +152,14 @@ export function BillingSection() {
               </span>
             </div>
             <div className="mt-2 font-mono text-xs text-[#6B7280]">
-              Status: <span className="font-semibold text-[#111111]">{data.subscription.status}</span>
+              Status:{' '}
+              <span className="font-semibold text-[#111111]">{data.subscription.status}</span>
+            </div>
+            <div className="mt-1 font-mono text-xs text-[#6B7280]">
+              Log Retention:{' '}
+              <span className="tabular-nums text-[#111111]">
+                {data.subscription.retentionDays} days
+              </span>
             </div>
             <div className="mt-3 border-t border-[#EAEAEA] pt-3 font-mono text-[11px] text-[#6B7280]">
               Period ends: {new Date(data.subscription.currentPeriodEnd).toLocaleDateString()}
@@ -130,11 +171,12 @@ export function BillingSection() {
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[#111111]">Monthly Requests</span>
                 <span className="font-mono tabular-nums text-[#6B7280]">
-                  {data.usage.requestsUsed.toLocaleString()} / {data.usage.requestsLimit.toLocaleString()} ({reqPct}%)
+                  {data.usage.requestsUsed.toLocaleString()} /{' '}
+                  {data.usage.requestsLimit.toLocaleString()} ({reqPct}%)
                 </span>
               </div>
               <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#F7F7F7]">
-                <div style={{width: `${reqPct}%`}} className="h-full bg-[#111111]" />
+                <div style={{ width: `${reqPct}%` }} className="h-full bg-[#111111]" />
               </div>
             </div>
 
@@ -142,11 +184,12 @@ export function BillingSection() {
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[#111111]">Retrieval Credits (costUnits)</span>
                 <span className="font-mono tabular-nums text-[#6B7280]">
-                  {data.usage.creditsUsed.toLocaleString()} / {data.usage.creditsLimit.toLocaleString()} ({creditPct}%)
+                  {data.usage.creditsUsed.toLocaleString()} /{' '}
+                  {data.usage.creditsLimit.toLocaleString()} ({creditPct}%)
                 </span>
               </div>
               <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#F7F7F7]">
-                <div style={{width: `${creditPct}%`}} className="h-full bg-[#111111]" />
+                <div style={{ width: `${creditPct}%` }} className="h-full bg-[#111111]" />
               </div>
             </div>
 
@@ -174,20 +217,26 @@ export function BillingSection() {
         </div>
       )}
 
-      {/* Configurable Plan Catalog */}
+      {/* Configurable Plan Tiers */}
       {data && (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-base font-semibold text-[#111111]">
               Available Plan Tiers
             </h3>
             <span className="font-mono text-[11px] text-[#6B7280]">
-              Configurable product tiers · Credits weighted by layer (GHOST 0.05 · LITE 1.0 · LIVE 25.0)
+              Credits weighted by layer: GHOST 0.05 · LITE 1.0 · LIVE 25.0
             </span>
           </div>
+
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {data.catalog.map((plan) => {
+            {data.catalog.map((plan, idx) => {
               const isCurrent = data.subscription.planCode === plan.code;
+              const currentIdx = data.catalog.findIndex(
+                (p) => p.code === data.subscription.planCode
+              );
+              const isDowngrade = currentIdx !== -1 && idx < currentIdx;
+
               return (
                 <div
                   key={plan.code}
@@ -225,20 +274,21 @@ export function BillingSection() {
 
                   <div className="mt-5 pt-4 border-t border-[#EAEAEA]">
                     {isCurrent ? (
-                      <Button variant="outline" disabled className="w-full">
+                      <Button variant="outline" disabled className="w-full min-h-[40px]">
                         Current Plan
-                      </Button>
-                    ) : plan.code === 'FREE' ? (
-                      <Button variant="outline" disabled className="w-full">
-                        Starter Tier
                       </Button>
                     ) : (
                       <Button
                         type="button"
+                        variant={isDowngrade ? 'outline' : 'default'}
                         onClick={() => void handleCheckoutIntent(plan.code)}
-                        className="w-full cursor-pointer"
+                        className="w-full min-h-[40px] cursor-pointer"
                       >
-                        {plan.code === 'ENTERPRISE' ? 'Request Contract' : `Upgrade to ${plan.name}`}
+                        {plan.code === 'ENTERPRISE'
+                          ? 'Request Contract'
+                          : isDowngrade
+                            ? `Downgrade to ${plan.name}`
+                            : `Upgrade to ${plan.name}`}
                       </Button>
                     )}
                   </div>
@@ -246,12 +296,77 @@ export function BillingSection() {
               );
             })}
           </div>
+
+          {/* Plan Comparison Matrix */}
+          <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
+            <h4 className="font-display text-sm font-semibold text-[#111111] mb-4">
+              Plan Quota &amp; Concurrency Matrix
+            </h4>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left font-mono text-xs">
+                <thead className="border-b border-[#EAEAEA] text-[#6B7280] uppercase">
+                  <tr>
+                    <th className="pb-2.5 pr-4 font-medium">Limit / Entitlement</th>
+                    {data.catalog.map((plan) => (
+                      <th key={plan.code} className="pb-2.5 pr-4 last:pr-0 font-medium">
+                        {plan.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EAEAEA] text-[#111111] tabular-nums">
+                  <tr>
+                    <td className="py-2.5 pr-4 text-[#6B7280]">Monthly Requests</td>
+                    {data.catalog.map((p) => (
+                      <td key={p.code} className="py-2.5 pr-4 last:pr-0">
+                        {p.monthlyRequestLimit.toLocaleString()}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 pr-4 text-[#6B7280]">Monthly Credits</td>
+                    {data.catalog.map((p) => (
+                      <td key={p.code} className="py-2.5 pr-4 last:pr-0">
+                        {p.monthlyCreditLimit.toLocaleString()}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 pr-4 text-[#6B7280]">Projects / Keys</td>
+                    {data.catalog.map((p) => (
+                      <td key={p.code} className="py-2.5 pr-4 last:pr-0">
+                        {p.maxProjects} / {p.maxApiKeys}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 pr-4 text-[#6B7280]">Concurrency / Rate</td>
+                    {data.catalog.map((p) => (
+                      <td key={p.code} className="py-2.5 pr-4 last:pr-0">
+                        {p.concurrencyLimit} concurrent · {p.rateLimitPerMin}/min
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 pr-4 text-[#6B7280]">Log Retention</td>
+                    {data.catalog.map((p) => (
+                      <td key={p.code} className="py-2.5 pr-4 last:pr-0">
+                        {p.retentionDays} days
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 
       {/* Invoices */}
       <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
-        <h3 className="font-display text-sm font-semibold text-[#111111]">Invoices &amp; Receipts</h3>
+        <h3 className="font-display text-sm font-semibold text-[#111111]">
+          Invoices &amp; Receipts
+        </h3>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
             <thead className="border-b border-[#EAEAEA] text-[#6B7280] uppercase">

@@ -1,8 +1,18 @@
-import {useCallback, useEffect, useState} from 'react';
-import {CheckCircle2, LogOut, Mail, RefreshCw, Shield} from 'lucide-react';
-import {Button} from '@/src/components/ui/button';
-import {useCustomerAuth} from '@/src/contexts/CustomerAuthContext';
-import {apiRequest} from '@/src/lib/apiClient';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Lock,
+  LogOut,
+  Mail,
+  RefreshCw,
+  Shield,
+  Trash2,
+} from 'lucide-react';
+import { Button } from '@/src/components/ui/button';
+import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
+import { apiRequest } from '@/src/lib/apiClient';
 
 interface SettingsResponse {
   user: {
@@ -18,11 +28,19 @@ interface SettingsResponse {
     slug: string;
     createdAt: string;
   } | null;
+  orgRole?: string;
   currentSessionId: string | null;
+  securitySummary?: {
+    passwordHashing: string;
+    sessionCookieHttpOnly: boolean;
+    csrfProtected: boolean;
+    apiKeyHashing: string;
+    emailVerified: boolean;
+  };
   sessions: Array<{
     sessionId: string;
     userAgent: string | null;
-    ipAddress: string | null;
+    deviceLabel?: string;
     expiresAt: string;
     revokedAt: string | null;
     createdAt: string;
@@ -37,11 +55,19 @@ interface SettingsResponse {
 }
 
 export function SettingsSection() {
-  const {refreshAuth} = useCustomerAuth();
+  const { refreshAuth, logout } = useCustomerAuth();
   const [data, setData] = useState<SettingsResponse | null>(null);
   const [name, setName] = useState('');
   const [orgName, setOrgName] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Password Change state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [changingPwd, setChangingPwd] = useState(false);
+
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,7 +94,7 @@ export function SettingsSection() {
     try {
       await apiRequest('/api/settings', {
         method: 'PATCH',
-        body: {name, organizationName: orgName},
+        body: { name, organizationName: orgName },
       });
       await refreshAuth();
       await loadSettings();
@@ -80,13 +106,41 @@ export function SettingsSection() {
     }
   };
 
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    setError(null);
+
+    if (newPassword !== confirmPassword) {
+      setError('New password and confirmation do not match.');
+      return;
+    }
+
+    setChangingPwd(true);
+    try {
+      await apiRequest('/api/auth/change-password', {
+        method: 'POST',
+        body: { currentPassword, newPassword },
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setMsg('Password updated cleanly. All other active sessions have been revoked.');
+      await loadSettings();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update password.');
+    } finally {
+      setChangingPwd(false);
+    }
+  };
+
   const handleResendVerification = async () => {
     setMsg(null);
     setError(null);
     try {
-      const res = await apiRequest<{sent: boolean; alreadyVerified?: boolean}>(
+      const res = await apiRequest<{ sent: boolean; alreadyVerified?: boolean }>(
         '/api/auth/resend-verification',
-        {method: 'POST'}
+        { method: 'POST' }
       );
       setMsg(
         res.alreadyVerified
@@ -100,12 +154,27 @@ export function SettingsSection() {
     }
   };
 
+  const handleRevokeSession = async (sessionId: string) => {
+    setMsg(null);
+    setError(null);
+    try {
+      await apiRequest(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
+      });
+      setMsg(`Session ${sessionId} revoked.`);
+      await loadSettings();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to revoke session.');
+    }
+  };
+
   const handleRevokeOthers = async () => {
     setMsg(null);
+    setError(null);
     try {
-      const res = await apiRequest<{revokedCount: number}>('/api/auth/sessions/revoke-all', {
+      const res = await apiRequest<{ revokedCount: number }>('/api/auth/sessions/revoke-all', {
         method: 'POST',
-        body: {keepCurrent: true},
+        body: { keepCurrent: true },
       });
       setMsg(`Revoked ${res.revokedCount} other session(s).`);
       await loadSettings();
@@ -116,17 +185,31 @@ export function SettingsSection() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="font-display text-xl font-semibold tracking-tight text-[#111111]">
-          Workspace Settings
-        </h2>
-        <p className="mt-0.5 text-xs text-[#6B7280]">
-          Manage profile identity, organization workspace details, active browser sessions, and security audit history.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-semibold tracking-tight text-[#111111]">
+            Workspace Settings
+          </h2>
+          <p className="mt-0.5 text-xs text-[#6B7280]">
+            Manage profile identity, organization workspace role, password security, active browser sessions, and audit history.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void logout()}
+          className="min-h-[38px] cursor-pointer"
+        >
+          <LogOut className="size-3.5" />
+          <span>Sign Out</span>
+        </Button>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-[#111111]/20 bg-[#F7F7F7] p-4 text-xs text-[#111111]">
+        <div
+          role="alert"
+          className="rounded-xl border border-[#111111]/25 bg-[#F7F7F7] p-4 text-xs text-[#111111]"
+        >
           {error}
         </div>
       )}
@@ -137,10 +220,22 @@ export function SettingsSection() {
         </div>
       )}
 
-      {/* Profile & Organization */}
+      {/* Profile, Organization & Password */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <form onSubmit={handleSave} className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-4">
-          <h3 className="font-display text-sm font-semibold text-[#111111]">Account &amp; Workspace</h3>
+        <form
+          onSubmit={handleSave}
+          className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-semibold text-[#111111]">
+              Account &amp; Workspace
+            </h3>
+            {data?.orgRole && (
+              <span className="rounded-md border border-[#EAEAEA] bg-[#F7F7F7] px-2 py-0.5 font-mono text-[11px] uppercase text-[#111111]">
+                Role: {data.orgRole}
+              </span>
+            )}
+          </div>
           <div>
             <label htmlFor="set-name" className="mb-1.5 block text-xs font-medium text-[#111111]">
               Full Name
@@ -152,7 +247,7 @@ export function SettingsSection() {
               minLength={2}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
             />
           </div>
           <div>
@@ -166,7 +261,7 @@ export function SettingsSection() {
               minLength={2}
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
-              className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
             />
           </div>
           {data?.organization && (
@@ -174,14 +269,95 @@ export function SettingsSection() {
               Tenant / Org ID: {data.organization.orgId}
             </div>
           )}
-          <Button type="submit" disabled={saving} className="cursor-pointer">
+          <Button type="submit" disabled={saving} className="min-h-[40px] cursor-pointer">
             {saving ? <RefreshCw className="size-4 animate-spin" /> : null}
             <span>Save Changes</span>
           </Button>
         </form>
 
+        <form
+          onSubmit={handleChangePassword}
+          className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-semibold text-[#111111] flex items-center gap-2">
+              <Lock className="size-4" />
+              <span>Change Password</span>
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowPasswords((p) => !p)}
+              className="inline-flex items-center gap-1 text-xs text-[#6B7280] hover:text-[#111111] cursor-pointer"
+            >
+              {showPasswords ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+              <span>{showPasswords ? 'Hide' : 'Show'}</span>
+            </button>
+          </div>
+          <div>
+            <label
+              htmlFor="set-cur-pwd"
+              className="mb-1.5 block text-xs font-medium text-[#111111]"
+            >
+              Current Password
+            </label>
+            <input
+              id="set-cur-pwd"
+              type={showPasswords ? 'text' : 'password'}
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="set-new-pwd"
+                className="mb-1.5 block text-xs font-medium text-[#111111]"
+              >
+                New Password (min 8 chars)
+              </label>
+              <input
+                id="set-new-pwd"
+                type={showPasswords ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="set-conf-pwd"
+                className="mb-1.5 block text-xs font-medium text-[#111111]"
+              >
+                Confirm New Password
+              </label>
+              <input
+                id="set-conf-pwd"
+                type={showPasswords ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+              />
+            </div>
+          </div>
+          <Button type="submit" disabled={changingPwd} className="min-h-[40px] cursor-pointer">
+            {changingPwd ? <RefreshCw className="size-4 animate-spin" /> : null}
+            <span>Update Password</span>
+          </Button>
+        </form>
+      </div>
+
+      {/* Email Verification & API Security Posture */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-4">
-          <h3 className="font-display text-sm font-semibold text-[#111111]">Email Verification &amp; Security</h3>
+          <h3 className="font-display text-sm font-semibold text-[#111111]">
+            Email Verification &amp; Session Controls
+          </h3>
           <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 font-mono text-xs">
             <div className="text-[#6B7280]">Primary Email</div>
             <div className="mt-1 font-medium text-[#111111]">{data?.user?.email || '—'}</div>
@@ -206,45 +382,103 @@ export function SettingsSection() {
               <Shield className="size-4 text-[#111111]" />
               <span className="text-[#6B7280]">Revoke all other active browser sessions</span>
             </div>
-            <Button type="button" variant="outline" size="sm" onClick={() => void handleRevokeOthers()} className="cursor-pointer">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleRevokeOthers()}
+              className="min-h-[36px] cursor-pointer"
+            >
               <LogOut className="size-3.5" />
               <span>Revoke Others</span>
             </Button>
           </div>
         </div>
+
+        <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-3">
+          <h3 className="font-display text-sm font-semibold text-[#111111]">
+            Workspace Security Posture
+          </h3>
+          <div className="grid grid-cols-1 gap-2.5 font-mono text-xs sm:grid-cols-2">
+            <div className="rounded-lg border border-[#EAEAEA] bg-[#F7F7F7] p-3">
+              <div className="text-[#6B7280]">Password Hashing</div>
+              <div className="mt-0.5 font-semibold text-[#111111]">
+                {data?.securitySummary?.passwordHashing || 'scrypt (salt + timingSafeEqual)'}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[#EAEAEA] bg-[#F7F7F7] p-3">
+              <div className="text-[#6B7280]">Session Transport</div>
+              <div className="mt-0.5 font-semibold text-[#111111]">
+                {data?.securitySummary?.sessionCookieHttpOnly ? 'HttpOnly Cookie + CSRF' : 'Cookie'}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[#EAEAEA] bg-[#F7F7F7] p-3">
+              <div className="text-[#6B7280]">API Key Storage</div>
+              <div className="mt-0.5 font-semibold text-[#111111]">
+                {data?.securitySummary?.apiKeyHashing || 'HMAC-SHA256'}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[#EAEAEA] bg-[#F7F7F7] p-3">
+              <div className="text-[#6B7280]">Email Enforcement</div>
+              <div className="mt-0.5 font-semibold text-[#111111]">
+                {data?.securitySummary?.emailVerified ? 'Verified Owner' : 'Verification Required'}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Sessions Table */}
+      {/* Sanitized Sessions Table */}
       <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
-        <h3 className="font-display text-sm font-semibold text-[#111111]">Active &amp; Recent Sessions</h3>
+        <h3 className="font-display text-sm font-semibold text-[#111111]">
+          Active &amp; Recent Sessions
+        </h3>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
             <thead className="border-b border-[#EAEAEA] text-[#6B7280] uppercase">
               <tr>
                 <th className="pb-2.5 pr-4 font-medium">Session ID</th>
-                <th className="pb-2.5 pr-4 font-medium">IP</th>
+                <th className="pb-2.5 pr-4 font-medium">Device / Client</th>
                 <th className="pb-2.5 pr-4 font-medium">Status</th>
-                <th className="pb-2.5 font-medium text-right">Created</th>
+                <th className="pb-2.5 pr-4 font-medium">Created</th>
+                <th className="pb-2.5 font-medium text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EAEAEA] text-[#111111]">
-              {(data?.sessions || []).map((s) => (
-                <tr key={s.sessionId}>
-                  <td className="py-2.5 pr-4">
-                    {s.sessionId}{' '}
-                    {data?.currentSessionId === s.sessionId && (
-                      <span className="ml-1 font-semibold">(current)</span>
-                    )}
-                  </td>
-                  <td className="py-2.5 pr-4 text-[#6B7280]">{s.ipAddress || 'local'}</td>
-                  <td className="py-2.5 pr-4 text-[#6B7280]">
-                    {s.revokedAt ? 'revoked' : 'active'}
-                  </td>
-                  <td className="py-2.5 text-right tabular-nums text-[#6B7280]">
-                    {new Date(s.createdAt).toLocaleString()}
-                  </td>
-                </tr>
-              ))}
+              {(data?.sessions || []).map((s) => {
+                const isCurrent = data?.currentSessionId === s.sessionId;
+                return (
+                  <tr key={s.sessionId}>
+                    <td className="py-2.5 pr-4">
+                      {s.sessionId}{' '}
+                      {isCurrent && <span className="ml-1 font-semibold">(current)</span>}
+                    </td>
+                    <td className="py-2.5 pr-4 text-[#6B7280] max-w-[220px] truncate">
+                      {s.deviceLabel || 'Browser session'}
+                    </td>
+                    <td className="py-2.5 pr-4 text-[#6B7280]">
+                      {s.revokedAt ? 'revoked' : 'active'}
+                    </td>
+                    <td className="py-2.5 pr-4 tabular-nums text-[#6B7280]">
+                      {new Date(s.createdAt).toLocaleString()}
+                    </td>
+                    <td className="py-2.5 text-right">
+                      {!s.revokedAt && !isCurrent ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleRevokeSession(s.sessionId)}
+                          className="inline-flex items-center gap-1 text-[#111111] hover:underline cursor-pointer"
+                        >
+                          <Trash2 className="size-3" />
+                          <span>Revoke</span>
+                        </button>
+                      ) : (
+                        <span className="text-[#6B7280]">{isCurrent ? 'Active' : '—'}</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

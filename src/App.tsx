@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ThemeProvider } from '@/src/components/providers/theme-provider';
 import { CustomerAuthProvider, useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { CustomerAuthView } from '@/src/components/auth/CustomerAuthView';
@@ -52,7 +52,13 @@ function LandingPage() {
 }
 
 function OriginZeroRouter() {
-  const { ready, authenticated, routePath } = useCustomerAuth();
+  const { ready, authenticated, routePath, navigate } = useCustomerAuth();
+
+  useEffect(() => {
+    if (ready && authenticated && (routePath === '/login' || routePath === '/register')) {
+      navigate('/console');
+    }
+  }, [ready, authenticated, routePath, navigate]);
 
   if (routePath === '/verify-email') {
     return <CustomerAuthView initialMode="verify" />;

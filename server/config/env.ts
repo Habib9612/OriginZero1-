@@ -32,6 +32,8 @@ export interface OriginZeroConfig {
     adminKey: string | null;
     requireApiKey: boolean;
     allowAnonymousPreviewFallback: boolean;
+    allowUnverifiedDev: boolean;
+    allowPreviewAuth: boolean;
     previewConcurrencyLimit: number;
     tenantConcurrencyLimit: number;
     tenantRateLimitPerMin: number;
@@ -288,6 +290,8 @@ export function loadOriginZeroConfig(
       adminKey,
       requireApiKey,
       allowAnonymousPreviewFallback: isProduction ? false : !requireApiKey,
+    allowUnverifiedDev: isProduction ? false : parseBooleanFlag(env.ORIGINZERO_ALLOW_UNVERIFIED_DEV, false),
+    allowPreviewAuth: isProduction ? false : parseBooleanFlag(env.ORIGINZERO_ALLOW_PREVIEW_AUTH, false),
       previewConcurrencyLimit: clampInt(env.ORIGINZERO_API_PREVIEW_CONCURRENCY, 4, 1, 32),
       tenantConcurrencyLimit: clampInt(env.ORIGINZERO_API_TENANT_CONCURRENCY, 12, 1, 64),
       tenantRateLimitPerMin: clampInt(env.ORIGINZERO_TENANT_RATE_LIMIT_PER_MIN, 120, 1, 10000),

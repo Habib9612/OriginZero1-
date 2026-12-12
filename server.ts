@@ -22,7 +22,13 @@ import {
   type TenantContext,
   WaitlistRequestSchema,
 } from './server/types.ts';
-import {CustomerAuthService, type DispatchTokenHookPayload} from './server/security/customerAuth.ts';
+import {
+  assertAuthMode,
+  CustomerAuthService,
+  type DispatchTokenHookPayload,
+  requireOrgRole,
+  requireVerifiedEmail,
+} from './server/security/customerAuth.ts';
 import {
   checkApiKeyAllowance,
   checkRetrievalAllowance,
@@ -166,6 +172,39 @@ export async function createOriginZeroApp(options: {
     customerAuth,
   });
 
+  const verifiedEmailGuard = requireVerifiedEmail(config);
+
+  const enforceRetrievalQuotaAndRateLimit: express.RequestHandler = async (req, res, next) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const quota = checkRetrievalAllowance(tenant.tenantId);
+    if (!quota.allowed) {
+      return res.status(402).json({
+        error: quota.reason || 'Monthly quota reached.',
+        code: 'QUOTA_EXCEEDED',
+        retryable: false,
+      });
+    }
+    const rate = await tenantRateLimiter.checkAsync(tenant.tenantId);
+    res.set('X-RateLimit-Limit', String(rate.limit));
+    res.set('X-RateLimit-Remaining', String(rate.remaining));
+    res.set('X-RateLimit-Reset', String(Math.ceil(rate.resetAt / 1000)));
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: 'Tenant rate limit exceeded. Retry after the reset window.',
+        code: 'RATE_LIMITED',
+        retryable: true,
+      });
+    }
+    return next();
+  };
+
+  const enforceVerifiedRetrievalAndQuota: express.RequestHandler = (req, res, next) => {
+    return verifiedEmailGuard(req, res, (err?: unknown) => {
+      if (err) return next(err);
+      return enforceRetrievalQuotaAndRateLimit(req, res, next);
+    });
+  };
+
   app.get('/api/health', (_req, res) => {
     const cacheBackend = engine.ghost.getBackendMode();
     const browserMode = engine.browserRenderer.mode;
@@ -190,6 +229,12 @@ export async function createOriginZeroApp(options: {
 
   // Issues an isolated, short-lived preview session token for interactive browser users.
   app.post('/api/auth/session', (_req, res) => {
+    if (!config.auth.allowPreviewAuth) {
+      return res.status(403).json({
+        error: 'Interactive preview sessions are disabled in this environment.',
+        code: 'PREVIEW_AUTH_DISABLED',
+      });
+    }
     if (config.auth.requireApiKey) {
       return res.status(403).json({
         error: 'Preview sessions are disabled when ORIGINZERO_REQUIRE_API_KEY=true.',
@@ -203,31 +248,37 @@ export async function createOriginZeroApp(options: {
   // Issues a scoped tenant API key.
   // Signed-in workspace customers (customer_session) can mint keys scoped to their own org/project;
   // raw external callers require admin_key when admin is configured or in production.
-  app.post('/api/keys', requireTenantAuth, (req, res) => {
-    const tenant = (req as RequestWithTenant).tenant;
-    const isCustomerSession = tenant?.authMode === 'customer_session' && Boolean(tenant.orgId);
+  app.post(
+    '/api/keys',
+    requireTenantAuth,
+    assertAuthMode(['customer_session', 'preview_session']),
+    requireVerifiedEmail(config),
+    requireOrgRole(['owner', 'admin']),
+    (req, res) => {
+      const tenant = (req as RequestWithTenant).tenant;
+      const isCustomerSession = tenant?.authMode === 'customer_session' && Boolean(tenant.orgId);
 
-    if (!isCustomerSession) {
-      if (config.isProduction || authRegistry.hasAdminConfigured()) {
-        if (!authRegistry.hasAdminConfigured()) {
+      if (!isCustomerSession) {
+        if (config.isProduction || authRegistry.hasAdminConfigured()) {
+          if (!authRegistry.hasAdminConfigured()) {
+            return res.status(403).json({
+              error: 'Admin API key is not configured on this server.',
+              code: 'FORBIDDEN',
+            });
+          }
+          if (tenant?.authMode !== 'admin_key') {
+            return res.status(403).json({
+              error: 'Admin API key required to mint new tenant keys.',
+              code: 'FORBIDDEN',
+            });
+          }
+        } else if (!tenant || (tenant.authMode !== 'preview_session' && tenant.authMode !== 'admin_key')) {
           return res.status(403).json({
-            error: 'Admin API key is not configured on this server.',
+            error: 'Authentication required to create API keys.',
             code: 'FORBIDDEN',
           });
         }
-        if (tenant?.authMode !== 'admin_key') {
-          return res.status(403).json({
-            error: 'Admin API key required to mint new tenant keys.',
-            code: 'FORBIDDEN',
-          });
-        }
-      } else if (!tenant || (tenant.authMode !== 'preview_session' && tenant.authMode !== 'api_key')) {
-        return res.status(401).json({
-          error: 'Authentication required to create API keys.',
-          code: 'UNAUTHORIZED',
-        });
       }
-    }
 
     const parsed = CreateApiKeySchema.safeParse(req.body);
     if (!parsed.success) {
@@ -235,6 +286,21 @@ export async function createOriginZeroApp(options: {
         error: parsed.error.issues[0]?.message || 'Invalid key request.',
         code: 'VALIDATION_ERROR',
       });
+    }
+
+    if (tenant?.authMode === 'preview_session') {
+      if (!config.auth.allowPreviewAuth) {
+        return res.status(403).json({
+          error: 'Preview session key minting is disabled in this environment.',
+          code: 'FORBIDDEN',
+        });
+      }
+      if ((parsed.data.environment ?? 'production') === 'production') {
+        return res.status(403).json({
+          error: 'Preview sessions cannot mint production (oz_live_) API keys.',
+          code: 'FORBIDDEN',
+        });
+      }
     }
 
     const orgId = isCustomerSession ? tenant!.orgId! : null;
@@ -283,24 +349,36 @@ export async function createOriginZeroApp(options: {
       });
     }
 
-    logStructured('info', 'api_key_issued', {tenantId: issued.tenantId, label: issued.label});
-    return res.status(201).json(issued);
-  });
+      logStructured('info', 'api_key_issued', {tenantId: issued.tenantId, label: issued.label});
+      return res.status(201).json(issued);
+    }
+  );
 
   app.get('/api/keys', requireTenantAuth, (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
-    const projectId =
+    const rawProjectId =
       typeof req.query.projectId === 'string' && req.query.projectId.trim()
         ? req.query.projectId.trim()
         : undefined;
+    if (tenant.projectId && rawProjectId && rawProjectId !== tenant.projectId) {
+      return res.status(403).json({
+        error: 'Forbidden: project-scoped API key cannot access keys for another project.',
+        code: 'FORBIDDEN',
+      });
+    }
+    const effectiveProjectId = tenant.projectId ?? rawProjectId;
     const all = authRegistry.listKeySummaries(
       tenant.authMode === 'admin_key' ? undefined : tenant.tenantId,
-      projectId
+      effectiveProjectId
     );
     const keys =
       tenant.authMode === 'admin_key'
         ? all
-        : all.filter((k) => k.tenantId === tenant.tenantId || (tenant.orgId && k.orgId === tenant.orgId));
+        : all.filter(
+            (k) =>
+              (k.tenantId === tenant.tenantId || (tenant.orgId && k.orgId === tenant.orgId)) &&
+              (!tenant.projectId || k.projectId === tenant.projectId)
+          );
     // Never return keyHash or raw secrets.
     return res.json({
       tenantId: tenant.tenantId,
@@ -323,61 +401,97 @@ export async function createOriginZeroApp(options: {
     });
   });
 
-  app.patch('/api/keys/:keyId', requireTenantAuth, (req, res) => {
-    const tenant = (req as RequestWithTenant).tenant!;
-    const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
-    if (label.length < 2 || label.length > 64) {
-      return res.status(400).json({
-        error: 'Key label must be between 2 and 64 characters.',
-        code: 'VALIDATION_ERROR',
-      });
+  app.patch(
+    '/api/keys/:keyId',
+    requireTenantAuth,
+    assertAuthMode(['customer_session']),
+    requireVerifiedEmail(config),
+    requireOrgRole(['owner', 'admin']),
+    (req, res) => {
+      const tenant = (req as RequestWithTenant).tenant!;
+      const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
+      if (label.length < 2 || label.length > 64) {
+        return res.status(400).json({
+          error: 'Key label must be between 2 and 64 characters.',
+          code: 'VALIDATION_ERROR',
+        });
+      }
+      const outcome = authRegistry.renameTenantApiKey(req.params.keyId, label, tenant);
+      if (outcome.forbidden) {
+        return res.status(403).json({error: 'Forbidden: key belongs to another tenant.', code: 'FORBIDDEN'});
+      }
+      if (outcome.notFound) {
+        return res.status(404).json({error: 'API key not found.', code: 'NOT_FOUND'});
+      }
+      if (outcome.ok && tenant.orgId) {
+        persistentDb.recordAuditLog({
+          auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+          orgId: tenant.orgId,
+          userId: tenant.userId ?? null,
+          action: 'api_key.renamed',
+          resourceType: 'api_key',
+          resourceId: req.params.keyId,
+          metadata: {label},
+          ipAddress: req.ip ?? null,
+        });
+      }
+      return res.json({ok: outcome.ok, keyId: req.params.keyId, label});
     }
-    const outcome = authRegistry.renameTenantApiKey(req.params.keyId, label, tenant);
-    if (outcome.forbidden) {
-      return res.status(403).json({error: 'Forbidden: key belongs to another tenant.', code: 'FORBIDDEN'});
-    }
-    if (outcome.notFound) {
-      return res.status(404).json({error: 'API key not found.', code: 'NOT_FOUND'});
-    }
-    return res.json({ok: outcome.ok, keyId: req.params.keyId, label});
-  });
+  );
 
-  app.post('/api/keys/:keyId/rotate', requireTenantAuth, (req, res) => {
-    const tenant = (req as RequestWithTenant).tenant!;
-    const revokePrevious = req.body?.revokePrevious !== false;
-    const outcome = authRegistry.rotateTenantApiKey(req.params.keyId, tenant, {
-      revokeOldImmediately: revokePrevious,
-    });
-    if (outcome.forbidden) {
-      return res.status(403).json({
-        error: 'Forbidden: cannot rotate a key outside your workspace.',
-        code: 'FORBIDDEN',
+  app.post(
+    '/api/keys/:keyId/rotate',
+    requireTenantAuth,
+    assertAuthMode(['customer_session']),
+    requireVerifiedEmail(config),
+    requireOrgRole(['owner', 'admin']),
+    (req, res) => {
+      const tenant = (req as RequestWithTenant).tenant!;
+      const revokePrevious = req.body?.revokePrevious !== false;
+      const orgId = tenant.orgId;
+      if (orgId && !revokePrevious) {
+        const allowance = checkApiKeyAllowance(orgId);
+        if (!allowance.allowed) {
+          return res.status(403).json({
+            error: allowance.reason,
+            code: 'PLAN_LIMIT_REACHED',
+          });
+        }
+      }
+      const outcome = authRegistry.rotateTenantApiKey(req.params.keyId, tenant, {
+        revokeOldImmediately: revokePrevious,
+      });
+      if (outcome.forbidden) {
+        return res.status(403).json({
+          error: 'Forbidden: cannot rotate a key outside your workspace.',
+          code: 'FORBIDDEN',
+        });
+      }
+      if (outcome.notFound || !outcome.issued) {
+        return res.status(404).json({
+          error: 'Active API key not found for rotation.',
+          code: 'NOT_FOUND',
+        });
+      }
+      if (tenant.orgId || outcome.issued.orgId) {
+        persistentDb.recordAuditLog({
+          auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+          orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
+          userId: tenant.userId ?? null,
+          action: 'api_key.rotated',
+          resourceType: 'api_key',
+          resourceId: outcome.issued.keyId,
+          metadata: {rotatedFromKeyId: req.params.keyId, revokedPrevious: outcome.revokedPrevious},
+          ipAddress: req.ip ?? null,
+        });
+      }
+      return res.status(201).json({
+        ...outcome.issued,
+        rotatedFromKeyId: req.params.keyId,
+        revokedPrevious: Boolean(outcome.revokedPrevious),
       });
     }
-    if (outcome.notFound || !outcome.issued) {
-      return res.status(404).json({
-        error: 'Active API key not found for rotation.',
-        code: 'NOT_FOUND',
-      });
-    }
-    if (tenant.orgId || outcome.issued.orgId) {
-      persistentDb.recordAuditLog({
-        auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
-        orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
-        userId: tenant.userId ?? null,
-        action: 'api_key.rotated',
-        resourceType: 'api_key',
-        resourceId: outcome.issued.keyId,
-        metadata: {rotatedFromKeyId: req.params.keyId, revokedPrevious: outcome.revokedPrevious},
-        ipAddress: req.ip ?? null,
-      });
-    }
-    return res.status(201).json({
-      ...outcome.issued,
-      rotatedFromKeyId: req.params.keyId,
-      revokedPrevious: Boolean(outcome.revokedPrevious),
-    });
-  });
+  );
 
   app.get('/api/usage', requireTenantAuth, (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
@@ -398,7 +512,7 @@ export async function createOriginZeroApp(options: {
     return res.json({tenantId: tenant.tenantId, days: rows, totals});
   });
 
-  app.post('/api/retrieve', requireTenantAuth, async (req, res) => {
+  app.post('/api/retrieve', requireTenantAuth, verifiedEmailGuard, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
     const parsed = RetrieveRequestSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -409,12 +523,17 @@ export async function createOriginZeroApp(options: {
       });
     }
 
-    const requestedProjectId =
-      typeof req.body?.projectId === 'string' && req.body.projectId.trim()
-        ? req.body.projectId.trim()
-        : null;
+    const requestedProjectId = parsed.data.projectId?.trim() || null;
     let effectiveProjectId = tenant.projectId ?? null;
-    if (requestedProjectId) {
+    if (tenant.projectId) {
+      if (requestedProjectId && requestedProjectId !== tenant.projectId) {
+        return res.status(403).json({
+          error: 'Forbidden: project-scoped API key cannot access another project.',
+          code: 'FORBIDDEN',
+        });
+      }
+      effectiveProjectId = tenant.projectId;
+    } else if (requestedProjectId) {
       const proj = persistentDb.getProject(requestedProjectId);
       const allowedOrg = tenant.orgId || tenant.tenantId;
       if (!proj || (proj.orgId !== allowedOrg && tenant.authMode !== 'admin_key')) {
@@ -506,6 +625,12 @@ export async function createOriginZeroApp(options: {
     if (!parsed.success) {
       return res.status(400).json({error: 'Invalid cache invalidation request.', code: 'VALIDATION_ERROR'});
     }
+    if (tenant.authMode === 'api_key' && tenant.projectId && parsed.data.all) {
+      return res.status(403).json({
+        error: 'Project-scoped API keys cannot invalidate organization-wide caches.',
+        code: 'FORBIDDEN',
+      });
+    }
 
     const removed = await engine.ghost.invalidate(
       tenant.tenantId,
@@ -533,22 +658,26 @@ export async function createOriginZeroApp(options: {
 
   app.get('/api/history', requireTenantAuth, (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
+    const rawProjectId =
+      typeof req.query.projectId === 'string' && req.query.projectId.trim()
+        ? req.query.projectId.trim()
+        : undefined;
+    if (tenant.projectId && rawProjectId && rawProjectId !== tenant.projectId) {
+      return res.status(403).json({
+        error: 'Forbidden: project-scoped API key cannot access history for another project.',
+        code: 'FORBIDDEN',
+      });
+    }
+    const effectiveProjectId = tenant.projectId ?? rawProjectId;
     try {
-      const stmt = (persistentDb as any).db.prepare(
-        'SELECT * FROM retrieval_history WHERE tenant_id = ? ORDER BY timestamp DESC LIMIT 25'
+      const history = persistentDb.listRetrievalHistoryForTenant(
+        tenant.tenantId,
+        25,
+        effectiveProjectId
       );
-      const rows = stmt.all(tenant.tenantId) as any[];
       return res.json({
         tenantId: tenant.tenantId,
-        history: rows.map((r) => ({
-          requestId: r.request_id,
-          url: r.hostname,
-          layer: r.layer,
-          cacheStatus: r.cache_status,
-          latencyMs: r.latency_ms,
-          qualityScore: r.quality_score,
-          timestamp: r.timestamp,
-        })),
+        history,
       });
     } catch {
       return res.json({tenantId: tenant.tenantId, history: []});
@@ -557,6 +686,33 @@ export async function createOriginZeroApp(options: {
 
   app.post('/api/keys/revoke', requireTenantAuth, (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
+    if (tenant.authMode === 'preview_session') {
+      return res.status(403).json({
+        error: 'Preview sessions cannot revoke workspace API keys.',
+        code: 'FORBIDDEN',
+      });
+    }
+    if (tenant.authMode === 'api_key' && tenant.projectId) {
+      return res.status(403).json({
+        error: 'Project API keys cannot revoke credentials; manage keys from your customer workspace session.',
+        code: 'FORBIDDEN',
+      });
+    }
+    if (tenant.authMode === 'customer_session') {
+      if (!tenant.emailVerified && !(!config.isProduction && config.auth.allowUnverifiedDev)) {
+        return res.status(403).json({
+          error: 'Email verification required to perform this action. Please verify your email address.',
+          code: 'EMAIL_NOT_VERIFIED',
+        });
+      }
+      const role = (tenant.orgRole || '').toLowerCase();
+      if (role !== 'owner' && role !== 'admin') {
+        return res.status(403).json({
+          error: 'Insufficient workspace permissions for this action.',
+          code: 'FORBIDDEN',
+        });
+      }
+    }
     const body = (req.body || {}) as {apiKey?: unknown; tenantId?: unknown; keyId?: unknown};
     const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
     const targetTenantId = typeof body.tenantId === 'string' ? body.tenantId.trim() : '';
@@ -628,7 +784,7 @@ export async function createOriginZeroApp(options: {
     return res.json(result);
   });
 
-  app.post('/api/benchmark', requireTenantAuth, async (req, res) => {
+  app.post('/api/benchmark', requireTenantAuth, enforceVerifiedRetrievalAndQuota, async (req, res) => {
     const parsedUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
     const targetUrl = parsedUrl || 'https://example.com';
     const tenant = (req as RequestWithTenant).tenant!;
@@ -770,7 +926,9 @@ export async function createOriginZeroApp(options: {
   app.use(
     '/api/benchmarks',
     requireTenantAuth,
-    createBenchmarkRouter(engine)
+    createBenchmarkRouter(engine, {
+      beforeRun: enforceVerifiedRetrievalAndQuota,
+    })
   );
 
   app.use(
@@ -918,7 +1076,18 @@ if (isEntryPoint) {
           console.log(`OriginZero server listening on http://0.0.0.0:${config.server.port}`);
         });
 
+        try {
+          persistentDb.cleanupExpiredAuthState();
+        } catch {}
+        const authCleanupTimer = setInterval(() => {
+          try {
+            persistentDb.cleanupExpiredAuthState();
+          } catch {}
+        }, 6 * 60 * 60 * 1000);
+        authCleanupTimer.unref?.();
+
         const shutdown = async () => {
+          clearInterval(authCleanupTimer);
           server.close();
           await Promise.allSettled([
             engine.close(),

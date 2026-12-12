@@ -4,7 +4,6 @@ import { Reveal } from '@/src/components/shared/reveal';
 import { buttonVariants } from '@/src/components/ui/button';
 import { siteConfig } from '@/src/config/site';
 import { ctaData } from '@/src/data/home';
-import { useFirebase } from '@/src/firebase/FirebaseContext';
 import { cn } from '@/src/lib/utils';
 
 export function Cta({
@@ -19,8 +18,6 @@ export function Cta({
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
-
-  const { addWaitlistEntry } = useFirebase();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,24 +36,19 @@ export function Cta({
       const utmCampaign = urlParams.get('utm_campaign')?.trim() || undefined;
       const signupPage = window.location.pathname || '/';
 
-      const [res] = await Promise.all([
-        fetch('/api/waitlist', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: email.trim(),
-            workload,
-            volume,
-            referralCode,
-            utmSource,
-            utmCampaign,
-            signupPage,
-          }),
+      const res = await fetch('/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim(),
+          workload,
+          volume,
+          referralCode,
+          utmSource,
+          utmCampaign,
+          signupPage,
         }),
-        addWaitlistEntry({ email: email.trim(), workload, volume }).catch((fbErr) => {
-          console.warn('Firestore waitlist sync notice:', fbErr);
-        }),
-      ]);
+      });
       const data = await res.json();
       if (!res.ok) {
         setFormError(data.error || 'Could not submit request. Please try again.');

@@ -45,7 +45,10 @@ function formatDuration(sec: number | null): string {
   return `${Math.round(sec / 86400)}d`;
 }
 
-export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntelligencePanelProps) {
+export function SourceIntelligencePanel({
+  initSession,
+  getHeaders,
+}: SourceIntelligencePanelProps) {
   const [domains, setDomains] = useState<DomainSummary[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [loadingDomains, setLoadingDomains] = useState(false);
@@ -74,6 +77,7 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
       if (!token) return;
       const res = await fetch('/api/registry/shadow-metrics', {
         headers: getHeaders(token),
+        credentials: 'include',
       });
       if (res.ok) {
         const data = await res.json();
@@ -82,55 +86,67 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
     } catch {}
   }, [initSession, getHeaders]);
 
-  const loadDomains = useCallback(async (search = '') => {
-    setLoadingDomains(true);
-    setAuthWarning(null);
-    try {
-      const token = await initSession();
-      if (!token) {
-        setAuthWarning('Authentication required. In production, connect an API key (oz_live_...) in the console above to load Source Intelligence.');
-        setLoadingDomains(false);
-        return;
-      }
-      const qs = new URLSearchParams({ limit: '50' });
-      if (search.trim()) qs.set('search', search.trim());
-      const res = await fetch(`/api/registry/domains?${qs.toString()}`, {
-        headers: getHeaders(token),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const list: DomainSummary[] = data.domains || [];
-        setDomains(list);
-        if (!selectedHost && list.length > 0) {
-          setSelectedHost(list[0].hostname);
+  const loadDomains = useCallback(
+    async (search = '') => {
+      setLoadingDomains(true);
+      setAuthWarning(null);
+      try {
+        const token = await initSession();
+        if (!token) {
+          setAuthWarning(
+            'Authentication required. Sign in or connect an API key (oz_live_...) to load Source Intelligence.'
+          );
+          setLoadingDomains(false);
+          return;
         }
-      } else if (res.status === 401 || res.status === 403) {
-        const data = await res.json().catch(() => null);
-        setAuthWarning(data?.error || 'Authentication failed. Please connect a valid API key above.');
+        const qs = new URLSearchParams({ limit: '50' });
+        if (search.trim()) qs.set('search', search.trim());
+        const res = await fetch(`/api/registry/domains?${qs.toString()}`, {
+          headers: getHeaders(token),
+          credentials: 'include',
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const list: DomainSummary[] = data.domains || [];
+          setDomains(list);
+          if (!selectedHost && list.length > 0) {
+            setSelectedHost(list[0].hostname);
+          }
+        } else if (res.status === 401 || res.status === 403) {
+          const data = await res.json().catch(() => null);
+          setAuthWarning(
+            data?.error || 'Authentication failed. Please sign in or connect a valid API key.'
+          );
+        }
+      } catch {} finally {
+        setLoadingDomains(false);
       }
-    } catch {} finally {
-      setLoadingDomains(false);
-    }
-  }, [initSession, getHeaders, selectedHost]);
+    },
+    [initSession, getHeaders, selectedHost]
+  );
 
-  const loadDomainDetail = useCallback(async (hostname: string) => {
-    setLoadingDetail(true);
-    try {
-      const token = await initSession();
-      if (!token) return;
-      const res = await fetch(`/api/registry/domain/${encodeURIComponent(hostname)}`, {
-        headers: getHeaders(token),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setDomainDetail(data);
-        setRecUrl(`https://${hostname}/`);
-        setRecResult(null);
+  const loadDomainDetail = useCallback(
+    async (hostname: string) => {
+      setLoadingDetail(true);
+      try {
+        const token = await initSession();
+        if (!token) return;
+        const res = await fetch(`/api/registry/domain/${encodeURIComponent(hostname)}`, {
+          headers: getHeaders(token),
+          credentials: 'include',
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setDomainDetail(data);
+          setRecUrl(`https://${hostname}/`);
+          setRecResult(null);
+        }
+      } catch {} finally {
+        setLoadingDetail(false);
       }
-    } catch {} finally {
-      setLoadingDetail(false);
-    }
-  }, [initSession, getHeaders]);
+    },
+    [initSession, getHeaders]
+  );
 
   useEffect(() => {
     void loadDomains();
@@ -157,6 +173,7 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
       const res = await fetch('/api/registry/discover', {
         method: 'POST',
         headers: getHeaders(token),
+        credentials: 'include',
         body: JSON.stringify({ url: discoverUrl, refresh: refreshDiscover }),
       });
       const data = await res.json();
@@ -187,6 +204,7 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
       const res = await fetch('/api/registry/recommend', {
         method: 'POST',
         headers: getHeaders(token),
+        credentials: 'include',
         body: JSON.stringify({ url: recUrl, policy: recPolicy }),
       });
       if (res.ok) {
@@ -199,15 +217,19 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
   };
 
   const renderCapIcon = (status: string) => {
-    if (status === 'verified') return <CheckCircle2 className="size-3.5 text-[#111111]" aria-hidden="true" />;
-    if (status === 'failed') return <AlertCircle className="size-3.5 text-[#6B7280]" aria-hidden="true" />;
+    if (status === 'verified') {
+      return <CheckCircle2 className="size-3.5 text-[#111111]" aria-hidden="true" />;
+    }
+    if (status === 'failed') {
+      return <AlertCircle className="size-3.5 text-[#6B7280]" aria-hidden="true" />;
+    }
     return <HelpCircle className="size-3.5 text-[#6B7280]" aria-hidden="true" />;
   };
 
   return (
     <div className="space-y-6">
       {authWarning && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-xs text-destructive">
+        <div className="flex items-center gap-2.5 rounded-xl border border-[#111111]/25 bg-[#F7F7F7] p-4 text-xs text-[#111111]">
           <AlertCircle className="size-4 shrink-0" />
           <span>{authWarning}</span>
         </div>
@@ -218,16 +240,16 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAEAEA] pb-4">
           <div>
             <h4 className="font-display text-base font-semibold text-[#111111]">
-              SIR Shadow Mode — Recommendations do not control retrieval
+              SIR Shadow Mode — Observational Telemetry Only
             </h4>
             <p className="mt-1 text-xs text-[#6B7280]">
-              Observational evaluation comparing advisory strategy recommendations against actual retrieval outcomes in real-time.
+              Compares advisory strategy recommendations against actual retrieval execution outcomes without overriding pipeline routing.
             </p>
           </div>
           <button
             type="button"
             onClick={() => void loadShadowMetrics()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#111111] hover:bg-[#F7F7F7] cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] cursor-pointer"
           >
             <RefreshCw className="size-3" />
             <span>Refresh Metrics</span>
@@ -251,7 +273,8 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
               {shadowMetrics?.matchRatePct ?? 0}%
             </div>
             <div className="mt-0.5 text-[11px] text-[#6B7280]">
-              Matches: {shadowMetrics?.matchCount ?? 0} / Mismatches: {shadowMetrics?.mismatchCount ?? 0}
+              Matches: {shadowMetrics?.matchCount ?? 0} / Mismatches:{' '}
+              {shadowMetrics?.mismatchCount ?? 0}
             </div>
           </div>
 
@@ -271,7 +294,8 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
               p50: {shadowMetrics?.consultationLatency?.p50Ms ?? 0}ms
             </div>
             <div className="mt-0.5 text-[11px] text-[#6B7280]">
-              p95: {shadowMetrics?.consultationLatency?.p95Ms ?? 0}ms (max {shadowMetrics?.consultationLatency?.maxMs ?? 0}ms)
+              p95: {shadowMetrics?.consultationLatency?.p95Ms ?? 0}ms (max{' '}
+              {shadowMetrics?.consultationLatency?.maxMs ?? 0}ms)
             </div>
           </div>
         </div>
@@ -288,7 +312,7 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
               Probe robots.txt, sitemaps, llms.txt, RSS/Atom feeds, OpenAPI, and structured metadata over SSRF-pinned sockets.
             </p>
           </div>
-          <span className="border border-[#EAEAEA] bg-[#FFFFFF] px-2.5 py-1 font-mono text-[11px] text-[#6B7280]">
+          <span className="rounded-md border border-[#EAEAEA] bg-[#F7F7F7] px-2.5 py-1 font-mono text-[11px] text-[#6B7280]">
             Recommendation-Only Mode
           </span>
         </div>
@@ -300,7 +324,7 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
             value={discoverUrl}
             onChange={(e) => setDiscoverUrl(e.target.value)}
             placeholder="https://docs.stripe.com"
-            className="flex-1 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-4 py-2.5 font-mono text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+            className="min-h-[42px] flex-1 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-4 py-2.5 font-mono text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
           />
           <label className="inline-flex items-center gap-2 text-xs text-[#6B7280] whitespace-nowrap cursor-pointer">
             <input
@@ -314,9 +338,13 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
           <button
             type="submit"
             disabled={discovering}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#111111] px-5 py-2.5 text-sm font-medium text-[#FFFFFF] transition-opacity hover:opacity-90 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-[#111111] px-5 py-2.5 text-sm font-medium text-[#FFFFFF] transition-opacity hover:opacity-90 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {discovering ? <RefreshCw className="size-4 animate-spin" /> : <Compass className="size-4" />}
+            {discovering ? (
+              <RefreshCw className="size-4 animate-spin" />
+            ) : (
+              <Compass className="size-4" />
+            )}
             <span>{discovering ? 'Probing Origin...' : 'Discover Capabilities'}</span>
           </button>
         </form>
@@ -327,9 +355,7 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
           </p>
         )}
         {discoverStatusMsg && (
-          <p className="mt-3 font-mono text-xs text-[#111111]">
-            {discoverStatusMsg}
-          </p>
+          <p className="mt-3 font-mono text-xs text-[#111111]">{discoverStatusMsg}</p>
         )}
       </div>
 
@@ -355,13 +381,13 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
                   void loadDomains(e.target.value);
                 }}
                 placeholder="Filter hostname..."
-                className="rounded-full border border-[#EAEAEA] bg-[#FFFFFF] py-1.5 pl-8 pr-3 font-mono text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                className="min-h-[36px] rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] py-1.5 pl-8 pr-3 font-mono text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
               />
             </div>
             <button
               type="button"
               onClick={() => void loadDomains(searchTerm)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#111111] hover:bg-[#F7F7F7] cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] cursor-pointer"
             >
               <RefreshCw className={cn('size-3', loadingDomains && 'animate-spin')} />
               <span>Refresh</span>
@@ -461,7 +487,8 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
                 <span>Confidence</span>
               </div>
               <div className="mt-1 text-sm font-semibold tabular-nums text-[#111111]">
-                {domainDetail.reliability.confidence.toFixed(2)} · {domainDetail.reliability.confidenceLabel}
+                {domainDetail.reliability.confidence.toFixed(2)} ·{' '}
+                {domainDetail.reliability.confidenceLabel}
               </div>
             </div>
 
@@ -474,7 +501,8 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
                 {formatDuration(domainDetail.freshness.estimatedUpdateIntervalSec)}
               </div>
               <div className="mt-0.5 text-[11px] text-[#6B7280]">
-                {domainDetail.freshness.freshnessStatus} · 304 hits: {domainDetail.freshness.revalidation304Count}
+                {domainDetail.freshness.freshnessStatus} · 304 hits:{' '}
+                {domainDetail.freshness.revalidation304Count}
               </div>
             </div>
 
@@ -521,7 +549,9 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
                       <td className="p-3 text-[#6B7280]">{cap.pathPattern}</td>
                       <td className="max-w-[240px] truncate p-3">{cap.targetUrl}</td>
                       <td className="p-3 text-[#6B7280]">
-                        {cap.failureReason || cap.evidence?.[0]?.matchedSignal || `HTTP ${cap.httpStatus ?? '—'}`}
+                        {cap.failureReason ||
+                          cap.evidence?.[0]?.matchedSignal ||
+                          `HTTP ${cap.httpStatus ?? '—'}`}
                       </td>
                     </tr>
                   ))}
@@ -593,12 +623,12 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
                 value={recUrl}
                 onChange={(e) => setRecUrl(e.target.value)}
                 placeholder={`https://${domainDetail.hostname}/docs/quickstart`}
-                className="flex-1 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                className="min-h-[40px] flex-1 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
               />
               <select
                 value={recPolicy}
                 onChange={(e) => setRecPolicy(e.target.value)}
-                className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                className="min-h-[40px] rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
               >
                 <option value="balanced">balanced</option>
                 <option value="lowest_cost">lowest_cost</option>
@@ -608,7 +638,7 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
               <button
                 type="submit"
                 disabled={recLoading}
-                className="rounded-full bg-[#111111] px-4 py-2 text-xs font-medium text-[#FFFFFF] hover:opacity-90 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[40px] rounded-full bg-[#111111] px-4 py-2 text-xs font-medium text-[#FFFFFF] hover:opacity-90 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {recLoading ? 'Evaluating...' : 'Evaluate URL'}
               </button>
@@ -624,7 +654,7 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
                       Suggested: {activeRec.recommendedLayer} ({activeRec.recommendedTier})
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="border border-[#EAEAEA] bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-medium text-[#111111]">
+                      <span className="rounded-md border border-[#EAEAEA] bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-medium text-[#111111]">
                         Maturity: {elig?.maturityState ?? 'insufficient'}
                       </span>
                       <span className="text-[#6B7280]">
@@ -635,15 +665,27 @@ export function SourceIntelligencePanel({ initSession, getHeaders }: SourceIntel
 
                   {elig && (
                     <div className="grid grid-cols-2 gap-2 border-t border-[#EAEAEA] pt-2 text-[#6B7280] sm:grid-cols-4">
-                      <div>Samples: <span className="text-[#111111]">{elig.sampleCount}</span></div>
-                      <div>Success: <span className="text-[#111111]">{Math.round(elig.successRate * 100)}%</span></div>
-                      <div>Span: <span className="text-[#111111]">{elig.spanHours}h</span></div>
-                      <div>Failures: <span className="text-[#111111]">{elig.consecutiveFailures}</span></div>
+                      <div>
+                        Samples: <span className="text-[#111111]">{elig.sampleCount}</span>
+                      </div>
+                      <div>
+                        Success:{' '}
+                        <span className="text-[#111111]">
+                          {Math.round(elig.successRate * 100)}%
+                        </span>
+                      </div>
+                      <div>
+                        Span: <span className="text-[#111111]">{elig.spanHours}h</span>
+                      </div>
+                      <div>
+                        Failures:{' '}
+                        <span className="text-[#111111]">{elig.consecutiveFailures}</span>
+                      </div>
                     </div>
                   )}
 
                   {elig?.suspensionReason && (
-                    <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-2.5 text-amber-900">
+                    <div className="rounded-lg border border-[#111111]/25 bg-[#FFFFFF] p-2.5 text-[#111111]">
                       Suspension / Expiry Reason: {elig.suspensionReason}
                     </div>
                   )}

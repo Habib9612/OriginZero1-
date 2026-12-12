@@ -265,6 +265,8 @@ function loadOriginZeroConfig(env = process.env, argv = process.argv) {
       adminKey,
       requireApiKey,
       allowAnonymousPreviewFallback: isProduction ? false : !requireApiKey,
+      allowUnverifiedDev: isProduction ? false : parseBooleanFlag(env.ORIGINZERO_ALLOW_UNVERIFIED_DEV, false),
+      allowPreviewAuth: isProduction ? false : parseBooleanFlag(env.ORIGINZERO_ALLOW_PREVIEW_AUTH, false),
       previewConcurrencyLimit: clampInt(env.ORIGINZERO_API_PREVIEW_CONCURRENCY, 4, 1, 32),
       tenantConcurrencyLimit: clampInt(env.ORIGINZERO_API_TENANT_CONCURRENCY, 12, 1, 64),
       tenantRateLimitPerMin: clampInt(env.ORIGINZERO_TENANT_RATE_LIMIT_PER_MIN, 120, 1, 1e4)
@@ -360,7 +362,8 @@ var RetrieveRequestSchema = z.object({
   policy: PolicyModeSchema.default("balanced"),
   bypassCache: z.boolean().optional().default(false),
   allowBrowser: z.boolean().optional(),
-  maxAgeSeconds: z.number().int().min(0).max(86400).optional()
+  maxAgeSeconds: z.number().int().min(0).max(86400).optional(),
+  projectId: z.string().trim().max(64).optional()
 });
 var CacheInvalidateSchema = z.object({
   url: z.string().trim().min(1).max(2048).optional(),
@@ -408,6 +411,7 @@ var PersistentDatabase = class {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     this.db = new DatabaseSync(dbPath);
+    this.db.exec("PRAGMA foreign_keys = ON");
     this.initTables();
   }
   initTables() {
@@ -587,6 +591,8 @@ var PersistentDatabase = class {
 
       CREATE TABLE IF NOT EXISTS benchmark_runs (
         run_id TEXT PRIMARY KEY,
+        tenant_id TEXT,
+        project_id TEXT,
         started_at TEXT NOT NULL,
         completed_at TEXT NOT NULL,
         dataset_version TEXT NOT NULL,
@@ -618,11 +624,37 @@ var PersistentDatabase = class {
         error_msg TEXT,
         FOREIGN KEY(run_id) REFERENCES benchmark_runs(run_id)
       );
+      CREATE TABLE IF NOT EXISTS organizations (
+        org_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        slug TEXT UNIQUE NOT NULL,
+        owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS organization_members (
+        org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        role TEXT NOT NULL DEFAULT 'owner',
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (org_id, user_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS projects (
+        project_id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        environment TEXT NOT NULL DEFAULT 'development',
+        created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS customer_sessions (
         session_id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         token_hash TEXT UNIQUE NOT NULL,
-        active_org_id TEXT,
+        active_org_id TEXT REFERENCES organizations(org_id) ON DELETE SET NULL,
         csrf_token TEXT NOT NULL,
         user_agent TEXT,
         ip_address TEXT,
@@ -633,41 +665,15 @@ var PersistentDatabase = class {
 
       CREATE TABLE IF NOT EXISTS auth_tokens (
         token_hash TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         purpose TEXT NOT NULL,
         expires_at TEXT NOT NULL,
         used_at TEXT,
         created_at TEXT NOT NULL
       );
 
-      CREATE TABLE IF NOT EXISTS organizations (
-        org_id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        slug TEXT NOT NULL,
-        owner_user_id TEXT NOT NULL,
-        created_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS organization_members (
-        org_id TEXT NOT NULL,
-        user_id TEXT NOT NULL,
-        role TEXT NOT NULL DEFAULT 'owner',
-        created_at TEXT NOT NULL,
-        PRIMARY KEY (org_id, user_id)
-      );
-
-      CREATE TABLE IF NOT EXISTS projects (
-        project_id TEXT PRIMARY KEY,
-        org_id TEXT NOT NULL,
-        name TEXT NOT NULL,
-        environment TEXT NOT NULL DEFAULT 'development',
-        created_by_user_id TEXT,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-
       CREATE TABLE IF NOT EXISTS subscriptions (
-        org_id TEXT PRIMARY KEY,
+        org_id TEXT PRIMARY KEY REFERENCES organizations(org_id) ON DELETE CASCADE,
         plan_code TEXT NOT NULL DEFAULT 'FREE',
         status TEXT NOT NULL DEFAULT 'active',
         provider TEXT,
@@ -686,7 +692,7 @@ var PersistentDatabase = class {
 
       CREATE TABLE IF NOT EXISTS invoices (
         invoice_id TEXT PRIMARY KEY,
-        org_id TEXT NOT NULL,
+        org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
         plan_code TEXT NOT NULL,
         amount_cents INTEGER NOT NULL DEFAULT 0,
         currency TEXT NOT NULL DEFAULT 'usd',
@@ -708,8 +714,8 @@ var PersistentDatabase = class {
 
       CREATE TABLE IF NOT EXISTS audit_logs (
         audit_id TEXT PRIMARY KEY,
-        org_id TEXT,
-        user_id TEXT,
+        org_id TEXT REFERENCES organizations(org_id) ON DELETE SET NULL,
+        user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
         action TEXT NOT NULL,
         resource_type TEXT NOT NULL,
         resource_id TEXT,
@@ -723,6 +729,7 @@ var PersistentDatabase = class {
     this.migrateUsageLedgerSchema();
     this.migrateApiKeysSchema();
     this.migrateCustomerSaasSchema();
+    this.migrateForeignKeys();
     this.ensureSirIndexes();
   }
   /** Additive non-secret key_prefix column on api_keys (idempotent). */
@@ -785,7 +792,19 @@ var PersistentDatabase = class {
         this.db.exec(`ALTER TABLE retrieval_history ADD COLUMN ${col} ${def}`);
       }
     }
+    this.ensureCustomerSaasIndexes();
+  }
+  ensureCustomerSaasIndexes() {
+    const dupSlugs = this.db.prepare("SELECT slug FROM organizations GROUP BY slug HAVING COUNT(*) > 1").all();
+    if (dupSlugs.length > 0) {
+      this.db.exec(`
+        UPDATE organizations
+        SET slug = slug || '-' || substr(org_id, 5, 4)
+        WHERE rowid NOT IN (SELECT MIN(rowid) FROM organizations GROUP BY slug)
+      `);
+    }
     this.db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_organizations_slug_unique ON organizations(slug);
       CREATE INDEX IF NOT EXISTS idx_api_keys_key_id ON api_keys(key_id);
       CREATE INDEX IF NOT EXISTS idx_api_keys_org ON api_keys(org_id);
       CREATE INDEX IF NOT EXISTS idx_api_keys_project ON api_keys(project_id);
@@ -796,7 +815,250 @@ var PersistentDatabase = class {
       CREATE INDEX IF NOT EXISTS idx_audit_org_ts ON audit_logs(org_id, created_at DESC);
     `);
   }
+  hasForeignKeys(tableName) {
+    const fks = this.db.prepare(`PRAGMA foreign_key_list(${tableName})`).all();
+    return fks.length > 0;
+  }
+  /**
+   * Idempotently upgrades pre-Phase-B.1 SQLite tables that were created without
+   * FOREIGN KEY constraints so PRAGMA foreign_keys = ON enforces integrity.
+   */
+  migrateForeignKeys() {
+    const tablesToCheck = [
+      "organizations",
+      "organization_members",
+      "projects",
+      "customer_sessions",
+      "auth_tokens",
+      "subscriptions",
+      "invoices",
+      "api_keys",
+      "audit_logs"
+    ];
+    const needsMigration = tablesToCheck.some((t) => !this.hasForeignKeys(t));
+    if (!needsMigration) return;
+    this.db.exec("PRAGMA foreign_keys = OFF");
+    try {
+      this.runInTransaction(() => {
+        if (!this.hasForeignKeys("organizations")) {
+          this.db.exec(`
+            CREATE TABLE organizations_fk (
+              org_id TEXT PRIMARY KEY,
+              name TEXT NOT NULL,
+              slug TEXT NOT NULL,
+              owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+              created_at TEXT NOT NULL
+            );
+            INSERT INTO organizations_fk (org_id, name, slug, owner_user_id, created_at)
+            SELECT org_id, name, slug, owner_user_id, created_at
+            FROM organizations
+            WHERE owner_user_id IN (SELECT id FROM users);
+            DROP TABLE organizations;
+            ALTER TABLE organizations_fk RENAME TO organizations;
+          `);
+        }
+        if (!this.hasForeignKeys("organization_members")) {
+          this.db.exec(`
+            CREATE TABLE organization_members_fk (
+              org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
+              user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              role TEXT NOT NULL DEFAULT 'owner',
+              created_at TEXT NOT NULL,
+              PRIMARY KEY (org_id, user_id)
+            );
+            INSERT INTO organization_members_fk (org_id, user_id, role, created_at)
+            SELECT org_id, user_id, role, created_at
+            FROM organization_members
+            WHERE org_id IN (SELECT org_id FROM organizations)
+              AND user_id IN (SELECT id FROM users);
+            DROP TABLE organization_members;
+            ALTER TABLE organization_members_fk RENAME TO organization_members;
+          `);
+        }
+        if (!this.hasForeignKeys("projects")) {
+          this.db.exec(`
+            CREATE TABLE projects_fk (
+              project_id TEXT PRIMARY KEY,
+              org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
+              name TEXT NOT NULL,
+              environment TEXT NOT NULL DEFAULT 'development',
+              created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL
+            );
+            INSERT INTO projects_fk (project_id, org_id, name, environment, created_by_user_id, created_at, updated_at)
+            SELECT project_id, org_id, name, environment,
+                   CASE WHEN created_by_user_id IN (SELECT id FROM users) THEN created_by_user_id ELSE NULL END,
+                   created_at, updated_at
+            FROM projects
+            WHERE org_id IN (SELECT org_id FROM organizations);
+            DROP TABLE projects;
+            ALTER TABLE projects_fk RENAME TO projects;
+          `);
+        }
+        if (!this.hasForeignKeys("customer_sessions")) {
+          this.db.exec(`
+            CREATE TABLE customer_sessions_fk (
+              session_id TEXT PRIMARY KEY,
+              user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              token_hash TEXT UNIQUE NOT NULL,
+              active_org_id TEXT REFERENCES organizations(org_id) ON DELETE SET NULL,
+              csrf_token TEXT NOT NULL,
+              user_agent TEXT,
+              ip_address TEXT,
+              expires_at TEXT NOT NULL,
+              revoked_at TEXT,
+              created_at TEXT NOT NULL
+            );
+            INSERT INTO customer_sessions_fk (session_id, user_id, token_hash, active_org_id, csrf_token, user_agent, ip_address, expires_at, revoked_at, created_at)
+            SELECT session_id, user_id, token_hash,
+                   CASE WHEN active_org_id IN (SELECT org_id FROM organizations) THEN active_org_id ELSE NULL END,
+                   csrf_token, user_agent, ip_address, expires_at, revoked_at, created_at
+            FROM customer_sessions
+            WHERE user_id IN (SELECT id FROM users);
+            DROP TABLE customer_sessions;
+            ALTER TABLE customer_sessions_fk RENAME TO customer_sessions;
+          `);
+        }
+        if (!this.hasForeignKeys("auth_tokens")) {
+          this.db.exec(`
+            CREATE TABLE auth_tokens_fk (
+              token_hash TEXT PRIMARY KEY,
+              user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              purpose TEXT NOT NULL,
+              expires_at TEXT NOT NULL,
+              used_at TEXT,
+              created_at TEXT NOT NULL
+            );
+            INSERT INTO auth_tokens_fk (token_hash, user_id, purpose, expires_at, used_at, created_at)
+            SELECT token_hash, user_id, purpose, expires_at, used_at, created_at
+            FROM auth_tokens
+            WHERE user_id IN (SELECT id FROM users);
+            DROP TABLE auth_tokens;
+            ALTER TABLE auth_tokens_fk RENAME TO auth_tokens;
+          `);
+        }
+        if (!this.hasForeignKeys("subscriptions")) {
+          this.db.exec(`
+            CREATE TABLE subscriptions_fk (
+              org_id TEXT PRIMARY KEY REFERENCES organizations(org_id) ON DELETE CASCADE,
+              plan_code TEXT NOT NULL DEFAULT 'FREE',
+              status TEXT NOT NULL DEFAULT 'active',
+              provider TEXT,
+              provider_customer_id TEXT,
+              provider_subscription_id TEXT,
+              monthly_request_limit INTEGER NOT NULL DEFAULT 10000,
+              monthly_credit_limit REAL NOT NULL DEFAULT 5000,
+              max_projects INTEGER NOT NULL DEFAULT 3,
+              max_api_keys INTEGER NOT NULL DEFAULT 10,
+              retention_days INTEGER NOT NULL DEFAULT 30,
+              current_period_start TEXT NOT NULL,
+              current_period_end TEXT NOT NULL,
+              cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+              updated_at TEXT NOT NULL
+            );
+            INSERT INTO subscriptions_fk (org_id, plan_code, status, provider, provider_customer_id, provider_subscription_id, monthly_request_limit, monthly_credit_limit, max_projects, max_api_keys, retention_days, current_period_start, current_period_end, cancel_at_period_end, updated_at)
+            SELECT org_id, plan_code, status, provider, provider_customer_id, provider_subscription_id, monthly_request_limit, monthly_credit_limit, max_projects, max_api_keys, retention_days, current_period_start, current_period_end, cancel_at_period_end, updated_at
+            FROM subscriptions
+            WHERE org_id IN (SELECT org_id FROM organizations);
+            DROP TABLE subscriptions;
+            ALTER TABLE subscriptions_fk RENAME TO subscriptions;
+          `);
+        }
+        if (!this.hasForeignKeys("invoices")) {
+          this.db.exec(`
+            CREATE TABLE invoices_fk (
+              invoice_id TEXT PRIMARY KEY,
+              org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
+              plan_code TEXT NOT NULL,
+              amount_cents INTEGER NOT NULL DEFAULT 0,
+              currency TEXT NOT NULL DEFAULT 'usd',
+              status TEXT NOT NULL,
+              period_start TEXT NOT NULL,
+              period_end TEXT NOT NULL,
+              external_invoice_id TEXT,
+              external_url TEXT,
+              created_at TEXT NOT NULL
+            );
+            INSERT INTO invoices_fk (invoice_id, org_id, plan_code, amount_cents, currency, status, period_start, period_end, external_invoice_id, external_url, created_at)
+            SELECT invoice_id, org_id, plan_code, amount_cents, currency, status, period_start, period_end, external_invoice_id, external_url, created_at
+            FROM invoices
+            WHERE org_id IN (SELECT org_id FROM organizations);
+            DROP TABLE invoices;
+            ALTER TABLE invoices_fk RENAME TO invoices;
+          `);
+        }
+        if (!this.hasForeignKeys("api_keys")) {
+          this.db.exec(`
+            CREATE TABLE api_keys_fk (
+              key_hash TEXT PRIMARY KEY,
+              tenant_id TEXT NOT NULL,
+              label TEXT NOT NULL,
+              is_admin INTEGER DEFAULT 0,
+              is_revoked INTEGER DEFAULT 0,
+              concurrency_limit INTEGER DEFAULT 12,
+              created_at TEXT NOT NULL,
+              last_used_at TEXT,
+              key_prefix TEXT,
+              key_id TEXT,
+              org_id TEXT REFERENCES organizations(org_id) ON DELETE CASCADE,
+              project_id TEXT REFERENCES projects(project_id) ON DELETE CASCADE,
+              user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+              environment TEXT DEFAULT 'development',
+              revoked_at TEXT,
+              rotated_from_key_id TEXT
+            );
+            INSERT INTO api_keys_fk (key_hash, tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, key_prefix, key_id, org_id, project_id, user_id, environment, revoked_at, rotated_from_key_id)
+            SELECT key_hash, tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, key_prefix, key_id,
+                   CASE WHEN org_id IN (SELECT org_id FROM organizations) THEN org_id ELSE NULL END,
+                   CASE WHEN project_id IN (SELECT project_id FROM projects) THEN project_id ELSE NULL END,
+                   CASE WHEN user_id IN (SELECT id FROM users) THEN user_id ELSE NULL END,
+                   environment, revoked_at, rotated_from_key_id
+            FROM api_keys;
+            DROP TABLE api_keys;
+            ALTER TABLE api_keys_fk RENAME TO api_keys;
+          `);
+        }
+        if (!this.hasForeignKeys("audit_logs")) {
+          this.db.exec(`
+            CREATE TABLE audit_logs_fk (
+              audit_id TEXT PRIMARY KEY,
+              org_id TEXT REFERENCES organizations(org_id) ON DELETE SET NULL,
+              user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+              action TEXT NOT NULL,
+              resource_type TEXT NOT NULL,
+              resource_id TEXT,
+              metadata_json TEXT NOT NULL DEFAULT '{}',
+              ip_address TEXT,
+              created_at TEXT NOT NULL
+            );
+            INSERT INTO audit_logs_fk (audit_id, org_id, user_id, action, resource_type, resource_id, metadata_json, ip_address, created_at)
+            SELECT audit_id,
+                   CASE WHEN org_id IN (SELECT org_id FROM organizations) THEN org_id ELSE NULL END,
+                   CASE WHEN user_id IN (SELECT id FROM users) THEN user_id ELSE NULL END,
+                   action, resource_type, resource_id, metadata_json, ip_address, created_at
+            FROM audit_logs;
+            DROP TABLE audit_logs;
+            ALTER TABLE audit_logs_fk RENAME TO audit_logs;
+          `);
+        }
+      });
+    } finally {
+      this.db.exec("PRAGMA foreign_keys = ON");
+    }
+    this.ensureCustomerSaasIndexes();
+  }
   migrateBenchmarkSchema() {
+    const runCols = this.getTableColumns("benchmark_runs");
+    if (!runCols.has("tenant_id")) {
+      this.db.exec(`ALTER TABLE benchmark_runs ADD COLUMN tenant_id TEXT`);
+    }
+    if (!runCols.has("project_id")) {
+      this.db.exec(`ALTER TABLE benchmark_runs ADD COLUMN project_id TEXT`);
+    }
+    this.db.exec(
+      `CREATE INDEX IF NOT EXISTS idx_benchmark_runs_tenant ON benchmark_runs(tenant_id, started_at DESC)`
+    );
     const cols = this.getTableColumns("benchmark_results");
     const additions = [
       ["test_type", "TEXT"],
@@ -1543,10 +1805,10 @@ var PersistentDatabase = class {
     const successRate = typeof run.successRate === "number" ? run.successRate : typeof run.accessibleSuccessRate === "number" ? run.accessibleSuccessRate : results.length > 0 ? Number((successfulCount / results.length).toFixed(4)) : 0;
     const insertRun = this.db.prepare(`
       INSERT OR REPLACE INTO benchmark_runs (
-        run_id, started_at, completed_at, dataset_version, total_urls,
+        run_id, tenant_id, project_id, started_at, completed_at, dataset_version, total_urls,
         successful_retrievals, failed_retrievals, timeout_count, success_rate,
         avg_latency_ms, p50_latency_ms, p90_latency_ms, p95_latency_ms, p99_latency_ms, metrics_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const insertResult = this.db.prepare(`
       INSERT INTO benchmark_results (
@@ -1557,6 +1819,8 @@ var PersistentDatabase = class {
     this.runInTransaction(() => {
       insertRun.run(
         String(run.runId),
+        typeof run.tenantId === "string" && run.tenantId.trim() ? run.tenantId.trim() : null,
+        typeof run.projectId === "string" && run.projectId.trim() ? run.projectId.trim() : null,
         String(run.startedAt),
         String(run.completedAt),
         String(run.datasetVersion),
@@ -1597,13 +1861,28 @@ var PersistentDatabase = class {
       }
     });
   }
-  listBenchmarkRuns(limit = 20) {
-    const rows = this.db.prepare(`
-      SELECT * FROM benchmark_runs ORDER BY started_at DESC LIMIT ?
-    `).all(limit);
+  listBenchmarkRuns(limit = 20, opts) {
+    const safeLimit = Math.max(1, Math.min(100, limit));
+    if (!opts?.isAdmin && !opts?.tenantId) {
+      return [];
+    }
+    const clauses = [];
+    const params = [];
+    if (!opts?.isAdmin && opts?.tenantId) {
+      clauses.push("tenant_id = ?");
+      params.push(opts.tenantId);
+    }
+    if (opts?.projectId) {
+      clauses.push("project_id = ?");
+      params.push(opts.projectId);
+    }
+    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+    const rows = this.db.prepare(`SELECT * FROM benchmark_runs ${whereSql} ORDER BY started_at DESC LIMIT ?`).all(...params, safeLimit);
     return rows.map((r) => ({
       ...safeJsonParse(r.metrics_json, {}),
       runId: r.run_id,
+      tenantId: r.tenant_id ?? null,
+      projectId: r.project_id ?? null,
       startedAt: r.started_at,
       completedAt: r.completed_at
     }));
@@ -1616,6 +1895,8 @@ var PersistentDatabase = class {
       run: {
         ...safeJsonParse(runRow.metrics_json, {}),
         runId: runRow.run_id,
+        tenantId: runRow.tenant_id ?? null,
+        projectId: runRow.project_id ?? null,
         startedAt: runRow.started_at,
         completedAt: runRow.completed_at,
         structuredColumns: {
@@ -1706,10 +1987,15 @@ var PersistentDatabase = class {
   }
   saveAuthToken(record) {
     const now = record.createdAt ?? (/* @__PURE__ */ new Date()).toISOString();
-    this.db.prepare(
-      `INSERT OR REPLACE INTO auth_tokens (token_hash, user_id, purpose, expires_at, used_at, created_at)
-         VALUES (?, ?, ?, ?, NULL, ?)`
-    ).run(record.tokenHash, record.userId, record.purpose, record.expiresAt, now);
+    this.runInTransaction(() => {
+      this.db.prepare(
+        "UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND purpose = ? AND used_at IS NULL"
+      ).run(now, record.userId, record.purpose);
+      this.db.prepare(
+        `INSERT OR REPLACE INTO auth_tokens (token_hash, user_id, purpose, expires_at, used_at, created_at)
+           VALUES (?, ?, ?, ?, NULL, ?)`
+      ).run(record.tokenHash, record.userId, record.purpose, record.expiresAt, now);
+    });
   }
   consumeAuthToken(tokenHash, purpose) {
     const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -1792,14 +2078,12 @@ var PersistentDatabase = class {
   }
   createOrganizationWithOwner(record) {
     const now = record.createdAt ?? (/* @__PURE__ */ new Date()).toISOString();
-    this.runInTransaction(() => {
-      this.db.prepare(
-        "INSERT INTO organizations (org_id, name, slug, owner_user_id, created_at) VALUES (?, ?, ?, ?, ?)"
-      ).run(record.orgId, record.name.trim(), record.slug, record.ownerUserId, now);
-      this.db.prepare(
-        "INSERT INTO organization_members (org_id, user_id, role, created_at) VALUES (?, ?, ?, ?)"
-      ).run(record.orgId, record.ownerUserId, "owner", now);
-    });
+    this.db.prepare(
+      "INSERT INTO organizations (org_id, name, slug, owner_user_id, created_at) VALUES (?, ?, ?, ?, ?)"
+    ).run(record.orgId, record.name.trim(), record.slug, record.ownerUserId, now);
+    this.db.prepare(
+      "INSERT INTO organization_members (org_id, user_id, role, created_at) VALUES (?, ?, ?, ?)"
+    ).run(record.orgId, record.ownerUserId, "owner", now);
   }
   getOrganization(orgId) {
     const row = this.db.prepare("SELECT * FROM organizations WHERE org_id = ?").get(orgId);
@@ -1826,6 +2110,84 @@ var PersistentDatabase = class {
       slug: r.slug,
       role: r.role,
       createdAt: r.created_at
+    }));
+  }
+  getOrganizationMember(orgId, userId) {
+    const row = this.db.prepare("SELECT * FROM organization_members WHERE org_id = ? AND user_id = ?").get(orgId, userId);
+    return row ? { orgId: row.org_id, userId: row.user_id, role: row.role } : null;
+  }
+  upsertOrganizationMember(orgId, userId, role) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    this.db.prepare(
+      `INSERT INTO organization_members (org_id, user_id, role, created_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(org_id, user_id) DO UPDATE SET role = excluded.role`
+    ).run(orgId, userId, role, now);
+  }
+  removeOrganizationMember(orgId, userId) {
+    const res = this.db.prepare("DELETE FROM organization_members WHERE org_id = ? AND user_id = ?").run(orgId, userId);
+    return Number(res.changes) > 0;
+  }
+  cleanupExpiredAuthState(options) {
+    const nowMs = options?.nowIso ? Date.parse(options.nowIso) : Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const revokedDays = Math.max(1, options?.revokedSessionRetentionDays ?? 7);
+    const usedTokenDays = Math.max(1, options?.usedTokenRetentionDays ?? 1);
+    const revokedCutoffIso = new Date(nowMs - revokedDays * 864e5).toISOString();
+    const usedTokenCutoffIso = new Date(nowMs - usedTokenDays * 864e5).toISOString();
+    return this.runInTransaction(() => {
+      const tokRes = this.db.prepare(
+        `DELETE FROM auth_tokens
+           WHERE expires_at <= ?
+              OR (used_at IS NOT NULL AND used_at <= ?)`
+      ).run(nowIso, usedTokenCutoffIso);
+      const sessRes = this.db.prepare(
+        `DELETE FROM customer_sessions
+           WHERE expires_at <= ?
+              OR (revoked_at IS NOT NULL AND revoked_at <= ?)`
+      ).run(nowIso, revokedCutoffIso);
+      return {
+        deletedTokens: Number(tokRes.changes),
+        deletedSessions: Number(sessRes.changes)
+      };
+    });
+  }
+  getTableForeignKeys(tableName) {
+    const allowedTables = /* @__PURE__ */ new Set([
+      "organizations",
+      "organization_members",
+      "projects",
+      "customer_sessions",
+      "auth_tokens",
+      "subscriptions",
+      "invoices",
+      "api_keys",
+      "audit_logs"
+    ]);
+    if (!allowedTables.has(tableName)) {
+      throw new Error(`Unsupported table name for foreign key inspection: ${tableName}`);
+    }
+    return this.db.prepare(`PRAGMA foreign_key_list(${tableName})`).all();
+  }
+  updateSubscriptionMonthlyLimit(orgId, monthlyRequestLimit) {
+    const res = this.db.prepare("UPDATE subscriptions SET monthly_request_limit = ? WHERE org_id = ?").run(monthlyRequestLimit, orgId);
+    return Number(res.changes) > 0;
+  }
+  listRetrievalHistoryForTenant(tenantId, limit = 25, projectId) {
+    const safeLimit = Math.max(1, Math.min(100, limit));
+    const rows = projectId ? this.db.prepare(
+      "SELECT request_id, hostname, url, layer, cache_status, latency_ms, quality_score, timestamp FROM retrieval_history WHERE tenant_id = ? AND project_id = ? ORDER BY timestamp DESC LIMIT ?"
+    ).all(tenantId, projectId, safeLimit) : this.db.prepare(
+      "SELECT request_id, hostname, url, layer, cache_status, latency_ms, quality_score, timestamp FROM retrieval_history WHERE tenant_id = ? ORDER BY timestamp DESC LIMIT ?"
+    ).all(tenantId, safeLimit);
+    return rows.map((r) => ({
+      requestId: r.request_id,
+      url: r.url || `https://${r.hostname}/`,
+      layer: r.layer,
+      cacheStatus: r.cache_status,
+      latencyMs: Number(r.latency_ms ?? 0),
+      qualityScore: Number(r.quality_score ?? 0),
+      timestamp: r.timestamp
     }));
   }
   updateOrganizationName(orgId, name) {
@@ -6931,44 +7293,46 @@ var CustomerAuthService = class {
     const orgId = `org_${crypto5.randomUUID().replace(/-/g, "").slice(0, 14)}`;
     const orgName = (input.organizationName || `${input.name.trim()}'s Workspace`).trim();
     const orgSlug = slugifyOrgName(orgName);
-    persistentDb.createUser({
-      id: userId,
-      email,
-      name: input.name.trim(),
-      passwordHash,
-      role: "customer",
-      emailVerified: false,
-      defaultOrgId: orgId
-    });
-    persistentDb.createOrganizationWithOwner({
-      orgId,
-      name: orgName,
-      slug: orgSlug,
-      ownerUserId: userId
-    });
-    const periodStart = /* @__PURE__ */ new Date();
-    const periodEnd = new Date(periodStart.getTime() + 30 * 864e5);
-    persistentDb.upsertSubscription({
-      orgId,
-      planCode: "FREE",
-      status: "active",
-      monthlyRequestLimit: 1e4,
-      monthlyCreditLimit: 5e3,
-      maxProjects: 3,
-      maxApiKeys: 10,
-      retentionDays: 30,
-      currentPeriodStart: periodStart.toISOString(),
-      currentPeriodEnd: periodEnd.toISOString()
-    });
-    persistentDb.recordAuditLog({
-      auditId: `aud_${crypto5.randomUUID().replace(/-/g, "").slice(0, 16)}`,
-      orgId,
-      userId,
-      action: "customer.registered",
-      resourceType: "user",
-      resourceId: userId,
-      metadata: { orgId },
-      ipAddress: input.req?.ip ?? null
+    persistentDb.runInTransaction(() => {
+      persistentDb.createUser({
+        id: userId,
+        email,
+        name: input.name.trim(),
+        passwordHash,
+        role: "customer",
+        emailVerified: false,
+        defaultOrgId: orgId
+      });
+      persistentDb.createOrganizationWithOwner({
+        orgId,
+        name: orgName,
+        slug: orgSlug,
+        ownerUserId: userId
+      });
+      const periodStart = /* @__PURE__ */ new Date();
+      const periodEnd = new Date(periodStart.getTime() + 30 * 864e5);
+      persistentDb.upsertSubscription({
+        orgId,
+        planCode: "FREE",
+        status: "active",
+        monthlyRequestLimit: 1e4,
+        monthlyCreditLimit: 5e3,
+        maxProjects: 3,
+        maxApiKeys: 10,
+        retentionDays: 30,
+        currentPeriodStart: periodStart.toISOString(),
+        currentPeriodEnd: periodEnd.toISOString()
+      });
+      persistentDb.recordAuditLog({
+        auditId: `aud_${crypto5.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        orgId,
+        userId,
+        action: "customer.registered",
+        resourceType: "user",
+        resourceId: userId,
+        metadata: { orgId },
+        ipAddress: input.req?.ip ?? null
+      });
     });
     const verificationEmailSent = await this.issueAndSendVerificationEmail({
       userId,
@@ -7127,6 +7491,37 @@ var CustomerAuthService = class {
     });
     return { ok: true };
   }
+  async changePassword(input) {
+    const user = persistentDb.getUserById(input.userId);
+    if (!user) {
+      return { ok: false, code: "USER_NOT_FOUND", error: "Account not found." };
+    }
+    const valid = await verifyPasswordScrypt(input.currentPassword, user.passwordHash);
+    if (!valid) {
+      return {
+        ok: false,
+        code: "INVALID_CURRENT_PASSWORD",
+        error: "Current password is incorrect."
+      };
+    }
+    const newHash = await hashPasswordScrypt(input.newPassword);
+    persistentDb.updateUserPasswordHash(user.id, newHash);
+    const revokedOtherSessions = persistentDb.revokeAllCustomerSessionsForUser(
+      user.id,
+      input.currentSessionId
+    );
+    persistentDb.recordAuditLog({
+      auditId: `aud_${crypto5.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+      orgId: input.orgId ?? user.defaultOrgId ?? null,
+      userId: user.id,
+      action: "customer.password_changed",
+      resourceType: "user",
+      resourceId: user.id,
+      metadata: { revokedOtherSessions },
+      ipAddress: input.ipAddress ?? null
+    });
+    return { ok: true, revokedOtherSessions };
+  }
   createSession(input) {
     const rawToken = `oz_csess_${crypto5.randomBytes(32).toString("base64url")}`;
     const tokenHash = this.hashToken(rawToken);
@@ -7159,6 +7554,8 @@ var CustomerAuthService = class {
     if (!user) return null;
     const orgId = session.activeOrgId || user.defaultOrgId;
     if (!orgId) return null;
+    const membership = persistentDb.getOrganizationMember(orgId, user.id);
+    if (!membership) return null;
     return {
       tenantId: orgId,
       authMode: "customer_session",
@@ -7166,6 +7563,7 @@ var CustomerAuthService = class {
       concurrencyLimit: this.config.auth.tenantConcurrencyLimit,
       orgId,
       userId: user.id,
+      orgRole: membership.role,
       sessionId: session.sessionId,
       csrfToken: session.csrfToken,
       emailVerified: user.emailVerified
@@ -7212,6 +7610,63 @@ function toPublicUser(user) {
     createdAt: user.createdAt
   };
 }
+function requireVerifiedEmail(config) {
+  return (req, res, next) => {
+    const tenant = req.tenant;
+    if (!tenant) {
+      return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
+    }
+    if (tenant.authMode === "admin_key" || tenant.authMode === "api_key") return next();
+    if (tenant.authMode === "preview_session" && !config.isProduction) return next();
+    if (tenant.emailVerified) return next();
+    if (!config.isProduction && config.auth.allowUnverifiedDev) return next();
+    return res.status(403).json({
+      error: "Email verification required to perform this action. Please verify your email address.",
+      code: "EMAIL_NOT_VERIFIED"
+    });
+  };
+}
+function assertAuthMode(allowedModes) {
+  return (req, res, next) => {
+    const tenant = req.tenant;
+    if (!tenant) {
+      return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
+    }
+    if (tenant.authMode === "admin_key") return next();
+    if (allowedModes.includes(tenant.authMode)) {
+      return next();
+    }
+    return res.status(403).json({
+      error: `Access forbidden for auth mode "${tenant.authMode}".`,
+      code: "FORBIDDEN"
+    });
+  };
+}
+function requireOrgRole(allowedRoles) {
+  const allowed = new Set(allowedRoles.map((r) => r.toLowerCase()));
+  return (req, res, next) => {
+    const tenant = req.tenant;
+    if (!tenant) {
+      return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
+    }
+    if (tenant.authMode === "admin_key") return next();
+    if (tenant.authMode === "preview_session") return next();
+    if (tenant.authMode === "customer_session") {
+      const role = (tenant.orgRole || "").toLowerCase();
+      if (role && allowed.has(role)) {
+        return next();
+      }
+      return res.status(403).json({
+        error: "Insufficient workspace permissions for this action.",
+        code: "FORBIDDEN"
+      });
+    }
+    return res.status(403).json({
+      error: "Workspace role required for this action.",
+      code: "FORBIDDEN"
+    });
+  };
+}
 
 // server/security/auth.ts
 function constantTimeMatch(aHex, bHex) {
@@ -7229,6 +7684,15 @@ function deriveSafeKeyPrefix(rawKey) {
     return `${trimmed.slice(0, 6)}...`;
   }
   return "oz_***";
+}
+function isKeyOwnedByRequester(existing, requester) {
+  if (existing.isAdmin) return false;
+  if (requester.authMode === "admin_key") return true;
+  const requesterOrg = requester.orgId || requester.tenantId;
+  if (existing.orgId && requesterOrg && existing.orgId === requesterOrg) {
+    return true;
+  }
+  return existing.tenantId === requester.tenantId;
 }
 var AuthRegistry = class {
   constructor(authConfig) {
@@ -7373,7 +7837,7 @@ var AuthRegistry = class {
     if (!existing) {
       return { ok: false, notFound: true };
     }
-    if (existing.isAdmin || requester.authMode !== "admin_key" && existing.tenantId !== requester.tenantId && existing.orgId !== requester.orgId) {
+    if (!isKeyOwnedByRequester(existing, requester)) {
       return { ok: false, forbidden: true };
     }
     if (existing.isRevoked) {
@@ -7396,7 +7860,7 @@ var AuthRegistry = class {
   renameTenantApiKey(keyId, newLabel, requester) {
     const existing = persistentDb.getApiKeyById(keyId);
     if (!existing) return { ok: false, notFound: true };
-    if (existing.isAdmin || requester.authMode !== "admin_key" && existing.tenantId !== requester.tenantId && existing.orgId !== requester.orgId) {
+    if (!isKeyOwnedByRequester(existing, requester)) {
       return { ok: false, forbidden: true };
     }
     const updated = persistentDb.renameApiKey(keyId, newLabel.trim());
@@ -7439,7 +7903,10 @@ var AuthRegistry = class {
   revokeApiKeyByIdForTenant(keyId, requester) {
     const existing = persistentDb.getApiKeyById(keyId);
     if (!existing) return { revoked: false, forbidden: false, notFound: true };
-    if (existing.isAdmin || requester.authMode !== "admin_key" && existing.tenantId !== requester.tenantId && existing.orgId !== requester.orgId) {
+    if (!isKeyOwnedByRequester(existing, requester)) {
+      return { revoked: false, forbidden: true };
+    }
+    if (requester.authMode === "api_key" && requester.apiKeyId !== existing.keyId) {
       return { revoked: false, forbidden: true };
     }
     return {
@@ -7453,7 +7920,10 @@ var AuthRegistry = class {
     for (const candidateHash of this.candidateKeyHashes(trimmed)) {
       const record = persistentDb.getApiKey(candidateHash);
       if (!record) continue;
-      if (record.isAdmin || requester.authMode !== "admin_key" && record.tenantId !== requester.tenantId) {
+      if (!isKeyOwnedByRequester(record, requester)) {
+        return { revoked: false, forbidden: true };
+      }
+      if (requester.authMode === "api_key" && requester.apiKeyId && record.keyId !== requester.apiKeyId) {
         return { revoked: false, forbidden: true };
       }
       return {
@@ -7469,7 +7939,10 @@ var AuthRegistry = class {
     if (cleaned === "admin:root") {
       return { revoked: false, forbidden: true };
     }
-    if (requester.authMode !== "admin_key" && cleaned !== requester.tenantId) {
+    if (requester.authMode === "api_key") {
+      return { revoked: false, forbidden: true };
+    }
+    if (requester.authMode !== "admin_key" && cleaned !== requester.tenantId && cleaned !== requester.orgId) {
       return { revoked: false, forbidden: true };
     }
     return {
@@ -7855,6 +8328,7 @@ function getBillingSummaryForTenant(tenantId, config) {
   return {
     billingConfigured: Boolean(config.billing.stripeSecretKey && config.billing.stripeWebhookSecret),
     webhookConfigured: Boolean(config.billing.stripeWebhookSecret),
+    portalConfigured: Boolean(config.billing.stripeSecretKey),
     subscription: {
       ...sub,
       planName: plan.name,
@@ -8083,8 +8557,12 @@ var UpdateSettingsSchema = z3.object({
   name: z3.string().trim().min(2).max(80).optional(),
   organizationName: z3.string().trim().min(2).max(80).optional()
 });
+var ChangePasswordSchema = z3.object({
+  currentPassword: z3.string().min(1, "Current password is required.").max(128),
+  newPassword: z3.string().min(8, "New password must be at least 8 characters.").max(128)
+});
 var CheckoutIntentSchema = z3.object({
-  planCode: z3.enum(["PRO", "SCALE", "ENTERPRISE"])
+  planCode: z3.enum(["FREE", "PRO", "SCALE", "ENTERPRISE"])
 });
 function createSaasRouter(deps) {
   const router = express.Router();
@@ -8169,22 +8647,24 @@ function createSaasRouter(deps) {
       expiresInSeconds: result.expiresInSeconds
     });
   });
-  router.post("/api/auth/logout", (req, res) => {
-    const tenant = customerAuth.resolveCustomerSessionFromRequest(req);
-    if (tenant) {
-      const provided = req.header("x-csrf-token")?.trim() || "";
-      const expected = tenant.csrfToken || "";
-      if (expected && provided && provided !== expected) {
-        return res.status(403).json({
-          error: "CSRF token mismatch.",
-          code: "CSRF_FORBIDDEN"
-        });
+  router.post(
+    "/api/auth/logout",
+    (req, res, next) => {
+      const tenant = customerAuth.resolveCustomerSessionFromRequest(req);
+      if (tenant) {
+        req.tenant = tenant;
       }
-      customerAuth.revokeSessionFromRequest(req);
+      return verifyCsrfForCustomerSession(req, res, next);
+    },
+    (req, res) => {
+      const tenant = req.tenant;
+      if (tenant) {
+        customerAuth.revokeSessionFromRequest(req);
+      }
+      res.setHeader("Set-Cookie", serializeClearSessionCookie(req));
+      return res.json({ ok: true });
     }
-    res.setHeader("Set-Cookie", serializeClearSessionCookie(req));
-    return res.json({ ok: true });
-  });
+  );
   router.post("/api/auth/verify-email", (req, res) => {
     const parsed = VerifyEmailSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -8274,6 +8754,49 @@ function createSaasRouter(deps) {
     res.setHeader("Set-Cookie", serializeClearSessionCookie(req));
     return res.json({ ok: true });
   });
+  router.post(
+    "/api/auth/change-password",
+    requireTenantAuth,
+    assertAuthMode(["customer_session"]),
+    async (req, res) => {
+      const tenant = req.tenant;
+      if (!tenant.userId) {
+        return res.status(403).json({ error: "Customer workspace session required.", code: "FORBIDDEN" });
+      }
+      const rate = await customerAuth.checkAuthRateLimit(`chpwd:${tenant.userId}`);
+      if (!rate.allowed) {
+        return res.status(429).json({
+          error: "Too many password update attempts. Please wait a minute.",
+          code: "RATE_LIMITED"
+        });
+      }
+      const parsed = ChangePasswordSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || "Invalid password payload.",
+          code: "VALIDATION_ERROR"
+        });
+      }
+      const outcome = await customerAuth.changePassword({
+        userId: tenant.userId,
+        currentPassword: parsed.data.currentPassword,
+        newPassword: parsed.data.newPassword,
+        currentSessionId: tenant.sessionId ?? void 0,
+        orgId: tenant.orgId ?? null,
+        ipAddress: req.ip ?? null
+      });
+      if (!outcome.ok) {
+        return res.status(outcome.code === "USER_NOT_FOUND" ? 404 : 403).json({
+          error: outcome.error,
+          code: outcome.code
+        });
+      }
+      return res.json({
+        ok: true,
+        revokedOtherSessions: outcome.revokedOtherSessions
+      });
+    }
+  );
   router.get("/api/auth/me", (req, res) => {
     const tenant = customerAuth.resolveCustomerSessionFromRequest(req);
     if (!tenant || !tenant.userId) {
@@ -8332,262 +8855,410 @@ function createSaasRouter(deps) {
     const revoked = persistentDb.revokeCustomerSessionById(req.params.sessionId, tenant.userId);
     return res.json({ ok: true, revoked });
   });
-  router.get("/api/projects", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const orgId = tenant.orgId || tenant.tenantId;
-    const projects = persistentDb.listProjectsForOrg(orgId);
-    return res.json({ orgId, projects });
-  });
-  router.post("/api/projects", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const orgId = tenant.orgId || tenant.tenantId;
-    const parsed = CreateProjectSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: parsed.error.issues[0]?.message || "Invalid project details.",
-        code: "VALIDATION_ERROR"
-      });
+  router.get(
+    "/api/projects",
+    requireTenantAuth,
+    assertAuthMode(["customer_session", "preview_session"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      const orgId = tenant.orgId || tenant.tenantId;
+      const projects = persistentDb.listProjectsForOrg(orgId);
+      return res.json({ orgId, projects });
     }
-    const allowance = checkProjectAllowance(orgId);
-    if (!allowance.allowed) {
-      return res.status(403).json({
-        error: allowance.reason,
-        code: "PLAN_LIMIT_REACHED"
-      });
-    }
-    const projectId = `proj_${crypto9.randomUUID().replace(/-/g, "").slice(0, 12)}`;
-    const project = persistentDb.createProject({
-      projectId,
-      orgId,
-      name: parsed.data.name,
-      environment: parsed.data.environment,
-      createdByUserId: tenant.userId ?? null
-    });
-    persistentDb.recordAuditLog({
-      auditId: `aud_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`,
-      orgId,
-      userId: tenant.userId ?? null,
-      action: "project.created",
-      resourceType: "project",
-      resourceId: project.projectId,
-      metadata: { name: project.name, environment: project.environment },
-      ipAddress: req.ip ?? null
-    });
-    return res.status(201).json({ project });
-  });
-  router.patch("/api/projects/:projectId", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const orgId = tenant.orgId || tenant.tenantId;
-    const existing = persistentDb.getProject(req.params.projectId);
-    if (!existing) {
-      return res.status(404).json({ error: "Project not found.", code: "NOT_FOUND" });
-    }
-    if (existing.orgId !== orgId && tenant.authMode !== "admin_key") {
-      return res.status(403).json({ error: "Forbidden: project belongs to another workspace.", code: "FORBIDDEN" });
-    }
-    const parsed = UpdateProjectSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: parsed.error.issues[0]?.message || "Invalid update payload.",
-        code: "VALIDATION_ERROR"
-      });
-    }
-    persistentDb.updateProject(existing.projectId, existing.orgId, parsed.data);
-    const updated = persistentDb.getProject(existing.projectId);
-    return res.json({ project: updated });
-  });
-  router.get("/api/overview", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const tenantId = tenant.tenantId;
-    const orgId = tenant.orgId || tenantId;
-    const projectId = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
-    const days = Number(req.query.days) || 30;
-    if (projectId) {
-      const proj = persistentDb.getProject(projectId);
-      if (!proj || proj.orgId !== orgId && tenant.authMode !== "admin_key") {
-        return res.status(403).json({ error: "Project access forbidden.", code: "FORBIDDEN" });
+  );
+  router.post(
+    "/api/projects",
+    requireTenantAuth,
+    assertAuthMode(["customer_session"]),
+    requireVerifiedEmail(config),
+    requireOrgRole(["owner", "admin"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      const orgId = tenant.orgId || tenant.tenantId;
+      const parsed = CreateProjectSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || "Invalid project details.",
+          code: "VALIDATION_ERROR"
+        });
       }
-    }
-    const analytics = persistentDb.getOverviewAndAnalytics(tenantId, { projectId, days });
-    const recent = persistentDb.queryRetrievalHistory({
-      tenantId,
-      projectId,
-      limit: 10,
-      offset: 0
-    });
-    const projects = persistentDb.listProjectsForOrg(orgId);
-    const activeKeys = persistentDb.listApiKeys(tenantId, { projectId, includeRevoked: false });
-    const billing = getBillingSummaryForTenant(tenantId, config);
-    return res.json({
-      tenantId,
-      orgId,
-      kpis: {
-        totalRequests: analytics.totalRequests,
-        successfulRequests: analytics.successfulRequests,
-        failedRequests: analytics.failedRequests,
-        successRatePct: analytics.successRatePct,
-        cacheHitRatePct: analytics.cacheHitRatePct,
-        avgLatencyMs: analytics.avgLatencyMs,
-        p95LatencyMs: analytics.p95LatencyMs,
-        activeProjects: projects.length,
-        activeApiKeys: activeKeys.length,
-        costUnitsUsed: analytics.costUnitsTotal,
-        monthlyRequestLimit: billing.subscription.monthlyRequestLimit,
-        monthlyCreditLimit: billing.subscription.monthlyCreditLimit
-      },
-      layerDistribution: analytics.layerDistribution,
-      recentRequests: recent.items,
-      runtime: {
-        cacheBackend: engine.ghost.getBackendMode(),
-        browserMode: engine.browserRenderer.mode
-      },
-      onboarding: {
-        hasProject: projects.length > 0,
-        hasApiKey: activeKeys.length > 0,
-        hasSuccessfulRequest: analytics.successfulRequests > 0
+      const allowance = checkProjectAllowance(orgId);
+      if (!allowance.allowed) {
+        return res.status(403).json({
+          error: allowance.reason,
+          code: "PLAN_LIMIT_REACHED"
+        });
       }
-    });
-  });
-  router.get("/api/requests", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const tenantId = tenant.tenantId;
-    const orgId = tenant.orgId || tenantId;
-    const projectId = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
-    if (projectId) {
-      const proj = persistentDb.getProject(projectId);
-      if (!proj || proj.orgId !== orgId && tenant.authMode !== "admin_key") {
-        return res.status(403).json({ error: "Project access forbidden.", code: "FORBIDDEN" });
+      const projectId = `proj_${crypto9.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+      const project = persistentDb.createProject({
+        projectId,
+        orgId,
+        name: parsed.data.name,
+        environment: parsed.data.environment,
+        createdByUserId: tenant.userId ?? null
+      });
+      persistentDb.recordAuditLog({
+        auditId: `aud_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        orgId,
+        userId: tenant.userId ?? null,
+        action: "project.created",
+        resourceType: "project",
+        resourceId: project.projectId,
+        metadata: { name: project.name, environment: project.environment },
+        ipAddress: req.ip ?? null
+      });
+      return res.status(201).json({ project });
+    }
+  );
+  router.patch(
+    "/api/projects/:projectId",
+    requireTenantAuth,
+    assertAuthMode(["customer_session"]),
+    requireVerifiedEmail(config),
+    requireOrgRole(["owner", "admin"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      const orgId = tenant.orgId || tenant.tenantId;
+      const existing = persistentDb.getProject(req.params.projectId);
+      if (!existing) {
+        return res.status(404).json({ error: "Project not found.", code: "NOT_FOUND" });
       }
-    }
-    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 25));
-    const offset = Math.max(0, Number(req.query.offset) || 0);
-    const result = persistentDb.queryRetrievalHistory({
-      tenantId,
-      projectId,
-      status: typeof req.query.status === "string" ? req.query.status : void 0,
-      layer: typeof req.query.layer === "string" ? req.query.layer : void 0,
-      cacheStatus: typeof req.query.cacheStatus === "string" ? req.query.cacheStatus : void 0,
-      domain: typeof req.query.domain === "string" ? req.query.domain : void 0,
-      search: typeof req.query.search === "string" ? req.query.search : void 0,
-      errorType: typeof req.query.errorType === "string" ? req.query.errorType : void 0,
-      fromIso: typeof req.query.from === "string" ? req.query.from : void 0,
-      toIso: typeof req.query.to === "string" ? req.query.to : void 0,
-      limit,
-      offset
-    });
-    return res.json({
-      tenantId,
-      items: result.items,
-      total: result.total,
-      limit,
-      offset
-    });
-  });
-  router.get("/api/requests/:requestId", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const detail = persistentDb.getRetrievalDetail(tenant.tenantId, req.params.requestId);
-    if (!detail) {
-      return res.status(404).json({
-        error: "Request trace not found in this workspace.",
-        code: "NOT_FOUND"
-      });
-    }
-    return res.json({ request: detail });
-  });
-  router.get("/api/analytics", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const tenantId = tenant.tenantId;
-    const orgId = tenant.orgId || tenantId;
-    const projectId = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
-    const days = Math.max(1, Math.min(90, Number(req.query.days) || 30));
-    if (projectId) {
-      const proj = persistentDb.getProject(projectId);
-      if (!proj || proj.orgId !== orgId && tenant.authMode !== "admin_key") {
-        return res.status(403).json({ error: "Project access forbidden.", code: "FORBIDDEN" });
+      if (existing.orgId !== orgId && tenant.authMode !== "admin_key") {
+        return res.status(403).json({ error: "Forbidden: project belongs to another workspace.", code: "FORBIDDEN" });
       }
+      const parsed = UpdateProjectSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || "Invalid update payload.",
+          code: "VALIDATION_ERROR"
+        });
+      }
+      persistentDb.updateProject(existing.projectId, existing.orgId, parsed.data);
+      const updated = persistentDb.getProject(existing.projectId);
+      return res.json({ project: updated });
     }
-    const analytics = persistentDb.getOverviewAndAnalytics(tenantId, { projectId, days });
-    return res.json({ tenantId, projectId: projectId ?? null, ...analytics });
-  });
-  router.get("/api/billing/summary", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const summary = getBillingSummaryForTenant(tenant.tenantId, config);
-    return res.json(summary);
-  });
-  router.post("/api/billing/checkout-intent", requireTenantAuth, (req, res) => {
-    const parsed = CheckoutIntentSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: parsed.error.issues[0]?.message || "Invalid plan selection.",
-        code: "VALIDATION_ERROR"
+  );
+  router.get(
+    "/api/overview",
+    requireTenantAuth,
+    assertAuthMode(["customer_session", "api_key", "preview_session"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      const tenantId = tenant.tenantId;
+      const orgId = tenant.orgId || tenantId;
+      const days = Number(req.query.days) || 30;
+      let projectId;
+      try {
+        const rawProj = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
+        if (tenant.projectId) {
+          if (rawProj && rawProj !== tenant.projectId) {
+            return res.status(403).json({ error: "Forbidden: project-scoped API key cannot access another project.", code: "FORBIDDEN" });
+          }
+          projectId = tenant.projectId;
+        } else {
+          projectId = rawProj;
+        }
+      } catch {
+        return res.status(403).json({ error: "Forbidden project scope.", code: "FORBIDDEN" });
+      }
+      if (projectId) {
+        const proj = persistentDb.getProject(projectId);
+        if (!proj || proj.orgId !== orgId && tenant.authMode !== "admin_key") {
+          return res.status(403).json({ error: "Project access forbidden.", code: "FORBIDDEN" });
+        }
+      }
+      const analytics = persistentDb.getOverviewAndAnalytics(tenantId, { projectId, days });
+      const recent = persistentDb.queryRetrievalHistory({
+        tenantId,
+        projectId,
+        limit: 10,
+        offset: 0
+      });
+      const projects = persistentDb.listProjectsForOrg(orgId);
+      const activeKeys = persistentDb.listApiKeys(tenantId, { projectId, includeRevoked: false });
+      const billing = getBillingSummaryForTenant(tenantId, config);
+      return res.json({
+        tenantId,
+        orgId,
+        kpis: {
+          totalRequests: analytics.totalRequests,
+          successfulRequests: analytics.successfulRequests,
+          failedRequests: analytics.failedRequests,
+          successRatePct: analytics.successRatePct,
+          cacheHitRatePct: analytics.cacheHitRatePct,
+          avgLatencyMs: analytics.avgLatencyMs,
+          p95LatencyMs: analytics.p95LatencyMs,
+          activeProjects: projectId ? projects.filter((p) => p.projectId === projectId).length : projects.length,
+          activeApiKeys: activeKeys.length,
+          costUnitsUsed: analytics.costUnitsTotal,
+          monthlyRequestLimit: billing.subscription.monthlyRequestLimit,
+          monthlyCreditLimit: billing.subscription.monthlyCreditLimit
+        },
+        layerDistribution: analytics.layerDistribution,
+        recentRequests: recent.items,
+        runtime: {
+          cacheBackend: engine.ghost.getBackendMode(),
+          browserMode: engine.browserRenderer.mode
+        },
+        onboarding: {
+          hasProject: projects.length > 0,
+          hasApiKey: activeKeys.length > 0,
+          hasSuccessfulRequest: analytics.successfulRequests > 0
+        }
       });
     }
-    if (!config.billing.stripeSecretKey || !config.billing.stripeWebhookSecret) {
-      return res.status(503).json({
-        error: "Live payment provider credentials (STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET) are not configured on this server. Plan upgrades are only activated via verified billing webhooks.",
-        code: "BILLING_NOT_CONFIGURED"
+  );
+  router.get(
+    "/api/requests",
+    requireTenantAuth,
+    assertAuthMode(["customer_session", "api_key", "preview_session"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      const tenantId = tenant.tenantId;
+      const orgId = tenant.orgId || tenantId;
+      let projectId;
+      try {
+        const rawProj = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
+        if (tenant.projectId) {
+          if (rawProj && rawProj !== tenant.projectId) {
+            return res.status(403).json({ error: "Forbidden: project-scoped API key cannot access another project.", code: "FORBIDDEN" });
+          }
+          projectId = tenant.projectId;
+        } else {
+          projectId = rawProj;
+        }
+      } catch {
+        return res.status(403).json({ error: "Forbidden project scope.", code: "FORBIDDEN" });
+      }
+      if (projectId) {
+        const proj = persistentDb.getProject(projectId);
+        if (!proj || proj.orgId !== orgId && tenant.authMode !== "admin_key") {
+          return res.status(403).json({ error: "Project access forbidden.", code: "FORBIDDEN" });
+        }
+      }
+      const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 25));
+      const offset = Math.max(0, Number(req.query.offset) || 0);
+      const result = persistentDb.queryRetrievalHistory({
+        tenantId,
+        projectId,
+        status: typeof req.query.status === "string" ? req.query.status : void 0,
+        layer: typeof req.query.layer === "string" ? req.query.layer : void 0,
+        cacheStatus: typeof req.query.cacheStatus === "string" ? req.query.cacheStatus : void 0,
+        domain: typeof req.query.domain === "string" ? req.query.domain : void 0,
+        search: typeof req.query.search === "string" ? req.query.search : void 0,
+        errorType: typeof req.query.errorType === "string" ? req.query.errorType : void 0,
+        fromIso: typeof req.query.from === "string" ? req.query.from : void 0,
+        toIso: typeof req.query.to === "string" ? req.query.to : void 0,
+        limit,
+        offset
+      });
+      return res.json({
+        tenantId,
+        items: result.items,
+        total: result.total,
+        limit,
+        offset
       });
     }
-    return res.status(501).json({
-      error: "Stripe Checkout session provisioning endpoint requires Stripe price IDs to be bound.",
-      code: "STRIPE_PRICE_ID_UNCONFIGURED"
-    });
-  });
-  router.get("/api/settings", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const orgId = tenant.orgId || tenant.tenantId;
-    const user = tenant.userId ? persistentDb.getUserById(tenant.userId) : null;
-    const org = persistentDb.getOrganization(orgId);
-    const sessions = tenant.userId ? persistentDb.listCustomerSessionsForUser(tenant.userId) : [];
-    const auditLogs = persistentDb.listAuditLogsForOrg(orgId, 40);
-    return res.json({
-      user: user ? toPublicUser(user) : null,
-      organization: org,
-      currentSessionId: tenant.sessionId ?? null,
-      sessions,
-      auditLogs
-    });
-  });
-  router.patch("/api/settings", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    if (tenant.authMode !== "customer_session" || !tenant.userId) {
-      return res.status(403).json({
-        error: "Customer workspace session required to update workspace settings.",
-        code: "FORBIDDEN"
+  );
+  router.get(
+    "/api/requests/:requestId",
+    requireTenantAuth,
+    assertAuthMode(["customer_session", "api_key", "preview_session"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      const detail = persistentDb.getRetrievalDetail(tenant.tenantId, req.params.requestId);
+      if (!detail) {
+        return res.status(404).json({
+          error: "Request trace not found in this workspace.",
+          code: "NOT_FOUND"
+        });
+      }
+      if (tenant.projectId && detail.projectId !== tenant.projectId) {
+        return res.status(403).json({ error: "Forbidden trace belongs to another project.", code: "FORBIDDEN" });
+      }
+      return res.json({ request: detail });
+    }
+  );
+  router.get(
+    "/api/analytics",
+    requireTenantAuth,
+    assertAuthMode(["customer_session", "api_key", "preview_session"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      const tenantId = tenant.tenantId;
+      const orgId = tenant.orgId || tenantId;
+      let projectId;
+      try {
+        const rawProj = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
+        if (tenant.projectId) {
+          if (rawProj && rawProj !== tenant.projectId) {
+            return res.status(403).json({ error: "Forbidden: project-scoped API key cannot access another project.", code: "FORBIDDEN" });
+          }
+          projectId = tenant.projectId;
+        } else {
+          projectId = rawProj;
+        }
+      } catch {
+        return res.status(403).json({ error: "Forbidden project scope.", code: "FORBIDDEN" });
+      }
+      const days = Math.max(1, Math.min(90, Number(req.query.days) || 30));
+      if (projectId) {
+        const proj = persistentDb.getProject(projectId);
+        if (!proj || proj.orgId !== orgId && tenant.authMode !== "admin_key") {
+          return res.status(403).json({ error: "Project access forbidden.", code: "FORBIDDEN" });
+        }
+      }
+      const analytics = persistentDb.getOverviewAndAnalytics(tenantId, { projectId, days });
+      return res.json({ tenantId, projectId: projectId ?? null, ...analytics });
+    }
+  );
+  router.get(
+    "/api/billing/summary",
+    requireTenantAuth,
+    assertAuthMode(["customer_session"]),
+    requireVerifiedEmail(config),
+    (req, res) => {
+      const tenant = req.tenant;
+      const summary = getBillingSummaryForTenant(tenant.tenantId, config);
+      return res.json(summary);
+    }
+  );
+  router.post(
+    "/api/billing/checkout-intent",
+    requireTenantAuth,
+    assertAuthMode(["customer_session"]),
+    requireVerifiedEmail(config),
+    requireOrgRole(["owner", "admin"]),
+    (req, res) => {
+      const parsed = CheckoutIntentSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || "Invalid plan selection.",
+          code: "VALIDATION_ERROR"
+        });
+      }
+      if (!config.billing.stripeSecretKey || !config.billing.stripeWebhookSecret) {
+        return res.status(503).json({
+          error: "Live payment provider credentials (STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET) are not configured on this server. Plan upgrades are only activated via verified billing webhooks.",
+          code: "BILLING_NOT_CONFIGURED"
+        });
+      }
+      return res.status(501).json({
+        error: "Stripe Checkout session provisioning endpoint requires Stripe price IDs to be bound.",
+        code: "STRIPE_PRICE_ID_UNCONFIGURED"
       });
     }
-    const parsed = UpdateSettingsSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: parsed.error.issues[0]?.message || "Invalid settings payload.",
-        code: "VALIDATION_ERROR"
+  );
+  router.post(
+    "/api/billing/portal-intent",
+    requireTenantAuth,
+    assertAuthMode(["customer_session"]),
+    requireVerifiedEmail(config),
+    requireOrgRole(["owner", "admin"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      if (!config.billing.stripeSecretKey || !config.billing.stripeWebhookSecret) {
+        return res.status(503).json({
+          error: "Customer Billing Portal is unavailable until STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are configured on the server.",
+          code: "BILLING_NOT_CONFIGURED"
+        });
+      }
+      const sub = persistentDb.getSubscription(tenant.tenantId);
+      if (!sub?.providerCustomerId) {
+        return res.status(409).json({
+          error: "No external Stripe customer profile is attached to this workspace yet. Complete an upgrade checkout first.",
+          code: "NO_BILLING_CUSTOMER"
+        });
+      }
+      return res.status(501).json({
+        error: "Stripe Customer Portal session provisioning requires live Stripe API integration.",
+        code: "STRIPE_PORTAL_UNCONFIGURED"
       });
     }
-    const orgId = tenant.orgId || tenant.tenantId;
-    if (parsed.data.name) {
-      persistentDb.updateUserProfile(tenant.userId, { name: parsed.data.name });
+  );
+  router.get(
+    "/api/settings",
+    requireTenantAuth,
+    assertAuthMode(["customer_session"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      const orgId = tenant.orgId || tenant.tenantId;
+      const user = tenant.userId ? persistentDb.getUserById(tenant.userId) : null;
+      const org = persistentDb.getOrganization(orgId);
+      const rawSessions = tenant.userId ? persistentDb.listCustomerSessionsForUser(tenant.userId) : [];
+      const sessions = rawSessions.map((s) => ({
+        sessionId: s.sessionId,
+        deviceLabel: s.userAgent ? s.userAgent.slice(0, 80) : "Browser session",
+        expiresAt: s.expiresAt,
+        revokedAt: s.revokedAt,
+        createdAt: s.createdAt
+      }));
+      const auditLogs = persistentDb.listAuditLogsForOrg(orgId, 40);
+      return res.json({
+        user: user ? toPublicUser(user) : null,
+        organization: org,
+        orgRole: tenant.orgRole || "member",
+        currentSessionId: tenant.sessionId ?? null,
+        sessions,
+        auditLogs,
+        securitySummary: {
+          passwordHashing: "scrypt",
+          sessionCookieHttpOnly: true,
+          csrfProtected: true,
+          apiKeyHashing: "hmac-sha256",
+          emailVerified: Boolean(user?.emailVerified)
+        }
+      });
     }
-    if (parsed.data.organizationName) {
-      persistentDb.updateOrganizationName(orgId, parsed.data.organizationName);
+  );
+  router.patch(
+    "/api/settings",
+    requireTenantAuth,
+    assertAuthMode(["customer_session"]),
+    requireVerifiedEmail(config),
+    requireOrgRole(["owner", "admin"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      if (!tenant.userId) {
+        return res.status(403).json({
+          error: "Customer workspace session required to update workspace settings.",
+          code: "FORBIDDEN"
+        });
+      }
+      const parsed = UpdateSettingsSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || "Invalid settings payload.",
+          code: "VALIDATION_ERROR"
+        });
+      }
+      const orgId = tenant.orgId || tenant.tenantId;
+      if (parsed.data.name) {
+        persistentDb.updateUserProfile(tenant.userId, { name: parsed.data.name });
+      }
+      if (parsed.data.organizationName) {
+        persistentDb.updateOrganizationName(orgId, parsed.data.organizationName);
+      }
+      persistentDb.recordAuditLog({
+        auditId: `aud_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        orgId,
+        userId: tenant.userId,
+        action: "workspace.settings_updated",
+        resourceType: "organization",
+        resourceId: orgId,
+        metadata: parsed.data,
+        ipAddress: req.ip ?? null
+      });
+      const user = persistentDb.getUserById(tenant.userId);
+      const org = persistentDb.getOrganization(orgId);
+      return res.json({
+        ok: true,
+        user: user ? toPublicUser(user) : null,
+        organization: org
+      });
     }
-    persistentDb.recordAuditLog({
-      auditId: `aud_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`,
-      orgId,
-      userId: tenant.userId,
-      action: "workspace.settings_updated",
-      resourceType: "organization",
-      resourceId: orgId,
-      metadata: parsed.data,
-      ipAddress: req.ip ?? null
-    });
-    const user = persistentDb.getUserById(tenant.userId);
-    const org = persistentDb.getOrganization(orgId);
-    return res.json({
-      ok: true,
-      user: user ? toPublicUser(user) : null,
-      organization: org
-    });
-  });
+  );
   return router;
 }
 function createBillingWebhookHandler(config) {
@@ -10514,6 +11185,8 @@ var BenchmarkEngine = class {
   async runBenchmark(options = {}) {
     const runId = `bm_${crypto10.randomUUID().slice(0, 12)}`;
     const startedAt = (/* @__PURE__ */ new Date()).toISOString();
+    const runTenantId = options.tenantId?.trim() || "tenant:benchmark-engine";
+    const runProjectId = options.projectId?.trim() || null;
     const items = options.subsetCategories ? BENCHMARK_DATASET.filter((i) => options.subsetCategories?.includes(i.category)) : BENCHMARK_DATASET;
     const needsLocalFixtureServer = Boolean(options.allowLocalFixtures) && !options.fixtureBaseUrl && items.some(
       (i) => i.testType === "controlled_fixture" && Boolean(i.fixturePath) && !i.requireStrictSsrf
@@ -10575,8 +11248,9 @@ var BenchmarkEngine = class {
         let errorMsg;
         try {
           const res = await this.engine.retrieve({
-            tenantId: "tenant:benchmark-engine",
+            tenantId: runTenantId,
             tenantConcurrencyLimit: 12,
+            projectId: runProjectId,
             url: targetUrl,
             policy: "balanced",
             bypassCache: false,
@@ -10818,6 +11492,8 @@ var BenchmarkEngine = class {
       );
       const record = {
         runId,
+        tenantId: options.tenantId ?? null,
+        projectId: runProjectId,
         startedAt,
         completedAt,
         datasetVersion: BENCHMARK_DATASET_VERSION,
@@ -10893,6 +11569,7 @@ function createBenchmarkRouter(engine, options = {}) {
   const router = Router2();
   const benchmarkEngine = new BenchmarkEngine(engine);
   const allowLocalFixtures = Boolean(options.allowLocalFixtures);
+  const runMiddleware = options.beforeRun ? [options.beforeRun] : [];
   router.get("/dataset", (_req, res) => {
     return res.json({
       datasetVersion: BENCHMARK_DATASET_VERSION,
@@ -10901,14 +11578,41 @@ function createBenchmarkRouter(engine, options = {}) {
       items: BENCHMARK_DATASET
     });
   });
-  router.post("/run", async (req, res) => {
+  router.post("/run", ...runMiddleware, async (req, res) => {
+    const tenant = req.tenant;
+    if (!tenant) {
+      return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
+    }
+    const requestedProjectId = typeof req.body?.projectId === "string" && req.body.projectId.trim() ? req.body.projectId.trim() : null;
+    let effectiveProjectId = tenant.projectId ?? null;
+    if (tenant.projectId) {
+      if (requestedProjectId && requestedProjectId !== tenant.projectId) {
+        return res.status(403).json({
+          error: "Forbidden: project-scoped API key cannot run benchmarks for another project.",
+          code: "FORBIDDEN"
+        });
+      }
+      effectiveProjectId = tenant.projectId;
+    } else if (requestedProjectId) {
+      const proj = persistentDb.getProject(requestedProjectId);
+      const allowedOrg = tenant.orgId || tenant.tenantId;
+      if (!proj || proj.orgId !== allowedOrg && tenant.authMode !== "admin_key") {
+        return res.status(403).json({
+          error: "Forbidden: projectId does not belong to this workspace.",
+          code: "FORBIDDEN"
+        });
+      }
+      effectiveProjectId = proj.projectId;
+    }
     try {
       const includeCompetitors = Boolean(req.body?.includeCompetitors);
       const subsetCategories = Array.isArray(req.body?.subsetCategories) ? req.body.subsetCategories : void 0;
       const runRecord = await benchmarkEngine.runBenchmark({
         includeCompetitors,
         subsetCategories,
-        allowLocalFixtures
+        allowLocalFixtures,
+        tenantId: tenant.tenantId,
+        projectId: effectiveProjectId
       });
       return res.status(201).json(runRecord);
     } catch (err) {
@@ -10918,9 +11622,35 @@ function createBenchmarkRouter(engine, options = {}) {
       });
     }
   });
-  router.get("/history", (_req, res) => {
+  router.get("/history", (req, res) => {
+    const tenant = req.tenant;
+    if (!tenant) {
+      return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
+    }
+    const rawProjectId = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
+    if (tenant.projectId && rawProjectId && rawProjectId !== tenant.projectId) {
+      return res.status(403).json({
+        error: "Forbidden: project-scoped API key cannot access another project.",
+        code: "FORBIDDEN"
+      });
+    }
+    const effectiveProjectId = tenant.projectId ?? rawProjectId;
+    if (effectiveProjectId) {
+      const proj = persistentDb.getProject(effectiveProjectId);
+      const allowedOrg = tenant.orgId || tenant.tenantId;
+      if (!proj || proj.orgId !== allowedOrg && tenant.authMode !== "admin_key") {
+        return res.status(403).json({
+          error: "Forbidden: projectId does not belong to this workspace.",
+          code: "FORBIDDEN"
+        });
+      }
+    }
     try {
-      const runs = persistentDb.listBenchmarkRuns(25);
+      const runs = persistentDb.listBenchmarkRuns(25, {
+        tenantId: tenant.tenantId,
+        projectId: effectiveProjectId,
+        isAdmin: tenant.authMode === "admin_key"
+      });
       return res.json({ runs });
     } catch (err) {
       return res.status(500).json({
@@ -10930,10 +11660,28 @@ function createBenchmarkRouter(engine, options = {}) {
     }
   });
   router.get("/run/:runId", (req, res) => {
+    const tenant = req.tenant;
+    if (!tenant) {
+      return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
+    }
     try {
       const detail = persistentDb.getBenchmarkRun(req.params.runId);
       if (!detail) {
         return res.status(404).json({ error: "Benchmark run not found", code: "NOT_FOUND" });
+      }
+      if (tenant.authMode !== "admin_key") {
+        if (detail.run.tenantId !== tenant.tenantId) {
+          return res.status(403).json({
+            error: "Forbidden: benchmark run belongs to another tenant.",
+            code: "FORBIDDEN"
+          });
+        }
+        if (tenant.projectId && detail.run.projectId !== tenant.projectId) {
+          return res.status(403).json({
+            error: "Forbidden: benchmark run belongs to another project.",
+            code: "FORBIDDEN"
+          });
+        }
       }
       return res.json(detail);
     } catch (err) {
@@ -12952,6 +13700,36 @@ async function createOriginZeroApp(options = {}) {
     allowAnonymousPreviewFallback: false,
     customerAuth
   });
+  const verifiedEmailGuard = requireVerifiedEmail(config);
+  const enforceRetrievalQuotaAndRateLimit = async (req, res, next) => {
+    const tenant = req.tenant;
+    const quota = checkRetrievalAllowance(tenant.tenantId);
+    if (!quota.allowed) {
+      return res.status(402).json({
+        error: quota.reason || "Monthly quota reached.",
+        code: "QUOTA_EXCEEDED",
+        retryable: false
+      });
+    }
+    const rate = await tenantRateLimiter.checkAsync(tenant.tenantId);
+    res.set("X-RateLimit-Limit", String(rate.limit));
+    res.set("X-RateLimit-Remaining", String(rate.remaining));
+    res.set("X-RateLimit-Reset", String(Math.ceil(rate.resetAt / 1e3)));
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: "Tenant rate limit exceeded. Retry after the reset window.",
+        code: "RATE_LIMITED",
+        retryable: true
+      });
+    }
+    return next();
+  };
+  const enforceVerifiedRetrievalAndQuota = (req, res, next) => {
+    return verifiedEmailGuard(req, res, (err) => {
+      if (err) return next(err);
+      return enforceRetrievalQuotaAndRateLimit(req, res, next);
+    });
+  };
   app.get("/api/health", (_req, res) => {
     const cacheBackend = engine.ghost.getBackendMode();
     const browserMode = engine.browserRenderer.mode;
@@ -12974,6 +13752,12 @@ async function createOriginZeroApp(options = {}) {
     });
   });
   app.post("/api/auth/session", (_req, res) => {
+    if (!config.auth.allowPreviewAuth) {
+      return res.status(403).json({
+        error: "Interactive preview sessions are disabled in this environment.",
+        code: "PREVIEW_AUTH_DISABLED"
+      });
+    }
     if (config.auth.requireApiKey) {
       return res.status(403).json({
         error: "Preview sessions are disabled when ORIGINZERO_REQUIRE_API_KEY=true.",
@@ -12983,90 +13767,120 @@ async function createOriginZeroApp(options = {}) {
     const session = authRegistry.issuePreviewSessionToken();
     return res.status(201).json(session);
   });
-  app.post("/api/keys", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const isCustomerSession = tenant?.authMode === "customer_session" && Boolean(tenant.orgId);
-    if (!isCustomerSession) {
-      if (config.isProduction || authRegistry.hasAdminConfigured()) {
-        if (!authRegistry.hasAdminConfigured()) {
+  app.post(
+    "/api/keys",
+    requireTenantAuth,
+    assertAuthMode(["customer_session", "preview_session"]),
+    requireVerifiedEmail(config),
+    requireOrgRole(["owner", "admin"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      const isCustomerSession = tenant?.authMode === "customer_session" && Boolean(tenant.orgId);
+      if (!isCustomerSession) {
+        if (config.isProduction || authRegistry.hasAdminConfigured()) {
+          if (!authRegistry.hasAdminConfigured()) {
+            return res.status(403).json({
+              error: "Admin API key is not configured on this server.",
+              code: "FORBIDDEN"
+            });
+          }
+          if (tenant?.authMode !== "admin_key") {
+            return res.status(403).json({
+              error: "Admin API key required to mint new tenant keys.",
+              code: "FORBIDDEN"
+            });
+          }
+        } else if (!tenant || tenant.authMode !== "preview_session" && tenant.authMode !== "admin_key") {
           return res.status(403).json({
-            error: "Admin API key is not configured on this server.",
+            error: "Authentication required to create API keys.",
             code: "FORBIDDEN"
           });
         }
-        if (tenant?.authMode !== "admin_key") {
-          return res.status(403).json({
-            error: "Admin API key required to mint new tenant keys.",
-            code: "FORBIDDEN"
-          });
-        }
-      } else if (!tenant || tenant.authMode !== "preview_session" && tenant.authMode !== "api_key") {
-        return res.status(401).json({
-          error: "Authentication required to create API keys.",
-          code: "UNAUTHORIZED"
+      }
+      const parsed = CreateApiKeySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || "Invalid key request.",
+          code: "VALIDATION_ERROR"
         });
       }
-    }
-    const parsed = CreateApiKeySchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: parsed.error.issues[0]?.message || "Invalid key request.",
-        code: "VALIDATION_ERROR"
-      });
-    }
-    const orgId = isCustomerSession ? tenant.orgId : null;
-    let projectId = parsed.data.projectId?.trim() || null;
-    let environment = parsed.data.environment ?? "production";
-    if (isCustomerSession && orgId) {
-      const allowance = checkApiKeyAllowance(orgId);
-      if (!allowance.allowed) {
-        return res.status(403).json({
-          error: allowance.reason,
-          code: "PLAN_LIMIT_REACHED"
-        });
-      }
-      if (projectId) {
-        const project = persistentDb.getProject(projectId);
-        if (!project || project.orgId !== orgId) {
+      if (tenant?.authMode === "preview_session") {
+        if (!config.auth.allowPreviewAuth) {
           return res.status(403).json({
-            error: "Cannot bind API key to a project outside your organization.",
+            error: "Preview session key minting is disabled in this environment.",
             code: "FORBIDDEN"
           });
         }
-        if (!parsed.data.environment) {
-          environment = project.environment;
+        if ((parsed.data.environment ?? "production") === "production") {
+          return res.status(403).json({
+            error: "Preview sessions cannot mint production (oz_live_) API keys.",
+            code: "FORBIDDEN"
+          });
         }
       }
-    }
-    const issued = authRegistry.issueTenantApiKey(parsed.data.label, {
-      orgId,
-      projectId,
-      userId: tenant?.userId ?? null,
-      environment
-    });
-    if (orgId) {
-      persistentDb.recordAuditLog({
-        auditId: `aud_${crypto12.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+      const orgId = isCustomerSession ? tenant.orgId : null;
+      let projectId = parsed.data.projectId?.trim() || null;
+      let environment = parsed.data.environment ?? "production";
+      if (isCustomerSession && orgId) {
+        const allowance = checkApiKeyAllowance(orgId);
+        if (!allowance.allowed) {
+          return res.status(403).json({
+            error: allowance.reason,
+            code: "PLAN_LIMIT_REACHED"
+          });
+        }
+        if (projectId) {
+          const project = persistentDb.getProject(projectId);
+          if (!project || project.orgId !== orgId) {
+            return res.status(403).json({
+              error: "Cannot bind API key to a project outside your organization.",
+              code: "FORBIDDEN"
+            });
+          }
+          if (!parsed.data.environment) {
+            environment = project.environment;
+          }
+        }
+      }
+      const issued = authRegistry.issueTenantApiKey(parsed.data.label, {
         orgId,
+        projectId,
         userId: tenant?.userId ?? null,
-        action: "api_key.created",
-        resourceType: "api_key",
-        resourceId: issued.keyId,
-        metadata: { label: issued.label, environment: issued.environment, projectId },
-        ipAddress: req.ip ?? null
+        environment
       });
+      if (orgId) {
+        persistentDb.recordAuditLog({
+          auditId: `aud_${crypto12.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          orgId,
+          userId: tenant?.userId ?? null,
+          action: "api_key.created",
+          resourceType: "api_key",
+          resourceId: issued.keyId,
+          metadata: { label: issued.label, environment: issued.environment, projectId },
+          ipAddress: req.ip ?? null
+        });
+      }
+      logStructured("info", "api_key_issued", { tenantId: issued.tenantId, label: issued.label });
+      return res.status(201).json(issued);
     }
-    logStructured("info", "api_key_issued", { tenantId: issued.tenantId, label: issued.label });
-    return res.status(201).json(issued);
-  });
+  );
   app.get("/api/keys", requireTenantAuth, (req, res) => {
     const tenant = req.tenant;
-    const projectId = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
+    const rawProjectId = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
+    if (tenant.projectId && rawProjectId && rawProjectId !== tenant.projectId) {
+      return res.status(403).json({
+        error: "Forbidden: project-scoped API key cannot access keys for another project.",
+        code: "FORBIDDEN"
+      });
+    }
+    const effectiveProjectId = tenant.projectId ?? rawProjectId;
     const all = authRegistry.listKeySummaries(
       tenant.authMode === "admin_key" ? void 0 : tenant.tenantId,
-      projectId
+      effectiveProjectId
     );
-    const keys = tenant.authMode === "admin_key" ? all : all.filter((k) => k.tenantId === tenant.tenantId || tenant.orgId && k.orgId === tenant.orgId);
+    const keys = tenant.authMode === "admin_key" ? all : all.filter(
+      (k) => (k.tenantId === tenant.tenantId || tenant.orgId && k.orgId === tenant.orgId) && (!tenant.projectId || k.projectId === tenant.projectId)
+    );
     return res.json({
       tenantId: tenant.tenantId,
       authMode: tenant.authMode,
@@ -13087,60 +13901,96 @@ async function createOriginZeroApp(options = {}) {
       }))
     });
   });
-  app.patch("/api/keys/:keyId", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const label = typeof req.body?.label === "string" ? req.body.label.trim() : "";
-    if (label.length < 2 || label.length > 64) {
-      return res.status(400).json({
-        error: "Key label must be between 2 and 64 characters.",
-        code: "VALIDATION_ERROR"
+  app.patch(
+    "/api/keys/:keyId",
+    requireTenantAuth,
+    assertAuthMode(["customer_session"]),
+    requireVerifiedEmail(config),
+    requireOrgRole(["owner", "admin"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      const label = typeof req.body?.label === "string" ? req.body.label.trim() : "";
+      if (label.length < 2 || label.length > 64) {
+        return res.status(400).json({
+          error: "Key label must be between 2 and 64 characters.",
+          code: "VALIDATION_ERROR"
+        });
+      }
+      const outcome = authRegistry.renameTenantApiKey(req.params.keyId, label, tenant);
+      if (outcome.forbidden) {
+        return res.status(403).json({ error: "Forbidden: key belongs to another tenant.", code: "FORBIDDEN" });
+      }
+      if (outcome.notFound) {
+        return res.status(404).json({ error: "API key not found.", code: "NOT_FOUND" });
+      }
+      if (outcome.ok && tenant.orgId) {
+        persistentDb.recordAuditLog({
+          auditId: `aud_${crypto12.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          orgId: tenant.orgId,
+          userId: tenant.userId ?? null,
+          action: "api_key.renamed",
+          resourceType: "api_key",
+          resourceId: req.params.keyId,
+          metadata: { label },
+          ipAddress: req.ip ?? null
+        });
+      }
+      return res.json({ ok: outcome.ok, keyId: req.params.keyId, label });
+    }
+  );
+  app.post(
+    "/api/keys/:keyId/rotate",
+    requireTenantAuth,
+    assertAuthMode(["customer_session"]),
+    requireVerifiedEmail(config),
+    requireOrgRole(["owner", "admin"]),
+    (req, res) => {
+      const tenant = req.tenant;
+      const revokePrevious = req.body?.revokePrevious !== false;
+      const orgId = tenant.orgId;
+      if (orgId && !revokePrevious) {
+        const allowance = checkApiKeyAllowance(orgId);
+        if (!allowance.allowed) {
+          return res.status(403).json({
+            error: allowance.reason,
+            code: "PLAN_LIMIT_REACHED"
+          });
+        }
+      }
+      const outcome = authRegistry.rotateTenantApiKey(req.params.keyId, tenant, {
+        revokeOldImmediately: revokePrevious
+      });
+      if (outcome.forbidden) {
+        return res.status(403).json({
+          error: "Forbidden: cannot rotate a key outside your workspace.",
+          code: "FORBIDDEN"
+        });
+      }
+      if (outcome.notFound || !outcome.issued) {
+        return res.status(404).json({
+          error: "Active API key not found for rotation.",
+          code: "NOT_FOUND"
+        });
+      }
+      if (tenant.orgId || outcome.issued.orgId) {
+        persistentDb.recordAuditLog({
+          auditId: `aud_${crypto12.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
+          userId: tenant.userId ?? null,
+          action: "api_key.rotated",
+          resourceType: "api_key",
+          resourceId: outcome.issued.keyId,
+          metadata: { rotatedFromKeyId: req.params.keyId, revokedPrevious: outcome.revokedPrevious },
+          ipAddress: req.ip ?? null
+        });
+      }
+      return res.status(201).json({
+        ...outcome.issued,
+        rotatedFromKeyId: req.params.keyId,
+        revokedPrevious: Boolean(outcome.revokedPrevious)
       });
     }
-    const outcome = authRegistry.renameTenantApiKey(req.params.keyId, label, tenant);
-    if (outcome.forbidden) {
-      return res.status(403).json({ error: "Forbidden: key belongs to another tenant.", code: "FORBIDDEN" });
-    }
-    if (outcome.notFound) {
-      return res.status(404).json({ error: "API key not found.", code: "NOT_FOUND" });
-    }
-    return res.json({ ok: outcome.ok, keyId: req.params.keyId, label });
-  });
-  app.post("/api/keys/:keyId/rotate", requireTenantAuth, (req, res) => {
-    const tenant = req.tenant;
-    const revokePrevious = req.body?.revokePrevious !== false;
-    const outcome = authRegistry.rotateTenantApiKey(req.params.keyId, tenant, {
-      revokeOldImmediately: revokePrevious
-    });
-    if (outcome.forbidden) {
-      return res.status(403).json({
-        error: "Forbidden: cannot rotate a key outside your workspace.",
-        code: "FORBIDDEN"
-      });
-    }
-    if (outcome.notFound || !outcome.issued) {
-      return res.status(404).json({
-        error: "Active API key not found for rotation.",
-        code: "NOT_FOUND"
-      });
-    }
-    if (tenant.orgId || outcome.issued.orgId) {
-      persistentDb.recordAuditLog({
-        auditId: `aud_${crypto12.randomUUID().replace(/-/g, "").slice(0, 16)}`,
-        orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
-        userId: tenant.userId ?? null,
-        action: "api_key.rotated",
-        resourceType: "api_key",
-        resourceId: outcome.issued.keyId,
-        metadata: { rotatedFromKeyId: req.params.keyId, revokedPrevious: outcome.revokedPrevious },
-        ipAddress: req.ip ?? null
-      });
-    }
-    return res.status(201).json({
-      ...outcome.issued,
-      rotatedFromKeyId: req.params.keyId,
-      revokedPrevious: Boolean(outcome.revokedPrevious)
-    });
-  });
+  );
   app.get("/api/usage", requireTenantAuth, (req, res) => {
     const tenant = req.tenant;
     const rows = tenant.authMode === "admin_key" && typeof req.query.tenantId === "string" ? persistentDb.getUsageStatistics(req.query.tenantId) : persistentDb.getUsageStatistics(tenant.tenantId);
@@ -13156,7 +14006,7 @@ async function createOriginZeroApp(options = {}) {
     );
     return res.json({ tenantId: tenant.tenantId, days: rows, totals });
   });
-  app.post("/api/retrieve", requireTenantAuth, async (req, res) => {
+  app.post("/api/retrieve", requireTenantAuth, verifiedEmailGuard, async (req, res) => {
     const tenant = req.tenant;
     const parsed = RetrieveRequestSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -13166,9 +14016,17 @@ async function createOriginZeroApp(options = {}) {
         retryable: false
       });
     }
-    const requestedProjectId = typeof req.body?.projectId === "string" && req.body.projectId.trim() ? req.body.projectId.trim() : null;
+    const requestedProjectId = parsed.data.projectId?.trim() || null;
     let effectiveProjectId = tenant.projectId ?? null;
-    if (requestedProjectId) {
+    if (tenant.projectId) {
+      if (requestedProjectId && requestedProjectId !== tenant.projectId) {
+        return res.status(403).json({
+          error: "Forbidden: project-scoped API key cannot access another project.",
+          code: "FORBIDDEN"
+        });
+      }
+      effectiveProjectId = tenant.projectId;
+    } else if (requestedProjectId) {
       const proj = persistentDb.getProject(requestedProjectId);
       const allowedOrg = tenant.orgId || tenant.tenantId;
       if (!proj || proj.orgId !== allowedOrg && tenant.authMode !== "admin_key") {
@@ -13253,6 +14111,12 @@ async function createOriginZeroApp(options = {}) {
     if (!parsed.success) {
       return res.status(400).json({ error: "Invalid cache invalidation request.", code: "VALIDATION_ERROR" });
     }
+    if (tenant.authMode === "api_key" && tenant.projectId && parsed.data.all) {
+      return res.status(403).json({
+        error: "Project-scoped API keys cannot invalidate organization-wide caches.",
+        code: "FORBIDDEN"
+      });
+    }
     const removed = await engine.ghost.invalidate(
       tenant.tenantId,
       parsed.data.all ? void 0 : parsed.data.url
@@ -13277,22 +14141,23 @@ async function createOriginZeroApp(options = {}) {
   });
   app.get("/api/history", requireTenantAuth, (req, res) => {
     const tenant = req.tenant;
+    const rawProjectId = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
+    if (tenant.projectId && rawProjectId && rawProjectId !== tenant.projectId) {
+      return res.status(403).json({
+        error: "Forbidden: project-scoped API key cannot access history for another project.",
+        code: "FORBIDDEN"
+      });
+    }
+    const effectiveProjectId = tenant.projectId ?? rawProjectId;
     try {
-      const stmt = persistentDb.db.prepare(
-        "SELECT * FROM retrieval_history WHERE tenant_id = ? ORDER BY timestamp DESC LIMIT 25"
+      const history = persistentDb.listRetrievalHistoryForTenant(
+        tenant.tenantId,
+        25,
+        effectiveProjectId
       );
-      const rows = stmt.all(tenant.tenantId);
       return res.json({
         tenantId: tenant.tenantId,
-        history: rows.map((r) => ({
-          requestId: r.request_id,
-          url: r.hostname,
-          layer: r.layer,
-          cacheStatus: r.cache_status,
-          latencyMs: r.latency_ms,
-          qualityScore: r.quality_score,
-          timestamp: r.timestamp
-        }))
+        history
       });
     } catch {
       return res.json({ tenantId: tenant.tenantId, history: [] });
@@ -13300,6 +14165,33 @@ async function createOriginZeroApp(options = {}) {
   });
   app.post("/api/keys/revoke", requireTenantAuth, (req, res) => {
     const tenant = req.tenant;
+    if (tenant.authMode === "preview_session") {
+      return res.status(403).json({
+        error: "Preview sessions cannot revoke workspace API keys.",
+        code: "FORBIDDEN"
+      });
+    }
+    if (tenant.authMode === "api_key" && tenant.projectId) {
+      return res.status(403).json({
+        error: "Project API keys cannot revoke credentials; manage keys from your customer workspace session.",
+        code: "FORBIDDEN"
+      });
+    }
+    if (tenant.authMode === "customer_session") {
+      if (!tenant.emailVerified && !(!config.isProduction && config.auth.allowUnverifiedDev)) {
+        return res.status(403).json({
+          error: "Email verification required to perform this action. Please verify your email address.",
+          code: "EMAIL_NOT_VERIFIED"
+        });
+      }
+      const role = (tenant.orgRole || "").toLowerCase();
+      if (role !== "owner" && role !== "admin") {
+        return res.status(403).json({
+          error: "Insufficient workspace permissions for this action.",
+          code: "FORBIDDEN"
+        });
+      }
+    }
     const body = req.body || {};
     const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
     const targetTenantId = typeof body.tenantId === "string" ? body.tenantId.trim() : "";
@@ -13364,7 +14256,7 @@ async function createOriginZeroApp(options = {}) {
     const result = createDatabaseBackup();
     return res.json(result);
   });
-  app.post("/api/benchmark", requireTenantAuth, async (req, res) => {
+  app.post("/api/benchmark", requireTenantAuth, enforceVerifiedRetrievalAndQuota, async (req, res) => {
     const parsedUrl = typeof req.body?.url === "string" ? req.body.url.trim() : "";
     const targetUrl = parsedUrl || "https://example.com";
     const tenant = req.tenant;
@@ -13493,7 +14385,9 @@ async function createOriginZeroApp(options = {}) {
   app.use(
     "/api/benchmarks",
     requireTenantAuth,
-    createBenchmarkRouter(engine)
+    createBenchmarkRouter(engine, {
+      beforeRun: enforceVerifiedRetrievalAndQuota
+    })
   );
   app.use(
     createSaasRouter({
@@ -13628,7 +14522,19 @@ if (isEntryPoint) {
         }
         console.log(`OriginZero server listening on http://0.0.0.0:${config.server.port}`);
       });
+      try {
+        persistentDb.cleanupExpiredAuthState();
+      } catch {
+      }
+      const authCleanupTimer = setInterval(() => {
+        try {
+          persistentDb.cleanupExpiredAuthState();
+        } catch {
+        }
+      }, 6 * 60 * 60 * 1e3);
+      authCleanupTimer.unref?.();
       const shutdown = async () => {
+        clearInterval(authCleanupTimer);
         server.close();
         await Promise.allSettled([
           engine.close(),

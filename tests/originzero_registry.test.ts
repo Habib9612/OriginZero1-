@@ -437,7 +437,7 @@ test('Step 1: Registry routes fail closed without credentials and NODE_ENV=produ
   }
 
   // Development rejects unauthenticated & spoofed-header callers on /api/registry/* while honoring issued preview sessions
-  const devConfig = loadOriginZeroConfig({NODE_ENV: 'development'}, ['node', 'server.ts']);
+  const devConfig = loadOriginZeroConfig({NODE_ENV: 'development', ORIGINZERO_ALLOW_PREVIEW_AUTH: 'true'}, ['node', 'server.ts']);
   const {app: devApp, engine: devEngine, authRegistry: devAuth} = await createOriginZeroApp({
     config: devConfig,
     allowLoopbackForTests: true,

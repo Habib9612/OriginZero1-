@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type {NextFunction, Request, Response} from 'express';
+import type {NextFunction, Request, Response, RequestHandler} from 'express';
 import type {OriginZeroConfig} from '../config/env.ts';
 import {persistentDb} from '../db/persistentDb.ts';
 import type {ResendEmailService} from '../email/resendService.ts';
@@ -205,47 +205,49 @@ export class CustomerAuthService {
     const orgName = (input.organizationName || `${input.name.trim()}'s Workspace`).trim();
     const orgSlug = slugifyOrgName(orgName);
 
-    persistentDb.createUser({
-      id: userId,
-      email,
-      name: input.name.trim(),
-      passwordHash,
-      role: 'customer',
-      emailVerified: false,
-      defaultOrgId: orgId,
-    });
+    persistentDb.runInTransaction(() => {
+      persistentDb.createUser({
+        id: userId,
+        email,
+        name: input.name.trim(),
+        passwordHash,
+        role: 'customer',
+        emailVerified: false,
+        defaultOrgId: orgId,
+      });
 
-    persistentDb.createOrganizationWithOwner({
-      orgId,
-      name: orgName,
-      slug: orgSlug,
-      ownerUserId: userId,
-    });
+      persistentDb.createOrganizationWithOwner({
+        orgId,
+        name: orgName,
+        slug: orgSlug,
+        ownerUserId: userId,
+      });
 
-    const periodStart = new Date();
-    const periodEnd = new Date(periodStart.getTime() + 30 * 86_400_000);
-    persistentDb.upsertSubscription({
-      orgId,
-      planCode: 'FREE',
-      status: 'active',
-      monthlyRequestLimit: 10_000,
-      monthlyCreditLimit: 5_000,
-      maxProjects: 3,
-      maxApiKeys: 10,
-      retentionDays: 30,
-      currentPeriodStart: periodStart.toISOString(),
-      currentPeriodEnd: periodEnd.toISOString(),
-    });
+      const periodStart = new Date();
+      const periodEnd = new Date(periodStart.getTime() + 30 * 86_400_000);
+      persistentDb.upsertSubscription({
+        orgId,
+        planCode: 'FREE',
+        status: 'active',
+        monthlyRequestLimit: 10_000,
+        monthlyCreditLimit: 5_000,
+        maxProjects: 3,
+        maxApiKeys: 10,
+        retentionDays: 30,
+        currentPeriodStart: periodStart.toISOString(),
+        currentPeriodEnd: periodEnd.toISOString(),
+      });
 
-    persistentDb.recordAuditLog({
-      auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
-      orgId,
-      userId,
-      action: 'customer.registered',
-      resourceType: 'user',
-      resourceId: userId,
-      metadata: {orgId},
-      ipAddress: input.req?.ip ?? null,
+      persistentDb.recordAuditLog({
+        auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+        orgId,
+        userId,
+        action: 'customer.registered',
+        resourceType: 'user',
+        resourceId: userId,
+        metadata: {orgId},
+        ipAddress: input.req?.ip ?? null,
+      });
     });
 
     const verificationEmailSent = await this.issueAndSendVerificationEmail({
@@ -446,6 +448,49 @@ export class CustomerAuthService {
     return {ok: true};
   }
 
+  async changePassword(input: {
+    userId: string;
+    currentPassword: string;
+    newPassword: string;
+    currentSessionId?: string;
+    orgId?: string | null;
+    ipAddress?: string | null;
+  }): Promise<
+    | {ok: true; revokedOtherSessions: number}
+    | {ok: false; code: 'INVALID_CURRENT_PASSWORD' | 'USER_NOT_FOUND'; error: string}
+  > {
+    const user = persistentDb.getUserById(input.userId);
+    if (!user) {
+      return {ok: false, code: 'USER_NOT_FOUND', error: 'Account not found.'};
+    }
+    const valid = await verifyPasswordScrypt(input.currentPassword, user.passwordHash);
+    if (!valid) {
+      return {
+        ok: false,
+        code: 'INVALID_CURRENT_PASSWORD',
+        error: 'Current password is incorrect.',
+      };
+    }
+
+    const newHash = await hashPasswordScrypt(input.newPassword);
+    persistentDb.updateUserPasswordHash(user.id, newHash);
+    const revokedOtherSessions = persistentDb.revokeAllCustomerSessionsForUser(
+      user.id,
+      input.currentSessionId
+    );
+    persistentDb.recordAuditLog({
+      auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+      orgId: input.orgId ?? user.defaultOrgId ?? null,
+      userId: user.id,
+      action: 'customer.password_changed',
+      resourceType: 'user',
+      resourceId: user.id,
+      metadata: {revokedOtherSessions},
+      ipAddress: input.ipAddress ?? null,
+    });
+    return {ok: true, revokedOtherSessions};
+  }
+
   createSession(input: {
     userId: string;
     activeOrgId: string;
@@ -489,6 +534,9 @@ export class CustomerAuthService {
     const orgId = session.activeOrgId || user.defaultOrgId;
     if (!orgId) return null;
 
+    const membership = persistentDb.getOrganizationMember(orgId, user.id);
+    if (!membership) return null;
+
     return {
       tenantId: orgId,
       authMode: 'customer_session',
@@ -496,6 +544,7 @@ export class CustomerAuthService {
       concurrencyLimit: this.config.auth.tenantConcurrencyLimit,
       orgId,
       userId: user.id,
+      orgRole: membership.role,
       sessionId: session.sessionId,
       csrfToken: session.csrfToken,
       emailVerified: user.emailVerified,
@@ -547,5 +596,66 @@ export function toPublicUser(user: NonNullable<ReturnType<typeof persistentDb.ge
     emailVerified: user.emailVerified,
     defaultOrgId: user.defaultOrgId,
     createdAt: user.createdAt,
+  };
+}
+
+export function requireVerifiedEmail(config: OriginZeroConfig): RequestHandler {
+  return (req: Request, res: Response, next: NextFunction): void | Response => {
+    const tenant = (req as Request & {tenant?: TenantContext}).tenant;
+    if (!tenant) {
+      return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
+    }
+    if (tenant.authMode === 'admin_key' || tenant.authMode === 'api_key') return next();
+    if (tenant.authMode === 'preview_session' && !config.isProduction) return next();
+    if (tenant.emailVerified) return next();
+    if (!config.isProduction && config.auth.allowUnverifiedDev) return next();
+
+    return res.status(403).json({
+      error: 'Email verification required to perform this action. Please verify your email address.',
+      code: 'EMAIL_NOT_VERIFIED',
+    });
+  };
+}
+
+export function assertAuthMode(allowedModes: Array<TenantContext['authMode']>): RequestHandler {
+  return (req: Request, res: Response, next: NextFunction): void | Response => {
+    const tenant = (req as Request & {tenant?: TenantContext}).tenant;
+    if (!tenant) {
+      return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
+    }
+    if (tenant.authMode === 'admin_key') return next();
+    if (allowedModes.includes(tenant.authMode)) {
+      return next();
+    }
+    return res.status(403).json({
+      error: `Access forbidden for auth mode "${tenant.authMode}".`,
+      code: 'FORBIDDEN',
+    });
+  };
+}
+
+export function requireOrgRole(allowedRoles: string[]): RequestHandler {
+  const allowed = new Set(allowedRoles.map((r) => r.toLowerCase()));
+  return (req: Request, res: Response, next: NextFunction): void | Response => {
+    const tenant = (req as Request & {tenant?: TenantContext}).tenant;
+    if (!tenant) {
+      return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
+    }
+    if (tenant.authMode === 'admin_key') return next();
+    if (tenant.authMode === 'preview_session') return next();
+    if (tenant.authMode === 'customer_session') {
+      const role = (tenant.orgRole || '').toLowerCase();
+      if (role && allowed.has(role)) {
+        return next();
+      }
+      return res.status(403).json({
+        error: 'Insufficient workspace permissions for this action.',
+        code: 'FORBIDDEN',
+      });
+    }
+    return res.status(403).json({
+      error: 'Workspace role required for this action.',
+      code: 'FORBIDDEN',
+    });
   };
 }

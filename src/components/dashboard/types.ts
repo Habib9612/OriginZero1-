@@ -2,11 +2,10 @@ export type ConsoleSectionId =
   | 'overview'
   | 'projects'
   | 'keys'
-  | 'requests'
   | 'playground'
+  | 'requests'
   | 'intelligence'
-  | 'analytics'
-  | 'docs'
+  | 'benchmarks'
   | 'billing'
   | 'settings';
 
@@ -105,7 +104,7 @@ export interface OverviewResponse {
     monthlyRequestLimit: number;
     monthlyCreditLimit: number;
   };
-  layerDistribution: Array<{layer: string; count: number; avgLatencyMs: number; pct: number}>;
+  layerDistribution: Array<{ layer: string; count: number; avgLatencyMs: number; pct: number }>;
   recentRequests: RequestListItem[];
   runtime: {
     cacheBackend: string;
@@ -133,7 +132,7 @@ export interface AnalyticsResponse {
   p95LatencyMs: number;
   avgQualityScore: number;
   costUnitsTotal: number;
-  layerDistribution: Array<{layer: string; count: number; avgLatencyMs: number; pct: number}>;
+  layerDistribution: Array<{ layer: string; count: number; avgLatencyMs: number; pct: number }>;
   domainBreakdown: Array<{
     hostname: string;
     requests: number;
@@ -154,6 +153,7 @@ export interface AnalyticsResponse {
 
 export interface BillingSummaryResponse {
   billingConfigured: boolean;
+  portalConfigured?: boolean;
   webhookConfigured: boolean;
   subscription: {
     orgId: string;

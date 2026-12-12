@@ -39,6 +39,8 @@ export interface BenchmarkSplitSummary {
 
 export interface BenchmarkRunRecord {
   runId: string;
+  tenantId?: string | null;
+  projectId?: string | null;
   startedAt: string;
   completedAt: string;
   datasetVersion: string;
@@ -181,10 +183,14 @@ export class BenchmarkEngine {
       subsetCategories?: WebsiteCategory[];
       allowLocalFixtures?: boolean;
       fixtureBaseUrl?: string;
+      tenantId?: string;
+      projectId?: string | null;
     } = {}
   ): Promise<BenchmarkRunRecord> {
     const runId = `bm_${crypto.randomUUID().slice(0, 12)}`;
     const startedAt = new Date().toISOString();
+    const runTenantId = options.tenantId?.trim() || 'tenant:benchmark-engine';
+    const runProjectId = options.projectId?.trim() || null;
     const items = options.subsetCategories
       ? BENCHMARK_DATASET.filter((i) => options.subsetCategories?.includes(i.category))
       : BENCHMARK_DATASET;
@@ -269,8 +275,9 @@ export class BenchmarkEngine {
 
         try {
           const res = await this.engine.retrieve({
-            tenantId: 'tenant:benchmark-engine',
+            tenantId: runTenantId,
             tenantConcurrencyLimit: 12,
+            projectId: runProjectId,
             url: targetUrl,
             policy: 'balanced',
             bypassCache: false,
@@ -563,6 +570,8 @@ export class BenchmarkEngine {
 
       const record: BenchmarkRunRecord = {
         runId,
+        tenantId: options.tenantId ?? null,
+        projectId: runProjectId,
         startedAt,
         completedAt,
         datasetVersion: BENCHMARK_DATASET_VERSION,

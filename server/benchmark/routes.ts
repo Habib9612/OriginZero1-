@@ -1,16 +1,21 @@
-import {Router} from 'express';
+import {Router, type Request, type RequestHandler} from 'express';
 import {BENCHMARK_DATASET, BENCHMARK_DATASET_VERSION} from './dataset.ts';
 import {BenchmarkEngine} from './engine.ts';
 import {persistentDb} from '../db/persistentDb.ts';
+import type {TenantContext} from '../types.ts';
+
+type RequestWithTenant = Request & {tenant?: TenantContext};
 
 export interface BenchmarkRouterOptions {
   allowLocalFixtures?: boolean;
+  beforeRun?: RequestHandler;
 }
 
 export function createBenchmarkRouter(engine: any, options: BenchmarkRouterOptions = {}): Router {
   const router = Router();
   const benchmarkEngine = new BenchmarkEngine(engine);
   const allowLocalFixtures = Boolean(options.allowLocalFixtures);
+  const runMiddleware: RequestHandler[] = options.beforeRun ? [options.beforeRun] : [];
 
   // Get test dataset items and categories
   router.get('/dataset', (_req, res) => {
@@ -23,7 +28,37 @@ export function createBenchmarkRouter(engine: any, options: BenchmarkRouterOptio
   });
 
   // Run benchmark evaluation
-  router.post('/run', async (req, res) => {
+  router.post('/run', ...runMiddleware, async (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant;
+    if (!tenant) {
+      return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
+    }
+
+    const requestedProjectId =
+      typeof req.body?.projectId === 'string' && req.body.projectId.trim()
+        ? req.body.projectId.trim()
+        : null;
+    let effectiveProjectId: string | null = tenant.projectId ?? null;
+    if (tenant.projectId) {
+      if (requestedProjectId && requestedProjectId !== tenant.projectId) {
+        return res.status(403).json({
+          error: 'Forbidden: project-scoped API key cannot run benchmarks for another project.',
+          code: 'FORBIDDEN',
+        });
+      }
+      effectiveProjectId = tenant.projectId;
+    } else if (requestedProjectId) {
+      const proj = persistentDb.getProject(requestedProjectId);
+      const allowedOrg = tenant.orgId || tenant.tenantId;
+      if (!proj || (proj.orgId !== allowedOrg && tenant.authMode !== 'admin_key')) {
+        return res.status(403).json({
+          error: 'Forbidden: projectId does not belong to this workspace.',
+          code: 'FORBIDDEN',
+        });
+      }
+      effectiveProjectId = proj.projectId;
+    }
+
     try {
       const includeCompetitors = Boolean(req.body?.includeCompetitors);
       const subsetCategories = Array.isArray(req.body?.subsetCategories)
@@ -33,6 +68,8 @@ export function createBenchmarkRouter(engine: any, options: BenchmarkRouterOptio
         includeCompetitors,
         subsetCategories,
         allowLocalFixtures,
+        tenantId: tenant.tenantId,
+        projectId: effectiveProjectId,
       });
       return res.status(201).json(runRecord);
     } catch (err) {
@@ -43,10 +80,39 @@ export function createBenchmarkRouter(engine: any, options: BenchmarkRouterOptio
     }
   });
 
-  // List historical benchmark runs
-  router.get('/history', (_req, res) => {
+  // List historical benchmark runs scoped to tenant/project
+  router.get('/history', (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant;
+    if (!tenant) {
+      return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
+    }
+    const rawProjectId =
+      typeof req.query.projectId === 'string' && req.query.projectId.trim()
+        ? req.query.projectId.trim()
+        : undefined;
+    if (tenant.projectId && rawProjectId && rawProjectId !== tenant.projectId) {
+      return res.status(403).json({
+        error: 'Forbidden: project-scoped API key cannot access another project.',
+        code: 'FORBIDDEN',
+      });
+    }
+    const effectiveProjectId = tenant.projectId ?? rawProjectId;
+    if (effectiveProjectId) {
+      const proj = persistentDb.getProject(effectiveProjectId);
+      const allowedOrg = tenant.orgId || tenant.tenantId;
+      if (!proj || (proj.orgId !== allowedOrg && tenant.authMode !== 'admin_key')) {
+        return res.status(403).json({
+          error: 'Forbidden: projectId does not belong to this workspace.',
+          code: 'FORBIDDEN',
+        });
+      }
+    }
     try {
-      const runs = persistentDb.listBenchmarkRuns(25);
+      const runs = persistentDb.listBenchmarkRuns(25, {
+        tenantId: tenant.tenantId,
+        projectId: effectiveProjectId,
+        isAdmin: tenant.authMode === 'admin_key',
+      });
       return res.json({runs});
     } catch (err) {
       return res.status(500).json({
@@ -56,12 +122,30 @@ export function createBenchmarkRouter(engine: any, options: BenchmarkRouterOptio
     }
   });
 
-  // Get specific run detail and item results
+  // Get specific run detail and item results (enforces tenant & project ownership)
   router.get('/run/:runId', (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant;
+    if (!tenant) {
+      return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
+    }
     try {
       const detail = persistentDb.getBenchmarkRun(req.params.runId);
       if (!detail) {
         return res.status(404).json({error: 'Benchmark run not found', code: 'NOT_FOUND'});
+      }
+      if (tenant.authMode !== 'admin_key') {
+        if (detail.run.tenantId !== tenant.tenantId) {
+          return res.status(403).json({
+            error: 'Forbidden: benchmark run belongs to another tenant.',
+            code: 'FORBIDDEN',
+          });
+        }
+        if (tenant.projectId && detail.run.projectId !== tenant.projectId) {
+          return res.status(403).json({
+            error: 'Forbidden: benchmark run belongs to another project.',
+            code: 'FORBIDDEN',
+          });
+        }
       }
       return res.json(detail);
     } catch (err) {

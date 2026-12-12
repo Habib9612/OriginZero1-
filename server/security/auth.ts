@@ -31,6 +31,19 @@ function deriveSafeKeyPrefix(rawKey: string): string {
   return 'oz_***';
 }
 
+function isKeyOwnedByRequester(
+  existing: {isAdmin: boolean; tenantId: string; orgId: string | null},
+  requester: TenantContext
+): boolean {
+  if (existing.isAdmin) return false;
+  if (requester.authMode === 'admin_key') return true;
+  const requesterOrg = requester.orgId || requester.tenantId;
+  if (existing.orgId && requesterOrg && existing.orgId === requesterOrg) {
+    return true;
+  }
+  return existing.tenantId === requester.tenantId;
+}
+
 export class AuthRegistry {
   private readonly config: OriginZeroConfig['auth'];
 
@@ -233,12 +246,7 @@ export class AuthRegistry {
     if (!existing) {
       return {ok: false, notFound: true};
     }
-    if (
-      existing.isAdmin ||
-      (requester.authMode !== 'admin_key' &&
-        existing.tenantId !== requester.tenantId &&
-        existing.orgId !== requester.orgId)
-    ) {
+    if (!isKeyOwnedByRequester(existing, requester)) {
       return {ok: false, forbidden: true};
     }
     if (existing.isRevoked) {
@@ -269,12 +277,7 @@ export class AuthRegistry {
   ): {ok: boolean; forbidden?: boolean; notFound?: boolean} {
     const existing = persistentDb.getApiKeyById(keyId);
     if (!existing) return {ok: false, notFound: true};
-    if (
-      existing.isAdmin ||
-      (requester.authMode !== 'admin_key' &&
-        existing.tenantId !== requester.tenantId &&
-        existing.orgId !== requester.orgId)
-    ) {
+    if (!isKeyOwnedByRequester(existing, requester)) {
       return {ok: false, forbidden: true};
     }
     const updated = persistentDb.renameApiKey(keyId, newLabel.trim());
@@ -324,12 +327,10 @@ export class AuthRegistry {
   ): {revoked: boolean; forbidden: boolean; notFound?: boolean} {
     const existing = persistentDb.getApiKeyById(keyId);
     if (!existing) return {revoked: false, forbidden: false, notFound: true};
-    if (
-      existing.isAdmin ||
-      (requester.authMode !== 'admin_key' &&
-        existing.tenantId !== requester.tenantId &&
-        existing.orgId !== requester.orgId)
-    ) {
+    if (!isKeyOwnedByRequester(existing, requester)) {
+      return {revoked: false, forbidden: true};
+    }
+    if (requester.authMode === 'api_key' && requester.apiKeyId !== existing.keyId) {
       return {revoked: false, forbidden: true};
     }
     return {
@@ -347,7 +348,10 @@ export class AuthRegistry {
     for (const candidateHash of this.candidateKeyHashes(trimmed)) {
       const record = persistentDb.getApiKey(candidateHash);
       if (!record) continue;
-      if (record.isAdmin || (requester.authMode !== 'admin_key' && record.tenantId !== requester.tenantId)) {
+      if (!isKeyOwnedByRequester(record, requester)) {
+        return {revoked: false, forbidden: true};
+      }
+      if (requester.authMode === 'api_key' && requester.apiKeyId && record.keyId !== requester.apiKeyId) {
         return {revoked: false, forbidden: true};
       }
       return {
@@ -367,7 +371,14 @@ export class AuthRegistry {
     if (cleaned === 'admin:root') {
       return {revoked: false, forbidden: true};
     }
-    if (requester.authMode !== 'admin_key' && cleaned !== requester.tenantId) {
+    if (requester.authMode === 'api_key') {
+      return {revoked: false, forbidden: true};
+    }
+    if (
+      requester.authMode !== 'admin_key' &&
+      cleaned !== requester.tenantId &&
+      cleaned !== requester.orgId
+    ) {
       return {revoked: false, forbidden: true};
     }
     return {
