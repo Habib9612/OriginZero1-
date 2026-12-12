@@ -39,6 +39,7 @@ import {persistentDb} from './server/db/persistentDb.ts';
 import {createRegistryRouter} from './server/registry/routes.ts';
 import {createBenchmarkRouter} from './server/benchmark/routes.ts';
 import {SourceIntelligenceRegistry} from './server/registry/service.ts';
+import {createOriginZeroMcpServer} from './server/mcp/mcpServer.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = fs.existsSync(path.resolve(__dirname, 'dist'))
@@ -125,6 +126,24 @@ export async function createOriginZeroApp(options: {
       });
     }
     return next();
+  });
+
+  // CORS support for /mcp endpoint
+  app.use('/mcp', (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Authorization, Content-Type, X-API-Key, Mcp-Session-Id, Mcp-Protocol-Version, Accept'
+    );
+    res.setHeader(
+      'Access-Control-Expose-Headers',
+      'Mcp-Session-Id, Mcp-Protocol-Version'
+    );
+    if (req.method === 'OPTIONS') {
+      return res.status(204).end();
+    }
+    next();
   });
 
   // Raw-body Stripe-compatible webhook signature verification BEFORE express.json()
@@ -940,6 +959,15 @@ export async function createOriginZeroApp(options: {
     })
   );
 
+  const mcpServer = createOriginZeroMcpServer({
+    engine,
+    authRegistry,
+    rateLimiter: tenantRateLimiter,
+    appPublicUrl: config.billing.appPublicUrl ?? undefined,
+    allowLoopbackForTests: options.allowLoopbackForTests,
+  });
+  app.use('/mcp', mcpServer.router);
+
   if (!options.skipVite) {
     if (!config.isProduction) {
       app.get('/@vite/client', (_req, res) => {
@@ -1041,7 +1069,7 @@ export class ErrorOverlay {}
     }
   }
 
-  return {app, engine, authRegistry, customerAuth, tenantRateLimiter, registry, config};
+  return {app, engine, authRegistry, customerAuth, tenantRateLimiter, registry, config, mcpServer};
 }
 
 const isEntryPoint =

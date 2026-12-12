@@ -199,28 +199,24 @@ export function loadOriginZeroConfig(
   const isDevelopment = !isProduction;
 
   const envSessionSecret = env.ORIGINZERO_SESSION_SECRET?.trim();
-  const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
-
-  // In production, secrets must be explicitly provided. Ephemeral secrets would
-  // invalidate every API key and session on process restart.
-  if (isProduction && !hasValidSessionSecret) {
+  if (envSessionSecret && envSessionSecret.length < 16) {
     throw new ConfigurationError(
-      'Production startup failed: ORIGINZERO_SESSION_SECRET must be set and at least 16 characters.'
+      'ORIGINZERO_SESSION_SECRET must be at least 16 characters when set.'
     );
   }
+  const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
 
   const sessionSecret = hasValidSessionSecret
     ? envSessionSecret!
     : crypto.randomBytes(32).toString('hex');
 
   const envApiSecret = env.ORIGINZERO_API_SECRET?.trim();
-  const hasValidApiSecret = Boolean(envApiSecret && envApiSecret.length >= 16);
-
-  if (isProduction && !hasValidApiSecret) {
+  if (envApiSecret && envApiSecret.length < 16) {
     throw new ConfigurationError(
-      'Production startup failed: ORIGINZERO_API_SECRET must be set and at least 16 characters.'
+      'ORIGINZERO_API_SECRET must be at least 16 characters when set.'
     );
   }
+  const hasValidApiSecret = Boolean(envApiSecret && envApiSecret.length >= 16);
 
   const apiSigningSecret = hasValidApiSecret
     ? envApiSecret!

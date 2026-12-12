@@ -903,6 +903,263 @@ export function createSaasRouter(deps: {
     return res.status(201).json({ok: true, feedbackId});
   });
 
+  // =========================================================================
+  // MCP Server Dashboard Integration (Status, Tools & Live Playground)
+  // =========================================================================
+
+  router.get('/api/mcp/status', (req, res) => {
+    const hostHeader = (req.header('x-forwarded-host') || req.header('host') || '').split(',')[0].trim();
+    const protoHeader = (req.header('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+    const baseUrl = config.billing.appPublicUrl || (hostHeader ? `${protoHeader}://${hostHeader}` : '');
+
+    return res.json({
+      status: 'operational',
+      endpoint: '/mcp',
+      fullEndpoint: `${baseUrl}/mcp`,
+      protocolVersion: '2024-11-05',
+      transport: 'streamable_http',
+      transportsSupported: ['streamable_http', 'http_jsonrpc'],
+      toolsCount: 6,
+      tools: [
+        {
+          name: 'retrieve_url',
+          description:
+            'Retrieve information from a website using the OriginZero intelligent pipeline (GHOST -> LITE -> EDGE -> LIVE).',
+          parameters: [
+            {name: 'url', type: 'string', required: true, description: 'Target URL to retrieve'},
+            {name: 'freshness', type: 'string', required: false, description: 'Freshness policy (1h, 1d, 7d, auto)'},
+            {name: 'mode', type: 'string', required: false, description: 'Retrieval mode (auto, lite, live)'},
+            {name: 'include_metadata', type: 'boolean', required: false, description: 'Include execution steps'},
+          ],
+        },
+        {
+          name: 'extract_content',
+          description: 'Extract clean readable website content, title, and clean markdown from a URL.',
+          parameters: [
+            {name: 'url', type: 'string', required: true, description: 'Target URL to extract content from'},
+            {name: 'include_links', type: 'boolean', required: false, description: 'Include discovered links'},
+            {name: 'include_metadata', type: 'boolean', required: false, description: 'Include metadata & quality score'},
+          ],
+        },
+        {
+          name: 'extract_structured_data',
+          description: 'Extract structured information (JSON-LD, OpenGraph, Schema.org) discovered on a webpage.',
+          parameters: [
+            {name: 'url', type: 'string', required: true, description: 'Target URL to inspect'},
+            {name: 'format', type: 'string', required: false, description: 'Desired format (auto, jsonld, metadata)'},
+          ],
+        },
+        {
+          name: 'check_freshness',
+          description: 'Check available freshness indicators, cache age, and HTTP Last-Modified / ETag headers for a URL.',
+          parameters: [{name: 'url', type: 'string', required: true, description: 'Target URL to check'}],
+        },
+        {
+          name: 'inspect_source',
+          description: 'Expose Source Intelligence Registry (SIR) domain intelligence and historical reliability.',
+          parameters: [{name: 'url', type: 'string', required: true, description: 'Target URL or hostname to inspect'}],
+        },
+        {
+          name: 'get_retrieval_trace',
+          description:
+            'Return the complete execution trace, timing, routing decisions, and quality report for a retrieval request ID.',
+          parameters: [{name: 'request_id', type: 'string', required: true, description: 'OriginZero request ID (oz_...)'}],
+        },
+      ],
+    });
+  });
+
+  router.post(
+    '/api/mcp/test',
+    requireTenantAuth,
+    verifyCsrfForCustomerSession,
+    async (req: RequestWithTenant, res: Response) => {
+      const tenant = req.tenant;
+      if (!tenant) {
+        return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
+      }
+      const tenantId = tenant.tenantId;
+      const body = req.body || {};
+      const toolName = String(body.toolName || '').trim();
+      const args = body.arguments || {};
+      const startTime = performance.now();
+
+      try {
+        if (toolName === 'retrieve_url') {
+          const url = String(args.url || '').trim();
+          if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
+          const result = await engine.retrieve({
+            tenantId,
+            tenantConcurrencyLimit: 12,
+            projectId: body.projectId || tenant.projectId || null,
+            url,
+            policy: args.freshness === '1h' ? 'max_freshness' : 'balanced',
+            allowBrowser: args.mode !== 'lite',
+          });
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({
+            ok: true,
+            toolName,
+            durationMs,
+            requestId: result.requestId,
+            result: {
+              requestId: result.requestId,
+              url: result.url,
+              selectedLayer: result.selectedLayer,
+              cacheStatus: result.cacheStatus,
+              qualityScore: result.qualityScore,
+              latencyMs: result.latencyMs,
+              reason: result.reason,
+              markdown: result.markdown,
+              metadata: args.include_metadata ? result.decision : undefined,
+            },
+          });
+        }
+
+        if (toolName === 'extract_content') {
+          const url = String(args.url || '').trim();
+          if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
+          const result = await engine.retrieve({
+            tenantId,
+            tenantConcurrencyLimit: 12,
+            projectId: body.projectId || tenant.projectId || null,
+            url,
+            policy: 'balanced',
+          });
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({
+            ok: true,
+            toolName,
+            durationMs,
+            requestId: result.requestId,
+            result: {
+              title: result.structuredJson?.title || 'Extracted Document',
+              url: result.url,
+              content: result.markdown,
+              contentType: result.contentType,
+              qualityScore: result.qualityScore,
+            },
+          });
+        }
+
+        if (toolName === 'extract_structured_data') {
+          const url = String(args.url || '').trim();
+          if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
+          const result = await engine.retrieve({
+            tenantId,
+            tenantConcurrencyLimit: 12,
+            projectId: body.projectId || tenant.projectId || null,
+            url,
+            policy: 'balanced',
+          });
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({
+            ok: true,
+            toolName,
+            durationMs,
+            requestId: result.requestId,
+            result: {
+              url: result.url,
+              structuredData: result.structuredJson || {},
+            },
+          });
+        }
+
+        if (toolName === 'check_freshness') {
+          const url = String(args.url || '').trim();
+          if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
+          const parsedUrl = new URL(url.includes('://') ? url : `https://${url}`);
+          const profile = engine.getOriginProfile(parsedUrl.hostname);
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({
+            ok: true,
+            toolName,
+            durationMs,
+            result: {
+              url,
+              hostname: parsedUrl.hostname,
+              lastObservedAt: profile?.lastUpdatedAt ? new Date(profile.lastUpdatedAt).toISOString() : null,
+              lastStatus: profile?.lastStatus || null,
+              avgQualityScore: profile?.avgQualityScore || null,
+              recommendedTier: profile?.recommendedTier || 'tier_2_http',
+              confidence: profile ? 'observed' : 'unobserved',
+            },
+          });
+        }
+
+        if (toolName === 'inspect_source') {
+          const url = String(args.url || '').trim();
+          if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
+          const parsedUrl = new URL(url.includes('://') ? url : `https://${url}`);
+          const profile = engine.getOriginProfile(parsedUrl.hostname);
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({
+            ok: true,
+            toolName,
+            durationMs,
+            result: {
+              hostname: parsedUrl.hostname,
+              profile: profile || {
+                recommendedTier: 'tier_2_http',
+                successCount: 0,
+                failureCount: 0,
+                avgQualityScore: 0,
+              },
+              mode: 'shadow_recommendation',
+              note: 'Source Intelligence Registry currently operates in shadow observation mode.',
+            },
+          });
+        }
+
+        if (toolName === 'get_retrieval_trace') {
+          const requestId = String(args.request_id || '').trim();
+          if (!requestId) return res.status(400).json({error: 'request_id is required', code: 'INVALID_ARGUMENT'});
+          const db = (persistentDb as any).db;
+          const row = db
+            .prepare(
+              'SELECT * FROM retrieval_history WHERE request_id = ? AND (tenant_id = ? OR tenant_id = ?)'
+            )
+            .get(requestId, tenantId, tenant.orgId || tenantId) as any;
+          if (!row) {
+            return res.status(404).json({error: 'Retrieval request trace not found or access denied.'});
+          }
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({
+            ok: true,
+            toolName,
+            durationMs,
+            requestId: row.request_id,
+            result: {
+              requestId: row.request_id,
+              traceId: row.trace_id,
+              hostname: row.hostname,
+              url: row.url,
+              layer: row.layer,
+              cacheStatus: row.cache_status,
+              latencyMs: row.latency_ms,
+              qualityScore: row.quality_score,
+              retryCount: row.retry_count,
+              failed: Boolean(row.failed),
+              timestamp: row.timestamp,
+              steps: JSON.parse(row.steps_json || '[]'),
+              decision: JSON.parse(row.decision_json || '{}'),
+            },
+          });
+        }
+
+        return res.status(400).json({error: `Unknown tool: ${toolName}`, code: 'UNKNOWN_TOOL'});
+      } catch (err) {
+        const durationMs = Math.round(performance.now() - startTime);
+        return res.status(500).json({
+          ok: false,
+          toolName,
+          durationMs,
+          error: err instanceof Error ? err.message : 'Tool test failed.',
+        });
+      }
+    }
+  );
+
   return router;
 }
 

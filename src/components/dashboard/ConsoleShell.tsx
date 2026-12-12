@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   BarChart3,
+  Bot,
   Compass,
   CreditCard,
   FolderKanban,
@@ -26,6 +27,7 @@ const OverviewSection = lazy(() => import('@/src/components/dashboard/sections/O
 const ProjectsSection = lazy(() => import('@/src/components/dashboard/sections/ProjectsSection').then(m => ({ default: m.ProjectsSection })));
 const ApiKeysSection = lazy(() => import('@/src/components/dashboard/sections/ApiKeysSection').then(m => ({ default: m.ApiKeysSection })));
 const PlaygroundSection = lazy(() => import('@/src/components/dashboard/sections/PlaygroundSection').then(m => ({ default: m.PlaygroundSection })));
+const McpSection = lazy(() => import('@/src/components/dashboard/sections/McpSection').then(m => ({ default: m.McpSection })));
 const RequestsSection = lazy(() => import('@/src/components/dashboard/sections/RequestsSection').then(m => ({ default: m.RequestsSection })));
 const IntelligenceSection = lazy(() => import('@/src/components/dashboard/sections/IntelligenceSection').then(m => ({ default: m.IntelligenceSection })));
 const BenchmarksSection = lazy(() => import('@/src/components/dashboard/sections/BenchmarksSection').then(m => ({ default: m.BenchmarksSection })));
@@ -41,6 +43,7 @@ const NAV_ITEMS: Array<{
   { id: 'projects', label: 'Projects', icon: FolderKanban },
   { id: 'keys', label: 'API Keys', icon: Key },
   { id: 'playground', label: 'Playground', icon: Play },
+  { id: 'mcp', label: 'MCP Server', icon: Bot },
   { id: 'requests', label: 'Requests', icon: Activity },
   { id: 'intelligence', label: 'Intelligence', icon: Compass },
   { id: 'benchmarks', label: 'Benchmarks', icon: BarChart3 },
@@ -418,6 +421,14 @@ export function ConsoleShell() {
                     projects={projects}
                     selectedProjectId={selectedProjectId}
                     initialShowDocs={openDocsFromAlias}
+                  />
+                )}
+                {section === 'mcp' && (
+                  <McpSection
+                    projects={projects}
+                    selectedProjectId={selectedProjectId}
+                    onInspectRequest={handleInspectRequest}
+                    onNavigateSection={handleSelectSection}
                   />
                 )}
                 {section === 'requests' && (

@@ -6,6 +6,7 @@ export interface NavItem {
 export const mainNav: NavItem[] = [
   { label: 'Capabilities', href: '#features' },
   { label: 'Architecture', href: '#architecture' },
+  { label: 'MCP', href: '#mcp' },
   { label: 'SDK', href: '#sdk' },
   { label: 'Console', href: '#portal' },
   { label: 'Pricing', href: '#pricing' },
@@ -29,6 +30,7 @@ export const footerNav: FooterGroup[] = [
   {
     title: 'Developers',
     items: [
+      { label: 'MCP Protocol Server', href: '#mcp' },
       { label: 'Live Playground', href: '#portal' },
       { label: 'TypeScript & Python SDK', href: '#sdk' },
       { label: 'Savings Model', href: '#architecture' },

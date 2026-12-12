@@ -9,6 +9,7 @@ import { Hero } from '@/src/components/sections/hero';
 import { LogoCloud } from '@/src/components/sections/logo-cloud';
 import { Features } from '@/src/components/sections/features';
 import { ArchitectureSection } from '@/src/components/sections/architecture';
+import { McpSection } from '@/src/components/sections/mcp-section';
 import { SdkSection } from '@/src/components/sections/sdk-section';
 import { PortalSection } from '@/src/components/sections/portal-section';
 import { Testimonials } from '@/src/components/sections/testimonials';
@@ -39,6 +40,7 @@ function LandingPage() {
         <LogoCloud />
         <Features />
         <ArchitectureSection />
+        <McpSection />
         <SdkSection />
         <PortalSection />
         <Testimonials />

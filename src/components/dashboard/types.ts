@@ -7,7 +7,8 @@ export type ConsoleSectionId =
   | 'intelligence'
   | 'benchmarks'
   | 'billing'
-  | 'settings';
+  | 'settings'
+  | 'mcp';
 
 export interface ProjectSummary {
   projectId: string;
