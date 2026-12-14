@@ -3,6 +3,8 @@
  * Falls back to process.env / platform Secret Manager when unset.
  * Never logs secret values. Blocks VITE_* injection into server runtime.
  */
+import {assertProductionSessionSecret} from './productionGuard.ts';
+
 const ALLOWLIST = new Set([
   'ORIGINZERO_SESSION_SECRET',
   'ORIGINZERO_API_SECRET',
@@ -36,12 +38,21 @@ function mapInfisicalEnv(nodeEnv: string | undefined): string {
   return 'dev';
 }
 
+function validateProductionSessionSecret(): void {
+  const secret = process.env.ORIGINZERO_SESSION_SECRET?.trim();
+  assertProductionSessionSecret(
+    process.env.NODE_ENV === 'production',
+    Boolean(secret && secret.length >= 16)
+  );
+}
+
 export async function bootstrapRuntimeSecrets(): Promise<{source: 'infisical' | 'env'; injected: number}> {
   const clientId = process.env.INFISICAL_CLIENT_ID?.trim();
   const clientSecret = process.env.INFISICAL_CLIENT_SECRET?.trim();
   const projectId = process.env.INFISICAL_PROJECT_ID?.trim();
 
   if (!clientId || !clientSecret || !projectId) {
+    validateProductionSessionSecret();
     return {source: 'env', injected: 0};
   }
 
@@ -71,12 +82,13 @@ export async function bootstrapRuntimeSecrets(): Promise<{source: 'infisical' | 
         injected += 1;
       }
     }
+    validateProductionSessionSecret();
     return {source: 'infisical', injected};
   } catch (err) {
     if (process.env.NODE_ENV === 'production') {
       const msg = err instanceof Error ? err.message : 'Infisical bootstrap failed';
       throw new Error(
-        `Production startup failed: Infisical credentials are set but secrets could not be loaded (${msg}).`
+        `Production startup failed: runtime secrets could not be loaded or validated (${msg}).`
       );
     }
     return {source: 'env', injected: 0};
