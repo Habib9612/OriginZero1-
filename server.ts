@@ -1,6 +1,6 @@
 /**
  * OriginZero entry — restores full server.ts from last known-good commit,
- * injects Ghost field memory retrieve hook, then boots.
+ * injects Ghost field memory retrieve hook, re-exports createOriginZeroApp, then boots.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -52,4 +52,7 @@ async function expand(): Promise<string> {
 }
 
 const target = await expand();
-await import(pathToFileURL(target).href);
+const mod = await import(pathToFileURL(target).href);
+
+/** Re-export for tests and tooling that import from server.ts */
+export const createOriginZeroApp = mod.createOriginZeroApp;
