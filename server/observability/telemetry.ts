@@ -1,6 +1,6 @@
 import {SpanStatusCode, trace, type Span} from '@opentelemetry/api';
 import {BasicTracerProvider} from '@opentelemetry/sdk-trace-base';
-import {persistentDb} from '../db/persistentDb.ts';
+import {getDatabase} from '../db/index.ts';
 import {redactUrl} from '../security/ssrf.ts';
 import type {RetrievalLayer} from '../types.ts';
 import {estimateRetrievalCost} from '../billing/costUnits.ts';
@@ -59,7 +59,7 @@ class TelemetryStore {
   private readonly recentEvents: RecordedRetrievalMetric[] = [];
   private readonly latenciesMs: number[] = [];
 
-  recordRetrieval(event: RecordedRetrievalMetric): void {
+  private applyInMemoryMetrics(event: RecordedRetrievalMetric): {costUnits: number; estimatedCostPer1k: string} {
     this.requestsTotal += 1;
     this.latencySumMs += event.latencyMs;
     this.retriesTotal += event.retryCount;
@@ -68,19 +68,6 @@ class TelemetryStore {
       event.costUnits !== undefined && event.estimatedCostPer1k !== undefined
         ? {costUnits: event.costUnits, estimatedCostPer1k: event.estimatedCostPer1k}
         : estimateRetrievalCost(event.layer, event.failed);
-
-    try {
-      persistentDb.saveRetrievalHistory({
-        ...event,
-        costUnits: estimated.costUnits,
-        estimatedCostPer1k: estimated.estimatedCostPer1k,
-      });
-    } catch (err) {
-      logStructured('warn', 'retrieval_history_persist_failed', {
-        requestId: event.requestId,
-        error: err instanceof Error ? err.message : 'Unknown DB error',
-      });
-    }
 
     if (event.cacheStatus === 'HIT') this.cacheHitsTotal += 1;
     if (event.cacheStatus === 'REVALIDATED_304') this.cacheRevalidations304Total += 1;
@@ -96,6 +83,47 @@ class TelemetryStore {
     this.recentEvents.push(event);
     if (this.recentEvents.length > 50) {
       this.recentEvents.shift();
+    }
+    return estimated;
+  }
+
+  recordRetrieval(event: RecordedRetrievalMetric): void {
+    const estimated = this.applyInMemoryMetrics(event);
+    try {
+      const maybePromise = getDatabase().saveRetrievalHistory({
+        ...event,
+        costUnits: estimated.costUnits,
+        estimatedCostPer1k: estimated.estimatedCostPer1k,
+      });
+      if (maybePromise instanceof Promise) {
+        void maybePromise.catch((err) => {
+          logStructured('warn', 'retrieval_history_persist_failed', {
+            requestId: event.requestId,
+            error: err instanceof Error ? err.message : 'Unknown DB error',
+          });
+        });
+      }
+    } catch (err) {
+      logStructured('warn', 'retrieval_history_persist_failed', {
+        requestId: event.requestId,
+        error: err instanceof Error ? err.message : 'Unknown DB error',
+      });
+    }
+  }
+
+  async recordRetrievalAsync(event: RecordedRetrievalMetric): Promise<void> {
+    const estimated = this.applyInMemoryMetrics(event);
+    try {
+      await getDatabase().saveRetrievalHistory({
+        ...event,
+        costUnits: estimated.costUnits,
+        estimatedCostPer1k: estimated.estimatedCostPer1k,
+      });
+    } catch (err) {
+      logStructured('warn', 'retrieval_history_persist_failed', {
+        requestId: event.requestId,
+        error: err instanceof Error ? err.message : 'Unknown DB error',
+      });
     }
   }
 

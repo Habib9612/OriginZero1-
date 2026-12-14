@@ -4,7 +4,7 @@ import {z} from 'zod';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {checkRetrievalAllowance} from '../billing/billingService.ts';
-import {persistentDb} from '../db/persistentDb.ts';
+import {getDatabase} from '../db/index.ts';
 import type {IntelligenceEngine} from '../intelligence/routerEngine.ts';
 import {AuthRegistry, extractBearerOrApiKey} from '../security/auth.ts';
 import type {TenantRateLimiter} from '../security/rateLimiter.ts';
@@ -115,6 +115,32 @@ export function authenticateMcpRequest(
   };
 }
 
+export async function authenticateMcpRequestAsync(
+  req: Request,
+  authRegistry: AuthRegistry
+): Promise<McpAuthenticatedContext | null> {
+  if (req.query.apiKey !== undefined || req.query.key !== undefined) {
+    return null;
+  }
+
+  const rawKey = extractBearerOrApiKey(req);
+  if (!rawKey) return null;
+
+  const tenant = await authRegistry.verifyApiKeyAsync(rawKey);
+  if (!tenant) return null;
+
+  return {
+    tenantId: tenant.tenantId,
+    orgId: tenant.orgId ?? tenant.tenantId,
+    projectId: tenant.projectId ?? null,
+    apiKeyId: tenant.apiKeyId ?? null,
+    authMode: tenant.authMode,
+    concurrencyLimit: tenant.concurrencyLimit,
+    environment: tenant.environment,
+    keyLabel: tenant.label,
+  };
+}
+
 export function createOriginZeroMcpServer(options: McpServerOptions) {
   const {engine, authRegistry, rateLimiter, allowLoopbackForTests} = options;
 
@@ -207,7 +233,7 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
         try {
           const parsedUrl = parseHttpUrl(url, false);
           const tenantScope = authContext.orgId || tenantId;
-          const allowance = checkRetrievalAllowance(tenantScope);
+          const allowance = await checkRetrievalAllowance(tenantScope);
           if (!allowance.allowed) {
             throw new Error(allowance.reason || 'Retrieval quota or subscription limit exceeded.');
           }
@@ -268,7 +294,7 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
         try {
           const parsedUrl = parseHttpUrl(url, false);
           const tenantScope = authContext.orgId || tenantId;
-          const allowance = checkRetrievalAllowance(tenantScope);
+          const allowance = await checkRetrievalAllowance(tenantScope);
           if (!allowance.allowed) {
             throw new Error(allowance.reason || 'Retrieval quota exceeded.');
           }
@@ -333,7 +359,7 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
         try {
           const parsedUrl = parseHttpUrl(url, false);
           const tenantScope = authContext.orgId || tenantId;
-          const allowance = checkRetrievalAllowance(tenantScope);
+          const allowance = await checkRetrievalAllowance(tenantScope);
           if (!allowance.allowed) {
             throw new Error(allowance.reason || 'Retrieval quota exceeded.');
           }
@@ -455,7 +481,7 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
         request_id: z.string().trim().min(1).max(128).describe('OriginZero request ID (e.g., oz_...).'),
       },
       async ({request_id}) => {
-        const trace = persistentDb.getRetrievalTrace(request_id, {
+        const trace = await getDatabase().getRetrievalTrace(request_id, {
           tenantId,
           orgId: authContext.orgId,
           projectId,
@@ -589,7 +615,7 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
       return res.status(400).json({error: 'Missing or invalid Host header.', code: 'INVALID_HOST'});
     }
 
-    const authContext = authenticateMcpRequest(req, authRegistry);
+    const authContext = await authenticateMcpRequestAsync(req, authRegistry);
     if (!authContext) {
       return res.status(401).json({
         error:

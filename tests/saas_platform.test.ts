@@ -1294,7 +1294,7 @@ test('Phase B.1 Security Remediation: Foreign keys, Verified-Email Gate, Logout 
     );
 
     persistentDb.upsertOrganizationMember(orgId, memberRegJson.user.id, 'member');
-    const memberSess = customerAuth.createSession({
+    const memberSess = await customerAuth.createSession({
       userId: memberRegJson.user.id,
       activeOrgId: orgId,
       userAgent: 'test-suite',
@@ -1407,7 +1407,7 @@ test('Phase B.1 Security Remediation: Foreign keys, Verified-Email Gate, Logout 
     assert.equal(sameProjBenchDetail.status, 200);
 
     // Removing membership even on a user's defaultOrgId immediately invalidates their session
-    const memberOwnSess = customerAuth.createSession({
+    const memberOwnSess = await customerAuth.createSession({
       userId: memberRegJson.user.id,
       activeOrgId: memberRegJson.organization.orgId,
       userAgent: 'test-suite',

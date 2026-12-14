@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type {OriginZeroConfig} from '../config/env.ts';
-import {persistentDb} from '../db/persistentDb.ts';
+import {getDatabase} from '../db/index.ts';
 
 export type PlanCode = 'FREE' | 'PRO' | 'SCALE' | 'ENTERPRISE';
 
@@ -106,14 +106,15 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
   },
 };
 
-export function getOrProvisionOrgSubscription(orgId: string) {
-  const existing = persistentDb.getSubscription(orgId);
+export async function getOrProvisionOrgSubscription(orgId: string) {
+  const db = getDatabase();
+  const existing = await db.getSubscription(orgId);
   if (existing) return existing;
 
   const start = new Date();
   const end = new Date(start.getTime() + 30 * 86_400_000);
   const plan = PLAN_CATALOG.FREE;
-  persistentDb.upsertSubscription({
+  await db.upsertSubscription({
     orgId,
     planCode: plan.code,
     status: 'active',
@@ -125,19 +126,20 @@ export function getOrProvisionOrgSubscription(orgId: string) {
     currentPeriodStart: start.toISOString(),
     currentPeriodEnd: end.toISOString(),
   });
-  return persistentDb.getSubscription(orgId)!;
+  return (await db.getSubscription(orgId))!;
 }
 
-export function getBillingSummaryForTenant(
+export async function getBillingSummaryForTenant(
   tenantId: string,
   config: OriginZeroConfig
 ) {
-  const sub = getOrProvisionOrgSubscription(tenantId);
+  const db = getDatabase();
+  const sub = await getOrProvisionOrgSubscription(tenantId);
   const plan = PLAN_CATALOG[(sub.planCode as PlanCode) in PLAN_CATALOG ? (sub.planCode as PlanCode) : 'FREE'];
-  const usage = persistentDb.getMonthlyUsageSummary(tenantId, sub.currentPeriodStart);
-  const activeProjects = persistentDb.countProjectsForOrg(tenantId);
-  const activeApiKeys = persistentDb.countActiveApiKeysForOrg(tenantId);
-  const invoices = persistentDb.listInvoicesForOrg(tenantId);
+  const usage = await db.getMonthlyUsageSummary(tenantId, sub.currentPeriodStart);
+  const activeProjects = await db.countProjectsForOrg(tenantId);
+  const activeApiKeys = await db.countActiveApiKeysForOrg(tenantId);
+  const invoices = await db.listInvoicesForOrg(tenantId);
 
   return {
     billingConfigured: Boolean(config.billing.stripeSecretKey && config.billing.stripeWebhookSecret),
@@ -167,9 +169,9 @@ export function getBillingSummaryForTenant(
   };
 }
 
-export function checkProjectAllowance(orgId: string): {allowed: boolean; reason?: string} {
-  const sub = getOrProvisionOrgSubscription(orgId);
-  const count = persistentDb.countProjectsForOrg(orgId);
+export async function checkProjectAllowance(orgId: string): Promise<{allowed: boolean; reason?: string}> {
+  const sub = await getOrProvisionOrgSubscription(orgId);
+  const count = await getDatabase().countProjectsForOrg(orgId);
   if (count >= sub.maxProjects) {
     return {
       allowed: false,
@@ -179,9 +181,9 @@ export function checkProjectAllowance(orgId: string): {allowed: boolean; reason?
   return {allowed: true};
 }
 
-export function checkApiKeyAllowance(orgId: string): {allowed: boolean; reason?: string} {
-  const sub = getOrProvisionOrgSubscription(orgId);
-  const count = persistentDb.countActiveApiKeysForOrg(orgId);
+export async function checkApiKeyAllowance(orgId: string): Promise<{allowed: boolean; reason?: string}> {
+  const sub = await getOrProvisionOrgSubscription(orgId);
+  const count = await getDatabase().countActiveApiKeysForOrg(orgId);
   if (count >= sub.maxApiKeys) {
     return {
       allowed: false,
@@ -191,8 +193,9 @@ export function checkApiKeyAllowance(orgId: string): {allowed: boolean; reason?:
   return {allowed: true};
 }
 
-export function checkRetrievalAllowance(tenantId: string): {allowed: boolean; reason?: string} {
-  const sub = persistentDb.getSubscription(tenantId);
+export async function checkRetrievalAllowance(tenantId: string): Promise<{allowed: boolean; reason?: string}> {
+  const db = getDatabase();
+  const sub = await db.getSubscription(tenantId);
   if (!sub) return {allowed: true};
   if (sub.status === 'canceled' || sub.status === 'unpaid') {
     return {
@@ -200,7 +203,7 @@ export function checkRetrievalAllowance(tenantId: string): {allowed: boolean; re
       reason: `Subscription status is "${sub.status}". Update billing to resume API retrievals.`,
     };
   }
-  const usage = persistentDb.getMonthlyUsageSummary(tenantId, sub.currentPeriodStart);
+  const usage = await db.getMonthlyUsageSummary(tenantId, sub.currentPeriodStart);
   if (usage.requestsCount >= sub.monthlyRequestLimit) {
     return {
       allowed: false,
@@ -278,7 +281,7 @@ export function verifyStripeWebhookSignature(
   return matched ? {valid: true} : {valid: false, reason: 'Invalid webhook signature.'};
 }
 
-export function processVerifiedBillingWebhookEvent(event: {
+export async function processVerifiedBillingWebhookEvent(event: {
   id: string;
   type: string;
   data?: {
@@ -296,13 +299,14 @@ export function processVerifiedBillingWebhookEvent(event: {
       cancel_at_period_end?: boolean;
     };
   };
-}): {processed: boolean; duplicate?: boolean; orgId?: string; planCode?: string} {
+}): Promise<{processed: boolean; duplicate?: boolean; orgId?: string; planCode?: string}> {
+  const db = getDatabase();
   const payloadHash = crypto
     .createHash('sha256')
     .update(JSON.stringify(event))
     .digest('hex');
 
-  const isNew = persistentDb.recordWebhookEventOnce(
+  const isNew = await db.recordWebhookEventOnce(
     event.id,
     'stripe',
     event.type,
@@ -334,7 +338,7 @@ export function processVerifiedBillingWebhookEvent(event: {
     event.type === 'checkout.session.completed' ||
     event.type === 'customer.subscription.updated'
   ) {
-    persistentDb.upsertSubscription({
+    await db.upsertSubscription({
       orgId,
       planCode,
       status: obj?.status || 'active',
@@ -350,7 +354,7 @@ export function processVerifiedBillingWebhookEvent(event: {
       currentPeriodEnd: periodEnd,
       cancelAtPeriodEnd: Boolean(obj?.cancel_at_period_end),
     });
-    persistentDb.recordAuditLog({
+    await db.recordAuditLog({
       auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
       orgId,
       action: `billing.${event.type}`,
@@ -360,7 +364,7 @@ export function processVerifiedBillingWebhookEvent(event: {
     });
   } else if (event.type === 'customer.subscription.deleted') {
     const free = PLAN_CATALOG.FREE;
-    persistentDb.upsertSubscription({
+    await db.upsertSubscription({
       orgId,
       planCode: 'FREE',
       status: 'active',
@@ -377,7 +381,7 @@ export function processVerifiedBillingWebhookEvent(event: {
       cancelAtPeriodEnd: false,
     });
   } else if (event.type === 'invoice.paid') {
-    persistentDb.saveInvoice({
+    await db.saveInvoice({
       invoiceId: `inv_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
       orgId,
       planCode,

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {estimateRetrievalCost} from '../billing/costUnits.ts';
-import {persistentDb} from '../db/persistentDb.ts';
+import {getDatabase} from '../db/index.ts';
 import {UpstreamHttpError} from '../layers/lite.ts';
 import {SsrfBlockedError} from '../security/ssrf.ts';
 import {getCompetitorAdapters} from './adapters.ts';
@@ -629,7 +629,7 @@ export class BenchmarkEngine {
       };
 
       try {
-        persistentDb.saveBenchmarkRun(record, itemResults);
+        await getDatabase().saveBenchmarkRun(record, itemResults);
       } catch (dbErr) {
         console.warn('Failed to persist benchmark run to database:', dbErr);
       }

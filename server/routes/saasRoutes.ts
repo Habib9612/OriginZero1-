@@ -9,7 +9,7 @@ import {
   verifyStripeWebhookSignature,
 } from '../billing/billingService.ts';
 import type {OriginZeroConfig} from '../config/env.ts';
-import {persistentDb} from '../db/persistentDb.ts';
+import {getDatabase} from '../db/index.ts';
 import type {IntelligenceEngine} from '../intelligence/routerEngine.ts';
 import {
   type CustomerAuthService,
@@ -178,7 +178,7 @@ export function createSaasRouter(deps: {
       });
     }
 
-    const orgs = persistentDb.listOrganizationsForUser(result.user.id);
+    const orgs = await getDatabase().listOrganizationsForUser(result.user.id);
     res.setHeader(
       'Set-Cookie',
       serializeSessionCookie(result.sessionToken, result.expiresInSeconds, req)
@@ -194,24 +194,28 @@ export function createSaasRouter(deps: {
 
   router.post(
     '/api/auth/logout',
-    (req, res, next) => {
-      const tenant = customerAuth.resolveCustomerSessionFromRequest(req);
-      if (tenant) {
-        (req as RequestWithTenant).tenant = tenant;
+    async (req, res, next) => {
+      try {
+        const tenant = await customerAuth.resolveCustomerSessionFromRequest(req);
+        if (tenant) {
+          (req as RequestWithTenant).tenant = tenant;
+        }
+        return verifyCsrfForCustomerSession(req, res, next);
+      } catch (err) {
+        return next(err);
       }
-      return verifyCsrfForCustomerSession(req, res, next);
     },
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant;
       if (tenant) {
-        customerAuth.revokeSessionFromRequest(req);
+        await customerAuth.revokeSessionFromRequest(req);
       }
       res.setHeader('Set-Cookie', serializeClearSessionCookie(req));
       return res.json({ok: true});
     }
   );
 
-  router.post('/api/auth/verify-email', (req, res) => {
+  router.post('/api/auth/verify-email', async (req, res) => {
     const parsed = VerifyEmailSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({
@@ -219,7 +223,7 @@ export function createSaasRouter(deps: {
         code: 'VALIDATION_ERROR',
       });
     }
-    const outcome = customerAuth.verifyEmailToken(parsed.data.token);
+    const outcome = await customerAuth.verifyEmailToken(parsed.data.token);
     if (!outcome.ok) {
       return res.status(400).json({
         error: 'Verification link is invalid or has expired.',
@@ -244,7 +248,7 @@ export function createSaasRouter(deps: {
         code: 'RATE_LIMITED',
       });
     }
-    const user = persistentDb.getUserById(tenant.userId);
+    const user = await getDatabase().getUserById(tenant.userId);
     if (!user) {
       return res.status(404).json({error: 'User not found.', code: 'NOT_FOUND'});
     }
@@ -348,24 +352,25 @@ export function createSaasRouter(deps: {
     }
   );
 
-  router.get('/api/auth/me', (req, res) => {
-    const tenant = customerAuth.resolveCustomerSessionFromRequest(req);
+  router.get('/api/auth/me', async (req, res) => {
+    const tenant = await customerAuth.resolveCustomerSessionFromRequest(req);
     if (!tenant || !tenant.userId) {
       return res.status(401).json({
         authenticated: false,
         code: 'UNAUTHORIZED',
       });
     }
-    const user = persistentDb.getUserById(tenant.userId);
+    const db = getDatabase();
+    const user = await db.getUserById(tenant.userId);
     if (!user) {
       return res.status(401).json({authenticated: false, code: 'UNAUTHORIZED'});
     }
     const orgId = tenant.orgId || tenant.tenantId;
-    const orgs = persistentDb.listOrganizationsForUser(user.id);
+    const orgs = await db.listOrganizationsForUser(user.id);
     const activeOrg = orgs.find((o) => o.orgId === orgId) || orgs[0] || null;
-    const projectCount = persistentDb.countProjectsForOrg(orgId);
-    const keyCount = persistentDb.countActiveApiKeysForOrg(orgId);
-    const overview = persistentDb.getOverviewAndAnalytics(orgId, {days: 30});
+    const projectCount = await db.countProjectsForOrg(orgId);
+    const keyCount = await db.countActiveApiKeysForOrg(orgId);
+    const overview = await db.getOverviewAndAnalytics(orgId, {days: 30});
 
     return res.json({
       authenticated: true,
@@ -382,7 +387,7 @@ export function createSaasRouter(deps: {
     });
   });
 
-  router.post('/api/auth/sessions/revoke-all', requireTenantAuth, (req, res) => {
+  router.post('/api/auth/sessions/revoke-all', requireTenantAuth, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
     if (tenant.authMode !== 'customer_session' || !tenant.userId) {
       return res.status(403).json({
@@ -391,14 +396,14 @@ export function createSaasRouter(deps: {
       });
     }
     const keepCurrent = req.body?.keepCurrent !== false;
-    const revokedCount = persistentDb.revokeAllCustomerSessionsForUser(
+    const revokedCount = await getDatabase().revokeAllCustomerSessionsForUser(
       tenant.userId,
       keepCurrent ? tenant.sessionId ?? undefined : undefined
     );
     return res.json({ok: true, revokedCount});
   });
 
-  router.delete('/api/auth/sessions/:sessionId', requireTenantAuth, (req, res) => {
+  router.delete('/api/auth/sessions/:sessionId', requireTenantAuth, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
     if (tenant.authMode !== 'customer_session' || !tenant.userId) {
       return res.status(403).json({
@@ -406,7 +411,7 @@ export function createSaasRouter(deps: {
         code: 'FORBIDDEN',
       });
     }
-    const revoked = persistentDb.revokeCustomerSessionById(req.params.sessionId, tenant.userId);
+    const revoked = await getDatabase().revokeCustomerSessionById(req.params.sessionId, tenant.userId);
     return res.json({ok: true, revoked});
   });
 
@@ -418,10 +423,10 @@ export function createSaasRouter(deps: {
     '/api/projects',
     requireTenantAuth,
     assertAuthMode(['customer_session', 'preview_session']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
       const orgId = tenant.orgId || tenant.tenantId;
-      const projects = persistentDb.listProjectsForOrg(orgId);
+      const projects = await getDatabase().listProjectsForOrg(orgId);
       return res.json({orgId, projects});
     }
   );
@@ -432,7 +437,7 @@ export function createSaasRouter(deps: {
     assertAuthMode(['customer_session']),
     requireVerifiedEmail(config),
     requireOrgRole(['owner', 'admin']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
       const orgId = tenant.orgId || tenant.tenantId;
       const parsed = CreateProjectSchema.safeParse(req.body ?? {});
@@ -443,7 +448,7 @@ export function createSaasRouter(deps: {
         });
       }
 
-      const allowance = checkProjectAllowance(orgId);
+      const allowance = await checkProjectAllowance(orgId);
       if (!allowance.allowed) {
         return res.status(403).json({
           error: allowance.reason,
@@ -451,8 +456,9 @@ export function createSaasRouter(deps: {
         });
       }
 
+      const db = getDatabase();
       const projectId = `proj_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
-      const project = persistentDb.createProject({
+      const project = await db.createProject({
         projectId,
         orgId,
         name: parsed.data.name,
@@ -460,7 +466,7 @@ export function createSaasRouter(deps: {
         createdByUserId: tenant.userId ?? null,
       });
 
-      persistentDb.recordAuditLog({
+      await db.recordAuditLog({
         auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
         orgId,
         userId: tenant.userId ?? null,
@@ -481,10 +487,11 @@ export function createSaasRouter(deps: {
     assertAuthMode(['customer_session']),
     requireVerifiedEmail(config),
     requireOrgRole(['owner', 'admin']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
       const orgId = tenant.orgId || tenant.tenantId;
-      const existing = persistentDb.getProject(req.params.projectId);
+      const db = getDatabase();
+      const existing = await db.getProject(req.params.projectId);
       if (!existing) {
         return res.status(404).json({error: 'Project not found.', code: 'NOT_FOUND'});
       }
@@ -500,8 +507,8 @@ export function createSaasRouter(deps: {
         });
       }
 
-      persistentDb.updateProject(existing.projectId, existing.orgId, parsed.data);
-      const updated = persistentDb.getProject(existing.projectId);
+      await db.updateProject(existing.projectId, existing.orgId, parsed.data);
+      const updated = await db.getProject(existing.projectId);
       return res.json({project: updated});
     }
   );
@@ -514,11 +521,12 @@ export function createSaasRouter(deps: {
     '/api/overview',
     requireTenantAuth,
     assertAuthMode(['customer_session', 'api_key', 'preview_session']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
       const tenantId = tenant.tenantId;
       const orgId = tenant.orgId || tenantId;
       const days = Number(req.query.days) || 30;
+      const db = getDatabase();
 
       let projectId: string | undefined;
       try {
@@ -539,14 +547,14 @@ export function createSaasRouter(deps: {
       }
 
       if (projectId) {
-        const proj = persistentDb.getProject(projectId);
+        const proj = await db.getProject(projectId);
         if (!proj || (proj.orgId !== orgId && tenant.authMode !== 'admin_key')) {
           return res.status(403).json({error: 'Project access forbidden.', code: 'FORBIDDEN'});
         }
       }
 
-      const analytics = persistentDb.getOverviewAndAnalytics(tenantId, {projectId, days});
-      const recent = persistentDb.queryRetrievalHistory({
+      const analytics = await db.getOverviewAndAnalytics(tenantId, {projectId, days});
+      const recent = await db.queryRetrievalHistory({
         tenantId,
         projectId,
         limit: 10,
@@ -577,9 +585,9 @@ export function createSaasRouter(deps: {
         });
       }
 
-      const projects = persistentDb.listProjectsForOrg(orgId);
-      const activeKeys = persistentDb.listApiKeys(tenantId, {projectId, includeRevoked: false});
-      const billing = getBillingSummaryForTenant(tenantId, config);
+      const projects = await db.listProjectsForOrg(orgId);
+      const activeKeys = await db.listApiKeys(tenantId, {projectId, includeRevoked: false});
+      const billing = await getBillingSummaryForTenant(tenantId, config);
 
       return res.json({
         tenantId,
@@ -617,10 +625,11 @@ export function createSaasRouter(deps: {
     '/api/requests',
     requireTenantAuth,
     assertAuthMode(['customer_session', 'api_key', 'preview_session']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
       const tenantId = tenant.tenantId;
       const orgId = tenant.orgId || tenantId;
+      const db = getDatabase();
 
       let projectId: string | undefined;
       try {
@@ -641,7 +650,7 @@ export function createSaasRouter(deps: {
       }
 
       if (projectId) {
-        const proj = persistentDb.getProject(projectId);
+        const proj = await db.getProject(projectId);
         if (!proj || (proj.orgId !== orgId && tenant.authMode !== 'admin_key')) {
           return res.status(403).json({error: 'Project access forbidden.', code: 'FORBIDDEN'});
         }
@@ -649,7 +658,7 @@ export function createSaasRouter(deps: {
 
       const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 25));
       const offset = Math.max(0, Number(req.query.offset) || 0);
-      const result = persistentDb.queryRetrievalHistory({
+      const result = await db.queryRetrievalHistory({
         tenantId,
         projectId,
         status: typeof req.query.status === 'string' ? req.query.status : undefined,
@@ -678,9 +687,9 @@ export function createSaasRouter(deps: {
     '/api/requests/:requestId',
     requireTenantAuth,
     assertAuthMode(['customer_session', 'api_key', 'preview_session']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
-      const detail = persistentDb.getRetrievalDetail(tenant.tenantId, req.params.requestId);
+      const detail = await getDatabase().getRetrievalDetail(tenant.tenantId, req.params.requestId);
       if (!detail) {
         return res.status(404).json({
           error: 'Request trace not found in this workspace.',
@@ -698,10 +707,11 @@ export function createSaasRouter(deps: {
     '/api/analytics',
     requireTenantAuth,
     assertAuthMode(['customer_session', 'api_key', 'preview_session']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
       const tenantId = tenant.tenantId;
       const orgId = tenant.orgId || tenantId;
+      const db = getDatabase();
 
       let projectId: string | undefined;
       try {
@@ -724,13 +734,13 @@ export function createSaasRouter(deps: {
       const days = Math.max(1, Math.min(90, Number(req.query.days) || 30));
 
       if (projectId) {
-        const proj = persistentDb.getProject(projectId);
+        const proj = await db.getProject(projectId);
         if (!proj || (proj.orgId !== orgId && tenant.authMode !== 'admin_key')) {
           return res.status(403).json({error: 'Project access forbidden.', code: 'FORBIDDEN'});
         }
       }
 
-      const analytics = persistentDb.getOverviewAndAnalytics(tenantId, {projectId, days});
+      const analytics = await db.getOverviewAndAnalytics(tenantId, {projectId, days});
       return res.json({tenantId, projectId: projectId ?? null, ...analytics});
     }
   );
@@ -744,9 +754,9 @@ export function createSaasRouter(deps: {
     requireTenantAuth,
     assertAuthMode(['customer_session']),
     requireVerifiedEmail(config),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
-      const summary = getBillingSummaryForTenant(tenant.tenantId, config);
+      const summary = await getBillingSummaryForTenant(tenant.tenantId, config);
       return res.json(summary);
     }
   );
@@ -785,7 +795,7 @@ export function createSaasRouter(deps: {
     assertAuthMode(['customer_session']),
     requireVerifiedEmail(config),
     requireOrgRole(['owner', 'admin']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
       if (!config.billing.stripeSecretKey || !config.billing.stripeWebhookSecret) {
         return res.status(503).json({
@@ -794,7 +804,7 @@ export function createSaasRouter(deps: {
           code: 'BILLING_NOT_CONFIGURED',
         });
       }
-      const sub = persistentDb.getSubscription(tenant.tenantId);
+      const sub = await getDatabase().getSubscription(tenant.tenantId);
       if (!sub?.providerCustomerId) {
         return res.status(409).json({
           error:
@@ -817,13 +827,14 @@ export function createSaasRouter(deps: {
     '/api/settings',
     requireTenantAuth,
     assertAuthMode(['customer_session']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
       const orgId = tenant.orgId || tenant.tenantId;
-      const user = tenant.userId ? persistentDb.getUserById(tenant.userId) : null;
-      const org = persistentDb.getOrganization(orgId);
+      const db = getDatabase();
+      const user = tenant.userId ? await db.getUserById(tenant.userId) : null;
+      const org = await db.getOrganization(orgId);
       const rawSessions = tenant.userId
-        ? persistentDb.listCustomerSessionsForUser(tenant.userId)
+        ? await db.listCustomerSessionsForUser(tenant.userId)
         : [];
       const sessions = rawSessions.map((s) => ({
         sessionId: s.sessionId,
@@ -834,7 +845,7 @@ export function createSaasRouter(deps: {
         revokedAt: s.revokedAt,
         createdAt: s.createdAt,
       }));
-      const auditLogs = persistentDb.listAuditLogsForOrg(orgId, 40);
+      const auditLogs = await db.listAuditLogsForOrg(orgId, 40);
 
       return res.json({
         user: user ? toPublicUser(user) : null,
@@ -860,7 +871,7 @@ export function createSaasRouter(deps: {
     assertAuthMode(['customer_session']),
     requireVerifiedEmail(config),
     requireOrgRole(['owner', 'admin']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
       if (!tenant.userId) {
         return res.status(403).json({
@@ -876,15 +887,16 @@ export function createSaasRouter(deps: {
         });
       }
 
+      const db = getDatabase();
       const orgId = tenant.orgId || tenant.tenantId;
       if (parsed.data.name) {
-        persistentDb.updateUserProfile(tenant.userId, {name: parsed.data.name});
+        await db.updateUserProfile(tenant.userId, {name: parsed.data.name});
       }
       if (parsed.data.organizationName) {
-        persistentDb.updateOrganizationName(orgId, parsed.data.organizationName);
+        await db.updateOrganizationName(orgId, parsed.data.organizationName);
       }
 
-      persistentDb.recordAuditLog({
+      await db.recordAuditLog({
         auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
         orgId,
         userId: tenant.userId,
@@ -895,8 +907,8 @@ export function createSaasRouter(deps: {
         ipAddress: req.ip ?? null,
       });
 
-      const user = persistentDb.getUserById(tenant.userId);
-      const org = persistentDb.getOrganization(orgId);
+      const user = await db.getUserById(tenant.userId);
+      const org = await db.getOrganization(orgId);
       return res.json({
         ok: true,
         user: user ? toPublicUser(user) : null,
@@ -930,7 +942,7 @@ export function createSaasRouter(deps: {
       });
     }
     const feedbackId = `fb_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
-    persistentDb.saveBetaFeedback({
+    await getDatabase().saveBetaFeedback({
       feedbackId,
       orgId: tenant.orgId,
       userId: tenant.userId,
@@ -1039,7 +1051,7 @@ export function createSaasRouter(deps: {
         }
         effectiveProjectId = tenant.projectId;
       } else if (requestedProjectId) {
-        const proj = persistentDb.getProject(requestedProjectId);
+        const proj = await getDatabase().getProject(requestedProjectId);
         const allowedOrg = tenant.orgId || tenant.tenantId;
         if (!proj || proj.orgId !== allowedOrg) {
           return res.status(403).json({
@@ -1067,7 +1079,7 @@ export function createSaasRouter(deps: {
 
       const checkQuotaAndRateLimit = async () => {
         const tenantScope = tenant.orgId || tenantId;
-        const quota = checkRetrievalAllowance(tenantScope);
+        const quota = await checkRetrievalAllowance(tenantScope);
         if (!quota.allowed) {
           res.status(402).json({
             ok: false,
@@ -1250,7 +1262,7 @@ export function createSaasRouter(deps: {
         if (toolName === 'get_retrieval_trace') {
           const requestId = String(args.request_id || '').trim();
           if (!requestId) return res.status(400).json({error: 'request_id is required', code: 'INVALID_ARGUMENT'});
-          const trace = persistentDb.getRetrievalTrace(requestId, {
+          const trace = await getDatabase().getRetrievalTrace(requestId, {
             tenantId,
             orgId: tenant.orgId,
             projectId: effectiveProjectId,
@@ -1316,7 +1328,7 @@ export function createSaasRouter(deps: {
  * Raw-body verified webhook route handler (must receive unparsed JSON buffer for HMAC check).
  */
 export function createBillingWebhookHandler(config: OriginZeroConfig): express.RequestHandler {
-  return (req: Request, res: Response) => {
+  return async (req: Request, res: Response) => {
     const rawBody = Buffer.isBuffer(req.body)
       ? req.body
       : typeof req.body === 'string'
@@ -1354,7 +1366,7 @@ export function createBillingWebhookHandler(config: OriginZeroConfig): express.R
       return res.status(400).json({error: 'Malformed webhook event.', code: 'INVALID_EVENT'});
     }
 
-    const outcome = processVerifiedBillingWebhookEvent(event);
+    const outcome = await processVerifiedBillingWebhookEvent(event);
     return res.json({received: true, ...outcome});
   };
 }

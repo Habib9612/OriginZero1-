@@ -3,7 +3,7 @@
  * Safe no-op on failures; never throws into the retrieval path.
  */
 import {logStructured} from '../observability/telemetry.ts';
-import {ingestRetrievalIntoGhostFields} from './ghostFieldMemory.ts';
+import {ingestRetrievalIntoGhostFieldsAsync} from './ghostFieldMemory.ts';
 
 type RetrieveFn = (input: any) => Promise<any>;
 
@@ -21,7 +21,7 @@ export function installGhostRetrieveHook(engine: {retrieve: RetrieveFn}): void {
         } catch {
           hostname = '';
         }
-        ingestRetrievalIntoGhostFields({
+        await ingestRetrievalIntoGhostFieldsAsync({
           tenantId: input.tenantId,
           projectId: input.projectId ?? null,
           url: result.url,

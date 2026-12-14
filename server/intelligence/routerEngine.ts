@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import {LRUCache} from 'lru-cache';
 import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
-import {persistentDb} from '../db/persistentDb.ts';
+import {getDatabase} from '../db/index.ts';
+import type {PersistentDatabase} from '../db/persistentDb.ts';
 import {decideEdgeAction, evaluateContentQuality} from '../layers/edge.ts';
 import {
   selectBetterExtraction,
@@ -104,21 +105,11 @@ export class IntelligenceEngine {
     this.circuitBreaker = new OriginCircuitBreaker(4, 30_000);
     this.originProfiles = new LRUCache<string, OriginProfile>({max: 2000});
     try {
-      const rows = persistentDb.listIntelligenceProfiles();
-      rows.forEach((r) => {
-        this.originProfiles.set(r.hostname, {
-          hostname: r.hostname,
-          recommendedTier: r.recommended_tier,
-          requiresBrowser: Boolean(r.requires_browser),
-          knownFeedUrl: r.known_feed_url,
-          avgQualityScore: r.avg_quality_score,
-          avgLatencyMs: r.avg_latency_ms,
-          successCount: r.success_count,
-          failureCount: r.failure_count,
-          lastStatus: r.last_status,
-          lastUpdatedAt: r.last_updated_at,
-        });
-      });
+      const db = getDatabase();
+      if (db.driver === 'sqlite') {
+        const rows = (db as unknown as PersistentDatabase).listIntelligenceProfiles();
+        this.loadProfileRows(rows);
+      }
     } catch (err) {
       logStructured('warn', 'origin_profiles_preload_failed', {
         error: err instanceof Error ? err.message : 'Unknown DB error',
@@ -127,6 +118,34 @@ export class IntelligenceEngine {
     this.globalSemaphore = new ConcurrencySemaphore(
       options.globalConcurrency ?? this.config.request.maxConcurrency
     );
+  }
+
+  private loadProfileRows(rows: any[]): void {
+    rows.forEach((r) => {
+      this.originProfiles.set(r.hostname, {
+        hostname: r.hostname,
+        recommendedTier: r.recommended_tier,
+        requiresBrowser: Boolean(r.requires_browser),
+        knownFeedUrl: r.known_feed_url,
+        avgQualityScore: r.avg_quality_score,
+        avgLatencyMs: r.avg_latency_ms,
+        successCount: r.success_count,
+        failureCount: r.failure_count,
+        lastStatus: r.last_status,
+        lastUpdatedAt: r.last_updated_at,
+      });
+    });
+  }
+
+  async init(): Promise<void> {
+    try {
+      const rows = await getDatabase().listIntelligenceProfiles();
+      this.loadProfileRows(rows);
+    } catch (err) {
+      logStructured('warn', 'origin_profiles_preload_failed', {
+        error: err instanceof Error ? err.message : 'Unknown DB error',
+      });
+    }
   }
 
   private getTenantSemaphore(tenantId: string, limit: number): ConcurrencySemaphore {
@@ -142,7 +161,7 @@ export class IntelligenceEngine {
     return this.originProfiles.get(hostname);
   }
 
-  private updateOriginProfile(
+  private async updateOriginProfile(
     hostname: string,
     tierCode: 'tier_1_feed' | 'tier_2_http' | 'tier_3_browser',
     qualityScore: number,
@@ -150,7 +169,7 @@ export class IntelligenceEngine {
     httpStatus: number,
     knownFeedUrl: string | null,
     succeeded: boolean
-  ): void {
+  ): Promise<void> {
     let safeFeedUrl: string | null = null;
     if (knownFeedUrl) {
       try {
@@ -189,7 +208,15 @@ export class IntelligenceEngine {
 
     this.originProfiles.set(hostname, updated);
     try {
-      persistentDb.saveIntelligenceProfile(updated);
+      const maybePromise = getDatabase().saveIntelligenceProfile(updated);
+      if (maybePromise instanceof Promise) {
+        await maybePromise.catch((err) => {
+          logStructured('warn', 'origin_profile_persist_failed', {
+            hostname,
+            error: err instanceof Error ? err.message : 'Unknown DB error',
+          });
+        });
+      }
     } catch (err) {
       logStructured('warn', 'origin_profile_persist_failed', {
         hostname,
@@ -264,7 +291,7 @@ export class IntelligenceEngine {
               qualityScore: entry.qualityScore,
               resourceCostPer1k: '$0.12',
             };
-            telemetryStore.recordRetrieval({
+            await telemetryStore.recordRetrievalAsync({
               requestId,
               traceId,
               tenantId: input.tenantId,
@@ -288,7 +315,7 @@ export class IntelligenceEngine {
               markdownPreview: entry.markdown.slice(0, 4000),
               contentType: entry.contentType,
             });
-            this.registry?.recordRetrievalObservation({
+            await this.registry?.recordRetrievalObservationAsync({
               tenantId: input.tenantId,
               url: entry.url,
               hostname,
@@ -307,7 +334,7 @@ export class IntelligenceEngine {
               failed: false,
             });
             try {
-              this.registry?.consultShadowStrategy(
+              await this.registry?.consultShadowStrategyAsync(
                 input.tenantId,
                 entry.url,
                 input.policy,
@@ -436,7 +463,7 @@ export class IntelligenceEngine {
                   detail: failErrMsg,
                 },
               ];
-              telemetryStore.recordRetrieval({
+              await telemetryStore.recordRetrievalAsync({
                 requestId,
                 traceId,
                 tenantId: input.tenantId,
@@ -459,7 +486,7 @@ export class IntelligenceEngine {
                 timestamp: new Date().toISOString(),
                 stepsJson: JSON.stringify(failSteps),
               });
-              this.registry?.recordRetrievalObservation({
+              await this.registry?.recordRetrievalObservationAsync({
                 tenantId: input.tenantId,
                 url: validatedUrl.toString(),
                 hostname,
@@ -510,7 +537,7 @@ export class IntelligenceEngine {
                 qualityScore: refreshed.qualityScore,
                 resourceCostPer1k: '$0.12',
               };
-              telemetryStore.recordRetrieval({
+              await telemetryStore.recordRetrievalAsync({
                 requestId,
                 traceId,
                 tenantId: input.tenantId,
@@ -534,7 +561,7 @@ export class IntelligenceEngine {
                 markdownPreview: refreshed.markdown.slice(0, 4000),
                 contentType: refreshed.contentType,
               });
-              this.registry?.recordRetrievalObservation({
+              await this.registry?.recordRetrievalObservationAsync({
                 tenantId: input.tenantId,
                 url: refreshed.url,
                 hostname,
@@ -553,7 +580,7 @@ export class IntelligenceEngine {
                 failed: false,
               });
               try {
-                this.registry?.consultShadowStrategy(
+                await this.registry?.consultShadowStrategyAsync(
                   input.tenantId,
                   refreshed.url,
                   input.policy,
@@ -872,7 +899,7 @@ export class IntelligenceEngine {
             });
           }
 
-          this.updateOriginProfile(
+          await this.updateOriginProfile(
             hostname,
             tierCode,
             finalQuality.score,
@@ -913,7 +940,7 @@ export class IntelligenceEngine {
             resourceCostPer1k: tierPricing.cost,
           };
 
-          telemetryStore.recordRetrieval({
+          await telemetryStore.recordRetrievalAsync({
             requestId,
             traceId,
             tenantId: input.tenantId,
@@ -939,7 +966,7 @@ export class IntelligenceEngine {
             markdownPreview: activeExtraction.markdown.slice(0, 4000),
             contentType: activeContentType,
           });
-          this.registry?.recordRetrievalObservation({
+          await this.registry?.recordRetrievalObservationAsync({
             tenantId: input.tenantId,
             url: activeFinalUrl,
             hostname,
@@ -962,7 +989,7 @@ export class IntelligenceEngine {
             failed: resultStatus !== 'success',
           });
           try {
-            this.registry?.consultShadowStrategy(
+            await this.registry?.consultShadowStrategyAsync(
               input.tenantId,
               activeFinalUrl,
               input.policy,

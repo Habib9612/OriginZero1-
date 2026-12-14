@@ -8,6 +8,34 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
+// server/config/errors.ts
+var ConfigurationError;
+var init_errors = __esm({
+  "server/config/errors.ts"() {
+    ConfigurationError = class extends Error {
+      constructor(message) {
+        super(message);
+        this.code = "CONFIG_ERROR";
+        this.name = "ConfigurationError";
+      }
+    };
+  }
+});
+
+// server/config/productionGuard.ts
+function assertProductionSessionSecret(isProduction, hasValidSessionSecret) {
+  if (isProduction && !hasValidSessionSecret) {
+    throw new ConfigurationError(
+      "Production startup failed: ORIGINZERO_SESSION_SECRET must be set and at least 16 characters."
+    );
+  }
+}
+var init_productionGuard = __esm({
+  "server/config/productionGuard.ts"() {
+    init_errors();
+  }
+});
+
 // server/config/secretsManager.ts
 var secretsManager_exports = {};
 __export(secretsManager_exports, {
@@ -20,11 +48,19 @@ function mapInfisicalEnv(nodeEnv) {
   if (nodeEnv === "test") return "dev";
   return "dev";
 }
+function validateProductionSessionSecret() {
+  const secret = process.env.ORIGINZERO_SESSION_SECRET?.trim();
+  assertProductionSessionSecret(
+    process.env.NODE_ENV === "production",
+    Boolean(secret && secret.length >= 16)
+  );
+}
 async function bootstrapRuntimeSecrets() {
   const clientId = process.env.INFISICAL_CLIENT_ID?.trim();
   const clientSecret = process.env.INFISICAL_CLIENT_SECRET?.trim();
   const projectId = process.env.INFISICAL_PROJECT_ID?.trim();
   if (!clientId || !clientSecret || !projectId) {
+    validateProductionSessionSecret();
     return { source: "env", injected: 0 };
   }
   try {
@@ -51,12 +87,13 @@ async function bootstrapRuntimeSecrets() {
         injected += 1;
       }
     }
+    validateProductionSessionSecret();
     return { source: "infisical", injected };
   } catch (err) {
     if (process.env.NODE_ENV === "production") {
       const msg = err instanceof Error ? err.message : "Infisical bootstrap failed";
       throw new Error(
-        `Production startup failed: Infisical credentials are set but secrets could not be loaded (${msg}).`
+        `Production startup failed: runtime secrets could not be loaded or validated (${msg}).`
       );
     }
     return { source: "env", injected: 0 };
@@ -65,6 +102,7 @@ async function bootstrapRuntimeSecrets() {
 var ALLOWLIST;
 var init_secretsManager = __esm({
   "server/config/secretsManager.ts"() {
+    init_productionGuard();
     ALLOWLIST = /* @__PURE__ */ new Set([
       "ORIGINZERO_SESSION_SECRET",
       "ORIGINZERO_API_SECRET",
@@ -93,255 +131,24 @@ var init_secretsManager = __esm({
 });
 
 // server.ts
-import crypto13 from "node:crypto";
-import fs4 from "node:fs";
-import path4 from "node:path";
-import { fileURLToPath } from "node:url";
+import crypto17 from "node:crypto";
+import fs5 from "node:fs";
+import http3 from "node:http";
+import path5 from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 import express3 from "express";
 
 // server/config/env.ts
-import crypto from "node:crypto";
-import dotenv from "dotenv";
-dotenv.config({ quiet: true });
-function clampInt(rawValue, fallback, min, max) {
-  if (!rawValue || !rawValue.trim()) return fallback;
-  const parsed = Number(rawValue.trim());
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.min(max, Math.max(min, Math.trunc(parsed)));
-}
-function parseBooleanFlag(rawValue, fallback) {
-  if (!rawValue || !rawValue.trim()) return fallback;
-  const normalized = rawValue.trim().toLowerCase();
-  if (normalized === "true" || normalized === "1" || normalized === "yes") return true;
-  if (normalized === "false" || normalized === "0" || normalized === "no") return false;
-  return fallback;
-}
-function resolvePort(argv, envPort) {
-  const portIdx = argv.indexOf("--port");
-  if (portIdx !== -1 && argv[portIdx + 1]) {
-    const parsed = Number(argv[portIdx + 1]);
-    if (Number.isInteger(parsed) && parsed > 0) return parsed;
-  }
-  const eqArg = argv.find((arg) => arg.startsWith("--port="));
-  if (eqArg) {
-    const parsed = Number(eqArg.slice("--port=".length));
-    if (Number.isInteger(parsed) && parsed > 0) return parsed;
-  }
-  return clampInt(envPort, 3e3, 1, 65535);
-}
-function resolveEnvironment(rawEnv) {
-  const normalized = (rawEnv || "").trim().toLowerCase();
-  if (normalized === "production") return "production";
-  if (normalized === "test") return "test";
-  return "development";
-}
-function sanitizeOptionalHttpUrl(rawUrl) {
-  const trimmed = rawUrl?.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.toString().replace(/\/+$/, "");
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-var ConfigurationError = class extends Error {
-  constructor(message) {
-    super(message);
-    this.code = "CONFIG_ERROR";
-    this.name = "ConfigurationError";
-  }
-};
-function parseMinMemoryMb(rawValue, fallback = 512) {
-  if (rawValue === void 0 || rawValue.trim() === "") return fallback;
-  const trimmed = rawValue.trim();
-  if (!/^\d+$/.test(trimmed)) {
-    throw new ConfigurationError(
-      `Invalid ORIGINZERO_LIVE_MIN_MEMORY_MB "${rawValue}": must be a non-negative integer in MB.`
-    );
-  }
-  const parsed = Number(trimmed);
-  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 1048576) {
-    throw new ConfigurationError(
-      `Invalid ORIGINZERO_LIVE_MIN_MEMORY_MB "${rawValue}": must be between 0 and 1048576 MB.`
-    );
-  }
-  return parsed;
-}
-function parseCorsAllowedOrigins(rawValue) {
-  if (!rawValue || !rawValue.trim()) return [];
-  const entries = rawValue.split(",").map((s) => s.trim()).filter(Boolean);
-  const normalized = [];
-  for (const entry of entries) {
-    if (entry === "*") {
-      throw new ConfigurationError(
-        "Wildcard (*) is not permitted in ORIGINZERO_CORS_ORIGINS; specify explicit origin URLs."
-      );
-    }
-    let parsed;
-    try {
-      parsed = new URL(entry);
-    } catch {
-      throw new ConfigurationError(
-        `Invalid ORIGINZERO_CORS_ORIGINS entry "${entry}": must be a valid http:// or https:// origin.`
-      );
-    }
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      throw new ConfigurationError(
-        `Invalid ORIGINZERO_CORS_ORIGINS protocol for "${entry}": only http:// and https:// are allowed.`
-      );
-    }
-    if (!normalized.includes(parsed.origin)) {
-      normalized.push(parsed.origin);
-    }
-  }
-  return normalized;
-}
-function loadOriginZeroConfig(env = process.env, argv = process.argv) {
-  const environment = resolveEnvironment(env.NODE_ENV);
-  const isProduction = environment === "production";
-  const isDevelopment = !isProduction;
-  const envSessionSecret = env.ORIGINZERO_SESSION_SECRET?.trim();
-  if (envSessionSecret && envSessionSecret.length < 16) {
-    throw new ConfigurationError(
-      "ORIGINZERO_SESSION_SECRET must be at least 16 characters when set."
-    );
-  }
-  const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
-  const sessionSecret = hasValidSessionSecret ? envSessionSecret : crypto.randomBytes(32).toString("hex");
-  const envApiSecret = env.ORIGINZERO_API_SECRET?.trim();
-  if (envApiSecret && envApiSecret.length < 16) {
-    throw new ConfigurationError(
-      "ORIGINZERO_API_SECRET must be at least 16 characters when set."
-    );
-  }
-  const hasValidApiSecret = Boolean(envApiSecret && envApiSecret.length >= 16);
-  const apiSigningSecret = hasValidApiSecret ? envApiSecret : hasValidSessionSecret ? envSessionSecret : crypto.randomBytes(32).toString("hex");
-  const apiSigningSecretPrevious = env.ORIGINZERO_API_SECRET_PREVIOUS?.trim() || null;
-  if (apiSigningSecretPrevious && apiSigningSecretPrevious.length < 16) {
-    throw new ConfigurationError(
-      "ORIGINZERO_API_SECRET_PREVIOUS must be at least 16 characters when set."
-    );
-  }
-  const multiKeys = (env.ORIGINZERO_API_KEYS || "").split(",").map((s) => s.trim()).filter(Boolean);
-  const singleKey = env.ORIGINZERO_API_KEY?.trim();
-  const apiKeys = Array.from(new Set(singleKey ? [...multiKeys, singleKey] : multiKeys));
-  const requireApiKey = isProduction ? true : parseBooleanFlag(env.ORIGINZERO_REQUIRE_API_KEY, false);
-  const rawAdminKey = env.ORIGINZERO_ADMIN_KEY?.trim() || null;
-  if (isProduction && rawAdminKey && rawAdminKey.length < 16) {
-    throw new ConfigurationError(
-      "Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode."
-    );
-  }
-  const adminKey = rawAdminKey;
-  const browserEnabled = parseBooleanFlag(env.BROWSER_SERVICE_ENABLED, true) && parseBooleanFlag(env.ORIGINZERO_LIVE_ENABLED, true);
-  const valkeyUrl = env.VALKEY_URL?.trim() || env.REDIS_URL?.trim() || null;
-  return {
-    environment,
-    isDevelopment,
-    isProduction,
-    server: {
-      port: resolvePort(argv, env.PORT),
-      disableHmr: parseBooleanFlag(env.DISABLE_HMR, false)
-    },
-    valkey: {
-      url: valkeyUrl,
-      cacheTtlSeconds: clampInt(env.ORIGINZERO_CACHE_TTL_SECONDS, 300, 10, 86400),
-      maxEntries: clampInt(env.ORIGINZERO_CACHE_MAX_ENTRIES, 1e3, 50, 25e3),
-      maxBytes: clampInt(env.ORIGINZERO_CACHE_MAX_MB, 64, 4, 1024) * 1024 * 1024,
-      fallbackMode: "memory_lru"
-    },
-    auth: {
-      sessionSecret,
-      sessionSecretSource: hasValidSessionSecret ? "env" : "generated_ephemeral",
-      apiSigningSecret,
-      apiSigningSecretPrevious,
-      apiSigningSecretSource: hasValidApiSecret ? "env" : hasValidSessionSecret ? "env" : "generated_ephemeral",
-      sessionTtlSeconds: clampInt(env.ORIGINZERO_SESSION_TTL_SECONDS, 43200, 300, 604800),
-      apiKeys,
-      adminKey,
-      requireApiKey,
-      allowAnonymousPreviewFallback: isProduction ? false : !requireApiKey,
-      allowUnverifiedDev: isProduction ? false : parseBooleanFlag(env.ORIGINZERO_ALLOW_UNVERIFIED_DEV, false),
-      allowPreviewAuth: isProduction ? false : parseBooleanFlag(env.ORIGINZERO_ALLOW_PREVIEW_AUTH, false),
-      previewConcurrencyLimit: clampInt(env.ORIGINZERO_API_PREVIEW_CONCURRENCY, 4, 1, 32),
-      tenantConcurrencyLimit: clampInt(env.ORIGINZERO_API_TENANT_CONCURRENCY, 12, 1, 64),
-      tenantRateLimitPerMin: clampInt(env.ORIGINZERO_TENANT_RATE_LIMIT_PER_MIN, 120, 1, 1e4)
-    },
-    email: {
-      resendApiKey: env.RESEND_API_KEY?.trim() || null,
-      resendFromEmail: env.RESEND_FROM_EMAIL?.trim() || null,
-      resendReplyTo: env.RESEND_REPLY_TO?.trim() || null
-    },
-    request: {
-      timeoutMs: clampInt(env.ORIGINZERO_REQUEST_TIMEOUT_MS, 6500, 1e3, 3e4),
-      maxBytes: clampInt(env.ORIGINZERO_REQUEST_MAX_BYTES, 2 * 1024 * 1024, 64 * 1024, 5 * 1024 * 1024),
-      maxRedirects: clampInt(env.ORIGINZERO_REQUEST_MAX_REDIRECTS, 5, 0, 10),
-      maxConcurrency: clampInt(env.ORIGINZERO_REQUEST_MAX_CONCURRENCY, 40, 1, 200),
-      retryMaxAttempts: clampInt(env.ORIGINZERO_REQUEST_MAX_RETRIES, 3, 1, 5),
-      userAgent: env.ORIGINZERO_REQUEST_USER_AGENT?.trim() || "OriginZero-Retriever/0.1 (+https://github.com/Habib9612/OriginZero1-)"
-    },
-    browserService: {
-      enabled: browserEnabled,
-      url: sanitizeOptionalHttpUrl(env.BROWSER_SERVICE_URL),
-      token: env.BROWSER_SERVICE_TOKEN?.trim() || null,
-      timeoutMs: clampInt(env.BROWSER_SERVICE_TIMEOUT_MS, 8e3, 2e3, 3e4),
-      maxConcurrentBrowsers: clampInt(env.MAX_LIVE_BROWSERS, 2, 1, 10),
-      maxRendersPerBrowser: clampInt(env.BROWSER_MAX_RENDERS_PER_INSTANCE, 100, 1, 5e3),
-      maxTotalBytesPerRender: clampInt(
-        env.BROWSER_MAX_TOTAL_BYTES,
-        8 * 1024 * 1024,
-        512 * 1024,
-        50 * 1024 * 1024
-      ),
-      chromiumExecutablePath: env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?.trim() || null,
-      minMemoryMb: parseMinMemoryMb(env.ORIGINZERO_LIVE_MIN_MEMORY_MB, 512)
-    },
-    extractionRescue: {
-      timeoutMs: clampInt(env.PYTHON_RESCUE_TIMEOUT_MS, 2500, 300, 1e4),
-      maxConcurrency: clampInt(env.PYTHON_MAX_CONCURRENCY, 4, 1, 16)
-    },
-    security: {
-      corsAllowedOrigins: parseCorsAllowedOrigins(env.ORIGINZERO_CORS_ORIGINS)
-    },
-    billing: {
-      stripeSecretKey: env.STRIPE_SECRET_KEY?.trim() || null,
-      stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET?.trim() || null,
-      appPublicUrl: sanitizeOptionalHttpUrl(env.ORIGINZERO_PUBLIC_URL || env.APP_URL)
-    }
-  };
-}
-function getSanitizedConfigSummary(config, runtimeStatus) {
-  return {
-    environment: config.environment,
-    port: config.server.port,
-    cacheBackend: runtimeStatus.cacheBackend,
-    valkeyConfigured: Boolean(config.valkey.url),
-    cacheTtlSeconds: config.valkey.cacheTtlSeconds,
-    browserMode: runtimeStatus.browserMode,
-    browserServiceConfigured: Boolean(config.browserService.url),
-    liveMinMemoryMb: config.browserService.minMemoryMb,
-    corsOriginsCount: config.security.corsAllowedOrigins.length,
-    requireApiKey: config.auth.requireApiKey,
-    adminConfigured: Boolean(config.auth.adminKey),
-    preloadedApiKeysCount: config.auth.apiKeys.length,
-    sessionSecretSource: config.auth.sessionSecretSource,
-    apiSigningSecretSource: config.auth.apiSigningSecretSource,
-    requestTimeoutMs: config.request.timeoutMs,
-    requestMaxBytes: config.request.maxBytes,
-    requestMaxRedirects: config.request.maxRedirects,
-    requestMaxConcurrency: config.request.maxConcurrency
-  };
-}
-
-// server/intelligence/routerEngine.ts
+init_productionGuard();
+init_errors();
+init_errors();
 import crypto4 from "node:crypto";
-import { LRUCache as LRUCache2 } from "lru-cache";
+
+// server/db/index.ts
+init_errors();
 
 // server/db/persistentDb.ts
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -407,10 +214,20 @@ var DATA_DIR = path.resolve(process.cwd(), "data");
 var DB_PATH = path.join(DATA_DIR, "originzero.db");
 var PersistentDatabase = class {
   constructor(dbPath = DB_PATH) {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    this.driver = "sqlite";
+    this.asyncTxQueue = Promise.resolve();
+    this.dbPath = dbPath;
+    if (dbPath !== ":memory:") {
+      const dir = path.dirname(dbPath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
     }
     this.db = new DatabaseSync(dbPath);
+    this.db.exec("PRAGMA busy_timeout = 10000");
+    if (dbPath !== ":memory:") {
+      this.db.exec("PRAGMA journal_mode = WAL");
+    }
     this.db.exec("PRAGMA foreign_keys = ON");
     this.initTables();
   }
@@ -733,6 +550,46 @@ var PersistentDatabase = class {
         url TEXT,
         created_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS ghost_fields (
+        field_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        project_id TEXT,
+        project_scope TEXT NOT NULL DEFAULT '',
+        hostname TEXT NOT NULL,
+        url TEXT NOT NULL,
+        entity_key TEXT NOT NULL,
+        field_name TEXT NOT NULL,
+        value_text TEXT NOT NULL,
+        value_type TEXT NOT NULL DEFAULT 'string',
+        content_hash TEXT NOT NULL,
+        confidence INTEGER NOT NULL DEFAULT 0,
+        source_layer TEXT NOT NULL,
+        extraction_method TEXT NOT NULL,
+        verified INTEGER NOT NULL DEFAULT 0,
+        first_seen_at TEXT NOT NULL,
+        last_verified_at TEXT NOT NULL,
+        last_changed_at TEXT NOT NULL,
+        fetch_count INTEGER NOT NULL DEFAULT 1,
+        ttl_seconds INTEGER NOT NULL DEFAULT 3600,
+        UNIQUE(tenant_id, project_scope, url, field_name)
+      );
+
+      CREATE TABLE IF NOT EXISTS ghost_field_history (
+        history_id TEXT PRIMARY KEY,
+        field_id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL,
+        project_id TEXT,
+        field_name TEXT NOT NULL,
+        old_value_text TEXT,
+        new_value_text TEXT NOT NULL,
+        old_hash TEXT,
+        new_hash TEXT NOT NULL,
+        confidence INTEGER NOT NULL,
+        source_layer TEXT NOT NULL,
+        request_id TEXT,
+        observed_at TEXT NOT NULL
+      );
     `);
     this.migrateSirTenantScoping();
     this.migrateBenchmarkSchema();
@@ -740,7 +597,63 @@ var PersistentDatabase = class {
     this.migrateApiKeysSchema();
     this.migrateCustomerSaasSchema();
     this.migrateForeignKeys();
+    this.migrateGhostFieldSchema();
     this.ensureSirIndexes();
+  }
+  migrateGhostFieldSchema() {
+    const fieldCols = this.getTableColumns("ghost_fields");
+    if (!fieldCols.has("project_scope")) {
+      this.runInTransaction(() => {
+        this.db.exec(`
+          CREATE TABLE ghost_fields_v2 (
+            field_id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL,
+            project_id TEXT,
+            project_scope TEXT NOT NULL DEFAULT '',
+            hostname TEXT NOT NULL,
+            url TEXT NOT NULL,
+            entity_key TEXT NOT NULL,
+            field_name TEXT NOT NULL,
+            value_text TEXT NOT NULL,
+            value_type TEXT NOT NULL DEFAULT 'string',
+            content_hash TEXT NOT NULL,
+            confidence INTEGER NOT NULL DEFAULT 0,
+            source_layer TEXT NOT NULL,
+            extraction_method TEXT NOT NULL,
+            verified INTEGER NOT NULL DEFAULT 0,
+            first_seen_at TEXT NOT NULL,
+            last_verified_at TEXT NOT NULL,
+            last_changed_at TEXT NOT NULL,
+            fetch_count INTEGER NOT NULL DEFAULT 1,
+            ttl_seconds INTEGER NOT NULL DEFAULT 3600,
+            UNIQUE(tenant_id, project_scope, url, field_name)
+          );
+          INSERT INTO ghost_fields_v2 (
+            field_id, tenant_id, project_id, project_scope, hostname, url, entity_key,
+            field_name, value_text, value_type, content_hash, confidence, source_layer,
+            extraction_method, verified, first_seen_at, last_verified_at, last_changed_at,
+            fetch_count, ttl_seconds
+          )
+          SELECT
+            field_id, tenant_id, project_id, COALESCE(project_id, ''), hostname, url, entity_key,
+            field_name, value_text, value_type, content_hash, confidence, source_layer,
+            extraction_method, verified, first_seen_at, last_verified_at, last_changed_at,
+            fetch_count, ttl_seconds
+          FROM ghost_fields;
+          DROP TABLE ghost_fields;
+          ALTER TABLE ghost_fields_v2 RENAME TO ghost_fields;
+        `);
+      });
+    }
+    const historyCols = this.getTableColumns("ghost_field_history");
+    if (!historyCols.has("project_id")) {
+      this.db.exec(`ALTER TABLE ghost_field_history ADD COLUMN project_id TEXT;`);
+    }
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_ghost_fields_tenant_url ON ghost_fields(tenant_id, project_scope, url);
+      CREATE INDEX IF NOT EXISTS idx_ghost_fields_tenant_host ON ghost_fields(tenant_id, hostname);
+      CREATE INDEX IF NOT EXISTS idx_ghost_field_history_field ON ghost_field_history(field_id, observed_at DESC);
+    `);
   }
   /** Additive non-secret key_prefix column on api_keys (idempotent). */
   migrateApiKeysSchema() {
@@ -1260,9 +1173,9 @@ var PersistentDatabase = class {
     const stmt = this.db.prepare(`
       INSERT OR REPLACE INTO api_keys (
         key_hash, key_id, key_prefix, tenant_id, org_id, project_id, user_id,
-        environment, label, is_admin, is_revoked, concurrency_limit, created_at, rotated_from_key_id
+        environment, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, rotated_from_key_id
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       record.keyHash,
@@ -1278,6 +1191,7 @@ var PersistentDatabase = class {
       record.isRevoked ? 1 : 0,
       record.concurrencyLimit,
       record.createdAt,
+      record.lastUsedAt ?? null,
       record.rotatedFromKeyId ?? null
     );
   }
@@ -1516,18 +1430,63 @@ var PersistentDatabase = class {
     return stmt.all();
   }
   runInTransaction(fn) {
-    this.db.exec("BEGIN IMMEDIATE");
-    try {
-      const result = fn();
-      this.db.exec("COMMIT");
-      return result;
-    } catch (err) {
+    const isAsyncFn = fn.constructor?.name === "AsyncFunction";
+    if (!isAsyncFn) {
+      this.db.exec("BEGIN IMMEDIATE");
       try {
-        this.db.exec("ROLLBACK");
-      } catch {
+        const result = fn();
+        if (result instanceof Promise) {
+          return result.then(
+            (val) => {
+              this.db.exec("COMMIT");
+              return val;
+            },
+            (err) => {
+              try {
+                this.db.exec("ROLLBACK");
+              } catch {
+              }
+              throw err;
+            }
+          );
+        }
+        this.db.exec("COMMIT");
+        return result;
+      } catch (err) {
+        try {
+          this.db.exec("ROLLBACK");
+        } catch {
+        }
+        throw err;
       }
-      throw err;
     }
+    let release;
+    const nextLock = new Promise((resolve) => {
+      release = resolve;
+    });
+    const prevLock = this.asyncTxQueue;
+    this.asyncTxQueue = prevLock.then(
+      () => nextLock,
+      () => nextLock
+    );
+    const execAsync = async () => {
+      await prevLock;
+      this.db.exec("BEGIN IMMEDIATE");
+      try {
+        const val = await fn();
+        this.db.exec("COMMIT");
+        return val;
+      } catch (err) {
+        try {
+          this.db.exec("ROLLBACK");
+        } catch {
+        }
+        throw err;
+      } finally {
+        release();
+      }
+    };
+    return execAsync();
   }
   // ===========================================================================
   // Source Intelligence Registry (SIR) Persistence
@@ -2697,6 +2656,218 @@ var PersistentDatabase = class {
       now
     );
   }
+  // GHOST Field Memory
+  upsertGhostField(input) {
+    const projectScope = input.projectId ?? "";
+    return this.runInTransaction(() => {
+      const existing = this.db.prepare(
+        `SELECT field_id, content_hash, confidence, verified, value_text
+           FROM ghost_fields WHERE tenant_id = ? AND project_scope = ? AND url = ? AND field_name = ?`
+      ).get(input.tenantId, projectScope, input.url, input.fieldName);
+      if (existing) {
+        if (Boolean(existing.verified) && existing.confidence > input.confidence && existing.content_hash !== input.contentHash) {
+          this.db.prepare(
+            `UPDATE ghost_fields SET fetch_count = fetch_count + 1, last_verified_at = ? WHERE field_id = ?`
+          ).run(input.observedAt, existing.field_id);
+          return { written: false, changed: false, fieldId: existing.field_id };
+        }
+        const changed = existing.content_hash !== input.contentHash;
+        if (changed) {
+          this.db.prepare(
+            `UPDATE ghost_fields SET
+                project_id = ?, project_scope = ?, hostname = ?, entity_key = ?, value_text = ?, value_type = ?,
+                content_hash = ?, confidence = ?, source_layer = ?, extraction_method = ?,
+                verified = ?, last_verified_at = ?, last_changed_at = ?, fetch_count = fetch_count + 1,
+                ttl_seconds = ?
+              WHERE field_id = ?`
+          ).run(
+            input.projectId,
+            projectScope,
+            input.hostname,
+            input.entityKey,
+            input.valueText,
+            input.valueType,
+            input.contentHash,
+            input.confidence,
+            input.sourceLayer,
+            input.extractionMethod,
+            input.verified ? 1 : 0,
+            input.observedAt,
+            input.observedAt,
+            input.ttlSeconds,
+            existing.field_id
+          );
+          this.db.prepare(
+            `INSERT INTO ghost_field_history
+               (history_id, field_id, tenant_id, project_id, field_name, old_value_text, new_value_text,
+                old_hash, new_hash, confidence, source_layer, request_id, observed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).run(
+            `gfh_${crypto.randomBytes(8).toString("hex")}`,
+            existing.field_id,
+            input.tenantId,
+            input.projectId,
+            input.fieldName,
+            existing.value_text,
+            input.valueText,
+            existing.content_hash,
+            input.contentHash,
+            input.confidence,
+            input.sourceLayer,
+            input.requestId ?? null,
+            input.observedAt
+          );
+        } else {
+          this.db.prepare(
+            `UPDATE ghost_fields SET
+                fetch_count = fetch_count + 1, last_verified_at = ?, confidence = ?,
+                source_layer = ?, extraction_method = ?, verified = ?, ttl_seconds = ?
+              WHERE field_id = ?`
+          ).run(
+            input.observedAt,
+            input.confidence,
+            input.sourceLayer,
+            input.extractionMethod,
+            input.verified ? 1 : 0,
+            input.ttlSeconds,
+            existing.field_id
+          );
+        }
+        return { written: true, changed, fieldId: existing.field_id };
+      }
+      const fieldId = `gf_${crypto.randomBytes(8).toString("hex")}`;
+      this.db.prepare(
+        `INSERT INTO ghost_fields
+           (field_id, tenant_id, project_id, project_scope, hostname, url, entity_key, field_name,
+            value_text, value_type, content_hash, confidence, source_layer, extraction_method,
+            verified, first_seen_at, last_verified_at, last_changed_at, fetch_count, ttl_seconds)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+      ).run(
+        fieldId,
+        input.tenantId,
+        input.projectId,
+        projectScope,
+        input.hostname,
+        input.url,
+        input.entityKey,
+        input.fieldName,
+        input.valueText,
+        input.valueType,
+        input.contentHash,
+        input.confidence,
+        input.sourceLayer,
+        input.extractionMethod,
+        input.verified ? 1 : 0,
+        input.observedAt,
+        input.observedAt,
+        input.observedAt,
+        input.ttlSeconds
+      );
+      this.db.prepare(
+        `INSERT INTO ghost_field_history
+           (history_id, field_id, tenant_id, project_id, field_name, old_value_text, new_value_text,
+            old_hash, new_hash, confidence, source_layer, request_id, observed_at)
+           VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, ?, ?, ?)`
+      ).run(
+        `gfh_${crypto.randomBytes(8).toString("hex")}`,
+        fieldId,
+        input.tenantId,
+        input.projectId,
+        input.fieldName,
+        input.valueText,
+        input.contentHash,
+        input.confidence,
+        input.sourceLayer,
+        input.requestId ?? null,
+        input.observedAt
+      );
+      return { written: true, changed: true, fieldId };
+    });
+  }
+  readGhostFieldsForUrl(tenantId, url, opts) {
+    const hasProjectScope = opts !== void 0 && "projectId" in opts && opts.projectId !== void 0;
+    const rows = hasProjectScope ? this.db.prepare(
+      `SELECT * FROM ghost_fields WHERE tenant_id = ? AND project_scope = ? AND url = ? ORDER BY field_name ASC`
+    ).all(tenantId, opts.projectId ?? "", url) : this.db.prepare(`SELECT * FROM ghost_fields WHERE tenant_id = ? AND url = ? ORDER BY field_name ASC`).all(tenantId, url);
+    const now = Date.now();
+    return rows.filter((r) => {
+      if (opts?.onlyFresh) {
+        const verifiedAt = Date.parse(r.last_verified_at);
+        if (!Number.isFinite(verifiedAt)) return false;
+        if (now - verifiedAt > Number(r.ttl_seconds) * 1e3) return false;
+      }
+      return true;
+    }).map((r) => ({
+      fieldId: r.field_id,
+      tenantId: r.tenant_id,
+      projectId: r.project_id ?? null,
+      hostname: r.hostname,
+      url: r.url,
+      entityKey: r.entity_key,
+      fieldName: r.field_name,
+      valueText: r.value_text,
+      valueType: r.value_type,
+      contentHash: r.content_hash,
+      confidence: r.confidence,
+      sourceLayer: r.source_layer,
+      extractionMethod: r.extraction_method,
+      verified: Boolean(r.verified),
+      firstSeenAt: r.first_seen_at,
+      lastVerifiedAt: r.last_verified_at,
+      lastChangedAt: r.last_changed_at,
+      fetchCount: r.fetch_count,
+      ttlSeconds: r.ttl_seconds
+    }));
+  }
+  getGhostFieldHistory(tenantId, fieldId, limit = 20, opts) {
+    const hasProjectScope = opts !== void 0 && "projectId" in opts && opts.projectId !== void 0;
+    const rows = hasProjectScope ? this.db.prepare(
+      `SELECT h.* FROM ghost_field_history h
+             LEFT JOIN ghost_fields f ON f.field_id = h.field_id
+             WHERE h.tenant_id = ? AND h.field_id = ?
+               AND COALESCE(h.project_id, f.project_id, '') = ?
+             ORDER BY h.observed_at DESC LIMIT ?`
+    ).all(tenantId, fieldId, opts.projectId ?? "", limit) : this.db.prepare(
+      `SELECT * FROM ghost_field_history WHERE tenant_id = ? AND field_id = ?
+             ORDER BY observed_at DESC LIMIT ?`
+    ).all(tenantId, fieldId, limit);
+    return rows.map((r) => ({
+      historyId: r.history_id,
+      fieldId: r.field_id,
+      fieldName: r.field_name,
+      oldValueText: r.old_value_text ?? null,
+      newValueText: r.new_value_text,
+      observedAt: r.observed_at,
+      confidence: r.confidence,
+      sourceLayer: r.source_layer
+    }));
+  }
+  async checkHealth() {
+    try {
+      const start = Date.now();
+      const row = this.db.prepare("SELECT 1 AS alive").get();
+      const latencyMs = Date.now() - start;
+      let sizeBytes;
+      if (this.dbPath !== ":memory:" && fs.existsSync(this.dbPath)) {
+        sizeBytes = fs.statSync(this.dbPath).size;
+      }
+      return {
+        healthy: Number(row?.alive) === 1,
+        driver: "sqlite",
+        details: {
+          latencyMs,
+          dbPath: this.dbPath === ":memory:" ? ":memory:" : path.basename(this.dbPath),
+          ...sizeBytes !== void 0 ? { sizeBytes } : {}
+        }
+      };
+    } catch (err) {
+      return {
+        healthy: false,
+        driver: "sqlite",
+        details: { error: err instanceof Error ? err.message : "Unknown SQLite error" }
+      };
+    }
+  }
   close() {
     try {
       this.db.close();
@@ -2853,6 +3024,2658 @@ function mapUserRow(r) {
   };
 }
 var persistentDb = new PersistentDatabase();
+
+// server/db/postgresAdapter.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+import crypto2 from "node:crypto";
+import pg from "pg";
+var { Pool } = pg;
+function sanitizeDbError(err) {
+  if (!(err instanceof Error)) return new Error("Unknown PostgreSQL database error");
+  const sanitized = err.message.replace(/(postgres(?:ql)?:\/\/[^:\s]+:)[^@\s]+(@)/gi, "$1***$2").replace(/(password\s*=\s*)[^\s;]+/gi, "$1***").replace(/(pwd\s*=\s*)[^\s;]+/gi, "$1***").replace(/(secret\s*=\s*)[^\s;]+/gi, "$1***");
+  const safeErr = new Error(sanitized);
+  safeErr.name = err.name;
+  return safeErr;
+}
+function safeJsonParse2(raw, fallback) {
+  if (raw === null || raw === void 0) return fallback;
+  if (typeof raw !== "string") return raw;
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+function buildPostgresPoolConfig(config = {}, env = process.env) {
+  const poolConfig = {};
+  const connectionString = config.connectionString?.trim() || env.DATABASE_URL?.trim();
+  const explicitHost = config.host?.trim() || env.SQL_HOST?.trim() || env.PGHOST?.trim();
+  if (connectionString) {
+    poolConfig.connectionString = connectionString;
+  } else {
+    poolConfig.host = explicitHost || "127.0.0.1";
+    poolConfig.port = config.port ?? Number(env.SQL_PORT || env.PGPORT || 5432);
+    poolConfig.database = config.database?.trim() || env.SQL_DB_NAME?.trim() || env.PGDATABASE?.trim() || "originzero";
+    poolConfig.user = config.user?.trim() || env.SQL_USER?.trim() || env.PGUSER?.trim() || "postgres";
+    poolConfig.password = config.password ?? env.SQL_PASSWORD ?? env.PGPASSWORD;
+  }
+  if (poolConfig.host?.startsWith("/cloudsql/")) {
+    delete poolConfig.port;
+  }
+  if (config.ssl !== void 0) {
+    if (typeof config.ssl === "object") {
+      poolConfig.ssl = config.ssl;
+    } else if (config.ssl) {
+      poolConfig.ssl = { rejectUnauthorized: false };
+    }
+  } else if (env.PGSSLMODE === "require" || env.PGSSLMODE === "verify-full") {
+    poolConfig.ssl = {
+      rejectUnauthorized: env.PGSSLMODE === "verify-full"
+    };
+  }
+  const maxConnections = config.max ?? Number(env.PG_MAX_POOL_SIZE || env.SQL_MAX_CONNECTIONS || 10);
+  const idleTimeoutMillis = config.idleTimeoutMillis ?? Number(env.PG_IDLE_TIMEOUT_MS || 3e4);
+  const connectionTimeoutMillis = config.connectionTimeoutMillis ?? Number(env.PG_CONNECTION_TIMEOUT_MS || 5e3);
+  const statementTimeoutMs = config.statementTimeoutMs ?? Number(env.PG_STATEMENT_TIMEOUT_MS || 15e3);
+  poolConfig.max = Number.isFinite(maxConnections) && maxConnections > 0 ? Math.trunc(maxConnections) : 10;
+  poolConfig.idleTimeoutMillis = Number.isFinite(idleTimeoutMillis) && idleTimeoutMillis >= 1e3 ? Math.trunc(idleTimeoutMillis) : 3e4;
+  poolConfig.connectionTimeoutMillis = Number.isFinite(connectionTimeoutMillis) && connectionTimeoutMillis >= 500 ? Math.trunc(connectionTimeoutMillis) : 5e3;
+  poolConfig.statement_timeout = Number.isFinite(statementTimeoutMs) && statementTimeoutMs >= 1e3 ? Math.trunc(statementTimeoutMs) : 15e3;
+  return poolConfig;
+}
+var PostgresDatabaseAdapter = class {
+  constructor(config = {}, customPool) {
+    this.driver = "postgres";
+    this.txStorage = new AsyncLocalStorage();
+    this.poolConfig = buildPostgresPoolConfig(config);
+    this.pool = customPool ?? new Pool(this.poolConfig);
+    this.pool.on?.("error", () => {
+    });
+  }
+  getPool() {
+    return this.pool;
+  }
+  getResolvedPoolConfig() {
+    return this.poolConfig;
+  }
+  async executeQuery(sql, params) {
+    const activeTx = this.txStorage.getStore();
+    try {
+      const target = activeTx ? activeTx.client : this.pool;
+      if (params === void 0) {
+        return await target.query(sql);
+      }
+      return await target.query(sql, params);
+    } catch (err) {
+      throw sanitizeDbError(err);
+    }
+  }
+  async executeBatchSql(sql) {
+    await this.executeQuery(sql);
+  }
+  async query(sql, params = []) {
+    return this.executeQuery(sql, params);
+  }
+  async checkHealth() {
+    try {
+      const start = Date.now();
+      const res = await this.pool.query("SELECT 1 AS alive");
+      const latencyMs = Date.now() - start;
+      const isAlive = res.rows.length > 0 && Number(res.rows[0].alive) === 1;
+      return {
+        healthy: isAlive,
+        driver: "postgres",
+        details: {
+          latencyMs,
+          totalCount: this.pool.totalCount,
+          idleCount: this.pool.idleCount,
+          waitingCount: this.pool.waitingCount
+        }
+      };
+    } catch (err) {
+      return {
+        healthy: false,
+        driver: "postgres",
+        details: { error: sanitizeDbError(err).message }
+      };
+    }
+  }
+  async close() {
+    try {
+      await this.pool.end();
+    } catch (err) {
+      throw sanitizeDbError(err);
+    }
+  }
+  async runInTransaction(fn) {
+    const existing = this.txStorage.getStore();
+    if (existing) {
+      const nextDepth = existing.savepointDepth + 1;
+      const spName = `oz_sp_${nextDepth}`;
+      await existing.client.query(`SAVEPOINT ${spName}`);
+      try {
+        const result = await this.txStorage.run(
+          { client: existing.client, savepointDepth: nextDepth },
+          () => fn()
+        );
+        await existing.client.query(`RELEASE SAVEPOINT ${spName}`);
+        return result;
+      } catch (err) {
+        try {
+          await existing.client.query(`ROLLBACK TO SAVEPOINT ${spName}`);
+        } catch {
+        }
+        throw sanitizeDbError(err);
+      }
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await this.txStorage.run({ client, savepointDepth: 0 }, () => fn());
+      await client.query("COMMIT");
+      return result;
+    } catch (err) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+      }
+      throw sanitizeDbError(err);
+    } finally {
+      client.release();
+    }
+  }
+  // ===========================================================================
+  // API Keys
+  // ===========================================================================
+  async saveApiKey(record) {
+    const keyId = record.keyId ?? `key_${record.keyHash.slice(0, 16)}`;
+    await this.query(
+      `INSERT INTO api_keys (
+         key_hash, key_id, key_prefix, tenant_id, org_id, project_id, user_id,
+         environment, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, rotated_from_key_id
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+       ON CONFLICT (key_hash) DO UPDATE SET
+         key_id = EXCLUDED.key_id,
+         key_prefix = EXCLUDED.key_prefix,
+         tenant_id = EXCLUDED.tenant_id,
+         org_id = EXCLUDED.org_id,
+         project_id = EXCLUDED.project_id,
+         user_id = EXCLUDED.user_id,
+         environment = EXCLUDED.environment,
+         label = EXCLUDED.label,
+         is_admin = EXCLUDED.is_admin,
+         is_revoked = EXCLUDED.is_revoked,
+         concurrency_limit = EXCLUDED.concurrency_limit,
+         last_used_at = COALESCE(EXCLUDED.last_used_at, api_keys.last_used_at),
+         rotated_from_key_id = EXCLUDED.rotated_from_key_id`,
+      [
+        record.keyHash,
+        keyId,
+        record.keyPrefix ?? null,
+        record.tenantId,
+        record.orgId ?? null,
+        record.projectId ?? null,
+        record.userId ?? null,
+        record.environment ?? "development",
+        record.label,
+        record.isAdmin ? 1 : 0,
+        record.isRevoked ? 1 : 0,
+        record.concurrencyLimit,
+        record.createdAt,
+        record.lastUsedAt ?? null,
+        record.rotatedFromKeyId ?? null
+      ]
+    );
+  }
+  async getApiKey(keyHash) {
+    const res = await this.query(
+      `SELECT key_hash, key_id, key_prefix, tenant_id, org_id, project_id, user_id,
+              environment, label, is_admin, is_revoked, revoked_at, concurrency_limit, created_at, last_used_at
+       FROM api_keys WHERE key_hash = $1 LIMIT 1`,
+      [keyHash]
+    );
+    return res.rows[0] ? mapApiKeyRow2(res.rows[0]) : null;
+  }
+  async getApiKeyById(keyId) {
+    const res = await this.query(
+      `SELECT key_hash, key_id, key_prefix, tenant_id, org_id, project_id, user_id,
+              environment, label, is_admin, is_revoked, revoked_at, concurrency_limit, created_at, last_used_at
+       FROM api_keys WHERE key_id = $1 LIMIT 1`,
+      [keyId]
+    );
+    return res.rows[0] ? mapApiKeyRow2(res.rows[0]) : null;
+  }
+  async touchApiKeyLastUsed(keyHash, usedAt = (/* @__PURE__ */ new Date()).toISOString()) {
+    await this.query(`UPDATE api_keys SET last_used_at = $1 WHERE key_hash = $2`, [usedAt, keyHash]);
+  }
+  async listApiKeys(tenantId, filter) {
+    const clauses = [];
+    const params = [];
+    let idx = 1;
+    if (tenantId) {
+      clauses.push(`(tenant_id = $${idx} OR org_id = $${idx})`);
+      params.push(tenantId);
+      idx += 1;
+    }
+    if (filter?.projectId) {
+      clauses.push(`project_id = $${idx++}`);
+      params.push(filter.projectId);
+    }
+    if (filter?.includeRevoked === false) {
+      clauses.push("is_revoked = 0");
+    }
+    const whereSql = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+    const res = await this.query(
+      `SELECT key_id, tenant_id, org_id, project_id, environment, key_prefix, label,
+              is_admin, is_revoked, revoked_at, concurrency_limit, created_at, last_used_at
+       FROM api_keys ${whereSql} ORDER BY created_at DESC`,
+      params
+    );
+    return res.rows.map((r) => ({
+      keyId: r.key_id || "key_legacy",
+      tenantId: r.tenant_id,
+      orgId: r.org_id ?? null,
+      projectId: r.project_id ?? null,
+      environment: r.environment === "production" ? "production" : "development",
+      keyPrefix: r.key_prefix ?? null,
+      label: r.label,
+      isAdmin: Boolean(r.is_admin),
+      isRevoked: Boolean(r.is_revoked),
+      revokedAt: r.revoked_at ?? null,
+      concurrencyLimit: Number(r.concurrency_limit),
+      createdAt: r.created_at,
+      lastUsedAt: r.last_used_at ?? null
+    }));
+  }
+  async renameApiKey(keyId, label) {
+    const res = await this.query(
+      `UPDATE api_keys SET label = $1 WHERE key_id = $2 AND is_admin = 0`,
+      [label, keyId]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async revokeApiKey(keyHash) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const res = await this.query(
+      `UPDATE api_keys SET is_revoked = 1, revoked_at = $1 WHERE key_hash = $2 AND is_revoked = 0`,
+      [now, keyHash]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async revokeApiKeyById(keyId) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const res = await this.query(
+      `UPDATE api_keys SET is_revoked = 1, revoked_at = $1 WHERE key_id = $2 AND is_admin = 0 AND is_revoked = 0`,
+      [now, keyId]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async revokeApiKeysByTenantId(tenantId) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const res = await this.query(
+      `UPDATE api_keys SET is_revoked = 1, revoked_at = $1
+       WHERE (tenant_id = $2 OR org_id = $2) AND is_admin = 0 AND is_revoked = 0`,
+      [now, tenantId]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async countActiveApiKeysForOrg(orgId) {
+    const res = await this.query(
+      `SELECT COUNT(*) AS cnt FROM api_keys
+       WHERE (org_id = $1 OR tenant_id = $1) AND is_revoked = 0 AND is_admin = 0`,
+      [orgId]
+    );
+    return Number(res.rows[0]?.cnt ?? 0);
+  }
+  async revokeStaleAdminKeys(activeKeyHash) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    await this.query(
+      `UPDATE api_keys SET is_revoked = 1, revoked_at = $1
+       WHERE tenant_id = 'admin:root' AND label = 'Configured Admin Key'
+         AND key_hash != $2 AND is_revoked = 0`,
+      [now, activeKeyHash]
+    );
+  }
+  // ===========================================================================
+  // Waitlist
+  // ===========================================================================
+  async saveWaitlist(record) {
+    await this.query(
+      `INSERT INTO waitlist_submissions (email, workload, volume, submitted_at) VALUES ($1, $2, $3, $4)`,
+      [record.email, record.workload, record.volume, record.submittedAt]
+    );
+  }
+  async listWaitlist() {
+    const res = await this.query(
+      `SELECT email, workload, volume, submitted_at FROM waitlist_submissions ORDER BY id DESC`
+    );
+    return res.rows.map((r) => ({
+      email: r.email,
+      workload: r.workload,
+      volume: r.volume,
+      submittedAt: r.submitted_at
+    }));
+  }
+  // ===========================================================================
+  // Retrieval History & Usage Tracking
+  // ===========================================================================
+  async saveRetrievalHistory(record) {
+    const costUnits = typeof record.costUnits === "number" ? record.costUnits : 0;
+    const estimatedCostPer1k = record.estimatedCostPer1k ?? "$0.00";
+    await this.runInTransaction(async () => {
+      const existing = await this.query(
+        `SELECT request_id FROM retrieval_history WHERE request_id = $1 LIMIT 1`,
+        [record.requestId]
+      );
+      const isNew = existing.rows.length === 0;
+      await this.query(
+        `INSERT INTO retrieval_history (
+           request_id, trace_id, tenant_id, project_id, api_key_id, hostname, url, policy, http_status,
+           result_status, error_code, error_message, layer, cache_status, latency_ms, quality_score,
+           retry_count, browser_executed, failed, timestamp, cost_units, estimated_cost_per_1k,
+           steps_json, decision_json, markdown_preview, content_type
+         ) VALUES (
+           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26
+         )
+         ON CONFLICT (request_id) DO UPDATE SET
+           trace_id = EXCLUDED.trace_id,
+           tenant_id = EXCLUDED.tenant_id,
+           project_id = EXCLUDED.project_id,
+           api_key_id = EXCLUDED.api_key_id,
+           hostname = EXCLUDED.hostname,
+           url = EXCLUDED.url,
+           policy = EXCLUDED.policy,
+           http_status = EXCLUDED.http_status,
+           result_status = EXCLUDED.result_status,
+           error_code = EXCLUDED.error_code,
+           error_message = EXCLUDED.error_message,
+           layer = EXCLUDED.layer,
+           cache_status = EXCLUDED.cache_status,
+           latency_ms = EXCLUDED.latency_ms,
+           quality_score = EXCLUDED.quality_score,
+           retry_count = EXCLUDED.retry_count,
+           browser_executed = EXCLUDED.browser_executed,
+           failed = EXCLUDED.failed,
+           timestamp = EXCLUDED.timestamp,
+           cost_units = EXCLUDED.cost_units,
+           estimated_cost_per_1k = EXCLUDED.estimated_cost_per_1k,
+           steps_json = EXCLUDED.steps_json,
+           decision_json = EXCLUDED.decision_json,
+           markdown_preview = EXCLUDED.markdown_preview,
+           content_type = EXCLUDED.content_type`,
+        [
+          record.requestId,
+          record.traceId,
+          record.tenantId,
+          record.projectId ?? null,
+          record.apiKeyId ?? null,
+          record.hostname,
+          record.url ?? null,
+          record.policy ?? null,
+          typeof record.httpStatus === "number" ? record.httpStatus : null,
+          record.resultStatus ?? (record.failed ? "failed" : "success"),
+          record.errorCode ?? null,
+          record.errorMessage ?? null,
+          record.layer,
+          record.cacheStatus,
+          record.latencyMs,
+          record.qualityScore,
+          record.retryCount,
+          record.browserExecuted ? 1 : 0,
+          record.failed ? 1 : 0,
+          record.timestamp,
+          costUnits,
+          estimatedCostPer1k,
+          record.stepsJson ?? null,
+          record.decisionJson ?? null,
+          record.markdownPreview ?? null,
+          record.contentType ?? null
+        ]
+      );
+      if (isNew) {
+        await this.incrementUsageStatistics({
+          tenantId: record.tenantId,
+          timestamp: record.timestamp,
+          cacheHit: record.cacheStatus === "HIT" || record.cacheStatus === "REVALIDATED_304",
+          costUnits,
+          failed: record.failed
+        });
+      }
+    });
+  }
+  async incrementUsageStatistics(input) {
+    const day = (input.timestamp || (/* @__PURE__ */ new Date()).toISOString()).slice(0, 10);
+    await this.query(
+      `INSERT INTO usage_statistics (
+         tenant_id, date, requests_count, cache_hits_count, bytes_served, cost_units_sum, failed_count
+       ) VALUES ($1, $2, 1, $3, 0, $4, $5)
+       ON CONFLICT (tenant_id, date) DO UPDATE SET
+         requests_count = usage_statistics.requests_count + 1,
+         cache_hits_count = usage_statistics.cache_hits_count + EXCLUDED.cache_hits_count,
+         cost_units_sum = usage_statistics.cost_units_sum + EXCLUDED.cost_units_sum,
+         failed_count = usage_statistics.failed_count + EXCLUDED.failed_count`,
+      [input.tenantId, day, input.cacheHit ? 1 : 0, input.costUnits, input.failed ? 1 : 0]
+    );
+  }
+  async getUsageStatistics(tenantId, date) {
+    if (date) {
+      const res2 = await this.query(
+        `SELECT * FROM usage_statistics WHERE tenant_id = $1 AND date = $2 LIMIT 1`,
+        [tenantId, date]
+      );
+      return res2.rows.map(mapUsageRow);
+    }
+    const res = await this.query(
+      `SELECT * FROM usage_statistics WHERE tenant_id = $1 ORDER BY date DESC LIMIT 90`,
+      [tenantId]
+    );
+    return res.rows.map(mapUsageRow);
+  }
+  async listRetrievalHistoryForTenant(tenantId, limit = 25, projectId) {
+    const safeLimit = Math.max(1, Math.min(100, limit));
+    const res = projectId ? await this.query(
+      `SELECT request_id, hostname, url, layer, cache_status, latency_ms, quality_score, timestamp
+           FROM retrieval_history WHERE tenant_id = $1 AND project_id = $2 ORDER BY timestamp DESC LIMIT $3`,
+      [tenantId, projectId, safeLimit]
+    ) : await this.query(
+      `SELECT request_id, hostname, url, layer, cache_status, latency_ms, quality_score, timestamp
+           FROM retrieval_history WHERE tenant_id = $1 ORDER BY timestamp DESC LIMIT $2`,
+      [tenantId, safeLimit]
+    );
+    return res.rows.map((r) => ({
+      requestId: r.request_id,
+      url: r.url || `https://${r.hostname}/`,
+      layer: r.layer,
+      cacheStatus: r.cache_status,
+      latencyMs: Number(r.latency_ms ?? 0),
+      qualityScore: Number(r.quality_score ?? 0),
+      timestamp: r.timestamp
+    }));
+  }
+  async queryRetrievalHistory(input) {
+    const clauses = ["tenant_id = $1"];
+    const params = [input.tenantId];
+    let idx = 2;
+    if (input.projectId) {
+      clauses.push(`project_id = $${idx++}`);
+      params.push(input.projectId);
+    }
+    if (input.status === "success") {
+      clauses.push("failed = 0");
+    } else if (input.status === "failed") {
+      clauses.push("failed = 1");
+    } else if (input.status && input.status !== "all") {
+      clauses.push(`result_status = $${idx++}`);
+      params.push(input.status);
+    }
+    if (input.layer && input.layer !== "all") {
+      clauses.push(`layer = $${idx++}`);
+      params.push(input.layer);
+    }
+    if (input.cacheStatus && input.cacheStatus !== "all") {
+      clauses.push(`cache_status = $${idx++}`);
+      params.push(input.cacheStatus);
+    }
+    if (input.domain) {
+      clauses.push(`LOWER(hostname) LIKE $${idx++}`);
+      params.push(`%${input.domain.trim().toLowerCase()}%`);
+    }
+    if (input.errorType && input.errorType !== "all") {
+      clauses.push(`error_code = $${idx++}`);
+      params.push(input.errorType);
+    }
+    if (input.search) {
+      const q = `%${input.search.trim().toLowerCase()}%`;
+      clauses.push(
+        `(LOWER(request_id) LIKE $${idx} OR LOWER(hostname) LIKE $${idx} OR LOWER(COALESCE(url, '')) LIKE $${idx})`
+      );
+      params.push(q);
+      idx += 1;
+    }
+    if (input.fromIso) {
+      clauses.push(`timestamp >= $${idx++}`);
+      params.push(input.fromIso);
+    }
+    if (input.toIso) {
+      clauses.push(`timestamp <= $${idx++}`);
+      params.push(input.toIso);
+    }
+    const whereSql = `WHERE ${clauses.join(" AND ")}`;
+    const countRes = await this.query(
+      `SELECT COUNT(*) AS cnt FROM retrieval_history ${whereSql}`,
+      params
+    );
+    const total = Number(countRes.rows[0]?.cnt ?? 0);
+    const limit = Math.max(1, Math.min(100, input.limit ?? 25));
+    const offset = Math.max(0, input.offset ?? 0);
+    const rowsRes = await this.query(
+      `SELECT request_id, trace_id, project_id, api_key_id, hostname, url, policy, http_status,
+              result_status, error_code, error_message, layer, cache_status, latency_ms, quality_score,
+              retry_count, browser_executed, failed, cost_units, estimated_cost_per_1k, timestamp
+       FROM retrieval_history ${whereSql}
+       ORDER BY timestamp DESC
+       LIMIT $${idx++} OFFSET $${idx++}`,
+      [...params, limit, offset]
+    );
+    return {
+      total,
+      items: rowsRes.rows.map((r) => ({
+        requestId: r.request_id,
+        traceId: r.trace_id,
+        projectId: r.project_id ?? null,
+        apiKeyId: r.api_key_id ?? null,
+        hostname: r.hostname,
+        url: r.url || `https://${r.hostname}/`,
+        policy: r.policy ?? null,
+        httpStatus: r.http_status !== null && r.http_status !== void 0 ? Number(r.http_status) : null,
+        resultStatus: r.result_status || (r.failed ? "failed" : "success"),
+        errorCode: r.error_code ?? null,
+        errorMessage: r.error_message ?? null,
+        layer: r.layer,
+        cacheStatus: r.cache_status,
+        latencyMs: Number(r.latency_ms ?? 0),
+        qualityScore: Number(r.quality_score ?? 0),
+        retryCount: Number(r.retry_count ?? 0),
+        browserExecuted: Boolean(r.browser_executed),
+        failed: Boolean(r.failed),
+        costUnits: Number(r.cost_units ?? 0),
+        estimatedCostPer1k: String(r.estimated_cost_per_1k ?? "$0.00"),
+        timestamp: r.timestamp
+      }))
+    };
+  }
+  async getRetrievalDetail(tenantId, requestId) {
+    const res = await this.query(
+      `SELECT * FROM retrieval_history WHERE request_id = $1 AND tenant_id = $2 LIMIT 1`,
+      [requestId, tenantId]
+    );
+    return res.rows[0] ? mapRetrievalDetailRow(res.rows[0]) : null;
+  }
+  async getRetrievalTrace(requestId, opts) {
+    const org = opts.orgId ?? opts.tenantId;
+    const res = await this.query(
+      `SELECT * FROM retrieval_history WHERE request_id = $1 AND (tenant_id = $2 OR tenant_id = $3) LIMIT 1`,
+      [requestId, opts.tenantId, org]
+    );
+    const r = res.rows[0];
+    if (!r) return null;
+    if (opts.projectId && r.project_id !== opts.projectId) {
+      return null;
+    }
+    return mapRetrievalDetailRow(r);
+  }
+  async getOverviewAndAnalytics(tenantId, opts = {}) {
+    const days = Math.max(1, Math.min(90, opts.days ?? 30));
+    const cutoff = new Date(Date.now() - days * 864e5).toISOString();
+    const clauses = ["tenant_id = $1", "timestamp >= $2"];
+    const params = [tenantId, cutoff];
+    if (opts.projectId) {
+      clauses.push("project_id = $3");
+      params.push(opts.projectId);
+    }
+    const res = await this.query(
+      `SELECT hostname, layer, cache_status, latency_ms, quality_score, browser_executed, failed, cost_units, timestamp
+       FROM retrieval_history WHERE ${clauses.join(" AND ")} ORDER BY timestamp ASC`,
+      params
+    );
+    const rows = res.rows;
+    const totalRequests = rows.length;
+    let successfulRequests = 0;
+    let failedRequests = 0;
+    let cacheHits = 0;
+    let browserExecutions = 0;
+    let latencySum = 0;
+    let qualitySum = 0;
+    let costUnitsTotal = 0;
+    const latencies = [];
+    const layerMap = /* @__PURE__ */ new Map();
+    const domainMap = /* @__PURE__ */ new Map();
+    const dailyMap = /* @__PURE__ */ new Map();
+    for (const r of rows) {
+      const failed = Boolean(r.failed);
+      const isHit = r.cache_status === "HIT" || r.cache_status === "REVALIDATED_304";
+      const browser = Boolean(r.browser_executed);
+      const lat = Number(r.latency_ms ?? 0);
+      const qual = Number(r.quality_score ?? 0);
+      const cost = Number(r.cost_units ?? 0);
+      if (failed) failedRequests += 1;
+      else successfulRequests += 1;
+      if (isHit) cacheHits += 1;
+      if (browser) browserExecutions += 1;
+      latencySum += lat;
+      qualitySum += qual;
+      costUnitsTotal += cost;
+      latencies.push(lat);
+      const lEntry = layerMap.get(r.layer) ?? { count: 0, latencySum: 0 };
+      lEntry.count += 1;
+      lEntry.latencySum += lat;
+      layerMap.set(r.layer, lEntry);
+      const dEntry = domainMap.get(r.hostname) ?? { requests: 0, failures: 0, latencySum: 0, cacheHits: 0 };
+      dEntry.requests += 1;
+      if (failed) dEntry.failures += 1;
+      if (isHit) dEntry.cacheHits += 1;
+      dEntry.latencySum += lat;
+      domainMap.set(r.hostname, dEntry);
+      const day = String(r.timestamp).slice(0, 10);
+      const dayEntry = dailyMap.get(day) ?? {
+        requests: 0,
+        failed: 0,
+        cacheHits: 0,
+        browserExecutions: 0,
+        latencySum: 0,
+        costUnits: 0
+      };
+      dayEntry.requests += 1;
+      if (failed) dayEntry.failed += 1;
+      if (isHit) dayEntry.cacheHits += 1;
+      if (browser) dayEntry.browserExecutions += 1;
+      dayEntry.latencySum += lat;
+      dayEntry.costUnits += cost;
+      dailyMap.set(day, dayEntry);
+    }
+    latencies.sort((a, b) => a - b);
+    const p50LatencyMs = latencies.length ? latencies[Math.floor(latencies.length * 0.5)] : 0;
+    const p95LatencyMs = latencies.length ? latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * 0.95))] : 0;
+    return {
+      days,
+      totalRequests,
+      successfulRequests,
+      failedRequests,
+      successRatePct: totalRequests ? Number((successfulRequests / totalRequests * 100).toFixed(1)) : 0,
+      cacheHits,
+      cacheHitRatePct: totalRequests ? Number((cacheHits / totalRequests * 100).toFixed(1)) : 0,
+      browserExecutions,
+      browserEscalationRatePct: totalRequests ? Number((browserExecutions / totalRequests * 100).toFixed(1)) : 0,
+      avgLatencyMs: totalRequests ? Math.round(latencySum / totalRequests) : 0,
+      p50LatencyMs,
+      p95LatencyMs,
+      avgQualityScore: totalRequests ? Math.round(qualitySum / totalRequests) : 0,
+      costUnitsTotal: Number(costUnitsTotal.toFixed(2)),
+      layerDistribution: Array.from(layerMap.entries()).map(([layer, stat]) => ({
+        layer,
+        count: stat.count,
+        avgLatencyMs: Math.round(stat.latencySum / stat.count),
+        pct: totalRequests ? Number((stat.count / totalRequests * 100).toFixed(1)) : 0
+      })).sort((a, b) => b.count - a.count),
+      domainBreakdown: Array.from(domainMap.entries()).map(([hostname, stat]) => ({
+        hostname,
+        requests: stat.requests,
+        failures: stat.failures,
+        avgLatencyMs: Math.round(stat.latencySum / stat.requests),
+        cacheHits: stat.cacheHits
+      })).sort((a, b) => b.requests - a.requests).slice(0, 15),
+      dailySeries: Array.from(dailyMap.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([date, stat]) => ({
+        date,
+        requests: stat.requests,
+        failed: stat.failed,
+        cacheHits: stat.cacheHits,
+        browserExecutions: stat.browserExecutions,
+        avgLatencyMs: Math.round(stat.latencySum / stat.requests),
+        costUnits: Number(stat.costUnits.toFixed(2))
+      }))
+    };
+  }
+  // ===========================================================================
+  // Website Intelligence Profiles
+  // ===========================================================================
+  async saveIntelligenceProfile(profile) {
+    await this.query(
+      `INSERT INTO website_intelligence_profiles (
+         hostname, recommended_tier, requires_browser, known_feed_url, avg_quality_score,
+         avg_latency_ms, success_count, failure_count, last_status, last_updated_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       ON CONFLICT (hostname) DO UPDATE SET
+         recommended_tier = EXCLUDED.recommended_tier,
+         requires_browser = EXCLUDED.requires_browser,
+         known_feed_url = EXCLUDED.known_feed_url,
+         avg_quality_score = EXCLUDED.avg_quality_score,
+         avg_latency_ms = EXCLUDED.avg_latency_ms,
+         success_count = EXCLUDED.success_count,
+         failure_count = EXCLUDED.failure_count,
+         last_status = EXCLUDED.last_status,
+         last_updated_at = EXCLUDED.last_updated_at`,
+      [
+        profile.hostname,
+        profile.recommendedTier,
+        profile.requiresBrowser ? 1 : 0,
+        profile.knownFeedUrl,
+        profile.avgQualityScore,
+        profile.avgLatencyMs,
+        profile.successCount,
+        profile.failureCount,
+        profile.lastStatus,
+        profile.lastUpdatedAt
+      ]
+    );
+  }
+  async getIntelligenceProfile(hostname) {
+    const res = await this.query(
+      `SELECT * FROM website_intelligence_profiles WHERE hostname = $1 LIMIT 1`,
+      [hostname]
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    return {
+      ...row,
+      last_updated_at: Number(row.last_updated_at ?? 0)
+    };
+  }
+  async listIntelligenceProfiles() {
+    const res = await this.query(`SELECT * FROM website_intelligence_profiles`);
+    return res.rows.map((row) => ({
+      ...row,
+      last_updated_at: Number(row.last_updated_at ?? 0)
+    }));
+  }
+  // ===========================================================================
+  // Source Intelligence Registry (SIR)
+  // ===========================================================================
+  async upsertSirDomainProfile(record) {
+    await this.query(
+      `INSERT INTO sir_domain_profiles (
+         domain_key, tenant_scope, hostname, total_requests, success_count, failure_count,
+         timeout_count, consecutive_failures, avg_latency_ms, p95_latency_ms, avg_quality_score,
+         confidence, recommended_layer, last_status, first_seen_at, last_seen_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+       ON CONFLICT (domain_key) DO UPDATE SET
+         total_requests = EXCLUDED.total_requests,
+         success_count = EXCLUDED.success_count,
+         failure_count = EXCLUDED.failure_count,
+         timeout_count = EXCLUDED.timeout_count,
+         consecutive_failures = EXCLUDED.consecutive_failures,
+         avg_latency_ms = EXCLUDED.avg_latency_ms,
+         p95_latency_ms = EXCLUDED.p95_latency_ms,
+         avg_quality_score = EXCLUDED.avg_quality_score,
+         confidence = EXCLUDED.confidence,
+         recommended_layer = EXCLUDED.recommended_layer,
+         last_status = EXCLUDED.last_status,
+         last_seen_at = EXCLUDED.last_seen_at`,
+      [
+        record.domainKey,
+        record.tenantScope,
+        record.hostname,
+        record.totalRequests,
+        record.successCount,
+        record.failureCount,
+        record.timeoutCount,
+        record.consecutiveFailures,
+        record.avgLatencyMs,
+        record.p95LatencyMs,
+        record.avgQualityScore,
+        record.confidence,
+        record.recommendedLayer ?? null,
+        record.lastStatus ?? null,
+        record.firstSeenAt,
+        record.lastSeenAt
+      ]
+    );
+  }
+  async getSirDomainProfile(tenantScope, hostname) {
+    const res = await this.query(
+      `SELECT * FROM sir_domain_profiles WHERE domain_key = $1 LIMIT 1`,
+      [`${tenantScope}::${hostname}`]
+    );
+    return res.rows[0] ? mapDomainRow2(res.rows[0]) : null;
+  }
+  async listSirDomainProfiles(tenantScope, limit = 50, search = "") {
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    if (search.trim()) {
+      const res2 = await this.query(
+        `SELECT * FROM sir_domain_profiles
+         WHERE tenant_scope = $1 AND hostname LIKE $2
+         ORDER BY last_seen_at DESC LIMIT $3`,
+        [tenantScope, `%${search.trim().toLowerCase()}%`, safeLimit]
+      );
+      return res2.rows.map(mapDomainRow2);
+    }
+    const res = await this.query(
+      `SELECT * FROM sir_domain_profiles WHERE tenant_scope = $1 ORDER BY last_seen_at DESC LIMIT $2`,
+      [tenantScope, safeLimit]
+    );
+    return res.rows.map(mapDomainRow2);
+  }
+  async upsertSirCapability(record, tenantScope = GLOBAL_TENANT_SCOPE) {
+    const res = await this.query(
+      `INSERT INTO sir_capabilities (
+         capability_id, tenant_scope, hostname, path_pattern, capability_type, target_url,
+         status, http_status, content_type, metadata_json, failure_reason, first_discovered_at,
+         last_verified_at, last_checked_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       ON CONFLICT (tenant_scope, hostname, path_pattern, capability_type, target_url) DO UPDATE SET
+         status = EXCLUDED.status,
+         http_status = EXCLUDED.http_status,
+         content_type = EXCLUDED.content_type,
+         metadata_json = EXCLUDED.metadata_json,
+         failure_reason = EXCLUDED.failure_reason,
+         last_verified_at = COALESCE(EXCLUDED.last_verified_at, sir_capabilities.last_verified_at),
+         last_checked_at = EXCLUDED.last_checked_at
+       RETURNING capability_id`,
+      [
+        record.capabilityId,
+        tenantScope,
+        record.hostname,
+        record.pathPattern,
+        record.capabilityType,
+        record.targetUrl,
+        record.status,
+        record.httpStatus,
+        record.contentType,
+        JSON.stringify(record.metadata ?? {}),
+        record.failureReason,
+        record.firstDiscoveredAt,
+        record.lastVerifiedAt,
+        record.lastCheckedAt
+      ]
+    );
+    return res.rows[0]?.capability_id ?? record.capabilityId;
+  }
+  async listSirCapabilities(hostname, tenantScope = GLOBAL_TENANT_SCOPE) {
+    const res = await this.query(
+      `SELECT * FROM sir_capabilities
+       WHERE hostname = $1 AND tenant_scope IN ($2, $3)
+       ORDER BY CASE status WHEN 'verified' THEN 0 WHEN 'discovered' THEN 1 WHEN 'failed' THEN 2 ELSE 3 END, last_checked_at DESC`,
+      [hostname, GLOBAL_TENANT_SCOPE, tenantScope]
+    );
+    return res.rows.map(mapCapabilityRow2);
+  }
+  async insertSirDiscoveryEvidence(ev, tenantScope = GLOBAL_TENANT_SCOPE) {
+    await this.query(
+      `INSERT INTO sir_discovery_evidence (
+         evidence_id, tenant_scope, capability_id, hostname, discovery_method,
+         source_url, matched_signal, http_status, observed_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (evidence_id) DO NOTHING`,
+      [
+        ev.evidenceId,
+        tenantScope,
+        ev.capabilityId,
+        ev.hostname,
+        ev.discoveryMethod,
+        ev.sourceUrl,
+        ev.matchedSignal,
+        ev.httpStatus,
+        ev.observedAt
+      ]
+    );
+  }
+  async listSirEvidenceForDomain(hostname, limit = 100, tenantScope = GLOBAL_TENANT_SCOPE) {
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    const res = await this.query(
+      `SELECT * FROM sir_discovery_evidence
+       WHERE hostname = $1 AND tenant_scope IN ($2, $3)
+       ORDER BY observed_at DESC LIMIT $4`,
+      [hostname, GLOBAL_TENANT_SCOPE, tenantScope, safeLimit]
+    );
+    return res.rows.map((r) => ({
+      evidenceId: r.evidence_id,
+      capabilityId: r.capability_id,
+      hostname: r.hostname,
+      discoveryMethod: r.discovery_method,
+      sourceUrl: r.source_url,
+      matchedSignal: r.matched_signal,
+      httpStatus: r.http_status ?? null,
+      observedAt: r.observed_at
+    }));
+  }
+  async upsertSirPathProfile(record) {
+    await this.query(
+      `INSERT INTO sir_path_profiles (
+         profile_key, tenant_scope, hostname, path_pattern, sample_count, success_count, failure_count,
+         timeout_count, consecutive_failures, avg_latency_ms, p95_latency_ms, avg_quality_score,
+         browser_escalation_count, method_stats_json, latency_samples_json, confidence, last_status, last_seen_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+       ON CONFLICT (profile_key) DO UPDATE SET
+         sample_count = EXCLUDED.sample_count,
+         success_count = EXCLUDED.success_count,
+         failure_count = EXCLUDED.failure_count,
+         timeout_count = EXCLUDED.timeout_count,
+         consecutive_failures = EXCLUDED.consecutive_failures,
+         avg_latency_ms = EXCLUDED.avg_latency_ms,
+         p95_latency_ms = EXCLUDED.p95_latency_ms,
+         avg_quality_score = EXCLUDED.avg_quality_score,
+         browser_escalation_count = EXCLUDED.browser_escalation_count,
+         method_stats_json = EXCLUDED.method_stats_json,
+         latency_samples_json = EXCLUDED.latency_samples_json,
+         confidence = EXCLUDED.confidence,
+         last_status = EXCLUDED.last_status,
+         last_seen_at = EXCLUDED.last_seen_at`,
+      [
+        record.profileKey,
+        record.tenantScope,
+        record.hostname,
+        record.pathPattern,
+        record.sampleCount,
+        record.successCount,
+        record.failureCount,
+        record.timeoutCount,
+        record.consecutiveFailures,
+        record.avgLatencyMs,
+        record.p95LatencyMs,
+        record.avgQualityScore,
+        record.browserEscalationCount,
+        JSON.stringify(record.methods ?? {}),
+        JSON.stringify(record.latencySamples ?? []),
+        record.confidence,
+        record.lastStatus,
+        record.lastSeenAt
+      ]
+    );
+  }
+  async getSirPathProfile(tenantScope, hostname, pathPattern) {
+    const res = await this.query(
+      `SELECT * FROM sir_path_profiles WHERE profile_key = $1 LIMIT 1`,
+      [`${tenantScope}::${hostname}::${pathPattern}`]
+    );
+    return res.rows[0] ? mapPathProfileRow2(res.rows[0]) : null;
+  }
+  async listSirPathProfiles(tenantScope, hostname) {
+    const res = await this.query(
+      `SELECT * FROM sir_path_profiles WHERE tenant_scope = $1 AND hostname = $2
+       ORDER BY sample_count DESC, last_seen_at DESC LIMIT 100`,
+      [tenantScope, hostname]
+    );
+    return res.rows.map(mapPathProfileRow2);
+  }
+  async upsertSirFreshness(record) {
+    await this.query(
+      `INSERT INTO sir_freshness_observations (
+         freshness_key, tenant_scope, hostname, path_pattern, etag_seen_count, last_modified_seen_count,
+         revalidation_304_count, no_store_count, last_etag, last_modified_header, last_cache_control,
+         observed_max_age_sec, last_content_hash, content_change_count, unchanged_check_count,
+         last_changed_at, last_checked_at, change_intervals_json
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+       ON CONFLICT (freshness_key) DO UPDATE SET
+         etag_seen_count = EXCLUDED.etag_seen_count,
+         last_modified_seen_count = EXCLUDED.last_modified_seen_count,
+         revalidation_304_count = EXCLUDED.revalidation_304_count,
+         no_store_count = EXCLUDED.no_store_count,
+         last_etag = EXCLUDED.last_etag,
+         last_modified_header = EXCLUDED.last_modified_header,
+         last_cache_control = EXCLUDED.last_cache_control,
+         observed_max_age_sec = EXCLUDED.observed_max_age_sec,
+         last_content_hash = EXCLUDED.last_content_hash,
+         content_change_count = EXCLUDED.content_change_count,
+         unchanged_check_count = EXCLUDED.unchanged_check_count,
+         last_changed_at = EXCLUDED.last_changed_at,
+         last_checked_at = EXCLUDED.last_checked_at,
+         change_intervals_json = EXCLUDED.change_intervals_json`,
+      [
+        record.freshnessKey,
+        record.tenantScope,
+        record.hostname,
+        record.pathPattern,
+        record.etagSeenCount,
+        record.lastModifiedSeenCount,
+        record.revalidation304Count,
+        record.noStoreCount,
+        record.lastEtag,
+        record.lastModifiedHeader,
+        record.lastCacheControl,
+        record.observedMaxAgeSec,
+        record.lastContentHash,
+        record.contentChangeCount,
+        record.unchangedCheckCount,
+        record.lastChangedAt,
+        record.lastCheckedAt,
+        JSON.stringify(record.changeIntervalsSec ?? [])
+      ]
+    );
+  }
+  async getSirFreshness(tenantScope, hostname, pathPattern) {
+    const res = await this.query(
+      `SELECT * FROM sir_freshness_observations WHERE freshness_key = $1 LIMIT 1`,
+      [`${tenantScope}::${hostname}::${pathPattern}`]
+    );
+    return res.rows[0] ? mapFreshnessRow2(res.rows[0]) : null;
+  }
+  async listSirFreshnessForDomain(tenantScope, hostname) {
+    const res = await this.query(
+      `SELECT * FROM sir_freshness_observations WHERE tenant_scope = $1 AND hostname = $2
+       ORDER BY last_checked_at DESC LIMIT 100`,
+      [tenantScope, hostname]
+    );
+    return res.rows.map(mapFreshnessRow2);
+  }
+  async upsertSirSchedule(record) {
+    await this.query(
+      `INSERT INTO sir_discovery_schedule (
+         hostname, state, probe_interval_sec, crawl_delay_sec, consecutive_failures,
+         last_probe_at, next_probe_at, backoff_until, last_error
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (hostname) DO UPDATE SET
+         state = EXCLUDED.state,
+         probe_interval_sec = EXCLUDED.probe_interval_sec,
+         crawl_delay_sec = EXCLUDED.crawl_delay_sec,
+         consecutive_failures = EXCLUDED.consecutive_failures,
+         last_probe_at = EXCLUDED.last_probe_at,
+         next_probe_at = EXCLUDED.next_probe_at,
+         backoff_until = EXCLUDED.backoff_until,
+         last_error = EXCLUDED.last_error`,
+      [
+        record.hostname,
+        record.state,
+        record.probeIntervalSec,
+        record.crawlDelaySec,
+        record.consecutiveFailures,
+        record.lastProbeAt,
+        record.nextProbeAt,
+        record.backoffUntil,
+        record.lastError
+      ]
+    );
+  }
+  async getSirSchedule(hostname) {
+    const res = await this.query(
+      `SELECT * FROM sir_discovery_schedule WHERE hostname = $1 LIMIT 1`,
+      [hostname]
+    );
+    return res.rows[0] ? mapScheduleRow2(res.rows[0]) : null;
+  }
+  async listDueSirSchedules(nowIso, limit = 10) {
+    const safeLimit = Math.max(1, Math.min(50, limit));
+    const res = await this.query(
+      `SELECT * FROM sir_discovery_schedule
+       WHERE state IN ('idle', 'queued', 'backoff')
+         AND next_probe_at <= $1
+         AND (backoff_until IS NULL OR backoff_until <= $1)
+       ORDER BY next_probe_at ASC LIMIT $2`,
+      [nowIso, safeLimit]
+    );
+    return res.rows.map(mapScheduleRow2);
+  }
+  async listAllKnownSirHostnames(limit = 100, tenantScope) {
+    const safeLimit = Math.max(1, Math.min(500, limit));
+    if (tenantScope) {
+      const res2 = await this.query(
+        `SELECT DISTINCT hostname FROM sir_capabilities WHERE tenant_scope IN ($1, $2)
+         UNION
+         SELECT DISTINCT hostname FROM sir_domain_profiles WHERE tenant_scope = $2
+         LIMIT $3`,
+        [GLOBAL_TENANT_SCOPE, tenantScope, safeLimit]
+      );
+      return res2.rows.map((r) => String(r.hostname));
+    }
+    const res = await this.query(
+      `SELECT DISTINCT hostname FROM sir_capabilities WHERE tenant_scope = $1 LIMIT $2`,
+      [GLOBAL_TENANT_SCOPE, safeLimit]
+    );
+    return res.rows.map((r) => String(r.hostname));
+  }
+  // ===========================================================================
+  // Benchmarks
+  // ===========================================================================
+  async saveBenchmarkRun(run, results) {
+    const successfulCount = typeof run.successfulRetrievals === "number" ? run.successfulRetrievals : results.filter((r) => Boolean(r.success)).length;
+    const failedCount = typeof run.failedRetrievals === "number" ? run.failedRetrievals : Math.max(0, results.length - successfulCount);
+    const timeoutCount = typeof run.timeoutCount === "number" ? run.timeoutCount : results.filter((r) => r.outcomeClassification === "timeout" || r.errorCategory === "timeout").length;
+    const successRate = typeof run.successRate === "number" ? run.successRate : typeof run.accessibleSuccessRate === "number" ? run.accessibleSuccessRate : results.length > 0 ? Number((successfulCount / results.length).toFixed(4)) : 0;
+    await this.runInTransaction(async () => {
+      await this.query(
+        `INSERT INTO benchmark_runs (
+           run_id, tenant_id, project_id, started_at, completed_at, dataset_version, total_urls,
+           successful_retrievals, failed_retrievals, timeout_count, success_rate,
+           avg_latency_ms, p50_latency_ms, p90_latency_ms, p95_latency_ms, p99_latency_ms, metrics_json
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         ON CONFLICT (run_id) DO UPDATE SET
+           tenant_id = EXCLUDED.tenant_id,
+           project_id = EXCLUDED.project_id,
+           completed_at = EXCLUDED.completed_at,
+           total_urls = EXCLUDED.total_urls,
+           successful_retrievals = EXCLUDED.successful_retrievals,
+           failed_retrievals = EXCLUDED.failed_retrievals,
+           timeout_count = EXCLUDED.timeout_count,
+           success_rate = EXCLUDED.success_rate,
+           avg_latency_ms = EXCLUDED.avg_latency_ms,
+           p50_latency_ms = EXCLUDED.p50_latency_ms,
+           p90_latency_ms = EXCLUDED.p90_latency_ms,
+           p95_latency_ms = EXCLUDED.p95_latency_ms,
+           p99_latency_ms = EXCLUDED.p99_latency_ms,
+           metrics_json = EXCLUDED.metrics_json`,
+        [
+          String(run.runId),
+          typeof run.tenantId === "string" && run.tenantId.trim() ? run.tenantId.trim() : null,
+          typeof run.projectId === "string" && run.projectId.trim() ? run.projectId.trim() : null,
+          String(run.startedAt),
+          String(run.completedAt),
+          String(run.datasetVersion),
+          Number(run.totalUrls) || results.length,
+          Number(successfulCount) || 0,
+          Number(failedCount) || 0,
+          Number(timeoutCount) || 0,
+          Number(successRate) || 0,
+          Number(run.avgLatencyMs) || 0,
+          Number(run.p50LatencyMs) || 0,
+          Number(run.p90LatencyMs) || 0,
+          Number(run.p95LatencyMs) || 0,
+          Number(run.p99LatencyMs) || 0,
+          JSON.stringify(run)
+        ]
+      );
+      await this.query(`DELETE FROM benchmark_results WHERE run_id = $1`, [String(run.runId)]);
+      for (const r of results) {
+        const titleMatched = Boolean(r.titleExactMatch ?? r.titleMatch);
+        await this.query(
+          `INSERT INTO benchmark_results (
+             run_id, item_id, url, category, success, layer, latency_ms, quality_score, cache_status, title_match, error_msg,
+             test_type, should_succeed, expected_outcome_matched, outcome_classification, http_status, error_category, retry_count
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+          [
+            r.runId ?? run.runId,
+            r.itemId,
+            r.url,
+            r.category,
+            r.success ? 1 : 0,
+            r.layer,
+            Number(r.latencyMs) || 0,
+            Number(r.qualityScore) || 0,
+            String(r.cacheStatus || "MISS"),
+            titleMatched ? 1 : 0,
+            r.error ?? r.errorMsg ?? null,
+            r.testType ?? null,
+            typeof r.shouldSucceed === "boolean" ? r.shouldSucceed ? 1 : 0 : null,
+            typeof r.expectedOutcomeMatched === "boolean" ? r.expectedOutcomeMatched ? 1 : 0 : null,
+            r.outcomeClassification ?? null,
+            typeof r.httpStatus === "number" ? r.httpStatus : null,
+            r.errorCategory ?? null,
+            typeof r.retryCount === "number" ? r.retryCount : 0
+          ]
+        );
+      }
+    });
+  }
+  async listBenchmarkRuns(limit = 20, opts) {
+    const safeLimit = Math.max(1, Math.min(100, limit));
+    if (!opts?.isAdmin && !opts?.tenantId) {
+      return [];
+    }
+    const clauses = [];
+    const params = [];
+    let idx = 1;
+    if (!opts?.isAdmin && opts?.tenantId) {
+      clauses.push(`tenant_id = $${idx++}`);
+      params.push(opts.tenantId);
+    }
+    if (opts?.projectId) {
+      clauses.push(`project_id = $${idx++}`);
+      params.push(opts.projectId);
+    }
+    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+    const res = await this.query(
+      `SELECT * FROM benchmark_runs ${whereSql} ORDER BY started_at DESC LIMIT $${idx}`,
+      [...params, safeLimit]
+    );
+    return res.rows.map((r) => ({
+      ...safeJsonParse2(r.metrics_json, {}),
+      runId: r.run_id,
+      tenantId: r.tenant_id ?? null,
+      projectId: r.project_id ?? null,
+      startedAt: r.started_at,
+      completedAt: r.completed_at
+    }));
+  }
+  async getBenchmarkRun(runId) {
+    const runRes = await this.query(`SELECT * FROM benchmark_runs WHERE run_id = $1 LIMIT 1`, [runId]);
+    const runRow = runRes.rows[0];
+    if (!runRow) return null;
+    const resultsRes = await this.query(`SELECT * FROM benchmark_results WHERE run_id = $1`, [runId]);
+    return {
+      run: {
+        ...safeJsonParse2(runRow.metrics_json, {}),
+        runId: runRow.run_id,
+        tenantId: runRow.tenant_id ?? null,
+        projectId: runRow.project_id ?? null,
+        startedAt: runRow.started_at,
+        completedAt: runRow.completed_at,
+        structuredColumns: {
+          totalUrls: Number(runRow.total_urls),
+          successfulRetrievals: Number(runRow.successful_retrievals),
+          failedRetrievals: Number(runRow.failed_retrievals),
+          timeoutCount: Number(runRow.timeout_count),
+          successRate: Number(runRow.success_rate)
+        }
+      },
+      results: resultsRes.rows.map((r) => ({
+        runId: r.run_id,
+        itemId: r.item_id,
+        url: r.url,
+        category: r.category,
+        testType: r.test_type ?? void 0,
+        shouldSucceed: r.should_succeed === null || r.should_succeed === void 0 ? void 0 : Boolean(r.should_succeed),
+        expectedOutcomeMatched: r.expected_outcome_matched === null || r.expected_outcome_matched === void 0 ? void 0 : Boolean(r.expected_outcome_matched),
+        outcomeClassification: r.outcome_classification ?? void 0,
+        httpStatus: r.http_status === null || r.http_status === void 0 ? void 0 : Number(r.http_status),
+        errorCategory: r.error_category ?? void 0,
+        retryCount: r.retry_count === null || r.retry_count === void 0 ? 0 : Number(r.retry_count),
+        success: Boolean(r.success),
+        layer: r.layer,
+        latencyMs: Number(r.latency_ms),
+        qualityScore: Number(r.quality_score),
+        cacheStatus: r.cache_status,
+        titleMatch: Boolean(r.title_match),
+        titleExactMatch: Boolean(r.title_match),
+        error: r.error_msg ?? void 0
+      }))
+    };
+  }
+  // ===========================================================================
+  // Users & Customer Auth
+  // ===========================================================================
+  async createUser(record) {
+    const now = record.createdAt ?? (/* @__PURE__ */ new Date()).toISOString();
+    await this.query(
+      `INSERT INTO users (id, email, name, password_hash, role, email_verified, email_verified_at, default_org_id, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        record.id,
+        record.email.trim().toLowerCase(),
+        record.name.trim(),
+        record.passwordHash,
+        record.role ?? "customer",
+        record.emailVerified ? 1 : 0,
+        record.emailVerified ? now : null,
+        record.defaultOrgId ?? null,
+        now,
+        now
+      ]
+    );
+  }
+  async getUserByEmail(email) {
+    const res = await this.query(
+      `SELECT * FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+      [email.trim()]
+    );
+    return res.rows[0] ? mapUserRow2(res.rows[0]) : null;
+  }
+  async getUserById(userId) {
+    const res = await this.query(`SELECT * FROM users WHERE id = $1 LIMIT 1`, [userId]);
+    return res.rows[0] ? mapUserRow2(res.rows[0]) : null;
+  }
+  async updateUserProfile(userId, updates) {
+    const parts = ["updated_at = $1"];
+    const params = [(/* @__PURE__ */ new Date()).toISOString()];
+    let idx = 2;
+    if (updates.name !== void 0) {
+      parts.push(`name = $${idx++}`);
+      params.push(updates.name.trim());
+    }
+    if (updates.defaultOrgId !== void 0) {
+      parts.push(`default_org_id = $${idx++}`);
+      params.push(updates.defaultOrgId);
+    }
+    params.push(userId);
+    const res = await this.query(
+      `UPDATE users SET ${parts.join(", ")} WHERE id = $${idx}`,
+      params
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async markUserEmailVerified(userId) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const res = await this.query(
+      `UPDATE users SET email_verified = 1, email_verified_at = $1, updated_at = $2 WHERE id = $3`,
+      [now, now, userId]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async updateUserPasswordHash(userId, passwordHash) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const res = await this.query(
+      `UPDATE users SET password_hash = $1, updated_at = $2 WHERE id = $3`,
+      [passwordHash, now, userId]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async saveAuthToken(record) {
+    const now = record.createdAt ?? (/* @__PURE__ */ new Date()).toISOString();
+    await this.runInTransaction(async () => {
+      await this.query(
+        `UPDATE auth_tokens SET used_at = $1 WHERE user_id = $2 AND purpose = $3 AND used_at IS NULL`,
+        [now, record.userId, record.purpose]
+      );
+      await this.query(
+        `INSERT INTO auth_tokens (token_hash, user_id, purpose, expires_at, used_at, created_at)
+         VALUES ($1, $2, $3, $4, NULL, $5)
+         ON CONFLICT (token_hash) DO UPDATE SET expires_at = EXCLUDED.expires_at, used_at = NULL`,
+        [record.tokenHash, record.userId, record.purpose, record.expiresAt, now]
+      );
+    });
+  }
+  async consumeAuthToken(tokenHash, purpose) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    return this.runInTransaction(async () => {
+      const res = await this.query(
+        `SELECT user_id, expires_at FROM auth_tokens
+         WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL FOR UPDATE`,
+        [tokenHash, purpose]
+      );
+      const row = res.rows[0];
+      if (!row || String(row.expires_at) <= now) {
+        return null;
+      }
+      const upd = await this.query(
+        `UPDATE auth_tokens SET used_at = $1 WHERE token_hash = $2 AND used_at IS NULL`,
+        [now, tokenHash]
+      );
+      if ((upd.rowCount ?? 0) === 0) return null;
+      return { userId: String(row.user_id) };
+    });
+  }
+  async saveCustomerSession(record) {
+    const now = record.createdAt ?? (/* @__PURE__ */ new Date()).toISOString();
+    await this.query(
+      `INSERT INTO customer_sessions
+       (session_id, user_id, token_hash, active_org_id, csrf_token, user_agent, ip_address, expires_at, revoked_at, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, $9)`,
+      [
+        record.sessionId,
+        record.userId,
+        record.tokenHash,
+        record.activeOrgId,
+        record.csrfToken,
+        record.userAgent,
+        record.ipAddress,
+        record.expiresAt,
+        now
+      ]
+    );
+  }
+  async getCustomerSessionByTokenHash(tokenHash) {
+    const res = await this.query(
+      `SELECT * FROM customer_sessions WHERE token_hash = $1 LIMIT 1`,
+      [tokenHash]
+    );
+    const r = res.rows[0];
+    if (!r) return null;
+    return {
+      sessionId: r.session_id,
+      userId: r.user_id,
+      activeOrgId: r.active_org_id ?? null,
+      csrfToken: r.csrf_token,
+      userAgent: r.user_agent ?? null,
+      ipAddress: r.ip_address ?? null,
+      expiresAt: r.expires_at,
+      revokedAt: r.revoked_at ?? null,
+      createdAt: r.created_at
+    };
+  }
+  async listCustomerSessionsForUser(userId) {
+    const res = await this.query(
+      `SELECT session_id, active_org_id, user_agent, ip_address, expires_at, revoked_at, created_at
+       FROM customer_sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`,
+      [userId]
+    );
+    return res.rows.map((r) => ({
+      sessionId: r.session_id,
+      activeOrgId: r.active_org_id ?? null,
+      userAgent: r.user_agent ?? null,
+      ipAddress: r.ip_address ?? null,
+      expiresAt: r.expires_at,
+      revokedAt: r.revoked_at ?? null,
+      createdAt: r.created_at
+    }));
+  }
+  async revokeCustomerSessionById(sessionId, userId) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const res = await this.query(
+      `UPDATE customer_sessions SET revoked_at = $1 WHERE session_id = $2 AND user_id = $3 AND revoked_at IS NULL`,
+      [now, sessionId, userId]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async revokeAllCustomerSessionsForUser(userId, exceptSessionId) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const res = exceptSessionId ? await this.query(
+      `UPDATE customer_sessions SET revoked_at = $1 WHERE user_id = $2 AND session_id != $3 AND revoked_at IS NULL`,
+      [now, userId, exceptSessionId]
+    ) : await this.query(
+      `UPDATE customer_sessions SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL`,
+      [now, userId]
+    );
+    return res.rowCount ?? 0;
+  }
+  async cleanupExpiredAuthState(options) {
+    const nowMs = options?.nowIso ? Date.parse(options.nowIso) : Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const revokedDays = Math.max(1, options?.revokedSessionRetentionDays ?? 7);
+    const usedTokenDays = Math.max(1, options?.usedTokenRetentionDays ?? 1);
+    const revokedCutoffIso = new Date(nowMs - revokedDays * 864e5).toISOString();
+    const usedTokenCutoffIso = new Date(nowMs - usedTokenDays * 864e5).toISOString();
+    return this.runInTransaction(async () => {
+      const tokRes = await this.query(
+        `DELETE FROM auth_tokens WHERE expires_at <= $1 OR (used_at IS NOT NULL AND used_at <= $2)`,
+        [nowIso, usedTokenCutoffIso]
+      );
+      const sessRes = await this.query(
+        `DELETE FROM customer_sessions WHERE expires_at <= $1 OR (revoked_at IS NOT NULL AND revoked_at <= $2)`,
+        [nowIso, revokedCutoffIso]
+      );
+      return {
+        deletedTokens: tokRes.rowCount ?? 0,
+        deletedSessions: sessRes.rowCount ?? 0
+      };
+    });
+  }
+  // ===========================================================================
+  // Organizations & Projects
+  // ===========================================================================
+  async createOrganizationWithOwner(record) {
+    const now = record.createdAt ?? (/* @__PURE__ */ new Date()).toISOString();
+    await this.runInTransaction(async () => {
+      await this.query(
+        `INSERT INTO organizations (org_id, name, slug, owner_user_id, created_at) VALUES ($1, $2, $3, $4, $5)`,
+        [record.orgId, record.name.trim(), record.slug, record.ownerUserId, now]
+      );
+      await this.query(
+        `INSERT INTO organization_members (org_id, user_id, role, created_at) VALUES ($1, $2, 'owner', $3)`,
+        [record.orgId, record.ownerUserId, now]
+      );
+    });
+  }
+  async getOrganization(orgId) {
+    const res = await this.query(`SELECT * FROM organizations WHERE org_id = $1 LIMIT 1`, [orgId]);
+    const r = res.rows[0];
+    if (!r) return null;
+    return {
+      orgId: r.org_id,
+      name: r.name,
+      slug: r.slug,
+      ownerUserId: r.owner_user_id,
+      createdAt: r.created_at
+    };
+  }
+  async listOrganizationsForUser(userId) {
+    const res = await this.query(
+      `SELECT o.org_id, o.name, o.slug, m.role, o.created_at
+       FROM organizations o
+       JOIN organization_members m ON m.org_id = o.org_id
+       WHERE m.user_id = $1
+       ORDER BY o.created_at ASC`,
+      [userId]
+    );
+    return res.rows.map((r) => ({
+      orgId: r.org_id,
+      name: r.name,
+      slug: r.slug,
+      role: r.role,
+      createdAt: r.created_at
+    }));
+  }
+  async getOrganizationMember(orgId, userId) {
+    const res = await this.query(
+      `SELECT org_id, user_id, role FROM organization_members WHERE org_id = $1 AND user_id = $2 LIMIT 1`,
+      [orgId, userId]
+    );
+    const r = res.rows[0];
+    return r ? { orgId: r.org_id, userId: r.user_id, role: r.role } : null;
+  }
+  async upsertOrganizationMember(orgId, userId, role) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    await this.query(
+      `INSERT INTO organization_members (org_id, user_id, role, created_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (org_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
+      [orgId, userId, role, now]
+    );
+  }
+  async removeOrganizationMember(orgId, userId) {
+    const res = await this.query(
+      `DELETE FROM organization_members WHERE org_id = $1 AND user_id = $2`,
+      [orgId, userId]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async updateOrganizationName(orgId, name) {
+    const res = await this.query(
+      `UPDATE organizations SET name = $1 WHERE org_id = $2`,
+      [name.trim(), orgId]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async createProject(record) {
+    const now = record.createdAt ?? (/* @__PURE__ */ new Date()).toISOString();
+    await this.query(
+      `INSERT INTO projects (project_id, org_id, name, environment, created_by_user_id, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [record.projectId, record.orgId, record.name.trim(), record.environment, record.createdByUserId ?? null, now, now]
+    );
+    return {
+      projectId: record.projectId,
+      orgId: record.orgId,
+      name: record.name.trim(),
+      environment: record.environment,
+      createdAt: now,
+      updatedAt: now
+    };
+  }
+  async getProject(projectId) {
+    const res = await this.query(`SELECT * FROM projects WHERE project_id = $1 LIMIT 1`, [projectId]);
+    const r = res.rows[0];
+    if (!r) return null;
+    return {
+      projectId: r.project_id,
+      orgId: r.org_id,
+      name: r.name,
+      environment: r.environment === "production" ? "production" : "development",
+      createdAt: r.created_at,
+      updatedAt: r.updated_at
+    };
+  }
+  async listProjectsForOrg(orgId) {
+    const res = await this.query(
+      `SELECT p.*,
+         (SELECT COUNT(*) FROM api_keys k WHERE k.project_id = p.project_id AND k.is_revoked = 0) AS key_count,
+         (SELECT COUNT(*) FROM retrieval_history h WHERE h.project_id = p.project_id) AS req_count,
+         (SELECT COALESCE(SUM(h.cost_units), 0) FROM retrieval_history h WHERE h.project_id = p.project_id) AS cost_sum
+       FROM projects p
+       WHERE p.org_id = $1
+       ORDER BY p.created_at DESC`,
+      [orgId]
+    );
+    return res.rows.map((r) => ({
+      projectId: r.project_id,
+      orgId: r.org_id,
+      name: r.name,
+      environment: r.environment === "production" ? "production" : "development",
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      keyCount: Number(r.key_count ?? 0),
+      requestCount: Number(r.req_count ?? 0),
+      costUnitsSum: Number(r.cost_sum ?? 0)
+    }));
+  }
+  async updateProject(projectId, orgId, updates) {
+    const parts = ["updated_at = $1"];
+    const params = [(/* @__PURE__ */ new Date()).toISOString()];
+    let idx = 2;
+    if (updates.name !== void 0) {
+      parts.push(`name = $${idx++}`);
+      params.push(updates.name.trim());
+    }
+    if (updates.environment !== void 0) {
+      parts.push(`environment = $${idx++}`);
+      params.push(updates.environment);
+    }
+    params.push(projectId, orgId);
+    const res = await this.query(
+      `UPDATE projects SET ${parts.join(", ")} WHERE project_id = $${idx++} AND org_id = $${idx}`,
+      params
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async countProjectsForOrg(orgId) {
+    const res = await this.query(
+      `SELECT COUNT(*) AS cnt FROM projects WHERE org_id = $1`,
+      [orgId]
+    );
+    return Number(res.rows[0]?.cnt ?? 0);
+  }
+  // ===========================================================================
+  // Billing, Audit & Feedback
+  // ===========================================================================
+  async getSubscription(orgId) {
+    const res = await this.query(`SELECT * FROM subscriptions WHERE org_id = $1 LIMIT 1`, [orgId]);
+    const r = res.rows[0];
+    if (!r) return null;
+    return {
+      orgId: r.org_id,
+      planCode: r.plan_code,
+      status: r.status,
+      provider: r.provider ?? null,
+      providerCustomerId: r.provider_customer_id ?? null,
+      providerSubscriptionId: r.provider_subscription_id ?? null,
+      monthlyRequestLimit: Number(r.monthly_request_limit),
+      monthlyCreditLimit: Number(r.monthly_credit_limit),
+      maxProjects: Number(r.max_projects),
+      maxApiKeys: Number(r.max_api_keys),
+      retentionDays: Number(r.retention_days),
+      currentPeriodStart: r.current_period_start,
+      currentPeriodEnd: r.current_period_end,
+      cancelAtPeriodEnd: Boolean(r.cancel_at_period_end),
+      updatedAt: r.updated_at
+    };
+  }
+  async upsertSubscription(record) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    await this.query(
+      `INSERT INTO subscriptions (
+         org_id, plan_code, status, provider, provider_customer_id, provider_subscription_id,
+         monthly_request_limit, monthly_credit_limit, max_projects, max_api_keys, retention_days,
+         current_period_start, current_period_end, cancel_at_period_end, updated_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+       ON CONFLICT (org_id) DO UPDATE SET
+         plan_code = EXCLUDED.plan_code,
+         status = EXCLUDED.status,
+         provider = EXCLUDED.provider,
+         provider_customer_id = EXCLUDED.provider_customer_id,
+         provider_subscription_id = EXCLUDED.provider_subscription_id,
+         monthly_request_limit = EXCLUDED.monthly_request_limit,
+         monthly_credit_limit = EXCLUDED.monthly_credit_limit,
+         max_projects = EXCLUDED.max_projects,
+         max_api_keys = EXCLUDED.max_api_keys,
+         retention_days = EXCLUDED.retention_days,
+         current_period_start = EXCLUDED.current_period_start,
+         current_period_end = EXCLUDED.current_period_end,
+         cancel_at_period_end = EXCLUDED.cancel_at_period_end,
+         updated_at = EXCLUDED.updated_at`,
+      [
+        record.orgId,
+        record.planCode,
+        record.status,
+        record.provider ?? null,
+        record.providerCustomerId ?? null,
+        record.providerSubscriptionId ?? null,
+        record.monthlyRequestLimit,
+        record.monthlyCreditLimit,
+        record.maxProjects,
+        record.maxApiKeys,
+        record.retentionDays,
+        record.currentPeriodStart,
+        record.currentPeriodEnd,
+        record.cancelAtPeriodEnd ? 1 : 0,
+        now
+      ]
+    );
+  }
+  async updateSubscriptionMonthlyLimit(orgId, monthlyRequestLimit) {
+    const res = await this.query(
+      `UPDATE subscriptions SET monthly_request_limit = $1 WHERE org_id = $2`,
+      [monthlyRequestLimit, orgId]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async getMonthlyUsageSummary(tenantId, periodStartIso) {
+    const startDay = periodStartIso.slice(0, 10);
+    const res = await this.query(
+      `SELECT
+         COALESCE(SUM(requests_count), 0) AS reqs,
+         COALESCE(SUM(cache_hits_count), 0) AS hits,
+         COALESCE(SUM(cost_units_sum), 0) AS units,
+         COALESCE(SUM(failed_count), 0) AS failed
+       FROM usage_statistics WHERE tenant_id = $1 AND date >= $2`,
+      [tenantId, startDay]
+    );
+    const r = res.rows[0];
+    return {
+      requestsCount: Number(r?.reqs ?? 0),
+      cacheHitsCount: Number(r?.hits ?? 0),
+      costUnitsSum: Number(r?.units ?? 0),
+      failedCount: Number(r?.failed ?? 0)
+    };
+  }
+  async saveInvoice(record) {
+    const now = record.createdAt ?? (/* @__PURE__ */ new Date()).toISOString();
+    await this.query(
+      `INSERT INTO invoices (
+         invoice_id, org_id, plan_code, amount_cents, currency, status,
+         period_start, period_end, external_invoice_id, external_url, created_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       ON CONFLICT (invoice_id) DO UPDATE SET
+         status = EXCLUDED.status,
+         external_url = COALESCE(EXCLUDED.external_url, invoices.external_url)`,
+      [
+        record.invoiceId,
+        record.orgId,
+        record.planCode,
+        record.amountCents,
+        record.currency ?? "usd",
+        record.status,
+        record.periodStart,
+        record.periodEnd,
+        record.externalInvoiceId ?? null,
+        record.externalUrl ?? null,
+        now
+      ]
+    );
+  }
+  async listInvoicesForOrg(orgId) {
+    const res = await this.query(
+      `SELECT * FROM invoices WHERE org_id = $1 ORDER BY created_at DESC LIMIT 24`,
+      [orgId]
+    );
+    return res.rows.map((r) => ({
+      invoiceId: r.invoice_id,
+      planCode: r.plan_code,
+      amountCents: Number(r.amount_cents ?? 0),
+      currency: r.currency || "usd",
+      status: r.status,
+      periodStart: r.period_start,
+      periodEnd: r.period_end,
+      externalUrl: r.external_url ?? null,
+      createdAt: r.created_at
+    }));
+  }
+  async recordWebhookEventOnce(eventId, provider2, eventType, payloadHash) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const res = await this.query(
+      `INSERT INTO webhook_events (event_id, provider, event_type, payload_hash, processed_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (event_id) DO NOTHING`,
+      [eventId, provider2, eventType, payloadHash, now]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  async recordAuditLog(record) {
+    const now = record.createdAt ?? (/* @__PURE__ */ new Date()).toISOString();
+    await this.query(
+      `INSERT INTO audit_logs (audit_id, org_id, user_id, action, resource_type, resource_id, metadata_json, ip_address, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        record.auditId,
+        record.orgId ?? null,
+        record.userId ?? null,
+        record.action,
+        record.resourceType,
+        record.resourceId ?? null,
+        JSON.stringify(record.metadata ?? {}),
+        record.ipAddress ?? null,
+        now
+      ]
+    );
+  }
+  async listAuditLogsForOrg(orgId, limit = 50) {
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    const res = await this.query(
+      `SELECT * FROM audit_logs WHERE org_id = $1 ORDER BY created_at DESC LIMIT $2`,
+      [orgId, safeLimit]
+    );
+    return res.rows.map((r) => ({
+      auditId: r.audit_id,
+      userId: r.user_id ?? null,
+      action: r.action,
+      resourceType: r.resource_type,
+      resourceId: r.resource_id ?? null,
+      metadata: safeJsonParse2(r.metadata_json, {}),
+      ipAddress: r.ip_address ?? null,
+      createdAt: r.created_at
+    }));
+  }
+  async saveBetaFeedback(record) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    await this.query(
+      `INSERT INTO beta_feedback (feedback_id, org_id, user_id, category, message, url, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        record.feedbackId,
+        record.orgId ?? null,
+        record.userId ?? null,
+        record.category,
+        record.message,
+        record.url ?? null,
+        now
+      ]
+    );
+  }
+  // ===========================================================================
+  // GHOST Field Memory
+  // ===========================================================================
+  async upsertGhostField(input) {
+    const projectScope = input.projectId ?? "";
+    return this.runInTransaction(async () => {
+      const applyUpdateForExisting = async (existingRow) => {
+        if (Boolean(existingRow.verified) && Number(existingRow.confidence) > input.confidence && existingRow.content_hash !== input.contentHash) {
+          await this.query(
+            `UPDATE ghost_fields SET fetch_count = fetch_count + 1, last_verified_at = $1 WHERE field_id = $2`,
+            [input.observedAt, existingRow.field_id]
+          );
+          return { written: false, changed: false, fieldId: existingRow.field_id };
+        }
+        const changed = existingRow.content_hash !== input.contentHash;
+        if (changed) {
+          await this.query(
+            `UPDATE ghost_fields SET
+               project_id = $1, project_scope = $2, hostname = $3, entity_key = $4, value_text = $5, value_type = $6,
+               content_hash = $7, confidence = $8, source_layer = $9, extraction_method = $10,
+               verified = $11, last_verified_at = $12, last_changed_at = $13, fetch_count = fetch_count + 1,
+               ttl_seconds = $14
+             WHERE field_id = $15`,
+            [
+              input.projectId,
+              projectScope,
+              input.hostname,
+              input.entityKey,
+              input.valueText,
+              input.valueType,
+              input.contentHash,
+              input.confidence,
+              input.sourceLayer,
+              input.extractionMethod,
+              input.verified ? 1 : 0,
+              input.observedAt,
+              input.observedAt,
+              input.ttlSeconds,
+              existingRow.field_id
+            ]
+          );
+          await this.query(
+            `INSERT INTO ghost_field_history
+             (history_id, field_id, tenant_id, project_id, field_name, old_value_text, new_value_text,
+              old_hash, new_hash, confidence, source_layer, request_id, observed_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+            [
+              `gfh_${crypto2.randomBytes(8).toString("hex")}`,
+              existingRow.field_id,
+              input.tenantId,
+              input.projectId,
+              input.fieldName,
+              existingRow.value_text,
+              input.valueText,
+              existingRow.content_hash,
+              input.contentHash,
+              input.confidence,
+              input.sourceLayer,
+              input.requestId ?? null,
+              input.observedAt
+            ]
+          );
+        } else {
+          await this.query(
+            `UPDATE ghost_fields SET
+               fetch_count = fetch_count + 1, last_verified_at = $1, confidence = $2,
+               source_layer = $3, extraction_method = $4, verified = $5, ttl_seconds = $6
+             WHERE field_id = $7`,
+            [
+              input.observedAt,
+              input.confidence,
+              input.sourceLayer,
+              input.extractionMethod,
+              input.verified ? 1 : 0,
+              input.ttlSeconds,
+              existingRow.field_id
+            ]
+          );
+        }
+        return { written: true, changed, fieldId: existingRow.field_id };
+      };
+      const existingRes = await this.query(
+        `SELECT field_id, content_hash, confidence, verified, value_text
+         FROM ghost_fields
+         WHERE tenant_id = $1 AND project_scope = $2 AND url = $3 AND field_name = $4
+         FOR UPDATE`,
+        [input.tenantId, projectScope, input.url, input.fieldName]
+      );
+      const existing = existingRes.rows[0];
+      if (existing) {
+        return applyUpdateForExisting(existing);
+      }
+      const fieldId = `gf_${crypto2.randomBytes(8).toString("hex")}`;
+      const insertRes = await this.query(
+        `INSERT INTO ghost_fields
+         (field_id, tenant_id, project_id, project_scope, hostname, url, entity_key, field_name,
+          value_text, value_type, content_hash, confidence, source_layer, extraction_method,
+          verified, first_seen_at, last_verified_at, last_changed_at, fetch_count, ttl_seconds)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 1, $19)
+         ON CONFLICT (tenant_id, project_scope, url, field_name) DO NOTHING
+         RETURNING field_id`,
+        [
+          fieldId,
+          input.tenantId,
+          input.projectId,
+          projectScope,
+          input.hostname,
+          input.url,
+          input.entityKey,
+          input.fieldName,
+          input.valueText,
+          input.valueType,
+          input.contentHash,
+          input.confidence,
+          input.sourceLayer,
+          input.extractionMethod,
+          input.verified ? 1 : 0,
+          input.observedAt,
+          input.observedAt,
+          input.observedAt,
+          input.ttlSeconds
+        ]
+      );
+      if (insertRes.rows.length === 0) {
+        const racedRes = await this.query(
+          `SELECT field_id, content_hash, confidence, verified, value_text
+           FROM ghost_fields
+           WHERE tenant_id = $1 AND project_scope = $2 AND url = $3 AND field_name = $4
+           FOR UPDATE`,
+          [input.tenantId, projectScope, input.url, input.fieldName]
+        );
+        if (racedRes.rows[0]) {
+          return applyUpdateForExisting(racedRes.rows[0]);
+        }
+      }
+      await this.query(
+        `INSERT INTO ghost_field_history
+         (history_id, field_id, tenant_id, project_id, field_name, old_value_text, new_value_text,
+          old_hash, new_hash, confidence, source_layer, request_id, observed_at)
+         VALUES ($1, $2, $3, $4, $5, NULL, $6, NULL, $7, $8, $9, $10, $11)`,
+        [
+          `gfh_${crypto2.randomBytes(8).toString("hex")}`,
+          fieldId,
+          input.tenantId,
+          input.projectId,
+          input.fieldName,
+          input.valueText,
+          input.contentHash,
+          input.confidence,
+          input.sourceLayer,
+          input.requestId ?? null,
+          input.observedAt
+        ]
+      );
+      return { written: true, changed: true, fieldId };
+    });
+  }
+  async readGhostFieldsForUrl(tenantId, url, opts) {
+    const hasProjectScope = opts !== void 0 && "projectId" in opts && opts.projectId !== void 0;
+    const sql = hasProjectScope ? `SELECT * FROM ghost_fields WHERE tenant_id = $1 AND project_scope = $2 AND url = $3 ORDER BY field_name ASC` : `SELECT * FROM ghost_fields WHERE tenant_id = $1 AND url = $2 ORDER BY field_name ASC`;
+    const params = hasProjectScope ? [tenantId, opts.projectId ?? "", url] : [tenantId, url];
+    const res = await this.query(sql, params);
+    const now = Date.now();
+    return res.rows.filter((r) => {
+      if (opts?.onlyFresh) {
+        const verifiedAt = Date.parse(r.last_verified_at);
+        if (!Number.isFinite(verifiedAt)) return false;
+        if (now - verifiedAt > Number(r.ttl_seconds) * 1e3) return false;
+      }
+      return true;
+    }).map((r) => ({
+      fieldId: r.field_id,
+      tenantId: r.tenant_id,
+      projectId: r.project_id ?? null,
+      hostname: r.hostname,
+      url: r.url,
+      entityKey: r.entity_key,
+      fieldName: r.field_name,
+      valueText: r.value_text,
+      valueType: r.value_type,
+      contentHash: r.content_hash,
+      confidence: Number(r.confidence),
+      sourceLayer: r.source_layer,
+      extractionMethod: r.extraction_method,
+      verified: Boolean(r.verified),
+      firstSeenAt: r.first_seen_at,
+      lastVerifiedAt: r.last_verified_at,
+      lastChangedAt: r.last_changed_at,
+      fetchCount: Number(r.fetch_count),
+      ttlSeconds: Number(r.ttl_seconds)
+    }));
+  }
+  async getGhostFieldHistory(tenantId, fieldId, limit = 20, opts) {
+    const hasProjectScope = opts !== void 0 && "projectId" in opts && opts.projectId !== void 0;
+    const sql = hasProjectScope ? `SELECT h.* FROM ghost_field_history h
+         LEFT JOIN ghost_fields f ON f.field_id = h.field_id
+         WHERE h.tenant_id = $1 AND h.field_id = $2
+           AND COALESCE(h.project_id, f.project_id, '') = $3
+         ORDER BY h.observed_at DESC LIMIT $4` : `SELECT * FROM ghost_field_history WHERE tenant_id = $1 AND field_id = $2
+         ORDER BY observed_at DESC LIMIT $3`;
+    const params = hasProjectScope ? [tenantId, fieldId, opts.projectId ?? "", limit] : [tenantId, fieldId, limit];
+    const res = await this.query(sql, params);
+    return res.rows.map((r) => ({
+      historyId: r.history_id,
+      fieldId: r.field_id,
+      fieldName: r.field_name,
+      oldValueText: r.old_value_text ?? null,
+      newValueText: r.new_value_text,
+      observedAt: r.observed_at,
+      confidence: Number(r.confidence),
+      sourceLayer: r.source_layer
+    }));
+  }
+};
+function mapUsageRow(row) {
+  return {
+    tenantId: String(row.tenant_id),
+    date: String(row.date),
+    requestsCount: Number(row.requests_count ?? 0),
+    cacheHitsCount: Number(row.cache_hits_count ?? 0),
+    bytesServed: Number(row.bytes_served ?? 0),
+    costUnitsSum: Number(row.cost_units_sum ?? 0),
+    failedCount: Number(row.failed_count ?? 0)
+  };
+}
+function mapRetrievalDetailRow(r) {
+  return {
+    requestId: r.request_id,
+    traceId: r.trace_id,
+    tenantId: r.tenant_id,
+    projectId: r.project_id ?? null,
+    apiKeyId: r.api_key_id ?? null,
+    hostname: r.hostname,
+    url: r.url || `https://${r.hostname}/`,
+    policy: r.policy ?? null,
+    httpStatus: r.http_status !== null && r.http_status !== void 0 ? Number(r.http_status) : null,
+    resultStatus: r.result_status || (r.failed ? "failed" : "success"),
+    errorCode: r.error_code ?? null,
+    errorMessage: r.error_message ?? null,
+    layer: r.layer,
+    cacheStatus: r.cache_status,
+    latencyMs: Number(r.latency_ms ?? 0),
+    qualityScore: Number(r.quality_score ?? 0),
+    retryCount: Number(r.retry_count ?? 0),
+    browserExecuted: Boolean(r.browser_executed),
+    failed: Boolean(r.failed),
+    costUnits: Number(r.cost_units ?? 0),
+    estimatedCostPer1k: String(r.estimated_cost_per_1k ?? "$0.00"),
+    contentType: r.content_type ?? null,
+    steps: safeJsonParse2(r.steps_json, []),
+    decision: safeJsonParse2(r.decision_json, null),
+    markdownPreview: r.markdown_preview ?? null,
+    timestamp: r.timestamp
+  };
+}
+function mapDomainRow2(r) {
+  return {
+    domainKey: r.domain_key,
+    tenantScope: r.tenant_scope,
+    hostname: r.hostname,
+    totalRequests: Number(r.total_requests),
+    successCount: Number(r.success_count),
+    failureCount: Number(r.failure_count),
+    timeoutCount: Number(r.timeout_count),
+    consecutiveFailures: Number(r.consecutive_failures),
+    avgLatencyMs: Number(r.avg_latency_ms),
+    p95LatencyMs: Number(r.p95_latency_ms),
+    avgQualityScore: Number(r.avg_quality_score),
+    confidence: Number(r.confidence),
+    recommendedLayer: r.recommended_layer ?? null,
+    lastStatus: r.last_status !== null && r.last_status !== void 0 ? Number(r.last_status) : null,
+    firstSeenAt: r.first_seen_at,
+    lastSeenAt: r.last_seen_at
+  };
+}
+function mapCapabilityRow2(r) {
+  return {
+    capabilityId: r.capability_id,
+    hostname: r.hostname,
+    pathPattern: r.path_pattern,
+    capabilityType: r.capability_type,
+    targetUrl: r.target_url,
+    status: r.status,
+    httpStatus: r.http_status !== null && r.http_status !== void 0 ? Number(r.http_status) : null,
+    contentType: r.content_type ?? null,
+    metadata: safeJsonParse2(r.metadata_json, {}),
+    failureReason: r.failure_reason ?? null,
+    firstDiscoveredAt: r.first_discovered_at,
+    lastVerifiedAt: r.last_verified_at ?? null,
+    lastCheckedAt: r.last_checked_at
+  };
+}
+function mapPathProfileRow2(r) {
+  return {
+    profileKey: r.profile_key,
+    tenantScope: r.tenant_scope,
+    hostname: r.hostname,
+    pathPattern: r.path_pattern,
+    sampleCount: Number(r.sample_count),
+    successCount: Number(r.success_count),
+    failureCount: Number(r.failure_count),
+    timeoutCount: Number(r.timeout_count),
+    consecutiveFailures: Number(r.consecutive_failures),
+    avgLatencyMs: Number(r.avg_latency_ms),
+    p95LatencyMs: Number(r.p95_latency_ms),
+    avgQualityScore: Number(r.avg_quality_score),
+    browserEscalationCount: Number(r.browser_escalation_count),
+    methods: safeJsonParse2(r.method_stats_json, {}),
+    latencySamples: safeJsonParse2(r.latency_samples_json, []),
+    confidence: Number(r.confidence),
+    lastStatus: r.last_status !== null && r.last_status !== void 0 ? Number(r.last_status) : null,
+    lastSeenAt: r.last_seen_at
+  };
+}
+function mapFreshnessRow2(r) {
+  return {
+    freshnessKey: r.freshness_key,
+    tenantScope: r.tenant_scope,
+    hostname: r.hostname,
+    pathPattern: r.path_pattern,
+    etagSeenCount: Number(r.etag_seen_count),
+    lastModifiedSeenCount: Number(r.last_modified_seen_count),
+    revalidation304Count: Number(r.revalidation_304_count),
+    noStoreCount: Number(r.no_store_count),
+    lastEtag: r.last_etag ?? null,
+    lastModifiedHeader: r.last_modified_header ?? null,
+    lastCacheControl: r.last_cache_control ?? null,
+    observedMaxAgeSec: r.observed_max_age_sec !== null && r.observed_max_age_sec !== void 0 ? Number(r.observed_max_age_sec) : null,
+    lastContentHash: r.last_content_hash ?? null,
+    contentChangeCount: Number(r.content_change_count),
+    unchangedCheckCount: Number(r.unchanged_check_count),
+    lastChangedAt: r.last_changed_at ?? null,
+    lastCheckedAt: r.last_checked_at,
+    changeIntervalsSec: safeJsonParse2(r.change_intervals_json, [])
+  };
+}
+function mapScheduleRow2(r) {
+  return {
+    hostname: r.hostname,
+    state: r.state,
+    probeIntervalSec: Number(r.probe_interval_sec),
+    crawlDelaySec: r.crawl_delay_sec !== null && r.crawl_delay_sec !== void 0 ? Number(r.crawl_delay_sec) : null,
+    consecutiveFailures: Number(r.consecutive_failures),
+    lastProbeAt: r.last_probe_at ?? null,
+    nextProbeAt: r.next_probe_at,
+    backoffUntil: r.backoff_until ?? null,
+    lastError: r.last_error ?? null
+  };
+}
+function mapApiKeyRow2(r) {
+  return {
+    keyHash: r.key_hash,
+    keyId: r.key_id || `key_${String(r.key_hash).slice(0, 16)}`,
+    keyPrefix: r.key_prefix ?? null,
+    tenantId: r.tenant_id,
+    orgId: r.org_id ?? null,
+    projectId: r.project_id ?? null,
+    userId: r.user_id ?? null,
+    environment: r.environment === "production" ? "production" : "development",
+    label: r.label,
+    isAdmin: Boolean(r.is_admin),
+    isRevoked: Boolean(r.is_revoked),
+    revokedAt: r.revoked_at ?? null,
+    concurrencyLimit: Number(r.concurrency_limit),
+    createdAt: r.created_at,
+    lastUsedAt: r.last_used_at ?? null
+  };
+}
+function mapUserRow2(r) {
+  return {
+    id: r.id,
+    email: r.email,
+    name: r.name ?? null,
+    passwordHash: r.password_hash ?? null,
+    role: r.role || "customer",
+    emailVerified: Boolean(r.email_verified),
+    emailVerifiedAt: r.email_verified_at ?? null,
+    defaultOrgId: r.default_org_id ?? null,
+    createdAt: r.created_at
+  };
+}
+
+// server/db/postgresMigrations.ts
+init_errors();
+import crypto3 from "node:crypto";
+import fs2 from "node:fs";
+import path2 from "node:path";
+import { fileURLToPath } from "node:url";
+var __dirname = path2.dirname(fileURLToPath(import.meta.url));
+function loadDefaultPostgresSchemaSql() {
+  const candidates = [
+    path2.resolve(process.cwd(), "server", "db", "postgresSchema.sql"),
+    path2.resolve(__dirname, "postgresSchema.sql"),
+    path2.resolve(__dirname, "..", "server", "db", "postgresSchema.sql")
+  ];
+  for (const candidate of candidates) {
+    if (fs2.existsSync(candidate)) {
+      return fs2.readFileSync(candidate, "utf8");
+    }
+  }
+  throw new ConfigurationError(
+    "PostgreSQL migration startup failed: server/db/postgresSchema.sql could not be located."
+  );
+}
+function getDefaultPostgresMigrations() {
+  return [
+    {
+      version: 1,
+      name: "001_initial_originzero_schema",
+      sql: loadDefaultPostgresSchemaSql()
+    }
+  ];
+}
+function computeMigrationChecksum(sql) {
+  return crypto3.createHash("sha256").update(sql.trim(), "utf8").digest("hex");
+}
+async function runPostgresMigrations(adapter, migrations = getDefaultPostgresMigrations()) {
+  const ordered = [...migrations].sort((a, b) => a.version - b.version);
+  const pool = adapter.getPool();
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      checksum TEXT NOT NULL,
+      applied_at TEXT NOT NULL
+    )
+  `);
+  const appliedRes = await pool.query(
+    `SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC`
+  );
+  const appliedByVersion = /* @__PURE__ */ new Map();
+  for (const row of appliedRes.rows) {
+    appliedByVersion.set(Number(row.version), {
+      name: String(row.name),
+      checksum: String(row.checksum)
+    });
+  }
+  const appliedVersions = [];
+  const skippedVersions = [];
+  for (const migration of ordered) {
+    const checksum = computeMigrationChecksum(migration.sql);
+    const existing = appliedByVersion.get(migration.version);
+    if (existing) {
+      if (existing.checksum !== checksum) {
+        throw new ConfigurationError(
+          `PostgreSQL migration checksum mismatch at version ${migration.version} (${migration.name}). Refusing destructive auto-migration.`
+        );
+      }
+      skippedVersions.push(migration.version);
+      continue;
+    }
+    await adapter.runInTransaction(async () => {
+      const txPool = adapter.getPool();
+      void txPool;
+      await executeMigrationStatementsInsideActiveTx(adapter, migration, checksum);
+    });
+    appliedVersions.push(migration.version);
+  }
+  return {
+    appliedVersions,
+    skippedVersions,
+    totalMigrations: ordered.length
+  };
+}
+async function executeMigrationStatementsInsideActiveTx(adapter, migration, checksum) {
+  await adapter.executeBatchSql(migration.sql);
+  await adapter.executeQuery(
+    `INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES ($1, $2, $3, $4)`,
+    [migration.version, migration.name, checksum, (/* @__PURE__ */ new Date()).toISOString()]
+  );
+}
+
+// server/db/index.ts
+var activeDatabase = persistentDb;
+var activeDriver = "sqlite";
+var activePostgresAdapter = null;
+var initializedPostgres = false;
+function resolveDatabaseDriver(env = process.env) {
+  const raw = env.ORIGINZERO_DATABASE_DRIVER?.trim().toLowerCase();
+  if (!raw) {
+    return "sqlite";
+  }
+  if (raw === "sqlite" || raw === "postgres") {
+    return raw;
+  }
+  throw new ConfigurationError(
+    `Invalid ORIGINZERO_DATABASE_DRIVER "${env.ORIGINZERO_DATABASE_DRIVER}": must be "sqlite" or "postgres".`
+  );
+}
+function validateDatabaseConfig(env = process.env) {
+  const driver = resolveDatabaseDriver(env);
+  if (driver === "sqlite") {
+    return {
+      driver: "sqlite",
+      sqlitePath: env.ORIGINZERO_SQLITE_PATH?.trim() || void 0
+    };
+  }
+  const connectionString = env.DATABASE_URL?.trim();
+  const host = env.SQL_HOST?.trim() || env.PGHOST?.trim();
+  const database = env.SQL_DB_NAME?.trim() || env.PGDATABASE?.trim();
+  const user = env.SQL_USER?.trim() || env.PGUSER?.trim();
+  const password = env.SQL_PASSWORD ?? env.PGPASSWORD;
+  if (!connectionString) {
+    if (!host) {
+      throw new ConfigurationError(
+        "PostgreSQL configuration error: set DATABASE_URL or SQL_HOST (or PGHOST) when ORIGINZERO_DATABASE_DRIVER=postgres."
+      );
+    }
+    if (!database || !user) {
+      throw new ConfigurationError(
+        "PostgreSQL configuration error: SQL_DB_NAME and SQL_USER (or PGDATABASE and PGUSER) must be set when DATABASE_URL is omitted."
+      );
+    }
+    const isProduction = (env.NODE_ENV || "").trim().toLowerCase() === "production";
+    if (isProduction && (!password || !String(password).trim())) {
+      throw new ConfigurationError(
+        "Production startup failed: SQL_PASSWORD (or DATABASE_URL) must be set when ORIGINZERO_DATABASE_DRIVER=postgres."
+      );
+    }
+  } else {
+    if (!/^postgres(?:ql)?:\/\//i.test(connectionString)) {
+      throw new ConfigurationError(
+        "PostgreSQL configuration error: DATABASE_URL must start with postgres:// or postgresql://."
+      );
+    }
+  }
+  const maxRaw = env.PG_MAX_POOL_SIZE || env.SQL_MAX_CONNECTIONS;
+  const maxConnections = maxRaw ? Number(maxRaw) : 10;
+  if (!Number.isFinite(maxConnections) || maxConnections < 1 || maxConnections > 200) {
+    throw new ConfigurationError(
+      `Invalid PG_MAX_POOL_SIZE "${maxRaw}": must be between 1 and 200.`
+    );
+  }
+  return {
+    driver: "postgres",
+    connectionString: connectionString || void 0,
+    host,
+    port: Number(env.SQL_PORT || env.PGPORT || 5432),
+    database,
+    user,
+    password,
+    ssl: env.PGSSLMODE === "require" || env.PGSSLMODE === "verify-full" ? { rejectUnauthorized: env.PGSSLMODE === "verify-full" } : void 0,
+    maxConnections: Math.trunc(maxConnections)
+  };
+}
+function getDatabase() {
+  return activeDatabase;
+}
+function getActiveDatabaseDriver() {
+  return activeDriver;
+}
+async function initializeDatabase(env = process.env, options = {}) {
+  const dbConfig = validateDatabaseConfig(env);
+  if (dbConfig.driver === "sqlite") {
+    activeDriver = "sqlite";
+    activeDatabase = persistentDb;
+    return persistentDb;
+  }
+  if (initializedPostgres && activePostgresAdapter) {
+    return activePostgresAdapter;
+  }
+  const adapter = options.postgresAdapterFactory ? options.postgresAdapterFactory(dbConfig) : new PostgresDatabaseAdapter({
+    connectionString: dbConfig.connectionString,
+    host: dbConfig.host,
+    port: dbConfig.port,
+    database: dbConfig.database,
+    user: dbConfig.user,
+    password: dbConfig.password,
+    ssl: dbConfig.ssl,
+    max: dbConfig.maxConnections
+  });
+  try {
+    const health = await adapter.checkHealth();
+    if (!health.healthy) {
+      const reason = typeof health.details?.error === "string" ? health.details.error : "PostgreSQL health check SELECT 1 failed";
+      throw new ConfigurationError(
+        `PostgreSQL startup failed (fail-closed, no SQLite fallback): ${reason}`
+      );
+    }
+    if (!options.skipMigrations) {
+      await runPostgresMigrations(adapter);
+    }
+  } catch (err) {
+    try {
+      await adapter.close();
+    } catch {
+    }
+    if (err instanceof ConfigurationError) {
+      throw err;
+    }
+    throw new ConfigurationError(
+      `PostgreSQL startup failed (fail-closed, no SQLite fallback): ${sanitizeDbError(err).message}`
+    );
+  }
+  activePostgresAdapter = adapter;
+  activeDatabase = adapter;
+  activeDriver = "postgres";
+  initializedPostgres = true;
+  return adapter;
+}
+async function closeDatabase() {
+  if (activePostgresAdapter) {
+    try {
+      await activePostgresAdapter.close();
+    } finally {
+      activePostgresAdapter = null;
+      initializedPostgres = false;
+      activeDriver = "sqlite";
+      activeDatabase = persistentDb;
+    }
+    return;
+  }
+  persistentDb.close();
+}
+
+// server/config/env.ts
+import dotenv from "dotenv";
+dotenv.config({ quiet: true });
+function clampInt(rawValue, fallback, min, max) {
+  if (!rawValue || !rawValue.trim()) return fallback;
+  const parsed = Number(rawValue.trim());
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(parsed)));
+}
+function parseBooleanFlag(rawValue, fallback) {
+  if (!rawValue || !rawValue.trim()) return fallback;
+  const normalized = rawValue.trim().toLowerCase();
+  if (normalized === "true" || normalized === "1" || normalized === "yes") return true;
+  if (normalized === "false" || normalized === "0" || normalized === "no") return false;
+  return fallback;
+}
+function resolvePort(argv, envPort) {
+  const portIdx = argv.indexOf("--port");
+  if (portIdx !== -1 && argv[portIdx + 1]) {
+    const parsed = Number(argv[portIdx + 1]);
+    if (Number.isInteger(parsed) && parsed > 0) return parsed;
+  }
+  const eqArg = argv.find((arg) => arg.startsWith("--port="));
+  if (eqArg) {
+    const parsed = Number(eqArg.slice("--port=".length));
+    if (Number.isInteger(parsed) && parsed > 0) return parsed;
+  }
+  return clampInt(envPort, 3e3, 1, 65535);
+}
+function resolveServerPort(env = process.env, argv = process.argv) {
+  return resolvePort(argv, env.PORT);
+}
+function parseTrustProxy(rawValue) {
+  const trimmed = rawValue?.trim();
+  if (!trimmed) return 1;
+  const lower = trimmed.toLowerCase();
+  if (lower === "false" || lower === "0") return false;
+  if (lower === "true") return true;
+  if (/^\d+$/.test(trimmed)) {
+    const parsed = Number(trimmed);
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 1;
+  }
+  return trimmed;
+}
+function resolveEnvironment(rawEnv) {
+  const normalized = (rawEnv || "").trim().toLowerCase();
+  if (normalized === "production") return "production";
+  if (normalized === "test") return "test";
+  return "development";
+}
+function sanitizeOptionalHttpUrl(rawUrl) {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString().replace(/\/+$/, "");
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+function parseMinMemoryMb(rawValue, fallback = 512) {
+  if (rawValue === void 0 || rawValue.trim() === "") return fallback;
+  const trimmed = rawValue.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    throw new ConfigurationError(
+      `Invalid ORIGINZERO_LIVE_MIN_MEMORY_MB "${rawValue}": must be a non-negative integer in MB.`
+    );
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 1048576) {
+    throw new ConfigurationError(
+      `Invalid ORIGINZERO_LIVE_MIN_MEMORY_MB "${rawValue}": must be between 0 and 1048576 MB.`
+    );
+  }
+  return parsed;
+}
+function parseCorsAllowedOrigins(rawValue) {
+  if (!rawValue || !rawValue.trim()) return [];
+  const entries = rawValue.split(",").map((s) => s.trim()).filter(Boolean);
+  const normalized = [];
+  for (const entry of entries) {
+    if (entry === "*") {
+      throw new ConfigurationError(
+        "Wildcard (*) is not permitted in ORIGINZERO_CORS_ORIGINS; specify explicit origin URLs."
+      );
+    }
+    let parsed;
+    try {
+      parsed = new URL(entry);
+    } catch {
+      throw new ConfigurationError(
+        `Invalid ORIGINZERO_CORS_ORIGINS entry "${entry}": must be a valid http:// or https:// origin.`
+      );
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new ConfigurationError(
+        `Invalid ORIGINZERO_CORS_ORIGINS protocol for "${entry}": only http:// and https:// are allowed.`
+      );
+    }
+    if (!normalized.includes(parsed.origin)) {
+      normalized.push(parsed.origin);
+    }
+  }
+  return normalized;
+}
+function loadOriginZeroConfig(env = process.env, argv = process.argv) {
+  const environment = resolveEnvironment(env.NODE_ENV);
+  const isProduction = environment === "production";
+  const isDevelopment = !isProduction;
+  const envSessionSecret = env.ORIGINZERO_SESSION_SECRET?.trim();
+  if (envSessionSecret && envSessionSecret.length < 16) {
+    throw new ConfigurationError(
+      "ORIGINZERO_SESSION_SECRET must be at least 16 characters when set."
+    );
+  }
+  const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
+  assertProductionSessionSecret(isProduction, hasValidSessionSecret);
+  const sessionSecret = hasValidSessionSecret ? envSessionSecret : crypto4.randomBytes(32).toString("hex");
+  const envApiSecret = env.ORIGINZERO_API_SECRET?.trim();
+  if (envApiSecret && envApiSecret.length < 16) {
+    throw new ConfigurationError(
+      "ORIGINZERO_API_SECRET must be at least 16 characters when set."
+    );
+  }
+  const hasValidApiSecret = Boolean(envApiSecret && envApiSecret.length >= 16);
+  const apiSigningSecret = hasValidApiSecret ? envApiSecret : hasValidSessionSecret ? envSessionSecret : crypto4.randomBytes(32).toString("hex");
+  const apiSigningSecretPrevious = env.ORIGINZERO_API_SECRET_PREVIOUS?.trim() || null;
+  if (apiSigningSecretPrevious && apiSigningSecretPrevious.length < 16) {
+    throw new ConfigurationError(
+      "ORIGINZERO_API_SECRET_PREVIOUS must be at least 16 characters when set."
+    );
+  }
+  const multiKeys = (env.ORIGINZERO_API_KEYS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const singleKey = env.ORIGINZERO_API_KEY?.trim();
+  const apiKeys = Array.from(new Set(singleKey ? [...multiKeys, singleKey] : multiKeys));
+  const requireApiKey = isProduction ? true : parseBooleanFlag(env.ORIGINZERO_REQUIRE_API_KEY, false);
+  const rawAdminKey = env.ORIGINZERO_ADMIN_KEY?.trim() || null;
+  if (isProduction && rawAdminKey && rawAdminKey.length < 16) {
+    throw new ConfigurationError(
+      "Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode."
+    );
+  }
+  const adminKey = rawAdminKey;
+  const browserEnabled = parseBooleanFlag(env.BROWSER_SERVICE_ENABLED, true) && parseBooleanFlag(env.ORIGINZERO_LIVE_ENABLED, true);
+  const valkeyUrl = env.VALKEY_URL?.trim() || env.REDIS_URL?.trim() || null;
+  const database = validateDatabaseConfig(env);
+  return {
+    environment,
+    isDevelopment,
+    isProduction,
+    server: {
+      port: resolvePort(argv, env.PORT),
+      disableHmr: parseBooleanFlag(env.DISABLE_HMR, false)
+    },
+    database,
+    valkey: {
+      url: valkeyUrl,
+      cacheTtlSeconds: clampInt(env.ORIGINZERO_CACHE_TTL_SECONDS, 300, 10, 86400),
+      maxEntries: clampInt(env.ORIGINZERO_CACHE_MAX_ENTRIES, 1e3, 50, 25e3),
+      maxBytes: clampInt(env.ORIGINZERO_CACHE_MAX_MB, 64, 4, 1024) * 1024 * 1024,
+      fallbackMode: "memory_lru"
+    },
+    auth: {
+      sessionSecret,
+      sessionSecretSource: hasValidSessionSecret ? "env" : "generated_ephemeral",
+      apiSigningSecret,
+      apiSigningSecretPrevious,
+      apiSigningSecretSource: hasValidApiSecret ? "env" : hasValidSessionSecret ? "env" : "generated_ephemeral",
+      sessionTtlSeconds: clampInt(env.ORIGINZERO_SESSION_TTL_SECONDS, 43200, 300, 604800),
+      apiKeys,
+      adminKey,
+      requireApiKey,
+      allowAnonymousPreviewFallback: isProduction ? false : !requireApiKey,
+      allowUnverifiedDev: isProduction ? false : parseBooleanFlag(env.ORIGINZERO_ALLOW_UNVERIFIED_DEV, false),
+      allowPreviewAuth: isProduction ? false : parseBooleanFlag(env.ORIGINZERO_ALLOW_PREVIEW_AUTH, false),
+      previewConcurrencyLimit: clampInt(env.ORIGINZERO_API_PREVIEW_CONCURRENCY, 4, 1, 32),
+      tenantConcurrencyLimit: clampInt(env.ORIGINZERO_API_TENANT_CONCURRENCY, 12, 1, 64),
+      tenantRateLimitPerMin: clampInt(env.ORIGINZERO_TENANT_RATE_LIMIT_PER_MIN, 120, 1, 1e4)
+    },
+    email: {
+      resendApiKey: env.RESEND_API_KEY?.trim() || null,
+      resendFromEmail: env.RESEND_FROM_EMAIL?.trim() || null,
+      resendReplyTo: env.RESEND_REPLY_TO?.trim() || null
+    },
+    request: {
+      timeoutMs: clampInt(env.ORIGINZERO_REQUEST_TIMEOUT_MS, 6500, 1e3, 3e4),
+      maxBytes: clampInt(env.ORIGINZERO_REQUEST_MAX_BYTES, 2 * 1024 * 1024, 64 * 1024, 5 * 1024 * 1024),
+      maxRedirects: clampInt(env.ORIGINZERO_REQUEST_MAX_REDIRECTS, 5, 0, 10),
+      maxConcurrency: clampInt(env.ORIGINZERO_REQUEST_MAX_CONCURRENCY, 40, 1, 200),
+      retryMaxAttempts: clampInt(env.ORIGINZERO_REQUEST_MAX_RETRIES, 3, 1, 5),
+      userAgent: env.ORIGINZERO_REQUEST_USER_AGENT?.trim() || "OriginZero-Retriever/0.1 (+https://github.com/Habib9612/OriginZero1-)"
+    },
+    browserService: {
+      enabled: browserEnabled,
+      url: sanitizeOptionalHttpUrl(env.BROWSER_SERVICE_URL),
+      token: env.BROWSER_SERVICE_TOKEN?.trim() || null,
+      timeoutMs: clampInt(env.BROWSER_SERVICE_TIMEOUT_MS, 8e3, 2e3, 3e4),
+      maxConcurrentBrowsers: clampInt(env.MAX_LIVE_BROWSERS, 2, 1, 10),
+      maxRendersPerBrowser: clampInt(env.BROWSER_MAX_RENDERS_PER_INSTANCE, 100, 1, 5e3),
+      maxTotalBytesPerRender: clampInt(
+        env.BROWSER_MAX_TOTAL_BYTES,
+        8 * 1024 * 1024,
+        512 * 1024,
+        50 * 1024 * 1024
+      ),
+      chromiumExecutablePath: env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?.trim() || null,
+      minMemoryMb: parseMinMemoryMb(env.ORIGINZERO_LIVE_MIN_MEMORY_MB, 512)
+    },
+    extractionRescue: {
+      timeoutMs: clampInt(env.PYTHON_RESCUE_TIMEOUT_MS, 2500, 300, 1e4),
+      maxConcurrency: clampInt(env.PYTHON_MAX_CONCURRENCY, 4, 1, 16)
+    },
+    security: {
+      corsAllowedOrigins: parseCorsAllowedOrigins(env.ORIGINZERO_CORS_ORIGINS),
+      trustProxy: parseTrustProxy(env.ORIGINZERO_TRUST_PROXY)
+    },
+    billing: {
+      stripeSecretKey: env.STRIPE_SECRET_KEY?.trim() || null,
+      stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET?.trim() || null,
+      appPublicUrl: sanitizeOptionalHttpUrl(
+        env.ORIGINZERO_PUBLIC_URL || env.ORIGINZERO_APP_PUBLIC_URL || env.APP_URL
+      )
+    }
+  };
+}
+function getSanitizedConfigSummary(config, runtimeStatus) {
+  return {
+    environment: config.environment,
+    port: config.server.port,
+    databaseDriver: config.database.driver,
+    cacheBackend: runtimeStatus.cacheBackend,
+    valkeyConfigured: Boolean(config.valkey.url),
+    cacheTtlSeconds: config.valkey.cacheTtlSeconds,
+    browserMode: runtimeStatus.browserMode,
+    browserServiceConfigured: Boolean(config.browserService.url),
+    liveMinMemoryMb: config.browserService.minMemoryMb,
+    corsOriginsCount: config.security.corsAllowedOrigins.length,
+    requireApiKey: config.auth.requireApiKey,
+    adminConfigured: Boolean(config.auth.adminKey),
+    preloadedApiKeysCount: config.auth.apiKeys.length,
+    sessionSecretSource: config.auth.sessionSecretSource,
+    apiSigningSecretSource: config.auth.apiSigningSecretSource,
+    requestTimeoutMs: config.request.timeoutMs,
+    requestMaxBytes: config.request.maxBytes,
+    requestMaxRedirects: config.request.maxRedirects,
+    requestMaxConcurrency: config.request.maxConcurrency
+  };
+}
+
+// server/intelligence/routerEngine.ts
+import crypto7 from "node:crypto";
+import { LRUCache as LRUCache2 } from "lru-cache";
 
 // server/layers/edge.ts
 function evaluateContentQuality(extraction, httpStatus) {
@@ -3320,12 +6143,13 @@ function parseIpv6ToBigInt(ip) {
   return value;
 }
 function isPrivateOrRestrictedIp(ip, options = {}) {
+  const cleanIp = ip.trim().replace(/\.+$/, "");
   const allowLoopback = Boolean(options.allowLoopbackForTests);
-  const v4 = parseIpv4ToUint32(ip);
+  const v4 = parseIpv4ToUint32(cleanIp);
   if (v4 !== null) {
     return isRestrictedIpv4Uint32(v4, allowLoopback);
   }
-  const v6 = parseIpv6ToBigInt(ip);
+  const v6 = parseIpv6ToBigInt(cleanIp);
   if (v6 !== null) {
     if (v6 === 0n) return true;
     if (v6 === 1n) return !allowLoopback;
@@ -3369,7 +6193,7 @@ function normalizeAndValidateUrlSyntax(rawUrl, options = {}) {
   if (parsed.username || parsed.password) {
     throw new SsrfBlockedError("URLs with embedded credentials are not permitted.");
   }
-  const rawHostname = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const rawHostname = parsed.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "").toLowerCase();
   if (!rawHostname) {
     throw new SsrfBlockedError("Target URL must include a valid hostname.");
   }
@@ -3503,7 +6327,7 @@ function assertSafePort(url, options = {}) {
   if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
     throw new SsrfBlockedError(`Target port "${effectivePortStr}" is invalid.`);
   }
-  const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "").toLowerCase();
   const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".localhost");
   if (options.allowLoopbackForTests && isLoopback) {
     if (TEST_BLOCKED_INFRA_PORTS.has(portNum)) {
@@ -3556,7 +6380,7 @@ function assertSafeRedirectTarget(fromUrl, toUrl, initialEffectivePort) {
 async function resolveAndPinPublicUrl(rawUrl, options = {}) {
   const parsed = normalizeAndValidateUrlSyntax(rawUrl, options);
   assertSafePort(parsed, options);
-  const host = parsed.hostname.replace(/^\[|\]$/g, "");
+  const host = parsed.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   const ipType = net.isIP(host);
   if (ipType === 4 || ipType === 6) {
     if (isPrivateOrRestrictedIp(host, options)) {
@@ -3581,12 +6405,12 @@ async function resolveAndPinPublicUrl(rawUrl, options = {}) {
   };
 }
 function createPinnedDispatcher(pinned) {
-  const expectedHost = pinned.url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const expectedHost = pinned.url.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "").toLowerCase();
   return new Agent({
     connect: {
       timeout: 5e3,
       lookup: (hostname, _options, callback) => {
-        const clean = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+        const clean = hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "").toLowerCase();
         if (clean !== expectedHost) {
           callback(new SsrfBlockedError("Unexpected hostname during pinned socket connect."), "", 4);
           return;
@@ -4345,19 +7169,11 @@ var TelemetryStore = class {
     this.recentEvents = [];
     this.latenciesMs = [];
   }
-  recordRetrieval(event) {
+  applyInMemoryMetrics(event) {
     this.requestsTotal += 1;
     this.latencySumMs += event.latencyMs;
     this.retriesTotal += event.retryCount;
     const estimated = event.costUnits !== void 0 && event.estimatedCostPer1k !== void 0 ? { costUnits: event.costUnits, estimatedCostPer1k: event.estimatedCostPer1k } : estimateRetrievalCost(event.layer, event.failed);
-    try {
-      persistentDb.saveRetrievalHistory({
-        ...event,
-        costUnits: estimated.costUnits,
-        estimatedCostPer1k: estimated.estimatedCostPer1k
-      });
-    } catch {
-    }
     if (event.cacheStatus === "HIT") this.cacheHitsTotal += 1;
     if (event.cacheStatus === "REVALIDATED_304") this.cacheRevalidations304Total += 1;
     if (event.browserExecuted) this.browserExecutionsTotal += 1;
@@ -4370,6 +7186,45 @@ var TelemetryStore = class {
     this.recentEvents.push(event);
     if (this.recentEvents.length > 50) {
       this.recentEvents.shift();
+    }
+    return estimated;
+  }
+  recordRetrieval(event) {
+    const estimated = this.applyInMemoryMetrics(event);
+    try {
+      const maybePromise = getDatabase().saveRetrievalHistory({
+        ...event,
+        costUnits: estimated.costUnits,
+        estimatedCostPer1k: estimated.estimatedCostPer1k
+      });
+      if (maybePromise instanceof Promise) {
+        void maybePromise.catch((err) => {
+          logStructured("warn", "retrieval_history_persist_failed", {
+            requestId: event.requestId,
+            error: err instanceof Error ? err.message : "Unknown DB error"
+          });
+        });
+      }
+    } catch (err) {
+      logStructured("warn", "retrieval_history_persist_failed", {
+        requestId: event.requestId,
+        error: err instanceof Error ? err.message : "Unknown DB error"
+      });
+    }
+  }
+  async recordRetrievalAsync(event) {
+    const estimated = this.applyInMemoryMetrics(event);
+    try {
+      await getDatabase().saveRetrievalHistory({
+        ...event,
+        costUnits: estimated.costUnits,
+        estimatedCostPer1k: estimated.estimatedCostPer1k
+      });
+    } catch (err) {
+      logStructured("warn", "retrieval_history_persist_failed", {
+        requestId: event.requestId,
+        error: err instanceof Error ? err.message : "Unknown DB error"
+      });
     }
   }
   recordRetry() {
@@ -5051,7 +7906,7 @@ function selectBetterExtraction(params) {
 }
 
 // server/layers/ghost.ts
-import crypto2 from "node:crypto";
+import crypto5 from "node:crypto";
 import Redis from "ioredis";
 import { LRUCache } from "lru-cache";
 function parseCacheControl(headerValue, defaultTtlSeconds) {
@@ -5086,7 +7941,7 @@ function normalizeCacheUrl(rawUrl) {
   return parsed.toString();
 }
 function computeContentHash(content) {
-  return crypto2.createHash("sha256").update(content).digest("hex");
+  return crypto5.createHash("sha256").update(content).digest("hex");
 }
 var GhostCache = class {
   constructor(options = {}) {
@@ -5094,6 +7949,7 @@ var GhostCache = class {
     this.counters = /* @__PURE__ */ new Map();
     this.valkey = null;
     this.valkeyReady = false;
+    this.fallbackWarned = false;
     const valkeyConfig = loadOriginZeroConfig().valkey;
     this.defaultTtlSeconds = options.defaultTtlSeconds ?? valkeyConfig.cacheTtlSeconds;
     this.memoryLru = new LRUCache({
@@ -5131,20 +7987,36 @@ var GhostCache = class {
       });
       client.on("ready", () => {
         this.valkeyReady = true;
+        this.fallbackWarned = false;
       });
-      client.on("error", () => {
+      client.on("error", (err) => {
         this.valkeyReady = false;
+        if (!this.fallbackWarned) {
+          this.fallbackWarned = true;
+          logStructured("warn", "valkey_cache_fallback", {
+            error: err instanceof Error ? err.message : "Valkey cache error"
+          });
+        }
       });
       client.on("close", () => {
         this.valkeyReady = false;
       });
       this.valkey = client;
-      client.connect().catch(() => {
+      client.connect().catch((err) => {
         this.valkeyReady = false;
+        if (!this.fallbackWarned) {
+          this.fallbackWarned = true;
+          logStructured("warn", "valkey_cache_connect_failed", {
+            error: err instanceof Error ? err.message : "Valkey connect failed"
+          });
+        }
       });
-    } catch {
+    } catch (err) {
       this.valkey = null;
       this.valkeyReady = false;
+      logStructured("warn", "valkey_cache_init_failed", {
+        error: err instanceof Error ? err.message : "Valkey init failed"
+      });
     }
   }
   getCounters(tenantId) {
@@ -5156,8 +8028,8 @@ var GhostCache = class {
     return c;
   }
   buildKey(tenantId, normalizedUrl) {
-    const tenantHash = crypto2.createHash("sha256").update(tenantId).digest("hex").slice(0, 16);
-    const urlHash = crypto2.createHash("sha256").update(normalizedUrl).digest("hex");
+    const tenantHash = crypto5.createHash("sha256").update(tenantId).digest("hex").slice(0, 16);
+    const urlHash = crypto5.createHash("sha256").update(normalizedUrl).digest("hex");
     return `oz:ghost:v1:${tenantHash}:${urlHash}`;
   }
   async lookup(tenantId, rawUrl, policy, options = {}) {
@@ -5365,13 +8237,12 @@ var GhostCache = class {
 };
 
 // server/layers/live.ts
-import crypto3 from "node:crypto";
-import fs2 from "node:fs";
+import crypto6 from "node:crypto";
+import fs3 from "node:fs";
 import http from "node:http";
 import net2 from "node:net";
 import os from "node:os";
-import path2 from "node:path";
-import { chromium } from "playwright-core";
+import path3 from "node:path";
 var SYSTEM_CHROMIUM_PATHS = [
   "/usr/bin/chromium",
   "/usr/bin/chromium-browser",
@@ -5385,7 +8256,7 @@ function discoverPlaywrightBinaries(cacheDirs) {
     seenDirs.add(dir);
     let entries;
     try {
-      entries = fs2.readdirSync(dir);
+      entries = fs3.readdirSync(dir);
     } catch {
       continue;
     }
@@ -5400,8 +8271,8 @@ function discoverPlaywrightBinaries(cacheDirs) {
           "chrome-headless-shell-mac-x64/chrome-headless-shell"
         ];
         for (const rel of rels) {
-          const full = path2.join(dir, entry, rel);
-          if (fs2.existsSync(full)) {
+          const full = path3.join(dir, entry, rel);
+          if (fs3.existsSync(full)) {
             found.push({ priority: 1, revision: rev, filePath: full });
           }
         }
@@ -5412,8 +8283,8 @@ function discoverPlaywrightBinaries(cacheDirs) {
         const rev = Number(fullMatch[1]);
         const rels = ["chrome-linux64/chrome", "chrome-linux/chrome"];
         for (const rel of rels) {
-          const full = path2.join(dir, entry, rel);
-          if (fs2.existsSync(full)) {
+          const full = path3.join(dir, entry, rel);
+          if (fs3.existsSync(full)) {
             found.push({ priority: 2, revision: rev, filePath: full });
           }
         }
@@ -5428,25 +8299,18 @@ function findChromiumExecutable(customPath) {
     (p) => Boolean(p && p.trim())
   );
   for (const candidate of explicit) {
-    if (fs2.existsSync(candidate)) return candidate;
-  }
-  try {
-    const defaultPwPath = chromium.executablePath();
-    if (defaultPwPath && fs2.existsSync(defaultPwPath)) {
-      return defaultPwPath;
-    }
-  } catch {
+    if (fs3.existsSync(candidate)) return candidate;
   }
   const cacheDirs = [
     process.env.PLAYWRIGHT_BROWSERS_PATH?.trim() || "",
     "/ms-playwright",
-    path2.join(os.homedir(), ".cache", "ms-playwright")
+    path3.join(os.homedir(), ".cache", "ms-playwright")
   ].filter(Boolean);
   const discovered = discoverPlaywrightBinaries(cacheDirs);
   if (discovered.length > 0) {
     return discovered[0];
   }
-  return SYSTEM_CHROMIUM_PATHS.find((candidate) => fs2.existsSync(candidate));
+  return SYSTEM_CHROMIUM_PATHS.find((candidate) => fs3.existsSync(candidate));
 }
 var DisabledBrowserRenderer = class {
   constructor(reason = "LIVE browser layer is disabled or unavailable in this environment; GHOST and LITE remain operational.") {
@@ -5469,7 +8333,7 @@ function timingSafeStrEqual(a, b) {
   const aBuf = Buffer.from(a, "utf8");
   const bBuf = Buffer.from(b, "utf8");
   if (aBuf.length !== bBuf.length) return false;
-  return crypto3.timingSafeEqual(aBuf, bBuf);
+  return crypto6.timingSafeEqual(aBuf, bBuf);
 }
 function createStaticPinnedLookup(pinned) {
   return (_hostname, _opts, callback) => {
@@ -5491,7 +8355,7 @@ var PinnedBrowserEgressProxy = class {
     return this.listeningPort;
   }
   registerSession(policy) {
-    const id = `ozp_${crypto3.randomBytes(12).toString("hex")}`;
+    const id = `ozp_${crypto6.randomBytes(12).toString("hex")}`;
     this.sessions.set(id, policy);
     return { id, secret: policy.secret };
   }
@@ -5736,23 +8600,25 @@ var LocalPlaywrightRenderer = class {
     }
     if (!this.browserPromise) {
       const executablePath = this.executablePath ?? findChromiumExecutable();
-      const launched = chromium.launch({
-        headless: true,
-        ...executablePath ? { executablePath } : {},
-        args: [
-          "--no-sandbox",
-          "--disable-setuid-sandbox",
-          "--disable-dev-shm-usage",
-          "--disable-gpu",
-          "--disable-extensions",
-          "--disable-background-networking",
-          `--proxy-server=http://127.0.0.1:${proxyPort}`,
-          "--proxy-bypass-list=<-loopback>",
-          "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
-          "--disable-features=AsyncDns,DnsOverHttps",
-          "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"
-        ]
-      }).then((browser) => {
+      const launched = import("playwright-core").then(
+        ({ chromium }) => chromium.launch({
+          headless: true,
+          ...executablePath ? { executablePath } : {},
+          args: [
+            "--no-sandbox",
+            "--disable-setuid-sandbox",
+            "--disable-dev-shm-usage",
+            "--disable-gpu",
+            "--disable-extensions",
+            "--disable-background-networking",
+            `--proxy-server=http://127.0.0.1:${proxyPort}`,
+            "--proxy-bypass-list=<-loopback>",
+            "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+            "--disable-features=AsyncDns,DnsOverHttps",
+            "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"
+          ]
+        })
+      ).then((browser) => {
         this.activeBrowser = browser;
         this.rendersSinceLaunch = 0;
         this.needsRecycle = false;
@@ -5805,7 +8671,7 @@ var LocalPlaywrightRenderer = class {
     let lastProxyBlockedReason = null;
     let mainFrameCompleted = false;
     const proxySession = this.egressProxy.registerSession({
-      secret: crypto3.randomBytes(16).toString("hex"),
+      secret: crypto6.randomBytes(16).toString("hex"),
       ssrfOptions: options.ssrfOptions,
       initialPort: initialEffectivePort,
       onBlocked: (reason) => {
@@ -6080,7 +8946,7 @@ function getContainerMemoryMb() {
   ];
   for (const file of cgroupFiles) {
     try {
-      const raw = fs2.readFileSync(file, "utf8").trim();
+      const raw = fs3.readFileSync(file, "utf8").trim();
       if (!raw || raw === "max") continue;
       const bytes = Number(raw);
       if (Number.isFinite(bytes) && bytes > 0 && bytes < os.totalmem()) {
@@ -6262,26 +9128,45 @@ var IntelligenceEngine = class {
     this.circuitBreaker = new OriginCircuitBreaker(4, 3e4);
     this.originProfiles = new LRUCache2({ max: 2e3 });
     try {
-      const rows = persistentDb.listIntelligenceProfiles();
-      rows.forEach((r) => {
-        this.originProfiles.set(r.hostname, {
-          hostname: r.hostname,
-          recommendedTier: r.recommended_tier,
-          requiresBrowser: Boolean(r.requires_browser),
-          knownFeedUrl: r.known_feed_url,
-          avgQualityScore: r.avg_quality_score,
-          avgLatencyMs: r.avg_latency_ms,
-          successCount: r.success_count,
-          failureCount: r.failure_count,
-          lastStatus: r.last_status,
-          lastUpdatedAt: r.last_updated_at
-        });
+      const db = getDatabase();
+      if (db.driver === "sqlite") {
+        const rows = db.listIntelligenceProfiles();
+        this.loadProfileRows(rows);
+      }
+    } catch (err) {
+      logStructured("warn", "origin_profiles_preload_failed", {
+        error: err instanceof Error ? err.message : "Unknown DB error"
       });
-    } catch {
     }
     this.globalSemaphore = new ConcurrencySemaphore(
       options.globalConcurrency ?? this.config.request.maxConcurrency
     );
+  }
+  loadProfileRows(rows) {
+    rows.forEach((r) => {
+      this.originProfiles.set(r.hostname, {
+        hostname: r.hostname,
+        recommendedTier: r.recommended_tier,
+        requiresBrowser: Boolean(r.requires_browser),
+        knownFeedUrl: r.known_feed_url,
+        avgQualityScore: r.avg_quality_score,
+        avgLatencyMs: r.avg_latency_ms,
+        successCount: r.success_count,
+        failureCount: r.failure_count,
+        lastStatus: r.last_status,
+        lastUpdatedAt: r.last_updated_at
+      });
+    });
+  }
+  async init() {
+    try {
+      const rows = await getDatabase().listIntelligenceProfiles();
+      this.loadProfileRows(rows);
+    } catch (err) {
+      logStructured("warn", "origin_profiles_preload_failed", {
+        error: err instanceof Error ? err.message : "Unknown DB error"
+      });
+    }
   }
   getTenantSemaphore(tenantId, limit) {
     let sem = this.tenantSemaphores.get(tenantId);
@@ -6294,7 +9179,7 @@ var IntelligenceEngine = class {
   getOriginProfile(hostname) {
     return this.originProfiles.get(hostname);
   }
-  updateOriginProfile(hostname, tierCode, qualityScore, latencyMs, httpStatus, knownFeedUrl, succeeded) {
+  async updateOriginProfile(hostname, tierCode, qualityScore, latencyMs, httpStatus, knownFeedUrl, succeeded) {
     let safeFeedUrl = null;
     if (knownFeedUrl) {
       try {
@@ -6329,12 +9214,24 @@ var IntelligenceEngine = class {
     };
     this.originProfiles.set(hostname, updated);
     try {
-      persistentDb.saveIntelligenceProfile(updated);
-    } catch {
+      const maybePromise = getDatabase().saveIntelligenceProfile(updated);
+      if (maybePromise instanceof Promise) {
+        await maybePromise.catch((err) => {
+          logStructured("warn", "origin_profile_persist_failed", {
+            hostname,
+            error: err instanceof Error ? err.message : "Unknown DB error"
+          });
+        });
+      }
+    } catch (err) {
+      logStructured("warn", "origin_profile_persist_failed", {
+        hostname,
+        error: err instanceof Error ? err.message : "Unknown DB error"
+      });
     }
   }
   async retrieve(input) {
-    const requestId = `oz_${crypto4.randomUUID().slice(0, 12)}`;
+    const requestId = `oz_${crypto7.randomUUID().slice(0, 12)}`;
     const startedAt = performance.now();
     const validatedUrl = normalizeAndValidateUrlSyntax(input.url, input.ssrfOptions);
     const hostname = validatedUrl.hostname.toLowerCase();
@@ -6390,7 +9287,7 @@ var IntelligenceEngine = class {
               qualityScore: entry.qualityScore,
               resourceCostPer1k: "$0.12"
             };
-            telemetryStore.recordRetrieval({
+            await telemetryStore.recordRetrievalAsync({
               requestId,
               traceId,
               tenantId: input.tenantId,
@@ -6414,7 +9311,7 @@ var IntelligenceEngine = class {
               markdownPreview: entry.markdown.slice(0, 4e3),
               contentType: entry.contentType
             });
-            this.registry?.recordRetrievalObservation({
+            await this.registry?.recordRetrievalObservationAsync({
               tenantId: input.tenantId,
               url: entry.url,
               hostname,
@@ -6433,7 +9330,7 @@ var IntelligenceEngine = class {
               failed: false
             });
             try {
-              this.registry?.consultShadowStrategy(
+              await this.registry?.consultShadowStrategyAsync(
                 input.tenantId,
                 entry.url,
                 input.policy,
@@ -6519,6 +9416,9 @@ var IntelligenceEngine = class {
               retryCount = retried.retryCount;
               this.circuitBreaker.recordSuccess(hostname);
             } catch (err) {
+              if (err instanceof RequestCancelledError || input.signal?.aborted) {
+                throw err;
+              }
               const cls = classifyRetryableError(err);
               if (!(err instanceof SsrfBlockedError) && cls.retryable) {
                 this.circuitBreaker.recordFailure(hostname);
@@ -6537,7 +9437,7 @@ var IntelligenceEngine = class {
                   detail: failErrMsg
                 }
               ];
-              telemetryStore.recordRetrieval({
+              await telemetryStore.recordRetrievalAsync({
                 requestId,
                 traceId,
                 tenantId: input.tenantId,
@@ -6560,7 +9460,7 @@ var IntelligenceEngine = class {
                 timestamp: (/* @__PURE__ */ new Date()).toISOString(),
                 stepsJson: JSON.stringify(failSteps)
               });
-              this.registry?.recordRetrievalObservation({
+              await this.registry?.recordRetrievalObservationAsync({
                 tenantId: input.tenantId,
                 url: validatedUrl.toString(),
                 hostname,
@@ -6609,7 +9509,7 @@ var IntelligenceEngine = class {
                 qualityScore: refreshed.qualityScore,
                 resourceCostPer1k: "$0.12"
               };
-              telemetryStore.recordRetrieval({
+              await telemetryStore.recordRetrievalAsync({
                 requestId,
                 traceId,
                 tenantId: input.tenantId,
@@ -6633,7 +9533,7 @@ var IntelligenceEngine = class {
                 markdownPreview: refreshed.markdown.slice(0, 4e3),
                 contentType: refreshed.contentType
               });
-              this.registry?.recordRetrievalObservation({
+              await this.registry?.recordRetrievalObservationAsync({
                 tenantId: input.tenantId,
                 url: refreshed.url,
                 hostname,
@@ -6652,7 +9552,7 @@ var IntelligenceEngine = class {
                 failed: false
               });
               try {
-                this.registry?.consultShadowStrategy(
+                await this.registry?.consultShadowStrategyAsync(
                   input.tenantId,
                   refreshed.url,
                   input.policy,
@@ -6924,7 +9824,7 @@ var IntelligenceEngine = class {
               steps
             });
           }
-          this.updateOriginProfile(
+          await this.updateOriginProfile(
             hostname,
             tierCode,
             finalQuality.score,
@@ -6945,7 +9845,7 @@ var IntelligenceEngine = class {
             ...afterEscalationQualityScore !== void 0 ? { beforeEscalationQualityScore, afterEscalationQualityScore } : {},
             resourceCostPer1k: tierPricing.cost
           };
-          telemetryStore.recordRetrieval({
+          await telemetryStore.recordRetrievalAsync({
             requestId,
             traceId,
             tenantId: input.tenantId,
@@ -6971,7 +9871,7 @@ var IntelligenceEngine = class {
             markdownPreview: activeExtraction.markdown.slice(0, 4e3),
             contentType: activeContentType
           });
-          this.registry?.recordRetrievalObservation({
+          await this.registry?.recordRetrievalObservationAsync({
             tenantId: input.tenantId,
             url: activeFinalUrl,
             hostname,
@@ -6994,7 +9894,7 @@ var IntelligenceEngine = class {
             failed: resultStatus !== "success"
           });
           try {
-            this.registry?.consultShadowStrategy(
+            await this.registry?.consultShadowStrategyAsync(
               input.tenantId,
               activeFinalUrl,
               input.policy,
@@ -7095,11 +9995,168 @@ function mapRetrievalErrorToHttp(err) {
   };
 }
 
+// server/memory/ghostFieldCore.ts
+import crypto8 from "node:crypto";
+var VOLATILE_FIELD_RE = /^(price|sale_price|availability|stock|inventory|rate|quote|score|rating)$/i;
+function normalizeFieldName(raw) {
+  return raw.trim().replace(/([a-z])([A-Z])/g, "$1_$2").replace(/[^a-zA-Z0-9_]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "").toLowerCase().slice(0, 64);
+}
+function hashFieldValue(valueText) {
+  return crypto8.createHash("sha256").update(valueText).digest("hex");
+}
+function defaultTtlSecondsForField(fieldName) {
+  if (VOLATILE_FIELD_RE.test(fieldName)) return 300;
+  if (/title|name|brand|sku|product_id|canonical/i.test(fieldName)) return 86400;
+  return 3600;
+}
+function pushPrimitive(out, fieldName, value, extractionMethod) {
+  const name = normalizeFieldName(fieldName);
+  if (!name || name === "url" || name === "selected_method" || name === "request_id") return;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.length > 4e3) return;
+    out.push({ fieldName: name, valueText: trimmed, valueType: "string", extractionMethod });
+    return;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    out.push({ fieldName: name, valueText: String(value), valueType: "number", extractionMethod });
+    return;
+  }
+  if (typeof value === "boolean") {
+    out.push({
+      fieldName: name,
+      valueText: value ? "true" : "false",
+      valueType: "boolean",
+      extractionMethod
+    });
+  }
+}
+function extractFieldsFromRetrieval(input) {
+  const out = [];
+  const structured = input.structuredJson || {};
+  if (input.title && input.title !== "Untitled Page" && input.title !== "Empty Response") {
+    pushPrimitive(out, "title", input.title, "extraction.title");
+  }
+  for (const [key, value] of Object.entries(structured)) {
+    if (key === "title" && typeof value === "string") {
+      pushPrimitive(out, "title", value, "structured.title");
+      continue;
+    }
+    if (value !== null && typeof value === "object") {
+      if (key === "meta" || key === "product" || key === "offers" || key === "openGraph") {
+        for (const [k2, v2] of Object.entries(value)) {
+          pushPrimitive(out, `${key}.${k2}`, v2, `structured.${key}`);
+        }
+      }
+      continue;
+    }
+    pushPrimitive(out, key, value, "structured.top_level");
+  }
+  const byName = /* @__PURE__ */ new Map();
+  for (const f of out) {
+    const prev = byName.get(f.fieldName);
+    if (!prev || f.valueText.length >= prev.valueText.length) byName.set(f.fieldName, f);
+  }
+  return [...byName.values()].slice(0, 40);
+}
+function confidenceForField(qualityScore, sourceLayer, extractionMethod) {
+  let c = Math.max(0, Math.min(100, qualityScore));
+  if (sourceLayer === "live_browser") c = Math.min(100, c + 5);
+  if (sourceLayer === "ghost_cache") c = Math.max(0, c - 5);
+  if (extractionMethod.startsWith("structured")) c = Math.min(100, c + 3);
+  return Math.round(c);
+}
+
+// server/memory/ghostFieldStore.ts
+async function ingestRetrievalIntoGhostFieldsAsync(input) {
+  const activeDb = getDatabase();
+  const extracted = extractFieldsFromRetrieval({
+    title: input.title,
+    structuredJson: input.structuredJson,
+    markdown: input.markdown
+  });
+  let written = 0;
+  let changed = 0;
+  let skippedLowConfidence = 0;
+  const fields = [];
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  for (const f of extracted) {
+    const confidence = confidenceForField(input.qualityScore, input.sourceLayer, f.extractionMethod);
+    if (confidence < 35) {
+      skippedLowConfidence += 1;
+      continue;
+    }
+    const result = await activeDb.upsertGhostField({
+      tenantId: input.tenantId,
+      projectId: input.projectId ?? null,
+      hostname: input.hostname,
+      url: input.url,
+      entityKey: `${input.hostname}|${normalizeFieldName(input.url)}`,
+      fieldName: f.fieldName,
+      valueText: f.valueText,
+      valueType: f.valueType,
+      contentHash: hashFieldValue(f.valueText),
+      confidence,
+      sourceLayer: input.sourceLayer,
+      extractionMethod: f.extractionMethod,
+      verified: confidence >= 70,
+      observedAt: now,
+      ttlSeconds: defaultTtlSecondsForField(f.fieldName),
+      requestId: input.requestId ?? null
+    });
+    if (result.written) {
+      written += 1;
+      fields.push(f.fieldName);
+      if (result.changed) changed += 1;
+    } else skippedLowConfidence += 1;
+  }
+  return { written, changed, skippedLowConfidence, fields };
+}
+
+// server/memory/installGhostRetrieveHook.ts
+function installGhostRetrieveHook(engine) {
+  const original = engine.retrieve.bind(engine);
+  engine.retrieve = async (input) => {
+    const result = await original(input);
+    try {
+      const status = result?.decision?.resultStatus;
+      const score = typeof result?.qualityScore === "number" ? result.qualityScore : 0;
+      if (status === "success" && score >= 35) {
+        let hostname = "";
+        try {
+          hostname = new URL(result.url).hostname;
+        } catch {
+          hostname = "";
+        }
+        await ingestRetrievalIntoGhostFieldsAsync({
+          tenantId: input.tenantId,
+          projectId: input.projectId ?? null,
+          url: result.url,
+          hostname,
+          title: typeof result.structuredJson?.title === "string" ? result.structuredJson.title : void 0,
+          structuredJson: result.structuredJson ?? null,
+          markdown: result.markdown,
+          qualityScore: score,
+          sourceLayer: result.selectedLayer,
+          requestId: result.requestId
+        });
+      }
+    } catch (err) {
+      logStructured("warn", "ghost_field_ingest_failed", {
+        tenantId: typeof input?.tenantId === "string" ? input.tenantId : "unknown",
+        projectId: typeof input?.projectId === "string" ? input.projectId : null,
+        error: err instanceof Error ? err.message : "Unknown ghost field ingest error"
+      });
+    }
+    return result;
+  };
+}
+
 // server/security/auth.ts
-import crypto6 from "node:crypto";
+import crypto10 from "node:crypto";
 
 // server/security/customerAuth.ts
-import crypto5 from "node:crypto";
+import crypto9 from "node:crypto";
 
 // server/security/rateLimiter.ts
 import Redis2 from "ioredis";
@@ -7108,6 +10165,7 @@ var TenantRateLimiter = class {
     this.hits = /* @__PURE__ */ new Map();
     this.redisClient = null;
     this.redisHealthy = false;
+    this.fallbackWarned = false;
     this.limitPerMin = limitPerMin;
     this.windowMs = windowMs;
     this.keyPrefix = options.keyPrefix ?? "oz:ratelimit:";
@@ -7121,19 +10179,38 @@ var TenantRateLimiter = class {
         });
         client.on("ready", () => {
           this.redisHealthy = true;
+          this.fallbackWarned = false;
         });
-        client.on("error", () => {
+        client.on("error", (err) => {
           this.redisHealthy = false;
+          if (!this.fallbackWarned) {
+            this.fallbackWarned = true;
+            logStructured("warn", "valkey_rate_limiter_fallback", {
+              keyPrefix: this.keyPrefix,
+              error: err instanceof Error ? err.message : "Valkey connection error"
+            });
+          }
         });
         client.on("end", () => {
           this.redisHealthy = false;
         });
         this.redisClient = client;
-        void client.connect().catch(() => {
+        void client.connect().catch((err) => {
           this.redisHealthy = false;
+          if (!this.fallbackWarned) {
+            this.fallbackWarned = true;
+            logStructured("warn", "valkey_rate_limiter_connect_failed", {
+              keyPrefix: this.keyPrefix,
+              error: err instanceof Error ? err.message : "Valkey connect failed"
+            });
+          }
         });
-      } catch {
+      } catch (err) {
         this.redisClient = null;
+        logStructured("warn", "valkey_rate_limiter_init_failed", {
+          keyPrefix: this.keyPrefix,
+          error: err instanceof Error ? err.message : "Valkey init failed"
+        });
       }
     }
   }
@@ -7233,8 +10310,8 @@ var TOKEN_TTL_VERIFY_MS = 24 * 60 * 60 * 1e3;
 var TOKEN_TTL_RESET_MS = 30 * 60 * 1e3;
 function hashPasswordScrypt(password) {
   return new Promise((resolve, reject) => {
-    const salt = crypto5.randomBytes(16).toString("hex");
-    crypto5.scrypt(password, salt, SCRYPT_KEY_LEN, { N: 16384, r: 8, p: 1 }, (err, derived) => {
+    const salt = crypto9.randomBytes(16).toString("hex");
+    crypto9.scrypt(password, salt, SCRYPT_KEY_LEN, { N: 16384, r: 8, p: 1 }, (err, derived) => {
       if (err) return reject(err);
       resolve(`scrypt$${salt}$${derived.toString("hex")}`);
     });
@@ -7247,17 +10324,17 @@ function verifyPasswordScrypt(password, storedHash) {
     if (parts.length !== 3 || parts[0] !== "scrypt") return resolve(false);
     const [, salt, hexDigest] = parts;
     if (!salt || !hexDigest) return resolve(false);
-    crypto5.scrypt(password, salt, SCRYPT_KEY_LEN, { N: 16384, r: 8, p: 1 }, (err, derived) => {
+    crypto9.scrypt(password, salt, SCRYPT_KEY_LEN, { N: 16384, r: 8, p: 1 }, (err, derived) => {
       if (err) return resolve(false);
       const a = Buffer.from(hexDigest, "hex");
       if (a.length !== derived.length) return resolve(false);
-      resolve(crypto5.timingSafeEqual(a, derived));
+      resolve(crypto9.timingSafeEqual(a, derived));
     });
   });
 }
 function slugifyOrgName(name) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
-  return `${base || "workspace"}-${crypto5.randomBytes(3).toString("hex")}`;
+  return `${base || "workspace"}-${crypto9.randomBytes(3).toString("hex")}`;
 }
 function parseCookieHeader(header) {
   const result = {};
@@ -7322,16 +10399,17 @@ var CustomerAuthService = class {
     });
   }
   hashToken(rawToken) {
-    return crypto5.createHmac("sha256", this.config.auth.sessionSecret).update(rawToken).digest("hex");
+    return crypto9.createHmac("sha256", this.config.auth.sessionSecret).update(rawToken).digest("hex");
   }
   resolveBaseUrl(req) {
     if (this.config.billing.appPublicUrl) {
       return this.config.billing.appPublicUrl;
     }
     if (req) {
-      const host = (req.header("x-forwarded-host") || req.header("host") || "").split(",")[0].trim();
-      const proto = (req.header("x-forwarded-proto") || req.protocol || "http").split(",")[0].trim();
-      if (host) return `${proto}://${host}`;
+      const rawHost = (req.header("host") || "").split(",")[0].trim();
+      const safeHost = /^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost) ? rawHost : "";
+      const proto = req.protocol === "https" ? "https" : "http";
+      if (safeHost) return `${proto}://${safeHost}`;
     }
     return `http://localhost:${this.config.server.port}`;
   }
@@ -7342,8 +10420,9 @@ var CustomerAuthService = class {
     await this.authRateLimiter.close();
   }
   async registerCustomer(input) {
+    const db = getDatabase();
     const email = input.email.trim().toLowerCase();
-    const existing = persistentDb.getUserByEmail(email);
+    const existing = await db.getUserByEmail(email);
     if (existing) {
       return {
         ok: false,
@@ -7352,12 +10431,12 @@ var CustomerAuthService = class {
       };
     }
     const passwordHash = await hashPasswordScrypt(input.password);
-    const userId = `usr_${crypto5.randomUUID().replace(/-/g, "").slice(0, 16)}`;
-    const orgId = `org_${crypto5.randomUUID().replace(/-/g, "").slice(0, 14)}`;
+    const userId = `usr_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const orgId = `org_${crypto9.randomUUID().replace(/-/g, "").slice(0, 14)}`;
     const orgName = (input.organizationName || `${input.name.trim()}'s Workspace`).trim();
     const orgSlug = slugifyOrgName(orgName);
-    persistentDb.runInTransaction(() => {
-      persistentDb.createUser({
+    await db.runInTransaction(async () => {
+      await db.createUser({
         id: userId,
         email,
         name: input.name.trim(),
@@ -7366,7 +10445,7 @@ var CustomerAuthService = class {
         emailVerified: false,
         defaultOrgId: orgId
       });
-      persistentDb.createOrganizationWithOwner({
+      await db.createOrganizationWithOwner({
         orgId,
         name: orgName,
         slug: orgSlug,
@@ -7374,7 +10453,7 @@ var CustomerAuthService = class {
       });
       const periodStart = /* @__PURE__ */ new Date();
       const periodEnd = new Date(periodStart.getTime() + 30 * 864e5);
-      persistentDb.upsertSubscription({
+      await db.upsertSubscription({
         orgId,
         planCode: "FREE",
         status: "active",
@@ -7386,8 +10465,8 @@ var CustomerAuthService = class {
         currentPeriodStart: periodStart.toISOString(),
         currentPeriodEnd: periodEnd.toISOString()
       });
-      persistentDb.recordAuditLog({
-        auditId: `aud_${crypto5.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+      await db.recordAuditLog({
+        auditId: `aud_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`,
         orgId,
         userId,
         action: "customer.registered",
@@ -7403,13 +10482,13 @@ var CustomerAuthService = class {
       name: input.name.trim(),
       req: input.req
     });
-    const sess = this.createSession({
+    const sess = await this.createSession({
       userId,
       activeOrgId: orgId,
       userAgent: input.req?.header("user-agent") ?? null,
       ipAddress: input.req?.ip ?? null
     });
-    const createdUser = persistentDb.getUserById(userId);
+    const createdUser = await db.getUserById(userId);
     return {
       ok: true,
       user: toPublicUser(createdUser),
@@ -7422,10 +10501,10 @@ var CustomerAuthService = class {
     };
   }
   async issueAndSendVerificationEmail(input) {
-    const rawToken = crypto5.randomBytes(32).toString("base64url");
+    const rawToken = crypto9.randomBytes(32).toString("base64url");
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + TOKEN_TTL_VERIFY_MS).toISOString();
-    persistentDb.saveAuthToken({
+    await getDatabase().saveAuthToken({
       tokenHash,
       userId: input.userId,
       purpose: "email_verification",
@@ -7450,15 +10529,16 @@ var CustomerAuthService = class {
     });
     return res.sent;
   }
-  verifyEmailToken(rawToken) {
+  async verifyEmailToken(rawToken) {
+    const db = getDatabase();
     const tokenHash = this.hashToken(rawToken.trim());
-    const consumed = persistentDb.consumeAuthToken(tokenHash, "email_verification");
+    const consumed = await db.consumeAuthToken(tokenHash, "email_verification");
     if (!consumed) return { ok: false };
-    persistentDb.markUserEmailVerified(consumed.userId);
-    const user = persistentDb.getUserById(consumed.userId);
+    await db.markUserEmailVerified(consumed.userId);
+    const user = await db.getUserById(consumed.userId);
     if (!user) return { ok: false };
-    persistentDb.recordAuditLog({
-      auditId: `aud_${crypto5.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+    await db.recordAuditLog({
+      auditId: `aud_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`,
       orgId: user.defaultOrgId,
       userId: user.id,
       action: "customer.email_verified",
@@ -7468,8 +10548,9 @@ var CustomerAuthService = class {
     return { ok: true, user: toPublicUser(user) };
   }
   async loginCustomer(input) {
+    const db = getDatabase();
     const email = input.email.trim().toLowerCase();
-    const user = persistentDb.getUserByEmail(email);
+    const user = await db.getUserByEmail(email);
     const valid = user ? await verifyPasswordScrypt(input.password, user.passwordHash) : false;
     if (!user || !valid) {
       return {
@@ -7478,16 +10559,16 @@ var CustomerAuthService = class {
         error: "Invalid email address or password."
       };
     }
-    const orgs = persistentDb.listOrganizationsForUser(user.id);
+    const orgs = await db.listOrganizationsForUser(user.id);
     const activeOrgId = user.defaultOrgId || orgs[0]?.orgId || "";
-    const sess = this.createSession({
+    const sess = await this.createSession({
       userId: user.id,
       activeOrgId,
       userAgent: input.req?.header("user-agent") ?? null,
       ipAddress: input.req?.ip ?? null
     });
-    persistentDb.recordAuditLog({
-      auditId: `aud_${crypto5.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+    await db.recordAuditLog({
+      auditId: `aud_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`,
       orgId: activeOrgId || null,
       userId: user.id,
       action: "customer.login",
@@ -7505,14 +10586,15 @@ var CustomerAuthService = class {
     };
   }
   async requestPasswordReset(input) {
-    const user = persistentDb.getUserByEmail(input.email.trim().toLowerCase());
+    const db = getDatabase();
+    const user = await db.getUserByEmail(input.email.trim().toLowerCase());
     if (!user) {
       return { sent: false };
     }
-    const rawToken = crypto5.randomBytes(32).toString("base64url");
+    const rawToken = crypto9.randomBytes(32).toString("base64url");
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + TOKEN_TTL_RESET_MS).toISOString();
-    persistentDb.saveAuthToken({
+    await db.saveAuthToken({
       tokenHash,
       userId: user.id,
       purpose: "password_reset",
@@ -7537,15 +10619,16 @@ var CustomerAuthService = class {
     return { sent: res.sent };
   }
   async resetPasswordWithToken(input) {
+    const db = getDatabase();
     const tokenHash = this.hashToken(input.token.trim());
-    const consumed = persistentDb.consumeAuthToken(tokenHash, "password_reset");
+    const consumed = await db.consumeAuthToken(tokenHash, "password_reset");
     if (!consumed) return { ok: false };
     const newHash = await hashPasswordScrypt(input.newPassword);
-    persistentDb.updateUserPasswordHash(consumed.userId, newHash);
-    persistentDb.revokeAllCustomerSessionsForUser(consumed.userId);
-    const user = persistentDb.getUserById(consumed.userId);
-    persistentDb.recordAuditLog({
-      auditId: `aud_${crypto5.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+    await db.updateUserPasswordHash(consumed.userId, newHash);
+    await db.revokeAllCustomerSessionsForUser(consumed.userId);
+    const user = await db.getUserById(consumed.userId);
+    await db.recordAuditLog({
+      auditId: `aud_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`,
       orgId: user?.defaultOrgId ?? null,
       userId: consumed.userId,
       action: "customer.password_reset",
@@ -7555,7 +10638,8 @@ var CustomerAuthService = class {
     return { ok: true };
   }
   async changePassword(input) {
-    const user = persistentDb.getUserById(input.userId);
+    const db = getDatabase();
+    const user = await db.getUserById(input.userId);
     if (!user) {
       return { ok: false, code: "USER_NOT_FOUND", error: "Account not found." };
     }
@@ -7568,13 +10652,13 @@ var CustomerAuthService = class {
       };
     }
     const newHash = await hashPasswordScrypt(input.newPassword);
-    persistentDb.updateUserPasswordHash(user.id, newHash);
-    const revokedOtherSessions = persistentDb.revokeAllCustomerSessionsForUser(
+    await db.updateUserPasswordHash(user.id, newHash);
+    const revokedOtherSessions = await db.revokeAllCustomerSessionsForUser(
       user.id,
       input.currentSessionId
     );
-    persistentDb.recordAuditLog({
-      auditId: `aud_${crypto5.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+    await db.recordAuditLog({
+      auditId: `aud_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`,
       orgId: input.orgId ?? user.defaultOrgId ?? null,
       userId: user.id,
       action: "customer.password_changed",
@@ -7585,14 +10669,14 @@ var CustomerAuthService = class {
     });
     return { ok: true, revokedOtherSessions };
   }
-  createSession(input) {
-    const rawToken = `oz_csess_${crypto5.randomBytes(32).toString("base64url")}`;
+  async createSession(input) {
+    const rawToken = `oz_csess_${crypto9.randomBytes(32).toString("base64url")}`;
     const tokenHash = this.hashToken(rawToken);
-    const sessionId = `sess_${crypto5.randomUUID().replace(/-/g, "").slice(0, 16)}`;
-    const csrfToken = crypto5.randomBytes(24).toString("base64url");
+    const sessionId = `sess_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const csrfToken = crypto9.randomBytes(24).toString("base64url");
     const expiresInSeconds = this.config.auth.sessionTtlSeconds;
     const expiresAt = new Date(Date.now() + expiresInSeconds * 1e3).toISOString();
-    persistentDb.saveCustomerSession({
+    await getDatabase().saveCustomerSession({
       sessionId,
       userId: input.userId,
       tokenHash,
@@ -7616,19 +10700,20 @@ var CustomerAuthService = class {
     }
     return null;
   }
-  resolveCustomerSessionFromRequest(req) {
+  async resolveCustomerSessionFromRequest(req) {
     const rawToken = this.extractCustomerSessionToken(req);
     if (!rawToken) return null;
+    const db = getDatabase();
     const tokenHash = this.hashToken(rawToken);
-    const session = persistentDb.getCustomerSessionByTokenHash(tokenHash);
+    const session = await db.getCustomerSessionByTokenHash(tokenHash);
     if (!session) return null;
     if (session.revokedAt) return null;
     if (session.expiresAt <= (/* @__PURE__ */ new Date()).toISOString()) return null;
-    const user = persistentDb.getUserById(session.userId);
+    const user = await db.getUserById(session.userId);
     if (!user) return null;
     const orgId = session.activeOrgId || user.defaultOrgId;
     if (!orgId) return null;
-    const membership = persistentDb.getOrganizationMember(orgId, user.id);
+    const membership = await db.getOrganizationMember(orgId, user.id);
     if (!membership) return null;
     return {
       tenantId: orgId,
@@ -7643,12 +10728,13 @@ var CustomerAuthService = class {
       emailVerified: user.emailVerified
     };
   }
-  revokeSessionFromRequest(req) {
+  async revokeSessionFromRequest(req) {
     const rawToken = this.extractCustomerSessionToken(req);
     if (!rawToken) return false;
-    const session = persistentDb.getCustomerSessionByTokenHash(this.hashToken(rawToken));
+    const db = getDatabase();
+    const session = await db.getCustomerSessionByTokenHash(this.hashToken(rawToken));
     if (!session) return false;
-    return persistentDb.revokeCustomerSessionById(session.sessionId, session.userId);
+    return await db.revokeCustomerSessionById(session.sessionId, session.userId);
   }
 };
 function verifyCsrfForCustomerSession(req, res, next) {
@@ -7664,7 +10750,7 @@ function verifyCsrfForCustomerSession(req, res, next) {
   const expected = tenant.csrfToken || "";
   const a = Buffer.from(provided);
   const b = Buffer.from(expected);
-  if (!expected || a.length !== b.length || !crypto5.timingSafeEqual(a, b)) {
+  if (!expected || a.length !== b.length || !crypto9.timingSafeEqual(a, b)) {
     return res.status(403).json({
       error: "CSRF token mismatch or missing X-CSRF-Token header.",
       code: "CSRF_FORBIDDEN"
@@ -7746,7 +10832,7 @@ function constantTimeMatch(aHex, bHex) {
   const aBuf = Buffer.from(aHex, "hex");
   const bBuf = Buffer.from(bHex, "hex");
   if (aBuf.length !== bBuf.length) return false;
-  return crypto6.timingSafeEqual(aBuf, bBuf);
+  return crypto10.timingSafeEqual(aBuf, bBuf);
 }
 function deriveSafeKeyPrefix(rawKey) {
   const trimmed = rawKey.trim();
@@ -7769,12 +10855,30 @@ function isKeyOwnedByRequester(existing, requester) {
 }
 var AuthRegistry = class {
   constructor(authConfig) {
+    this.initialized = false;
     this.config = authConfig ?? loadOriginZeroConfig().auth;
+    const db = getDatabase();
+    if (db.driver === "sqlite") {
+      const sqliteDb = db;
+      this.seedConfiguredKeysSync(sqliteDb);
+      this.initialized = true;
+    }
+  }
+  getSyncSqliteDb(methodName) {
+    const db = getDatabase();
+    if (db.driver !== "sqlite") {
+      throw new Error(
+        `AuthRegistry.${methodName}() cannot be called synchronously on driver "${db.driver}". Use ${methodName}Async().`
+      );
+    }
+    return db;
+  }
+  seedConfiguredKeysSync(db) {
     if (this.config.adminKey) {
       const keyHash = this.digestApiSecret(this.config.adminKey);
-      const existing = persistentDb.getApiKey(keyHash);
+      const existing = db.getApiKey(keyHash);
       if (!existing) {
-        persistentDb.saveApiKey({
+        db.saveApiKey({
           keyHash,
           keyPrefix: deriveSafeKeyPrefix(this.config.adminKey),
           tenantId: "admin:root",
@@ -7788,9 +10892,9 @@ var AuthRegistry = class {
     }
     this.config.apiKeys.forEach((rawKey, idx) => {
       const keyHash = this.digestApiSecret(rawKey);
-      const existing = persistentDb.getApiKey(keyHash);
+      const existing = db.getApiKey(keyHash);
       if (!existing) {
-        persistentDb.saveApiKey({
+        db.saveApiKey({
           keyHash,
           keyPrefix: deriveSafeKeyPrefix(rawKey),
           tenantId: `tenant:${keyHash.slice(0, 12)}`,
@@ -7803,9 +10907,47 @@ var AuthRegistry = class {
       }
     });
   }
+  async init() {
+    if (this.initialized) return;
+    const db = getDatabase();
+    if (this.config.adminKey) {
+      const keyHash = this.digestApiSecret(this.config.adminKey);
+      const existing = await db.getApiKey(keyHash);
+      if (!existing) {
+        await db.saveApiKey({
+          keyHash,
+          keyPrefix: deriveSafeKeyPrefix(this.config.adminKey),
+          tenantId: "admin:root",
+          label: "Configured Admin Key",
+          isAdmin: true,
+          isRevoked: false,
+          concurrencyLimit: 32,
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+      }
+    }
+    for (let idx = 0; idx < this.config.apiKeys.length; idx++) {
+      const rawKey = this.config.apiKeys[idx];
+      const keyHash = this.digestApiSecret(rawKey);
+      const existing = await db.getApiKey(keyHash);
+      if (!existing) {
+        await db.saveApiKey({
+          keyHash,
+          keyPrefix: deriveSafeKeyPrefix(rawKey),
+          tenantId: `tenant:${keyHash.slice(0, 12)}`,
+          label: `Configured Key #${idx + 1}`,
+          isAdmin: false,
+          isRevoked: false,
+          concurrencyLimit: Math.max(this.config.tenantConcurrencyLimit, 16),
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+      }
+    }
+    this.initialized = true;
+  }
   digestApiSecret(secret, signingSecret) {
     const key = signingSecret ?? this.config.apiSigningSecret;
-    return crypto6.createHmac("sha256", key).update(secret).digest("hex");
+    return crypto10.createHmac("sha256", key).update(secret).digest("hex");
   }
   /** Candidate hashes under current and previous API signing secrets (rotation safety). */
   candidateKeyHashes(rawKey) {
@@ -7818,7 +10960,7 @@ var AuthRegistry = class {
     return hashes;
   }
   derivePreviewFingerprint(ip, userAgent) {
-    return crypto6.createHmac("sha256", this.config.sessionSecret).update(`${ip || "local"}|${userAgent || "ua"}`).digest("hex").slice(0, 12);
+    return crypto10.createHmac("sha256", this.config.sessionSecret).update(`${ip || "local"}|${userAgent || "ua"}`).digest("hex").slice(0, 12);
   }
   getPreviewConcurrencyLimit() {
     return this.config.previewConcurrencyLimit;
@@ -7827,12 +10969,12 @@ var AuthRegistry = class {
     return this.config.requireApiKey;
   }
   issuePreviewSessionToken() {
-    const sessionId = crypto6.randomBytes(16).toString("hex");
+    const sessionId = crypto10.randomBytes(16).toString("hex");
     const tenantId = `preview:${sessionId.slice(0, 12)}`;
     const expiresInSeconds = this.config.sessionTtlSeconds;
     const exp = Math.floor(Date.now() / 1e3) + expiresInSeconds;
     const payload = Buffer.from(JSON.stringify({ tenantId, exp })).toString("base64url");
-    const sig = crypto6.createHmac("sha256", this.config.sessionSecret).update(payload).digest("base64url");
+    const sig = crypto10.createHmac("sha256", this.config.sessionSecret).update(payload).digest("base64url");
     return {
       token: `oz_sess_${payload}.${sig}`,
       tenantId,
@@ -7846,10 +10988,10 @@ var AuthRegistry = class {
     if (dotIdx <= 0) return null;
     const payload = raw.slice(0, dotIdx);
     const sig = raw.slice(dotIdx + 1);
-    const expectedSig = crypto6.createHmac("sha256", this.config.sessionSecret).update(payload).digest("base64url");
+    const expectedSig = crypto10.createHmac("sha256", this.config.sessionSecret).update(payload).digest("base64url");
     const a = Buffer.from(sig);
     const b = Buffer.from(expectedSig);
-    if (a.length !== b.length || !crypto6.timingSafeEqual(a, b)) {
+    if (a.length !== b.length || !crypto10.timingSafeEqual(a, b)) {
       return null;
     }
     try {
@@ -7869,15 +11011,55 @@ var AuthRegistry = class {
   issueTenantApiKey(label, opts) {
     const environment = opts?.environment === "development" ? "development" : "production";
     const rawPrefix = environment === "production" ? "oz_live_" : "oz_test_";
-    const rawSecret = `${rawPrefix}${crypto6.randomBytes(24).toString("base64url")}`;
+    const rawSecret = `${rawPrefix}${crypto10.randomBytes(24).toString("base64url")}`;
     const keyHash = this.digestApiSecret(rawSecret);
     const keyPrefix = deriveSafeKeyPrefix(rawSecret);
-    const keyId = `key_${crypto6.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const keyId = `key_${crypto10.randomUUID().replace(/-/g, "").slice(0, 16)}`;
     const orgId = opts?.orgId ?? null;
     const tenantId = orgId ?? `tenant:${keyHash.slice(0, 12)}`;
     const createdAt = (/* @__PURE__ */ new Date()).toISOString();
     const concurrencyLimit = opts?.concurrencyLimit ?? this.config.tenantConcurrencyLimit;
-    persistentDb.saveApiKey({
+    const db = this.getSyncSqliteDb("issueTenantApiKey");
+    db.saveApiKey({
+      keyHash,
+      keyId,
+      keyPrefix,
+      tenantId,
+      orgId,
+      projectId: opts?.projectId ?? null,
+      userId: opts?.userId ?? null,
+      environment,
+      label,
+      isAdmin: false,
+      isRevoked: false,
+      concurrencyLimit,
+      createdAt,
+      rotatedFromKeyId: opts?.rotatedFromKeyId ?? null
+    });
+    return {
+      apiKey: rawSecret,
+      keyId,
+      keyPrefix,
+      tenantId,
+      orgId,
+      projectId: opts?.projectId ?? null,
+      environment,
+      label,
+      createdAt
+    };
+  }
+  async issueTenantApiKeyAsync(label, opts) {
+    const environment = opts?.environment === "development" ? "development" : "production";
+    const rawPrefix = environment === "production" ? "oz_live_" : "oz_test_";
+    const rawSecret = `${rawPrefix}${crypto10.randomBytes(24).toString("base64url")}`;
+    const keyHash = this.digestApiSecret(rawSecret);
+    const keyPrefix = deriveSafeKeyPrefix(rawSecret);
+    const keyId = `key_${crypto10.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const orgId = opts?.orgId ?? null;
+    const tenantId = orgId ?? `tenant:${keyHash.slice(0, 12)}`;
+    const createdAt = (/* @__PURE__ */ new Date()).toISOString();
+    const concurrencyLimit = opts?.concurrencyLimit ?? this.config.tenantConcurrencyLimit;
+    await getDatabase().saveApiKey({
       keyHash,
       keyId,
       keyPrefix,
@@ -7906,7 +11088,8 @@ var AuthRegistry = class {
     };
   }
   rotateTenantApiKey(keyId, requester, opts) {
-    const existing = persistentDb.getApiKeyById(keyId);
+    const db = this.getSyncSqliteDb("rotateTenantApiKey");
+    const existing = db.getApiKeyById(keyId);
     if (!existing) {
       return { ok: false, notFound: true };
     }
@@ -7926,27 +11109,89 @@ var AuthRegistry = class {
     });
     let revokedPrevious = false;
     if (opts?.revokeOldImmediately !== false) {
-      revokedPrevious = persistentDb.revokeApiKeyById(existing.keyId);
+      revokedPrevious = db.revokeApiKeyById(existing.keyId);
+    }
+    return { ok: true, issued, revokedPrevious };
+  }
+  async rotateTenantApiKeyAsync(keyId, requester, opts) {
+    const db = getDatabase();
+    const existing = await db.getApiKeyById(keyId);
+    if (!existing) {
+      return { ok: false, notFound: true };
+    }
+    if (!isKeyOwnedByRequester(existing, requester)) {
+      return { ok: false, forbidden: true };
+    }
+    if (existing.isRevoked) {
+      return { ok: false, notFound: true };
+    }
+    const issued = await this.issueTenantApiKeyAsync(existing.label, {
+      orgId: existing.orgId ?? existing.tenantId,
+      projectId: existing.projectId,
+      userId: requester.userId ?? existing.userId,
+      environment: existing.environment,
+      rotatedFromKeyId: existing.keyId,
+      concurrencyLimit: existing.concurrencyLimit
+    });
+    let revokedPrevious = false;
+    if (opts?.revokeOldImmediately !== false) {
+      revokedPrevious = await db.revokeApiKeyById(existing.keyId);
     }
     return { ok: true, issued, revokedPrevious };
   }
   renameTenantApiKey(keyId, newLabel, requester) {
-    const existing = persistentDb.getApiKeyById(keyId);
+    const db = this.getSyncSqliteDb("renameTenantApiKey");
+    const existing = db.getApiKeyById(keyId);
     if (!existing) return { ok: false, notFound: true };
     if (!isKeyOwnedByRequester(existing, requester)) {
       return { ok: false, forbidden: true };
     }
-    const updated = persistentDb.renameApiKey(keyId, newLabel.trim());
+    const updated = db.renameApiKey(keyId, newLabel.trim());
+    return { ok: updated };
+  }
+  async renameTenantApiKeyAsync(keyId, newLabel, requester) {
+    const db = getDatabase();
+    const existing = await db.getApiKeyById(keyId);
+    if (!existing) return { ok: false, notFound: true };
+    if (!isKeyOwnedByRequester(existing, requester)) {
+      return { ok: false, forbidden: true };
+    }
+    const updated = await db.renameApiKey(keyId, newLabel.trim());
     return { ok: updated };
   }
   verifyApiKey(rawKey) {
+    const db = this.getSyncSqliteDb("verifyApiKey");
     const trimmed = rawKey.trim();
     if (!trimmed) return null;
     for (const candidateHash of this.candidateKeyHashes(trimmed)) {
-      const record = persistentDb.getApiKey(candidateHash);
+      const record = db.getApiKey(candidateHash);
       if (!record || record.isRevoked) continue;
       if (constantTimeMatch(candidateHash, record.keyHash)) {
-        persistentDb.touchApiKeyLastUsed(record.keyHash);
+        db.touchApiKeyLastUsed(record.keyHash);
+        return {
+          tenantId: record.tenantId,
+          authMode: record.isAdmin ? "admin_key" : "api_key",
+          label: record.label,
+          concurrencyLimit: record.concurrencyLimit,
+          orgId: record.orgId ?? record.tenantId,
+          projectId: record.projectId,
+          apiKeyId: record.keyId,
+          environment: record.environment,
+          userId: record.userId
+        };
+      }
+    }
+    return null;
+  }
+  async verifyApiKeyAsync(rawKey) {
+    const db = getDatabase();
+    const trimmed = rawKey.trim();
+    if (!trimmed) return null;
+    for (const candidateHash of this.candidateKeyHashes(trimmed)) {
+      const record = await db.getApiKey(candidateHash);
+      if (!record || record.isRevoked) continue;
+      if (constantTimeMatch(candidateHash, record.keyHash)) {
+        await db.touchApiKeyLastUsed(record.keyHash);
         return {
           tenantId: record.tenantId,
           authMode: record.isAdmin ? "admin_key" : "api_key",
@@ -7963,19 +11208,34 @@ var AuthRegistry = class {
     return null;
   }
   listKeySummaries(tenantId, projectId) {
-    return persistentDb.listApiKeys(tenantId, { projectId });
+    return this.getSyncSqliteDb("listKeySummaries").listApiKeys(tenantId, { projectId });
+  }
+  async listKeySummariesAsync(tenantId, projectId) {
+    return await getDatabase().listApiKeys(tenantId, { projectId });
   }
   revokeApiKeyByRaw(rawKey) {
+    const db = this.getSyncSqliteDb("revokeApiKeyByRaw");
     const trimmed = rawKey.trim();
     if (!trimmed) return false;
     let revoked = false;
     for (const candidateHash of this.candidateKeyHashes(trimmed)) {
-      if (persistentDb.revokeApiKey(candidateHash)) revoked = true;
+      if (db.revokeApiKey(candidateHash)) revoked = true;
+    }
+    return revoked;
+  }
+  async revokeApiKeyByRawAsync(rawKey) {
+    const db = getDatabase();
+    const trimmed = rawKey.trim();
+    if (!trimmed) return false;
+    let revoked = false;
+    for (const candidateHash of this.candidateKeyHashes(trimmed)) {
+      if (await db.revokeApiKey(candidateHash)) revoked = true;
     }
     return revoked;
   }
   revokeApiKeyByIdForTenant(keyId, requester) {
-    const existing = persistentDb.getApiKeyById(keyId);
+    const db = this.getSyncSqliteDb("revokeApiKeyByIdForTenant");
+    const existing = db.getApiKeyById(keyId);
     if (!existing) return { revoked: false, forbidden: false, notFound: true };
     if (!isKeyOwnedByRequester(existing, requester)) {
       return { revoked: false, forbidden: true };
@@ -7984,15 +11244,31 @@ var AuthRegistry = class {
       return { revoked: false, forbidden: true };
     }
     return {
-      revoked: persistentDb.revokeApiKeyById(keyId),
+      revoked: db.revokeApiKeyById(keyId),
+      forbidden: false
+    };
+  }
+  async revokeApiKeyByIdForTenantAsync(keyId, requester) {
+    const db = getDatabase();
+    const existing = await db.getApiKeyById(keyId);
+    if (!existing) return { revoked: false, forbidden: false, notFound: true };
+    if (!isKeyOwnedByRequester(existing, requester)) {
+      return { revoked: false, forbidden: true };
+    }
+    if (requester.authMode === "api_key" && requester.apiKeyId !== existing.keyId) {
+      return { revoked: false, forbidden: true };
+    }
+    return {
+      revoked: await db.revokeApiKeyById(keyId),
       forbidden: false
     };
   }
   revokeApiKeyForTenant(rawKey, requester) {
+    const db = this.getSyncSqliteDb("revokeApiKeyForTenant");
     const trimmed = rawKey.trim();
     if (!trimmed) return { revoked: false, forbidden: false };
     for (const candidateHash of this.candidateKeyHashes(trimmed)) {
-      const record = persistentDb.getApiKey(candidateHash);
+      const record = db.getApiKey(candidateHash);
       if (!record) continue;
       if (!isKeyOwnedByRequester(record, requester)) {
         return { revoked: false, forbidden: true };
@@ -8001,13 +11277,34 @@ var AuthRegistry = class {
         return { revoked: false, forbidden: true };
       }
       return {
-        revoked: persistentDb.revokeApiKey(candidateHash),
+        revoked: db.revokeApiKey(candidateHash),
+        forbidden: false
+      };
+    }
+    return { revoked: false, forbidden: false };
+  }
+  async revokeApiKeyForTenantAsync(rawKey, requester) {
+    const db = getDatabase();
+    const trimmed = rawKey.trim();
+    if (!trimmed) return { revoked: false, forbidden: false };
+    for (const candidateHash of this.candidateKeyHashes(trimmed)) {
+      const record = await db.getApiKey(candidateHash);
+      if (!record) continue;
+      if (!isKeyOwnedByRequester(record, requester)) {
+        return { revoked: false, forbidden: true };
+      }
+      if (requester.authMode === "api_key" && requester.apiKeyId && record.keyId !== requester.apiKeyId) {
+        return { revoked: false, forbidden: true };
+      }
+      return {
+        revoked: await db.revokeApiKey(candidateHash),
         forbidden: false
       };
     }
     return { revoked: false, forbidden: false };
   }
   revokeApiKeysForTenantId(targetTenantId, requester) {
+    const db = this.getSyncSqliteDb("revokeApiKeysForTenantId");
     const cleaned = targetTenantId.trim();
     if (!cleaned) return { revoked: false, forbidden: false };
     if (cleaned === "admin:root") {
@@ -8020,7 +11317,24 @@ var AuthRegistry = class {
       return { revoked: false, forbidden: true };
     }
     return {
-      revoked: persistentDb.revokeApiKeysByTenantId(cleaned),
+      revoked: db.revokeApiKeysByTenantId(cleaned),
+      forbidden: false
+    };
+  }
+  async revokeApiKeysForTenantIdAsync(targetTenantId, requester) {
+    const cleaned = targetTenantId.trim();
+    if (!cleaned) return { revoked: false, forbidden: false };
+    if (cleaned === "admin:root") {
+      return { revoked: false, forbidden: true };
+    }
+    if (requester.authMode === "api_key") {
+      return { revoked: false, forbidden: true };
+    }
+    if (requester.authMode !== "admin_key" && cleaned !== requester.tenantId && cleaned !== requester.orgId) {
+      return { revoked: false, forbidden: true };
+    }
+    return {
+      revoked: await getDatabase().revokeApiKeysByTenantId(cleaned),
       forbidden: false
     };
   }
@@ -8041,48 +11355,52 @@ function extractBearerOrApiKey(req) {
 }
 function createAuthMiddleware(registry, options = {}) {
   const _allowFallback = options.allowAnonymousPreviewFallback ?? !registry.isStrictApiKeyRequired();
-  return (req, res, next) => {
-    const token = extractBearerOrApiKey(req);
-    if (token) {
-      const apiTenant = registry.verifyApiKey(token);
-      if (apiTenant) {
-        req.tenant = apiTenant;
-        return next();
-      }
-      if (!registry.isStrictApiKeyRequired() || _allowFallback) {
-        const sessTenant = registry.verifyPreviewSessionToken(token);
-        if (sessTenant) {
-          req.tenant = sessTenant;
+  return async (req, res, next) => {
+    try {
+      const token = extractBearerOrApiKey(req);
+      if (token) {
+        const apiTenant = await registry.verifyApiKeyAsync(token);
+        if (apiTenant) {
+          req.tenant = apiTenant;
           return next();
         }
+        if (!registry.isStrictApiKeyRequired() || _allowFallback) {
+          const sessTenant = registry.verifyPreviewSessionToken(token);
+          if (sessTenant) {
+            req.tenant = sessTenant;
+            return next();
+          }
+        }
+        return res.status(401).json({
+          error: "Invalid, revoked, or expired authentication token.",
+          code: "UNAUTHORIZED"
+        });
+      }
+      if (options.customerAuth) {
+        const custTenant = await options.customerAuth.resolveCustomerSessionFromRequest(req);
+        if (custTenant) {
+          req.tenant = custTenant;
+          return verifyCsrfForCustomerSession(req, res, next);
+        }
+      }
+      if (registry.isStrictApiKeyRequired()) {
+        return res.status(401).json({
+          error: "Authentication required. Sign in to your workspace or provide an API key.",
+          code: "UNAUTHORIZED"
+        });
       }
       return res.status(401).json({
-        error: "Invalid, revoked, or expired authentication token.",
+        error: "Authentication required. Sign in, call POST /api/auth/session, or provide an API key.",
         code: "UNAUTHORIZED"
       });
+    } catch (err) {
+      return next(err);
     }
-    if (options.customerAuth) {
-      const custTenant = options.customerAuth.resolveCustomerSessionFromRequest(req);
-      if (custTenant) {
-        req.tenant = custTenant;
-        return verifyCsrfForCustomerSession(req, res, next);
-      }
-    }
-    if (registry.isStrictApiKeyRequired()) {
-      return res.status(401).json({
-        error: "Authentication required. Sign in to your workspace or provide an API key.",
-        code: "UNAUTHORIZED"
-      });
-    }
-    return res.status(401).json({
-      error: "Authentication required. Sign in, call POST /api/auth/session, or provide an API key.",
-      code: "UNAUTHORIZED"
-    });
   };
 }
 
 // server/email/resendService.ts
-import crypto7 from "node:crypto";
+import crypto11 from "node:crypto";
 function escapeHtml(input) {
   return String(input).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
@@ -8179,7 +11497,7 @@ var ResendEmailService = class {
     const safeWorkload = escapeHtml(input.workload);
     const safeVolume = escapeHtml(input.volume);
     const submittedAt = input.submittedAt || (/* @__PURE__ */ new Date()).toISOString();
-    const digest = crypto7.createHash("sha256").update(`${recipient}|${submittedAt}`).digest("hex").slice(0, 24);
+    const digest = crypto11.createHash("sha256").update(`${recipient}|${submittedAt}`).digest("hex").slice(0, 24);
     const idempotencyKey = `waitlist-${digest}`;
     const html = [
       '<div style="font-family:sans-serif;line-height:1.5;color:#111">',
@@ -8286,7 +11604,7 @@ ${input.resetUrl}
 };
 
 // server/billing/billingService.ts
-import crypto8 from "node:crypto";
+import crypto12 from "node:crypto";
 var PLAN_CATALOG = {
   FREE: {
     code: "FREE",
@@ -8372,13 +11690,14 @@ var PLAN_CATALOG = {
     ]
   }
 };
-function getOrProvisionOrgSubscription(orgId) {
-  const existing = persistentDb.getSubscription(orgId);
+async function getOrProvisionOrgSubscription(orgId) {
+  const db = getDatabase();
+  const existing = await db.getSubscription(orgId);
   if (existing) return existing;
   const start = /* @__PURE__ */ new Date();
   const end = new Date(start.getTime() + 30 * 864e5);
   const plan = PLAN_CATALOG.FREE;
-  persistentDb.upsertSubscription({
+  await db.upsertSubscription({
     orgId,
     planCode: plan.code,
     status: "active",
@@ -8390,15 +11709,16 @@ function getOrProvisionOrgSubscription(orgId) {
     currentPeriodStart: start.toISOString(),
     currentPeriodEnd: end.toISOString()
   });
-  return persistentDb.getSubscription(orgId);
+  return await db.getSubscription(orgId);
 }
-function getBillingSummaryForTenant(tenantId, config) {
-  const sub = getOrProvisionOrgSubscription(tenantId);
+async function getBillingSummaryForTenant(tenantId, config) {
+  const db = getDatabase();
+  const sub = await getOrProvisionOrgSubscription(tenantId);
   const plan = PLAN_CATALOG[sub.planCode in PLAN_CATALOG ? sub.planCode : "FREE"];
-  const usage = persistentDb.getMonthlyUsageSummary(tenantId, sub.currentPeriodStart);
-  const activeProjects = persistentDb.countProjectsForOrg(tenantId);
-  const activeApiKeys = persistentDb.countActiveApiKeysForOrg(tenantId);
-  const invoices = persistentDb.listInvoicesForOrg(tenantId);
+  const usage = await db.getMonthlyUsageSummary(tenantId, sub.currentPeriodStart);
+  const activeProjects = await db.countProjectsForOrg(tenantId);
+  const activeApiKeys = await db.countActiveApiKeysForOrg(tenantId);
+  const invoices = await db.listInvoicesForOrg(tenantId);
   return {
     billingConfigured: Boolean(config.billing.stripeSecretKey && config.billing.stripeWebhookSecret),
     webhookConfigured: Boolean(config.billing.stripeWebhookSecret),
@@ -8426,9 +11746,9 @@ function getBillingSummaryForTenant(tenantId, config) {
     invoices
   };
 }
-function checkProjectAllowance(orgId) {
-  const sub = getOrProvisionOrgSubscription(orgId);
-  const count = persistentDb.countProjectsForOrg(orgId);
+async function checkProjectAllowance(orgId) {
+  const sub = await getOrProvisionOrgSubscription(orgId);
+  const count = await getDatabase().countProjectsForOrg(orgId);
   if (count >= sub.maxProjects) {
     return {
       allowed: false,
@@ -8437,9 +11757,9 @@ function checkProjectAllowance(orgId) {
   }
   return { allowed: true };
 }
-function checkApiKeyAllowance(orgId) {
-  const sub = getOrProvisionOrgSubscription(orgId);
-  const count = persistentDb.countActiveApiKeysForOrg(orgId);
+async function checkApiKeyAllowance(orgId) {
+  const sub = await getOrProvisionOrgSubscription(orgId);
+  const count = await getDatabase().countActiveApiKeysForOrg(orgId);
   if (count >= sub.maxApiKeys) {
     return {
       allowed: false,
@@ -8448,8 +11768,9 @@ function checkApiKeyAllowance(orgId) {
   }
   return { allowed: true };
 }
-function checkRetrievalAllowance(tenantId) {
-  const sub = persistentDb.getSubscription(tenantId);
+async function checkRetrievalAllowance(tenantId) {
+  const db = getDatabase();
+  const sub = await db.getSubscription(tenantId);
   if (!sub) return { allowed: true };
   if (sub.status === "canceled" || sub.status === "unpaid") {
     return {
@@ -8457,7 +11778,7 @@ function checkRetrievalAllowance(tenantId) {
       reason: `Subscription status is "${sub.status}". Update billing to resume API retrievals.`
     };
   }
-  const usage = persistentDb.getMonthlyUsageSummary(tenantId, sub.currentPeriodStart);
+  const usage = await db.getMonthlyUsageSummary(tenantId, sub.currentPeriodStart);
   if (usage.requestsCount >= sub.monthlyRequestLimit) {
     return {
       allowed: false,
@@ -8502,21 +11823,22 @@ function verifyStripeWebhookSignature(rawBody, signatureHeader, webhookSecret, t
   }
   const payloadString = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : rawBody;
   const signedPayload = `${timestamp}.${payloadString}`;
-  const expectedHex = crypto8.createHmac("sha256", webhookSecret).update(signedPayload, "utf8").digest("hex");
+  const expectedHex = crypto12.createHmac("sha256", webhookSecret).update(signedPayload, "utf8").digest("hex");
   const expectedBuf = Buffer.from(expectedHex, "hex");
   const matched = v1Signatures.some((sig) => {
     try {
       const sigBuf = Buffer.from(sig, "hex");
-      return sigBuf.length === expectedBuf.length && crypto8.timingSafeEqual(sigBuf, expectedBuf);
+      return sigBuf.length === expectedBuf.length && crypto12.timingSafeEqual(sigBuf, expectedBuf);
     } catch {
       return false;
     }
   });
   return matched ? { valid: true } : { valid: false, reason: "Invalid webhook signature." };
 }
-function processVerifiedBillingWebhookEvent(event) {
-  const payloadHash = crypto8.createHash("sha256").update(JSON.stringify(event)).digest("hex");
-  const isNew = persistentDb.recordWebhookEventOnce(
+async function processVerifiedBillingWebhookEvent(event) {
+  const db = getDatabase();
+  const payloadHash = crypto12.createHash("sha256").update(JSON.stringify(event)).digest("hex");
+  const isNew = await db.recordWebhookEventOnce(
     event.id,
     "stripe",
     event.type,
@@ -8536,7 +11858,7 @@ function processVerifiedBillingWebhookEvent(event) {
   const periodStart = obj?.current_period_start ? new Date(obj.current_period_start * 1e3).toISOString() : (/* @__PURE__ */ new Date()).toISOString();
   const periodEnd = obj?.current_period_end ? new Date(obj.current_period_end * 1e3).toISOString() : new Date(Date.now() + 30 * 864e5).toISOString();
   if (event.type === "checkout.session.completed" || event.type === "customer.subscription.updated") {
-    persistentDb.upsertSubscription({
+    await db.upsertSubscription({
       orgId,
       planCode,
       status: obj?.status || "active",
@@ -8552,8 +11874,8 @@ function processVerifiedBillingWebhookEvent(event) {
       currentPeriodEnd: periodEnd,
       cancelAtPeriodEnd: Boolean(obj?.cancel_at_period_end)
     });
-    persistentDb.recordAuditLog({
-      auditId: `aud_${crypto8.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+    await db.recordAuditLog({
+      auditId: `aud_${crypto12.randomUUID().replace(/-/g, "").slice(0, 16)}`,
       orgId,
       action: `billing.${event.type}`,
       resourceType: "subscription",
@@ -8562,7 +11884,7 @@ function processVerifiedBillingWebhookEvent(event) {
     });
   } else if (event.type === "customer.subscription.deleted") {
     const free = PLAN_CATALOG.FREE;
-    persistentDb.upsertSubscription({
+    await db.upsertSubscription({
       orgId,
       planCode: "FREE",
       status: "active",
@@ -8579,8 +11901,8 @@ function processVerifiedBillingWebhookEvent(event) {
       cancelAtPeriodEnd: false
     });
   } else if (event.type === "invoice.paid") {
-    persistentDb.saveInvoice({
-      invoiceId: `inv_${crypto8.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+    await db.saveInvoice({
+      invoiceId: `inv_${crypto12.randomUUID().replace(/-/g, "").slice(0, 16)}`,
       orgId,
       planCode,
       amountCents: Number(obj?.amount_paid ?? 0),
@@ -8596,7 +11918,7 @@ function processVerifiedBillingWebhookEvent(event) {
 }
 
 // server/routes/saasRoutes.ts
-import crypto9 from "node:crypto";
+import crypto13 from "node:crypto";
 import express from "express";
 import { z as z3 } from "zod";
 var RegisterSchema = z3.object({
@@ -8710,7 +12032,7 @@ function createSaasRouter(deps) {
         code: result.code
       });
     }
-    const orgs = persistentDb.listOrganizationsForUser(result.user.id);
+    const orgs = await getDatabase().listOrganizationsForUser(result.user.id);
     res.setHeader(
       "Set-Cookie",
       serializeSessionCookie(result.sessionToken, result.expiresInSeconds, req)
@@ -8725,23 +12047,27 @@ function createSaasRouter(deps) {
   });
   router.post(
     "/api/auth/logout",
-    (req, res, next) => {
-      const tenant = customerAuth.resolveCustomerSessionFromRequest(req);
-      if (tenant) {
-        req.tenant = tenant;
+    async (req, res, next) => {
+      try {
+        const tenant = await customerAuth.resolveCustomerSessionFromRequest(req);
+        if (tenant) {
+          req.tenant = tenant;
+        }
+        return verifyCsrfForCustomerSession(req, res, next);
+      } catch (err) {
+        return next(err);
       }
-      return verifyCsrfForCustomerSession(req, res, next);
     },
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       if (tenant) {
-        customerAuth.revokeSessionFromRequest(req);
+        await customerAuth.revokeSessionFromRequest(req);
       }
       res.setHeader("Set-Cookie", serializeClearSessionCookie(req));
       return res.json({ ok: true });
     }
   );
-  router.post("/api/auth/verify-email", (req, res) => {
+  router.post("/api/auth/verify-email", async (req, res) => {
     const parsed = VerifyEmailSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({
@@ -8749,7 +12075,7 @@ function createSaasRouter(deps) {
         code: "VALIDATION_ERROR"
       });
     }
-    const outcome = customerAuth.verifyEmailToken(parsed.data.token);
+    const outcome = await customerAuth.verifyEmailToken(parsed.data.token);
     if (!outcome.ok) {
       return res.status(400).json({
         error: "Verification link is invalid or has expired.",
@@ -8773,7 +12099,7 @@ function createSaasRouter(deps) {
         code: "RATE_LIMITED"
       });
     }
-    const user = persistentDb.getUserById(tenant.userId);
+    const user = await getDatabase().getUserById(tenant.userId);
     if (!user) {
       return res.status(404).json({ error: "User not found.", code: "NOT_FOUND" });
     }
@@ -8873,24 +12199,25 @@ function createSaasRouter(deps) {
       });
     }
   );
-  router.get("/api/auth/me", (req, res) => {
-    const tenant = customerAuth.resolveCustomerSessionFromRequest(req);
+  router.get("/api/auth/me", async (req, res) => {
+    const tenant = await customerAuth.resolveCustomerSessionFromRequest(req);
     if (!tenant || !tenant.userId) {
       return res.status(401).json({
         authenticated: false,
         code: "UNAUTHORIZED"
       });
     }
-    const user = persistentDb.getUserById(tenant.userId);
+    const db = getDatabase();
+    const user = await db.getUserById(tenant.userId);
     if (!user) {
       return res.status(401).json({ authenticated: false, code: "UNAUTHORIZED" });
     }
     const orgId = tenant.orgId || tenant.tenantId;
-    const orgs = persistentDb.listOrganizationsForUser(user.id);
+    const orgs = await db.listOrganizationsForUser(user.id);
     const activeOrg = orgs.find((o) => o.orgId === orgId) || orgs[0] || null;
-    const projectCount = persistentDb.countProjectsForOrg(orgId);
-    const keyCount = persistentDb.countActiveApiKeysForOrg(orgId);
-    const overview = persistentDb.getOverviewAndAnalytics(orgId, { days: 30 });
+    const projectCount = await db.countProjectsForOrg(orgId);
+    const keyCount = await db.countActiveApiKeysForOrg(orgId);
+    const overview = await db.getOverviewAndAnalytics(orgId, { days: 30 });
     return res.json({
       authenticated: true,
       user: toPublicUser(user),
@@ -8905,7 +12232,7 @@ function createSaasRouter(deps) {
       }
     });
   });
-  router.post("/api/auth/sessions/revoke-all", requireTenantAuth, (req, res) => {
+  router.post("/api/auth/sessions/revoke-all", requireTenantAuth, async (req, res) => {
     const tenant = req.tenant;
     if (tenant.authMode !== "customer_session" || !tenant.userId) {
       return res.status(403).json({
@@ -8914,13 +12241,13 @@ function createSaasRouter(deps) {
       });
     }
     const keepCurrent = req.body?.keepCurrent !== false;
-    const revokedCount = persistentDb.revokeAllCustomerSessionsForUser(
+    const revokedCount = await getDatabase().revokeAllCustomerSessionsForUser(
       tenant.userId,
       keepCurrent ? tenant.sessionId ?? void 0 : void 0
     );
     return res.json({ ok: true, revokedCount });
   });
-  router.delete("/api/auth/sessions/:sessionId", requireTenantAuth, (req, res) => {
+  router.delete("/api/auth/sessions/:sessionId", requireTenantAuth, async (req, res) => {
     const tenant = req.tenant;
     if (tenant.authMode !== "customer_session" || !tenant.userId) {
       return res.status(403).json({
@@ -8928,17 +12255,17 @@ function createSaasRouter(deps) {
         code: "FORBIDDEN"
       });
     }
-    const revoked = persistentDb.revokeCustomerSessionById(req.params.sessionId, tenant.userId);
+    const revoked = await getDatabase().revokeCustomerSessionById(req.params.sessionId, tenant.userId);
     return res.json({ ok: true, revoked });
   });
   router.get(
     "/api/projects",
     requireTenantAuth,
     assertAuthMode(["customer_session", "preview_session"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       const orgId = tenant.orgId || tenant.tenantId;
-      const projects = persistentDb.listProjectsForOrg(orgId);
+      const projects = await getDatabase().listProjectsForOrg(orgId);
       return res.json({ orgId, projects });
     }
   );
@@ -8948,7 +12275,7 @@ function createSaasRouter(deps) {
     assertAuthMode(["customer_session"]),
     requireVerifiedEmail(config),
     requireOrgRole(["owner", "admin"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       const orgId = tenant.orgId || tenant.tenantId;
       const parsed = CreateProjectSchema.safeParse(req.body ?? {});
@@ -8958,23 +12285,24 @@ function createSaasRouter(deps) {
           code: "VALIDATION_ERROR"
         });
       }
-      const allowance = checkProjectAllowance(orgId);
+      const allowance = await checkProjectAllowance(orgId);
       if (!allowance.allowed) {
         return res.status(403).json({
           error: allowance.reason,
           code: "PLAN_LIMIT_REACHED"
         });
       }
-      const projectId = `proj_${crypto9.randomUUID().replace(/-/g, "").slice(0, 12)}`;
-      const project = persistentDb.createProject({
+      const db = getDatabase();
+      const projectId = `proj_${crypto13.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+      const project = await db.createProject({
         projectId,
         orgId,
         name: parsed.data.name,
         environment: parsed.data.environment,
         createdByUserId: tenant.userId ?? null
       });
-      persistentDb.recordAuditLog({
-        auditId: `aud_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+      await db.recordAuditLog({
+        auditId: `aud_${crypto13.randomUUID().replace(/-/g, "").slice(0, 16)}`,
         orgId,
         userId: tenant.userId ?? null,
         action: "project.created",
@@ -8992,10 +12320,11 @@ function createSaasRouter(deps) {
     assertAuthMode(["customer_session"]),
     requireVerifiedEmail(config),
     requireOrgRole(["owner", "admin"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       const orgId = tenant.orgId || tenant.tenantId;
-      const existing = persistentDb.getProject(req.params.projectId);
+      const db = getDatabase();
+      const existing = await db.getProject(req.params.projectId);
       if (!existing) {
         return res.status(404).json({ error: "Project not found.", code: "NOT_FOUND" });
       }
@@ -9009,8 +12338,8 @@ function createSaasRouter(deps) {
           code: "VALIDATION_ERROR"
         });
       }
-      persistentDb.updateProject(existing.projectId, existing.orgId, parsed.data);
-      const updated = persistentDb.getProject(existing.projectId);
+      await db.updateProject(existing.projectId, existing.orgId, parsed.data);
+      const updated = await db.getProject(existing.projectId);
       return res.json({ project: updated });
     }
   );
@@ -9018,11 +12347,12 @@ function createSaasRouter(deps) {
     "/api/overview",
     requireTenantAuth,
     assertAuthMode(["customer_session", "api_key", "preview_session"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       const tenantId = tenant.tenantId;
       const orgId = tenant.orgId || tenantId;
       const days = Number(req.query.days) || 30;
+      const db = getDatabase();
       let projectId;
       try {
         const rawProj = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
@@ -9038,13 +12368,13 @@ function createSaasRouter(deps) {
         return res.status(403).json({ error: "Forbidden project scope.", code: "FORBIDDEN" });
       }
       if (projectId) {
-        const proj = persistentDb.getProject(projectId);
+        const proj = await db.getProject(projectId);
         if (!proj || proj.orgId !== orgId && tenant.authMode !== "admin_key") {
           return res.status(403).json({ error: "Project access forbidden.", code: "FORBIDDEN" });
         }
       }
-      const analytics = persistentDb.getOverviewAndAnalytics(tenantId, { projectId, days });
-      const recent = persistentDb.queryRetrievalHistory({
+      const analytics = await db.getOverviewAndAnalytics(tenantId, { projectId, days });
+      const recent = await db.queryRetrievalHistory({
         tenantId,
         projectId,
         limit: 10,
@@ -9073,9 +12403,9 @@ function createSaasRouter(deps) {
           }
         });
       }
-      const projects = persistentDb.listProjectsForOrg(orgId);
-      const activeKeys = persistentDb.listApiKeys(tenantId, { projectId, includeRevoked: false });
-      const billing = getBillingSummaryForTenant(tenantId, config);
+      const projects = await db.listProjectsForOrg(orgId);
+      const activeKeys = await db.listApiKeys(tenantId, { projectId, includeRevoked: false });
+      const billing = await getBillingSummaryForTenant(tenantId, config);
       return res.json({
         tenantId,
         orgId,
@@ -9111,10 +12441,11 @@ function createSaasRouter(deps) {
     "/api/requests",
     requireTenantAuth,
     assertAuthMode(["customer_session", "api_key", "preview_session"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       const tenantId = tenant.tenantId;
       const orgId = tenant.orgId || tenantId;
+      const db = getDatabase();
       let projectId;
       try {
         const rawProj = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
@@ -9130,14 +12461,14 @@ function createSaasRouter(deps) {
         return res.status(403).json({ error: "Forbidden project scope.", code: "FORBIDDEN" });
       }
       if (projectId) {
-        const proj = persistentDb.getProject(projectId);
+        const proj = await db.getProject(projectId);
         if (!proj || proj.orgId !== orgId && tenant.authMode !== "admin_key") {
           return res.status(403).json({ error: "Project access forbidden.", code: "FORBIDDEN" });
         }
       }
       const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 25));
       const offset = Math.max(0, Number(req.query.offset) || 0);
-      const result = persistentDb.queryRetrievalHistory({
+      const result = await db.queryRetrievalHistory({
         tenantId,
         projectId,
         status: typeof req.query.status === "string" ? req.query.status : void 0,
@@ -9164,9 +12495,9 @@ function createSaasRouter(deps) {
     "/api/requests/:requestId",
     requireTenantAuth,
     assertAuthMode(["customer_session", "api_key", "preview_session"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
-      const detail = persistentDb.getRetrievalDetail(tenant.tenantId, req.params.requestId);
+      const detail = await getDatabase().getRetrievalDetail(tenant.tenantId, req.params.requestId);
       if (!detail) {
         return res.status(404).json({
           error: "Request trace not found in this workspace.",
@@ -9183,10 +12514,11 @@ function createSaasRouter(deps) {
     "/api/analytics",
     requireTenantAuth,
     assertAuthMode(["customer_session", "api_key", "preview_session"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       const tenantId = tenant.tenantId;
       const orgId = tenant.orgId || tenantId;
+      const db = getDatabase();
       let projectId;
       try {
         const rawProj = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
@@ -9203,12 +12535,12 @@ function createSaasRouter(deps) {
       }
       const days = Math.max(1, Math.min(90, Number(req.query.days) || 30));
       if (projectId) {
-        const proj = persistentDb.getProject(projectId);
+        const proj = await db.getProject(projectId);
         if (!proj || proj.orgId !== orgId && tenant.authMode !== "admin_key") {
           return res.status(403).json({ error: "Project access forbidden.", code: "FORBIDDEN" });
         }
       }
-      const analytics = persistentDb.getOverviewAndAnalytics(tenantId, { projectId, days });
+      const analytics = await db.getOverviewAndAnalytics(tenantId, { projectId, days });
       return res.json({ tenantId, projectId: projectId ?? null, ...analytics });
     }
   );
@@ -9217,9 +12549,9 @@ function createSaasRouter(deps) {
     requireTenantAuth,
     assertAuthMode(["customer_session"]),
     requireVerifiedEmail(config),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
-      const summary = getBillingSummaryForTenant(tenant.tenantId, config);
+      const summary = await getBillingSummaryForTenant(tenant.tenantId, config);
       return res.json(summary);
     }
   );
@@ -9255,7 +12587,7 @@ function createSaasRouter(deps) {
     assertAuthMode(["customer_session"]),
     requireVerifiedEmail(config),
     requireOrgRole(["owner", "admin"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       if (!config.billing.stripeSecretKey || !config.billing.stripeWebhookSecret) {
         return res.status(503).json({
@@ -9263,7 +12595,7 @@ function createSaasRouter(deps) {
           code: "BILLING_NOT_CONFIGURED"
         });
       }
-      const sub = persistentDb.getSubscription(tenant.tenantId);
+      const sub = await getDatabase().getSubscription(tenant.tenantId);
       if (!sub?.providerCustomerId) {
         return res.status(409).json({
           error: "No external Stripe customer profile is attached to this workspace yet. Complete an upgrade checkout first.",
@@ -9280,12 +12612,13 @@ function createSaasRouter(deps) {
     "/api/settings",
     requireTenantAuth,
     assertAuthMode(["customer_session"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       const orgId = tenant.orgId || tenant.tenantId;
-      const user = tenant.userId ? persistentDb.getUserById(tenant.userId) : null;
-      const org = persistentDb.getOrganization(orgId);
-      const rawSessions = tenant.userId ? persistentDb.listCustomerSessionsForUser(tenant.userId) : [];
+      const db = getDatabase();
+      const user = tenant.userId ? await db.getUserById(tenant.userId) : null;
+      const org = await db.getOrganization(orgId);
+      const rawSessions = tenant.userId ? await db.listCustomerSessionsForUser(tenant.userId) : [];
       const sessions = rawSessions.map((s) => ({
         sessionId: s.sessionId,
         deviceLabel: s.userAgent ? s.userAgent.slice(0, 80) : "Browser session",
@@ -9293,7 +12626,7 @@ function createSaasRouter(deps) {
         revokedAt: s.revokedAt,
         createdAt: s.createdAt
       }));
-      const auditLogs = persistentDb.listAuditLogsForOrg(orgId, 40);
+      const auditLogs = await db.listAuditLogsForOrg(orgId, 40);
       return res.json({
         user: user ? toPublicUser(user) : null,
         organization: org,
@@ -9317,7 +12650,7 @@ function createSaasRouter(deps) {
     assertAuthMode(["customer_session"]),
     requireVerifiedEmail(config),
     requireOrgRole(["owner", "admin"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       if (!tenant.userId) {
         return res.status(403).json({
@@ -9332,15 +12665,16 @@ function createSaasRouter(deps) {
           code: "VALIDATION_ERROR"
         });
       }
+      const db = getDatabase();
       const orgId = tenant.orgId || tenant.tenantId;
       if (parsed.data.name) {
-        persistentDb.updateUserProfile(tenant.userId, { name: parsed.data.name });
+        await db.updateUserProfile(tenant.userId, { name: parsed.data.name });
       }
       if (parsed.data.organizationName) {
-        persistentDb.updateOrganizationName(orgId, parsed.data.organizationName);
+        await db.updateOrganizationName(orgId, parsed.data.organizationName);
       }
-      persistentDb.recordAuditLog({
-        auditId: `aud_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+      await db.recordAuditLog({
+        auditId: `aud_${crypto13.randomUUID().replace(/-/g, "").slice(0, 16)}`,
         orgId,
         userId: tenant.userId,
         action: "workspace.settings_updated",
@@ -9349,8 +12683,8 @@ function createSaasRouter(deps) {
         metadata: parsed.data,
         ipAddress: req.ip ?? null
       });
-      const user = persistentDb.getUserById(tenant.userId);
-      const org = persistentDb.getOrganization(orgId);
+      const user = await db.getUserById(tenant.userId);
+      const org = await db.getOrganization(orgId);
       return res.json({
         ok: true,
         user: user ? toPublicUser(user) : null,
@@ -9381,8 +12715,8 @@ function createSaasRouter(deps) {
           code: "VALIDATION_ERROR"
         });
       }
-      const feedbackId = `fb_${crypto9.randomUUID().replace(/-/g, "").slice(0, 16)}`;
-      persistentDb.saveBetaFeedback({
+      const feedbackId = `fb_${crypto13.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+      await getDatabase().saveBetaFeedback({
         feedbackId,
         orgId: tenant.orgId,
         userId: tenant.userId,
@@ -9394,9 +12728,10 @@ function createSaasRouter(deps) {
     }
   );
   router.get("/api/mcp/status", (req, res) => {
-    const hostHeader = (req.header("x-forwarded-host") || req.header("host") || "").split(",")[0].trim();
-    const protoHeader = (req.header("x-forwarded-proto") || req.protocol || "http").split(",")[0].trim();
-    const baseUrl = config.billing.appPublicUrl || (hostHeader ? `${protoHeader}://${hostHeader}` : "");
+    const rawHost = (req.header("host") || "").split(",")[0].trim();
+    const safeHost = /^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost) ? rawHost : "";
+    const proto = req.protocol === "https" ? "https" : "http";
+    const baseUrl = config.billing.appPublicUrl || (safeHost ? `${proto}://${safeHost}` : "");
     return res.json({
       status: "operational",
       endpoint: "/mcp",
@@ -9478,7 +12813,7 @@ function createSaasRouter(deps) {
         }
         effectiveProjectId = tenant.projectId;
       } else if (requestedProjectId) {
-        const proj = persistentDb.getProject(requestedProjectId);
+        const proj = await getDatabase().getProject(requestedProjectId);
         const allowedOrg = tenant.orgId || tenant.tenantId;
         if (!proj || proj.orgId !== allowedOrg) {
           return res.status(403).json({
@@ -9503,7 +12838,7 @@ function createSaasRouter(deps) {
       };
       const checkQuotaAndRateLimit = async () => {
         const tenantScope = tenant.orgId || tenantId;
-        const quota = checkRetrievalAllowance(tenantScope);
+        const quota = await checkRetrievalAllowance(tenantScope);
         if (!quota.allowed) {
           res.status(402).json({
             ok: false,
@@ -9671,7 +13006,7 @@ function createSaasRouter(deps) {
         if (toolName === "get_retrieval_trace") {
           const requestId = String(args.request_id || "").trim();
           if (!requestId) return res.status(400).json({ error: "request_id is required", code: "INVALID_ARGUMENT" });
-          const trace2 = persistentDb.getRetrievalTrace(requestId, {
+          const trace2 = await getDatabase().getRetrievalTrace(requestId, {
             tenantId,
             orgId: tenant.orgId,
             projectId: effectiveProjectId
@@ -9729,7 +13064,7 @@ function createSaasRouter(deps) {
   return router;
 }
 function createBillingWebhookHandler(config) {
-  return (req, res) => {
+  return async (req, res) => {
     const rawBody = Buffer.isBuffer(req.body) ? req.body : typeof req.body === "string" ? req.body : "";
     if (!rawBody || rawBody.length === 0) {
       return res.status(400).json({
@@ -9758,60 +13093,98 @@ function createBillingWebhookHandler(config) {
     if (!event?.id || !event?.type) {
       return res.status(400).json({ error: "Malformed webhook event.", code: "INVALID_EVENT" });
     }
-    const outcome = processVerifiedBillingWebhookEvent(event);
+    const outcome = await processVerifiedBillingWebhookEvent(event);
     return res.json({ received: true, ...outcome });
   };
 }
 
 // server/db/maintenance.ts
-import fs3 from "node:fs";
-import path3 from "node:path";
-var DATA_DIR2 = path3.resolve(process.cwd(), "data");
-var DB_PATH2 = path3.join(DATA_DIR2, "originzero.db");
-var BACKUP_DIR = path3.join(DATA_DIR2, "backups");
-function checkDatabaseHealth() {
-  try {
-    const stats = fs3.statSync(DB_PATH2);
+import fs4 from "node:fs";
+import path4 from "node:path";
+
+// server/db/migrationUtility.ts
+import { DatabaseSync as DatabaseSync2 } from "node:sqlite";
+var TOPOLOGICAL_TABLE_ORDER = [
+  // 1. Independent parent entities
+  "users",
+  "organizations",
+  "waitlist_submissions",
+  "website_intelligence_profiles",
+  "sir_domain_profiles",
+  "sir_capabilities",
+  "sir_discovery_schedule",
+  "benchmark_runs",
+  "webhook_events",
+  "ghost_fields",
+  // 2. Direct children
+  "organization_members",
+  "projects",
+  "customer_sessions",
+  "auth_tokens",
+  "subscriptions",
+  "invoices",
+  "audit_logs",
+  "beta_feedback",
+  "retrieval_history",
+  "usage_statistics",
+  "sir_discovery_evidence",
+  "sir_path_profiles",
+  "sir_freshness_observations",
+  "benchmark_results",
+  "ghost_field_history",
+  // 3. Indirect children referencing projects / orgs
+  "api_keys"
+];
+
+// server/db/maintenance.ts
+var DATA_DIR2 = path4.resolve(process.cwd(), "data");
+var DB_PATH2 = path4.join(DATA_DIR2, "originzero.db");
+var BACKUP_DIR = path4.join(DATA_DIR2, "backups");
+async function checkDatabaseHealthAsync() {
+  const activeDb = getDatabase();
+  const health = await activeDb.checkHealth();
+  if (activeDb.driver === "postgres") {
     return {
-      status: "healthy",
-      dbPath: path3.basename(DB_PATH2),
-      sizeBytes: stats.size,
-      tables: [
-        "users",
-        "api_keys",
-        "waitlist_submissions",
-        "retrieval_history",
-        "website_intelligence_profiles",
-        "usage_statistics",
-        "sir_domain_profiles",
-        "sir_capabilities",
-        "sir_discovery_evidence",
-        "sir_path_profiles",
-        "sir_freshness_observations",
-        "sir_discovery_schedule",
-        "benchmark_runs",
-        "benchmark_results"
-      ]
-    };
-  } catch {
-    return {
-      status: "unhealthy",
-      dbPath: path3.basename(DB_PATH2),
+      status: health.healthy ? "healthy" : "unhealthy",
+      driver: "postgres",
+      dbPath: "postgres",
       sizeBytes: 0,
-      tables: []
+      tables: health.healthy ? [...TOPOLOGICAL_TABLE_ORDER] : [],
+      details: health.details
     };
   }
+  let sizeBytes = 0;
+  try {
+    sizeBytes = fs4.statSync(DB_PATH2).size;
+  } catch {
+  }
+  return {
+    status: health.healthy ? "healthy" : "unhealthy",
+    driver: "sqlite",
+    dbPath: path4.basename(DB_PATH2),
+    sizeBytes,
+    tables: health.healthy ? [...TOPOLOGICAL_TABLE_ORDER] : [],
+    details: health.details
+  };
 }
 function createDatabaseBackup() {
-  if (!fs3.existsSync(BACKUP_DIR)) {
-    fs3.mkdirSync(BACKUP_DIR, { recursive: true });
+  if (getActiveDatabaseDriver() === "postgres") {
+    return {
+      success: false,
+      backupPath: "",
+      sizeBytes: 0,
+      note: "Local SQLite file backups are disabled when running PostgreSQL; use Cloud SQL automated backups."
+    };
+  }
+  if (!fs4.existsSync(BACKUP_DIR)) {
+    fs4.mkdirSync(BACKUP_DIR, { recursive: true });
   }
   const timestamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
   const fileName = `originzero-backup-${timestamp}.db`;
-  const backupPath = path3.join(BACKUP_DIR, fileName);
+  const backupPath = path4.join(BACKUP_DIR, fileName);
   try {
-    fs3.copyFileSync(DB_PATH2, backupPath);
-    const stats = fs3.statSync(backupPath);
+    fs4.copyFileSync(DB_PATH2, backupPath);
+    const stats = fs4.statSync(backupPath);
     return {
       success: true,
       backupPath: fileName,
@@ -9832,18 +13205,18 @@ function createRegistryRouter(options) {
   const router = Router();
   const { registry } = options;
   const ssrfOptions = options.allowLoopbackForTests ? { allowLoopbackForTests: true } : void 0;
-  router.get("/domains", (req, res) => {
+  router.get("/domains", async (req, res) => {
     const tenant = req.tenant;
     const rawLimit = Number(req.query.limit ?? 50);
     const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(200, Math.trunc(rawLimit))) : 50;
     const search = typeof req.query.search === "string" ? req.query.search.slice(0, 120) : "";
-    const domains = registry.listDomains(tenant.tenantId, limit, search);
+    const domains = await registry.listDomainsAsync(tenant.tenantId, limit, search);
     return res.json({
       tenantId: tenant.tenantId,
       domains
     });
   });
-  router.get("/domain/:hostname", (req, res) => {
+  router.get("/domain/:hostname", async (req, res) => {
     const tenant = req.tenant;
     const parsedHost = DomainParamSchema.safeParse(req.params.hostname);
     if (!parsedHost.success) {
@@ -9852,10 +13225,11 @@ function createRegistryRouter(options) {
         code: "VALIDATION_ERROR"
       });
     }
-    const detail = registry.getDomainDetail(tenant.tenantId, parsedHost.data);
+    const detail = await registry.getDomainDetailAsync(tenant.tenantId, parsedHost.data);
     return res.json(detail);
   });
-  router.post("/discover", async (req, res) => {
+  const discoverMiddleware = options.beforeDiscover ? [options.beforeDiscover] : [];
+  router.post("/discover", ...discoverMiddleware, async (req, res) => {
     const tenant = req.tenant;
     const parsed = DiscoverRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -9896,7 +13270,7 @@ function createRegistryRouter(options) {
       res.off("close", onClose);
     }
   });
-  router.post("/recommend", (req, res) => {
+  router.post("/recommend", async (req, res) => {
     const tenant = req.tenant;
     const parsed = RecommendRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -9906,7 +13280,7 @@ function createRegistryRouter(options) {
       });
     }
     try {
-      const result = registry.recommendStrategy(
+      const result = await registry.recommendStrategyAsync(
         tenant.tenantId,
         parsed.data.url,
         parsed.data.policy,
@@ -10999,7 +14373,7 @@ var BENCHMARK_DATASET = [
 ];
 
 // server/benchmark/engine.ts
-import crypto10 from "node:crypto";
+import crypto14 from "node:crypto";
 
 // server/benchmark/adapters.ts
 var OriginZeroAdapter = class {
@@ -11650,7 +15024,7 @@ var BenchmarkEngine = class {
     this.engine = engine;
   }
   async runBenchmark(options = {}) {
-    const runId = `bm_${crypto10.randomUUID().slice(0, 12)}`;
+    const runId = `bm_${crypto14.randomUUID().slice(0, 12)}`;
     const startedAt = (/* @__PURE__ */ new Date()).toISOString();
     const runTenantId = options.tenantId?.trim() || "tenant:benchmark-engine";
     const runProjectId = options.projectId?.trim() || null;
@@ -12017,7 +15391,7 @@ var BenchmarkEngine = class {
         competitorComparison
       };
       try {
-        persistentDb.saveBenchmarkRun(record, itemResults);
+        await getDatabase().saveBenchmarkRun(record, itemResults);
       } catch (dbErr) {
         console.warn("Failed to persist benchmark run to database:", dbErr);
       }
@@ -12061,7 +15435,7 @@ function createBenchmarkRouter(engine, options = {}) {
       }
       effectiveProjectId = tenant.projectId;
     } else if (requestedProjectId) {
-      const proj = persistentDb.getProject(requestedProjectId);
+      const proj = await getDatabase().getProject(requestedProjectId);
       const allowedOrg = tenant.orgId || tenant.tenantId;
       if (!proj || proj.orgId !== allowedOrg && tenant.authMode !== "admin_key") {
         return res.status(403).json({
@@ -12089,7 +15463,7 @@ function createBenchmarkRouter(engine, options = {}) {
       });
     }
   });
-  router.get("/history", (req, res) => {
+  router.get("/history", async (req, res) => {
     const tenant = req.tenant;
     if (!tenant) {
       return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
@@ -12101,9 +15475,10 @@ function createBenchmarkRouter(engine, options = {}) {
         code: "FORBIDDEN"
       });
     }
+    const db = getDatabase();
     const effectiveProjectId = tenant.projectId ?? rawProjectId;
     if (effectiveProjectId) {
-      const proj = persistentDb.getProject(effectiveProjectId);
+      const proj = await db.getProject(effectiveProjectId);
       const allowedOrg = tenant.orgId || tenant.tenantId;
       if (!proj || proj.orgId !== allowedOrg && tenant.authMode !== "admin_key") {
         return res.status(403).json({
@@ -12113,7 +15488,7 @@ function createBenchmarkRouter(engine, options = {}) {
       }
     }
     try {
-      const runs = persistentDb.listBenchmarkRuns(25, {
+      const runs = await db.listBenchmarkRuns(25, {
         tenantId: tenant.tenantId,
         projectId: effectiveProjectId,
         isAdmin: tenant.authMode === "admin_key"
@@ -12126,13 +15501,13 @@ function createBenchmarkRouter(engine, options = {}) {
       });
     }
   });
-  router.get("/run/:runId", (req, res) => {
+  router.get("/run/:runId", async (req, res) => {
     const tenant = req.tenant;
     if (!tenant) {
       return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
     }
     try {
-      const detail = persistentDb.getBenchmarkRun(req.params.runId);
+      const detail = await getDatabase().getBenchmarkRun(req.params.runId);
       if (!detail) {
         return res.status(404).json({ error: "Benchmark run not found", code: "NOT_FOUND" });
       }
@@ -12165,7 +15540,7 @@ function createBenchmarkRouter(engine, options = {}) {
 import { LRUCache as LRUCache3 } from "lru-cache";
 
 // server/registry/discovery.ts
-import crypto11 from "node:crypto";
+import crypto15 from "node:crypto";
 import { XMLParser as XMLParser2 } from "fast-xml-parser";
 import { parseHTML as parseHTML2 } from "linkedom";
 import { request as request3 } from "undici";
@@ -12181,12 +15556,12 @@ var xmlParser2 = new XMLParser2({
 });
 function buildCapabilityId(hostname, pathPattern, capabilityType, targetUrl, tenantScope = GLOBAL_TENANT_SCOPE) {
   const key = tenantScope === GLOBAL_TENANT_SCOPE ? `${hostname}|${pathPattern}|${capabilityType}|${targetUrl}` : `${tenantScope}|${hostname}|${pathPattern}|${capabilityType}|${targetUrl}`;
-  const hash = crypto11.createHash("sha256").update(key).digest("hex").slice(0, 20);
+  const hash = crypto15.createHash("sha256").update(key).digest("hex").slice(0, 20);
   return `cap_${hash}`;
 }
 function buildEvidenceId(capabilityId, discoveryMethod, sourceUrl, observedAt, tenantScope = GLOBAL_TENANT_SCOPE) {
   const key = tenantScope === GLOBAL_TENANT_SCOPE ? `${capabilityId}|${discoveryMethod}|${sourceUrl}|${observedAt}` : `${tenantScope}|${capabilityId}|${discoveryMethod}|${sourceUrl}|${observedAt}`;
-  const hash = crypto11.createHash("sha256").update(key).digest("hex").slice(0, 20);
+  const hash = crypto15.createHash("sha256").update(key).digest("hex").slice(0, 20);
   return `ev_${hash}`;
 }
 function normalizeHeader2(value) {
@@ -12972,7 +16347,7 @@ var DiscoveryScheduler = class {
     this.circuitBreaker = new OriginCircuitBreaker(3, 6e4);
     this.timer = null;
     this.running = false;
-    this.db = options.db;
+    this.injectedDb = options.db;
     this.runDiscoveryForHost = options.runDiscoveryForHost;
     this.enabled = options.enabled ?? false;
     this.tickMs = Math.max(5e3, options.tickMs ?? 6e4);
@@ -12981,6 +16356,18 @@ var DiscoveryScheduler = class {
       MIN_PROBE_INTERVAL_SEC,
       options.defaultIntervalSec ?? DEFAULT_PROBE_INTERVAL_SEC
     );
+  }
+  getDb() {
+    return this.injectedDb ?? getDatabase();
+  }
+  getSyncSqliteDb(methodName) {
+    const db = this.getDb();
+    if (db.driver !== "sqlite") {
+      throw new Error(
+        `DiscoveryScheduler.${methodName}() cannot run synchronously on driver "${db.driver}". Use ${methodName}Async().`
+      );
+    }
+    return db;
   }
   start() {
     if (!this.enabled || this.timer) return;
@@ -12999,7 +16386,8 @@ var DiscoveryScheduler = class {
     return this.running;
   }
   ensureScheduled(hostname, crawlDelaySec = null) {
-    const existing = this.db.getSirSchedule(hostname);
+    const db = this.getSyncSqliteDb("ensureScheduled");
+    const existing = db.getSirSchedule(hostname);
     if (existing) return existing;
     const now = Date.now();
     const record = {
@@ -13013,11 +16401,31 @@ var DiscoveryScheduler = class {
       backoffUntil: null,
       lastError: null
     };
-    this.db.upsertSirSchedule(record);
+    db.upsertSirSchedule(record);
+    return record;
+  }
+  async ensureScheduledAsync(hostname, crawlDelaySec = null) {
+    const db = this.getDb();
+    const existing = await db.getSirSchedule(hostname);
+    if (existing) return existing;
+    const now = Date.now();
+    const record = {
+      hostname,
+      state: "idle",
+      probeIntervalSec: this.defaultIntervalSec,
+      crawlDelaySec,
+      consecutiveFailures: 0,
+      lastProbeAt: null,
+      nextProbeAt: new Date(now + this.defaultIntervalSec * 1e3).toISOString(),
+      backoffUntil: null,
+      lastError: null
+    };
+    await db.upsertSirSchedule(record);
     return record;
   }
   recordProbeSuccess(hostname, crawlDelaySec) {
-    const existing = this.db.getSirSchedule(hostname);
+    const db = this.getSyncSqliteDb("recordProbeSuccess");
+    const existing = db.getSirSchedule(hostname);
     const intervalSec = Math.max(MIN_PROBE_INTERVAL_SEC, existing?.probeIntervalSec ?? this.defaultIntervalSec);
     const now = Date.now();
     const record = {
@@ -13032,11 +16440,32 @@ var DiscoveryScheduler = class {
       lastError: null
     };
     this.circuitBreaker.recordSuccess(hostname);
-    this.db.upsertSirSchedule(record);
+    db.upsertSirSchedule(record);
+    return record;
+  }
+  async recordProbeSuccessAsync(hostname, crawlDelaySec) {
+    const db = this.getDb();
+    const existing = await db.getSirSchedule(hostname);
+    const intervalSec = Math.max(MIN_PROBE_INTERVAL_SEC, existing?.probeIntervalSec ?? this.defaultIntervalSec);
+    const now = Date.now();
+    const record = {
+      hostname,
+      state: "idle",
+      probeIntervalSec: intervalSec,
+      crawlDelaySec: crawlDelaySec ?? existing?.crawlDelaySec ?? null,
+      consecutiveFailures: 0,
+      lastProbeAt: new Date(now).toISOString(),
+      nextProbeAt: new Date(now + intervalSec * 1e3).toISOString(),
+      backoffUntil: null,
+      lastError: null
+    };
+    this.circuitBreaker.recordSuccess(hostname);
+    await db.upsertSirSchedule(record);
     return record;
   }
   recordProbeFailure(hostname, errorMessage, nowMs = Date.now()) {
-    const existing = this.db.getSirSchedule(hostname);
+    const db = this.getSyncSqliteDb("recordProbeFailure");
+    const existing = db.getSirSchedule(hostname);
     const failures = (existing?.consecutiveFailures ?? 0) + 1;
     const backoffSec = Math.min(MAX_BACKOFF_SEC, BASE_BACKOFF_SEC * 2 ** (failures - 1));
     const nextIso = new Date(nowMs + backoffSec * 1e3).toISOString();
@@ -13052,7 +16481,28 @@ var DiscoveryScheduler = class {
       lastError: sanitizeRegistryErrorMessage(errorMessage)
     };
     this.circuitBreaker.recordFailure(hostname);
-    this.db.upsertSirSchedule(record);
+    db.upsertSirSchedule(record);
+    return record;
+  }
+  async recordProbeFailureAsync(hostname, errorMessage, nowMs = Date.now()) {
+    const db = this.getDb();
+    const existing = await db.getSirSchedule(hostname);
+    const failures = (existing?.consecutiveFailures ?? 0) + 1;
+    const backoffSec = Math.min(MAX_BACKOFF_SEC, BASE_BACKOFF_SEC * 2 ** (failures - 1));
+    const nextIso = new Date(nowMs + backoffSec * 1e3).toISOString();
+    const record = {
+      hostname,
+      state: "backoff",
+      probeIntervalSec: existing?.probeIntervalSec ?? this.defaultIntervalSec,
+      crawlDelaySec: existing?.crawlDelaySec ?? null,
+      consecutiveFailures: failures,
+      lastProbeAt: new Date(nowMs).toISOString(),
+      nextProbeAt: nextIso,
+      backoffUntil: nextIso,
+      lastError: sanitizeRegistryErrorMessage(errorMessage)
+    };
+    this.circuitBreaker.recordFailure(hostname);
+    await db.upsertSirSchedule(record);
     return record;
   }
   async tick(nowIso = (/* @__PURE__ */ new Date()).toISOString()) {
@@ -13060,7 +16510,8 @@ var DiscoveryScheduler = class {
     this.running = true;
     let processed = 0;
     try {
-      const due = this.db.listDueSirSchedules(nowIso, 4);
+      const db = this.getDb();
+      const due = await db.listDueSirSchedules(nowIso, 4);
       for (const item of due) {
         if (!this.semaphore.tryAcquire()) break;
         try {
@@ -13070,21 +16521,21 @@ var DiscoveryScheduler = class {
           continue;
         }
         processed += 1;
-        this.db.upsertSirSchedule({ ...item, state: "running" });
+        await db.upsertSirSchedule({ ...item, state: "running" });
         try {
           if (item.crawlDelaySec && item.crawlDelaySec > 0 && item.lastProbeAt) {
             const elapsedMs = Date.now() - Date.parse(item.lastProbeAt);
             const minDelayMs = item.crawlDelaySec * 1e3;
             if (elapsedMs < minDelayMs) {
-              this.db.upsertSirSchedule({ ...item, state: "idle" });
+              await db.upsertSirSchedule({ ...item, state: "idle" });
               continue;
             }
           }
           const res = await this.runDiscoveryForHost(item.hostname);
-          this.recordProbeSuccess(item.hostname, res.crawlDelaySec);
+          await this.recordProbeSuccessAsync(item.hostname, res.crawlDelaySec);
         } catch (err) {
           const msg = err instanceof Error ? err.message : "Scheduled discovery failed";
-          this.recordProbeFailure(item.hostname, msg);
+          await this.recordProbeFailureAsync(item.hostname, msg);
           logStructured("warn", "sir_scheduled_discovery_failed", {
             hostname: item.hostname,
             error: msg
@@ -13350,15 +16801,15 @@ function recommendRetrievalStrategy(params) {
 }
 function evaluateStrategyEligibility(params) {
   const profile = params.domainProfile;
-  const path5 = params.pathProfile;
-  const sampleCount = profile?.totalRequests ?? path5?.sampleCount ?? 0;
-  const successCount = profile?.successCount ?? path5?.successCount ?? 0;
-  const failureCount = profile?.failureCount ?? path5?.failureCount ?? 0;
+  const path6 = params.pathProfile;
+  const sampleCount = profile?.totalRequests ?? path6?.sampleCount ?? 0;
+  const successCount = profile?.successCount ?? path6?.successCount ?? 0;
+  const failureCount = profile?.failureCount ?? path6?.failureCount ?? 0;
   const successRate = sampleCount > 0 ? Number((successCount / sampleCount).toFixed(3)) : 0;
-  const consecutiveFailures = profile?.consecutiveFailures ?? path5?.consecutiveFailures ?? 0;
-  const confidence = profile?.confidence ?? path5?.confidence ?? 0;
-  const firstSeenAt = profile?.firstSeenAt ?? path5?.lastSeenAt ?? null;
-  const lastSeenAt = profile?.lastSeenAt ?? path5?.lastSeenAt ?? null;
+  const consecutiveFailures = profile?.consecutiveFailures ?? path6?.consecutiveFailures ?? 0;
+  const confidence = profile?.confidence ?? path6?.confidence ?? 0;
+  const firstSeenAt = profile?.firstSeenAt ?? path6?.lastSeenAt ?? null;
+  const lastSeenAt = profile?.lastSeenAt ?? path6?.lastSeenAt ?? null;
   const spanMs = firstSeenAt && lastSeenAt ? Math.max(0, Date.parse(lastSeenAt) - Date.parse(firstSeenAt)) : 0;
   const spanHours = Number((spanMs / (1e3 * 3600)).toFixed(1));
   const hoursSinceLastSeen = lastSeenAt ? Number(((Date.now() - Date.parse(lastSeenAt)) / (1e3 * 3600)).toFixed(1)) : 999999;
@@ -13438,7 +16889,7 @@ var SourceIntelligenceRegistry = class {
     this.recommendedMethodCounts = {};
     this.actualMethodCounts = {};
     this.recentShadowComparisons = [];
-    this.db = options.db ?? persistentDb;
+    this.injectedDb = options.db;
     this.enabled = options.enabled ?? true;
     this.probeTimeoutMs = options.probeTimeoutMs ?? 3500;
     this.ssrfOptions = options.ssrfOptions;
@@ -13446,7 +16897,7 @@ var SourceIntelligenceRegistry = class {
       Math.max(1, Math.min(8, options.maxConcurrentProbes ?? 3))
     );
     this.scheduler = new DiscoveryScheduler({
-      db: this.db,
+      db: this.injectedDb,
       enabled: Boolean(options.schedulerEnabled) && this.enabled,
       defaultIntervalSec: options.rediscoveryIntervalSec ?? 86400,
       maxConcurrentProbes: Math.max(1, Math.min(2, options.maxConcurrentProbes ?? 2)),
@@ -13456,7 +16907,7 @@ var SourceIntelligenceRegistry = class {
           tenantScope: GLOBAL_TENANT_SCOPE,
           ssrfOptions: this.ssrfOptions
         });
-        const sched = this.db.getSirSchedule(hostname);
+        const sched = await this.getDb().getSirSchedule(hostname);
         return { crawlDelaySec: sched?.crawlDelaySec ?? out.capabilities.find((c) => c.capabilityType === "robots")?.metadata?.crawlDelaySec ?? null };
       }
     });
@@ -13464,12 +16915,25 @@ var SourceIntelligenceRegistry = class {
       this.scheduler.start();
     }
   }
+  getDb() {
+    return this.injectedDb ?? getDatabase();
+  }
+  getSyncSqliteDb(methodName) {
+    const db = this.getDb();
+    if (db.driver !== "sqlite") {
+      throw new Error(
+        `SourceIntelligenceRegistry.${methodName}() cannot run synchronously on driver "${db.driver}". Use ${methodName}Async().`
+      );
+    }
+    return db;
+  }
   /**
    * Non-blocking passive observation ingestion from IntelligenceEngine.
    * Never alters retrieval routing and never throws upstream.
    */
   recordRetrievalObservation(obs) {
     if (!this.enabled) return;
+    const db = this.getSyncSqliteDb("recordRetrievalObservation");
     try {
       if (obs.cacheStatus === "HIT") {
         return;
@@ -13480,10 +16944,10 @@ var SourceIntelligenceRegistry = class {
       const tenantScope = obs.tenantId;
       const pathPattern = normalizePathPattern(validatedSourceUrl.toString());
       const safeSourceUrl = sanitizeUrlForRegistry(validatedSourceUrl.toString());
-      this.db.runInTransaction(() => {
+      db.runInTransaction(() => {
         const isUpstreamObservation = obs.cacheStatus !== "REVALIDATED_304";
         if (isUpstreamObservation) {
-          const existingPath = this.db.getSirPathProfile(tenantScope, hostname, pathPattern);
+          const existingPath = db.getSirPathProfile(tenantScope, hostname, pathPattern);
           const pathSamples = [...existingPath?.latencySamples ?? [], obs.latencyMs].slice(-MAX_LATENCY_SAMPLES);
           const pathTotal = (existingPath?.sampleCount ?? 0) + 1;
           const pathSuccess = (existingPath?.successCount ?? 0) + (obs.failed ? 0 : 1);
@@ -13524,8 +16988,8 @@ var SourceIntelligenceRegistry = class {
             lastStatus: obs.httpStatus,
             lastSeenAt: nowIso
           };
-          this.db.upsertSirPathProfile(updatedPath);
-          const existingDomain = this.domainCache.get(`${tenantScope}::${hostname}`) ?? this.db.getSirDomainProfile(tenantScope, hostname);
+          db.upsertSirPathProfile(updatedPath);
+          const existingDomain = this.domainCache.get(`${tenantScope}::${hostname}`) ?? db.getSirDomainProfile(tenantScope, hostname);
           const domTotal = (existingDomain?.totalRequests ?? 0) + 1;
           const domSuccess = (existingDomain?.successCount ?? 0) + (obs.failed ? 0 : 1);
           const domFailure = (existingDomain?.failureCount ?? 0) + (obs.failed ? 1 : 0);
@@ -13555,10 +17019,10 @@ var SourceIntelligenceRegistry = class {
             firstSeenAt: existingDomain?.firstSeenAt ?? nowIso,
             lastSeenAt: nowIso
           };
-          this.db.upsertSirDomainProfile(updatedDomain);
+          db.upsertSirDomainProfile(updatedDomain);
           this.domainCache.set(updatedDomain.domainKey, updatedDomain);
         }
-        const existingFresh = this.db.getSirFreshness(tenantScope, hostname, pathPattern);
+        const existingFresh = db.getSirFreshness(tenantScope, hostname, pathPattern);
         const ccDirective = obs.cacheControl && obs.cacheControl !== "none" ? parseCacheControl(obs.cacheControl, -1) : null;
         const observedMaxAgeSec = ccDirective && ccDirective.maxAgeSeconds >= 0 ? ccDirective.maxAgeSeconds : existingFresh?.observedMaxAgeSec ?? null;
         let contentChangeCount = existingFresh?.contentChangeCount ?? 0;
@@ -13607,7 +17071,7 @@ var SourceIntelligenceRegistry = class {
           lastCheckedAt: nowIso,
           changeIntervalsSec: changeIntervals
         };
-        this.db.upsertSirFreshness(updatedFresh);
+        db.upsertSirFreshness(updatedFresh);
         if (obs.alternateFeedUrl) {
           try {
             const validatedFeedUrl = normalizeAndValidateUrlSyntax(
@@ -13618,7 +17082,7 @@ var SourceIntelligenceRegistry = class {
             const capType = obs.selectedLayer === "edge_feed_upgrade" ? "rss" : "rss";
             const status = obs.selectedLayer === "edge_feed_upgrade" ? "verified" : "discovered";
             const capId = buildCapabilityId(hostname, "*", capType, safeFeedUrl, tenantScope);
-            const persistedCapId = this.db.upsertSirCapability(
+            const persistedCapId = db.upsertSirCapability(
               {
                 capabilityId: capId,
                 hostname,
@@ -13636,7 +17100,7 @@ var SourceIntelligenceRegistry = class {
               },
               tenantScope
             );
-            this.db.insertSirDiscoveryEvidence(
+            db.insertSirDiscoveryEvidence(
               {
                 evidenceId: buildEvidenceId(
                   persistedCapId,
@@ -13666,7 +17130,7 @@ var SourceIntelligenceRegistry = class {
             safeSourceUrl,
             tenantScope
           );
-          this.db.upsertSirCapability(
+          db.upsertSirCapability(
             {
               capabilityId: capId,
               hostname,
@@ -13699,7 +17163,268 @@ var SourceIntelligenceRegistry = class {
               safeCanonical,
               tenantScope
             );
-            this.db.upsertSirCapability(
+            db.upsertSirCapability(
+              {
+                capabilityId: capId,
+                hostname,
+                pathPattern,
+                capabilityType: "canonical",
+                targetUrl: safeCanonical,
+                status: "verified",
+                httpStatus: obs.httpStatus,
+                contentType: "text/html",
+                metadata: {},
+                failureReason: null,
+                firstDiscoveredAt: nowIso,
+                lastVerifiedAt: nowIso,
+                lastCheckedAt: nowIso
+              },
+              tenantScope
+            );
+          } catch {
+          }
+        }
+      });
+    } catch (err) {
+      logStructured("warn", "sir_passive_observation_failed", {
+        hostname: obs.hostname,
+        error: err instanceof Error ? err.message : "Unknown error"
+      });
+    }
+  }
+  async recordRetrievalObservationAsync(obs) {
+    if (!this.enabled) return;
+    const db = this.getDb();
+    try {
+      if (obs.cacheStatus === "HIT") {
+        return;
+      }
+      const nowIso = obs.observedAt ?? (/* @__PURE__ */ new Date()).toISOString();
+      const validatedSourceUrl = normalizeAndValidateUrlSyntax(obs.url, this.ssrfOptions);
+      const hostname = validatedSourceUrl.hostname.toLowerCase();
+      const tenantScope = obs.tenantId;
+      const pathPattern = normalizePathPattern(validatedSourceUrl.toString());
+      const safeSourceUrl = sanitizeUrlForRegistry(validatedSourceUrl.toString());
+      await db.runInTransaction(async () => {
+        const isUpstreamObservation = obs.cacheStatus !== "REVALIDATED_304";
+        if (isUpstreamObservation) {
+          const existingPath = await db.getSirPathProfile(tenantScope, hostname, pathPattern);
+          const pathSamples = [...existingPath?.latencySamples ?? [], obs.latencyMs].slice(-MAX_LATENCY_SAMPLES);
+          const pathTotal = (existingPath?.sampleCount ?? 0) + 1;
+          const pathSuccess = (existingPath?.successCount ?? 0) + (obs.failed ? 0 : 1);
+          const pathFailure = (existingPath?.failureCount ?? 0) + (obs.failed ? 1 : 0);
+          const pathTimeout = (existingPath?.timeoutCount ?? 0) + (obs.timedOut ? 1 : 0);
+          const pathConsecutiveFail = obs.failed ? (existingPath?.consecutiveFailures ?? 0) + 1 : 0;
+          const pathAvgLat = existingPath ? Math.round((existingPath.avgLatencyMs * existingPath.sampleCount + obs.latencyMs) / pathTotal) : obs.latencyMs;
+          const pathAvgQual = existingPath ? Math.round((existingPath.avgQualityScore * existingPath.sampleCount + obs.qualityScore) / pathTotal) : obs.qualityScore;
+          const pathEscalations = (existingPath?.browserEscalationCount ?? 0) + (obs.selectedLayer === "live_browser" ? 1 : 0);
+          const methods = { ...existingPath?.methods ?? {} };
+          const prevMethod = methods[obs.selectedLayer];
+          const nextMethodCount = (prevMethod?.count ?? 0) + 1;
+          methods[obs.selectedLayer] = {
+            count: nextMethodCount,
+            successCount: (prevMethod?.successCount ?? 0) + (obs.failed ? 0 : 1),
+            failureCount: (prevMethod?.failureCount ?? 0) + (obs.failed ? 1 : 0),
+            avgLatencyMs: prevMethod ? Math.round((prevMethod.avgLatencyMs * prevMethod.count + obs.latencyMs) / nextMethodCount) : obs.latencyMs,
+            avgQualityScore: prevMethod ? Math.round((prevMethod.avgQualityScore * prevMethod.count + obs.qualityScore) / nextMethodCount) : obs.qualityScore
+          };
+          const pathConf = calculateConfidence(pathTotal, pathSuccess, pathConsecutiveFail);
+          const updatedPath = {
+            profileKey: `${tenantScope}::${hostname}::${pathPattern}`,
+            tenantScope,
+            hostname,
+            pathPattern,
+            sampleCount: pathTotal,
+            successCount: pathSuccess,
+            failureCount: pathFailure,
+            timeoutCount: pathTimeout,
+            consecutiveFailures: pathConsecutiveFail,
+            avgLatencyMs: pathAvgLat,
+            p95LatencyMs: computeP95(pathSamples),
+            avgQualityScore: pathAvgQual,
+            browserEscalationCount: pathEscalations,
+            methods,
+            latencySamples: pathSamples,
+            confidence: pathConf.confidence,
+            lastStatus: obs.httpStatus,
+            lastSeenAt: nowIso
+          };
+          await db.upsertSirPathProfile(updatedPath);
+          const existingDomain = this.domainCache.get(`${tenantScope}::${hostname}`) ?? await db.getSirDomainProfile(tenantScope, hostname);
+          const domTotal = (existingDomain?.totalRequests ?? 0) + 1;
+          const domSuccess = (existingDomain?.successCount ?? 0) + (obs.failed ? 0 : 1);
+          const domFailure = (existingDomain?.failureCount ?? 0) + (obs.failed ? 1 : 0);
+          const domTimeout = (existingDomain?.timeoutCount ?? 0) + (obs.timedOut ? 1 : 0);
+          const domConsecFail = obs.failed ? (existingDomain?.consecutiveFailures ?? 0) + 1 : 0;
+          const domAvgLat = existingDomain ? Math.round((existingDomain.avgLatencyMs * existingDomain.totalRequests + obs.latencyMs) / domTotal) : obs.latencyMs;
+          const domAvgQual = existingDomain ? Math.round((existingDomain.avgQualityScore * existingDomain.totalRequests + obs.qualityScore) / domTotal) : obs.qualityScore;
+          const domConf = calculateConfidence(domTotal, domSuccess, domConsecFail);
+          const updatedDomain = {
+            domainKey: `${tenantScope}::${hostname}`,
+            tenantScope,
+            hostname,
+            totalRequests: domTotal,
+            successCount: domSuccess,
+            failureCount: domFailure,
+            timeoutCount: domTimeout,
+            consecutiveFailures: domConsecFail,
+            avgLatencyMs: domAvgLat,
+            p95LatencyMs: Math.max(existingDomain?.p95LatencyMs ?? 0, updatedPath.p95LatencyMs),
+            avgQualityScore: domAvgQual,
+            confidence: domConf.confidence,
+            recommendedLayer: pickPrimaryRecommendedLayer(
+              methods,
+              existingDomain?.recommendedLayer ?? obs.selectedLayer
+            ),
+            lastStatus: obs.httpStatus,
+            firstSeenAt: existingDomain?.firstSeenAt ?? nowIso,
+            lastSeenAt: nowIso
+          };
+          await db.upsertSirDomainProfile(updatedDomain);
+          this.domainCache.set(updatedDomain.domainKey, updatedDomain);
+        }
+        const existingFresh = await db.getSirFreshness(tenantScope, hostname, pathPattern);
+        const ccDirective = obs.cacheControl && obs.cacheControl !== "none" ? parseCacheControl(obs.cacheControl, -1) : null;
+        const observedMaxAgeSec = ccDirective && ccDirective.maxAgeSeconds >= 0 ? ccDirective.maxAgeSeconds : existingFresh?.observedMaxAgeSec ?? null;
+        let contentChangeCount = existingFresh?.contentChangeCount ?? 0;
+        let unchangedCheckCount = existingFresh?.unchangedCheckCount ?? 0;
+        let lastChangedAt = existingFresh?.lastChangedAt ?? null;
+        const changeIntervals = [...existingFresh?.changeIntervalsSec ?? []];
+        if (obs.cacheStatus !== "HIT" && obs.cacheStatus !== "REVALIDATED_304" && obs.contentHash) {
+          if (existingFresh?.lastContentHash) {
+            if (existingFresh.lastContentHash !== obs.contentHash) {
+              contentChangeCount += 1;
+              if (existingFresh.lastChangedAt) {
+                const deltaSec = Math.max(
+                  1,
+                  Math.round((Date.parse(nowIso) - Date.parse(existingFresh.lastChangedAt)) / 1e3)
+                );
+                changeIntervals.push(deltaSec);
+                if (changeIntervals.length > MAX_CHANGE_INTERVALS) changeIntervals.shift();
+              }
+              lastChangedAt = nowIso;
+            } else {
+              unchangedCheckCount += 1;
+            }
+          } else {
+            lastChangedAt = nowIso;
+          }
+        } else if (obs.cacheStatus === "REVALIDATED_304") {
+          unchangedCheckCount += 1;
+        }
+        const updatedFresh = {
+          freshnessKey: `${tenantScope}::${hostname}::${pathPattern}`,
+          tenantScope,
+          hostname,
+          pathPattern,
+          etagSeenCount: (existingFresh?.etagSeenCount ?? 0) + (obs.etag ? 1 : 0),
+          lastModifiedSeenCount: (existingFresh?.lastModifiedSeenCount ?? 0) + (obs.lastModified ? 1 : 0),
+          revalidation304Count: (existingFresh?.revalidation304Count ?? 0) + (obs.cacheStatus === "REVALIDATED_304" ? 1 : 0),
+          noStoreCount: (existingFresh?.noStoreCount ?? 0) + (ccDirective?.noStore ? 1 : 0),
+          lastEtag: obs.etag ?? existingFresh?.lastEtag ?? null,
+          lastModifiedHeader: obs.lastModified ?? existingFresh?.lastModifiedHeader ?? null,
+          lastCacheControl: obs.cacheControl && obs.cacheControl !== "none" ? obs.cacheControl : existingFresh?.lastCacheControl ?? null,
+          observedMaxAgeSec,
+          lastContentHash: obs.contentHash || existingFresh?.lastContentHash || null,
+          contentChangeCount,
+          unchangedCheckCount,
+          lastChangedAt,
+          lastCheckedAt: nowIso,
+          changeIntervalsSec: changeIntervals
+        };
+        await db.upsertSirFreshness(updatedFresh);
+        if (obs.alternateFeedUrl) {
+          try {
+            const validatedFeedUrl = normalizeAndValidateUrlSyntax(
+              obs.alternateFeedUrl,
+              this.ssrfOptions
+            );
+            const safeFeedUrl = sanitizeUrlForRegistry(validatedFeedUrl.toString());
+            const capType = "rss";
+            const status = obs.selectedLayer === "edge_feed_upgrade" ? "verified" : "discovered";
+            const capId = buildCapabilityId(hostname, "*", capType, safeFeedUrl, tenantScope);
+            const persistedCapId = await db.upsertSirCapability(
+              {
+                capabilityId: capId,
+                hostname,
+                pathPattern: "*",
+                capabilityType: capType,
+                targetUrl: safeFeedUrl,
+                status,
+                httpStatus: status === "verified" ? obs.httpStatus : null,
+                contentType: status === "verified" ? obs.contentType : null,
+                metadata: {},
+                failureReason: null,
+                firstDiscoveredAt: nowIso,
+                lastVerifiedAt: status === "verified" ? nowIso : null,
+                lastCheckedAt: nowIso
+              },
+              tenantScope
+            );
+            await db.insertSirDiscoveryEvidence(
+              {
+                evidenceId: buildEvidenceId(
+                  persistedCapId,
+                  "passive_extraction",
+                  safeSourceUrl,
+                  nowIso,
+                  tenantScope
+                ),
+                capabilityId: persistedCapId,
+                hostname,
+                discoveryMethod: "passive_extraction",
+                sourceUrl: safeSourceUrl,
+                matchedSignal: "HTML alternate feed link observed during retrieval",
+                httpStatus: obs.httpStatus,
+                observedAt: nowIso
+              },
+              tenantScope
+            );
+          } catch {
+          }
+        }
+        if (obs.hasJsonLd) {
+          const capId = buildCapabilityId(
+            hostname,
+            pathPattern,
+            "json_ld",
+            safeSourceUrl,
+            tenantScope
+          );
+          await db.upsertSirCapability(
+            {
+              capabilityId: capId,
+              hostname,
+              pathPattern,
+              capabilityType: "json_ld",
+              targetUrl: safeSourceUrl,
+              status: "verified",
+              httpStatus: obs.httpStatus,
+              contentType: "application/ld+json",
+              metadata: obs.jsonLdType ? { types: [obs.jsonLdType] } : {},
+              failureReason: null,
+              firstDiscoveredAt: nowIso,
+              lastVerifiedAt: nowIso,
+              lastCheckedAt: nowIso
+            },
+            tenantScope
+          );
+        }
+        if (obs.canonicalUrl) {
+          try {
+            const validatedCanonical = normalizeAndValidateUrlSyntax(
+              obs.canonicalUrl,
+              this.ssrfOptions
+            );
+            const safeCanonical = sanitizeUrlForRegistry(validatedCanonical.toString());
+            const capId = buildCapabilityId(
+              hostname,
+              pathPattern,
+              "canonical",
+              safeCanonical,
+              tenantScope
+            );
+            await db.upsertSirCapability(
               {
                 capabilityId: capId,
                 hostname,
@@ -13734,9 +17459,10 @@ var SourceIntelligenceRegistry = class {
     const hostname = validated.hostname.toLowerCase();
     const tenantScope = options.tenantScope?.trim() || GLOBAL_TENANT_SCOPE;
     const pagePattern = normalizePathPattern(validated.toString());
+    const db = this.getDb();
     if (!options.refresh) {
-      const existingCaps = this.db.listSirCapabilities(hostname, tenantScope);
-      const sched = this.db.getSirSchedule(hostname);
+      const existingCaps = await db.listSirCapabilities(hostname, tenantScope);
+      const sched = await db.getSirSchedule(hostname);
       const hasPageSpecificOrRoot = pagePattern === "/" || existingCaps.some((c) => c.pathPattern === pagePattern);
       if (existingCaps.length > 0 && sched?.lastProbeAt && hasPageSpecificOrRoot) {
         const ageSec = (Date.now() - Date.parse(sched.lastProbeAt)) / 1e3;
@@ -13770,24 +17496,24 @@ var SourceIntelligenceRegistry = class {
           signal: options.signal,
           timeoutMs: this.probeTimeoutMs
         });
-        this.db.runInTransaction(() => {
+        await db.runInTransaction(async () => {
           const capIdMap = /* @__PURE__ */ new Map();
           for (const cap of output.capabilities) {
             const capScope = output.capabilityScopes.get(cap.capabilityId) ?? GLOBAL_TENANT_SCOPE;
-            const persistedId = this.db.upsertSirCapability(cap, capScope);
+            const persistedId = await db.upsertSirCapability(cap, capScope);
             capIdMap.set(cap.capabilityId, persistedId);
           }
           for (const ev of output.evidence) {
             const evScope = output.evidenceScopes.get(ev.evidenceId) ?? GLOBAL_TENANT_SCOPE;
             const targetCapId = capIdMap.get(ev.capabilityId) ?? ev.capabilityId;
-            this.db.insertSirDiscoveryEvidence(
+            await db.insertSirDiscoveryEvidence(
               targetCapId === ev.capabilityId ? ev : { ...ev, capabilityId: targetCapId },
               evScope
             );
           }
         });
-        this.scheduler.recordProbeSuccess(hostname, output.crawlDelaySec);
-        const allCaps = this.db.listSirCapabilities(hostname, tenantScope);
+        await this.scheduler.recordProbeSuccessAsync(hostname, output.crawlDelaySec);
+        const allCaps = await db.listSirCapabilities(hostname, tenantScope);
         return {
           hostname,
           cached: false,
@@ -13798,7 +17524,7 @@ var SourceIntelligenceRegistry = class {
           capabilities: allCaps
         };
       } catch (err) {
-        this.scheduler.recordProbeFailure(
+        await this.scheduler.recordProbeFailureAsync(
           hostname,
           err instanceof Error ? err.message : "Discovery probe failed"
         );
@@ -13812,9 +17538,10 @@ var SourceIntelligenceRegistry = class {
     return promise;
   }
   listDomains(tenantScope, limit = 50, search = "") {
-    const profiles = this.db.listSirDomainProfiles(tenantScope, limit, search);
+    const db = this.getSyncSqliteDb("listDomains");
+    const profiles = db.listSirDomainProfiles(tenantScope, limit, search);
     return profiles.map((p) => {
-      const caps = this.db.listSirCapabilities(p.hostname, tenantScope);
+      const caps = db.listSirCapabilities(p.hostname, tenantScope);
       const verified = Array.from(new Set(caps.filter((c) => c.status === "verified").map((c) => c.capabilityType)));
       const discovered = Array.from(new Set(caps.filter((c) => c.status === "discovered").map((c) => c.capabilityType)));
       const failed = Array.from(new Set(caps.filter((c) => c.status === "failed").map((c) => c.capabilityType)));
@@ -13834,11 +17561,38 @@ var SourceIntelligenceRegistry = class {
       };
     });
   }
+  async listDomainsAsync(tenantScope, limit = 50, search = "") {
+    const db = this.getDb();
+    const profiles = await db.listSirDomainProfiles(tenantScope, limit, search);
+    const results = [];
+    for (const p of profiles) {
+      const caps = await db.listSirCapabilities(p.hostname, tenantScope);
+      const verified = Array.from(new Set(caps.filter((c) => c.status === "verified").map((c) => c.capabilityType)));
+      const discovered = Array.from(new Set(caps.filter((c) => c.status === "discovered").map((c) => c.capabilityType)));
+      const failed = Array.from(new Set(caps.filter((c) => c.status === "failed").map((c) => c.capabilityType)));
+      const conf = calculateConfidence(p.totalRequests, p.successCount, p.consecutiveFailures);
+      results.push({
+        hostname: p.hostname,
+        totalRequests: p.totalRequests,
+        successRate: p.totalRequests > 0 ? Number((p.successCount / p.totalRequests).toFixed(2)) : 0,
+        avgLatencyMs: p.avgLatencyMs,
+        p95LatencyMs: p.p95LatencyMs,
+        avgQualityScore: p.avgQualityScore,
+        confidence: conf.confidence,
+        confidenceLabel: conf.confidenceLabel,
+        capabilitiesSummary: { verified, discovered, failed },
+        recommendedLayer: p.recommendedLayer,
+        lastSeenAt: p.lastSeenAt
+      });
+    }
+    return results;
+  }
   getDomainDetail(tenantScope, hostnameInput) {
+    const db = this.getSyncSqliteDb("getDomainDetail");
     const hostname = hostnameInput.trim().toLowerCase();
-    const domainProfile = this.db.getSirDomainProfile(tenantScope, hostname);
-    const capabilities = this.db.listSirCapabilities(hostname, tenantScope);
-    const evidence = this.db.listSirEvidenceForDomain(hostname, 120, tenantScope);
+    const domainProfile = db.getSirDomainProfile(tenantScope, hostname);
+    const capabilities = db.listSirCapabilities(hostname, tenantScope);
+    const evidence = db.listSirEvidenceForDomain(hostname, 120, tenantScope);
     const evidenceByCap = /* @__PURE__ */ new Map();
     for (const ev of evidence) {
       const arr = evidenceByCap.get(ev.capabilityId) ?? [];
@@ -13849,8 +17603,8 @@ var SourceIntelligenceRegistry = class {
       ...c,
       evidence: (evidenceByCap.get(c.capabilityId) ?? []).slice(0, 5)
     }));
-    const pathProfiles = this.db.listSirPathProfiles(tenantScope, hostname);
-    const freshnessRecords = this.db.listSirFreshnessForDomain(tenantScope, hostname);
+    const pathProfiles = db.listSirPathProfiles(tenantScope, hostname);
+    const freshnessRecords = db.listSirFreshnessForDomain(tenantScope, hostname);
     const sitemapCap = enrichedCaps.find((c) => c.capabilityType === "sitemap" && c.status === "verified") ?? null;
     const total = domainProfile?.totalRequests ?? 0;
     const succ = domainProfile?.successCount ?? 0;
@@ -13900,7 +17654,7 @@ var SourceIntelligenceRegistry = class {
       freshness: summarizeFreshness(freshnessRecords[0] ?? null, sitemapCap),
       schedule: (() => {
         if (!domainProfile && capabilities.length === 0) return null;
-        const rawSchedule = this.db.getSirSchedule(hostname);
+        const rawSchedule = db.getSirSchedule(hostname);
         if (!rawSchedule) return null;
         return {
           ...rawSchedule,
@@ -13910,13 +17664,118 @@ var SourceIntelligenceRegistry = class {
       recommendation
     };
   }
+  async getDomainDetailAsync(tenantScope, hostnameInput) {
+    const db = this.getDb();
+    const hostname = hostnameInput.trim().toLowerCase();
+    const domainProfile = await db.getSirDomainProfile(tenantScope, hostname);
+    const capabilities = await db.listSirCapabilities(hostname, tenantScope);
+    const evidence = await db.listSirEvidenceForDomain(hostname, 120, tenantScope);
+    const evidenceByCap = /* @__PURE__ */ new Map();
+    for (const ev of evidence) {
+      const arr = evidenceByCap.get(ev.capabilityId) ?? [];
+      arr.push(ev);
+      evidenceByCap.set(ev.capabilityId, arr);
+    }
+    const enrichedCaps = capabilities.map((c) => ({
+      ...c,
+      evidence: (evidenceByCap.get(c.capabilityId) ?? []).slice(0, 5)
+    }));
+    const pathProfiles = await db.listSirPathProfiles(tenantScope, hostname);
+    const freshnessRecords = await db.listSirFreshnessForDomain(tenantScope, hostname);
+    const sitemapCap = enrichedCaps.find((c) => c.capabilityType === "sitemap" && c.status === "verified") ?? null;
+    const total = domainProfile?.totalRequests ?? 0;
+    const succ = domainProfile?.successCount ?? 0;
+    const consec = domainProfile?.consecutiveFailures ?? 0;
+    const domConf = calculateConfidence(total, succ, consec);
+    const recommendation = recommendRetrievalStrategy({
+      url: `https://${hostname}/`,
+      policy: "balanced",
+      domainProfile,
+      pathProfiles,
+      capabilities: enrichedCaps,
+      freshnessRecords
+    });
+    let schedule = null;
+    if (domainProfile || capabilities.length > 0) {
+      const rawSchedule = await db.getSirSchedule(hostname);
+      if (rawSchedule) {
+        schedule = {
+          ...rawSchedule,
+          lastError: sanitizeRegistryErrorMessage(rawSchedule.lastError)
+        };
+      }
+    }
+    return {
+      hostname,
+      reliability: {
+        totalRequests: total,
+        successCount: succ,
+        failureCount: domainProfile?.failureCount ?? 0,
+        timeoutCount: domainProfile?.timeoutCount ?? 0,
+        consecutiveFailures: consec,
+        successRate: total > 0 ? Number((succ / total).toFixed(2)) : 0,
+        avgLatencyMs: domainProfile?.avgLatencyMs ?? 0,
+        p95LatencyMs: domainProfile?.p95LatencyMs ?? 0,
+        avgQualityScore: domainProfile?.avgQualityScore ?? 0,
+        confidence: domConf.confidence,
+        confidenceLabel: domConf.confidenceLabel
+      },
+      capabilities: enrichedCaps,
+      pathProfiles: pathProfiles.map((pp) => {
+        const c = calculateConfidence(pp.sampleCount, pp.successCount, pp.consecutiveFailures);
+        return {
+          pathPattern: pp.pathPattern,
+          sampleCount: pp.sampleCount,
+          successCount: pp.successCount,
+          failureCount: pp.failureCount,
+          avgLatencyMs: pp.avgLatencyMs,
+          p95LatencyMs: pp.p95LatencyMs,
+          avgQualityScore: pp.avgQualityScore,
+          browserEscalationCount: pp.browserEscalationCount,
+          confidence: c.confidence,
+          confidenceLabel: c.confidenceLabel,
+          methods: pp.methods,
+          lastSeenAt: pp.lastSeenAt
+        };
+      }),
+      freshness: summarizeFreshness(freshnessRecords[0] ?? null, sitemapCap),
+      schedule,
+      recommendation
+    };
+  }
   recommendStrategy(tenantScope, rawUrl, policy = "balanced", ssrfOptions) {
+    const db = this.getSyncSqliteDb("recommendStrategy");
     const validated = normalizeAndValidateUrlSyntax(rawUrl, ssrfOptions ?? this.ssrfOptions);
     const hostname = validated.hostname.toLowerCase();
-    const domainProfile = this.db.getSirDomainProfile(tenantScope, hostname);
-    const pathProfiles = this.db.listSirPathProfiles(tenantScope, hostname);
-    const capabilities = this.db.listSirCapabilities(hostname, tenantScope);
-    const freshnessRecords = this.db.listSirFreshnessForDomain(tenantScope, hostname);
+    const domainProfile = db.getSirDomainProfile(tenantScope, hostname);
+    const pathProfiles = db.listSirPathProfiles(tenantScope, hostname);
+    const capabilities = db.listSirCapabilities(hostname, tenantScope);
+    const freshnessRecords = db.listSirFreshnessForDomain(tenantScope, hostname);
+    const recommendation = recommendRetrievalStrategy({
+      url: validated.toString(),
+      policy,
+      domainProfile,
+      pathProfiles,
+      capabilities,
+      freshnessRecords
+    });
+    return {
+      url: sanitizeUrlForRegistry(validated.toString()),
+      hostname,
+      policy,
+      matchedPathPattern: recommendation.matchedPathPattern,
+      mode: "recommendation_only",
+      recommendation
+    };
+  }
+  async recommendStrategyAsync(tenantScope, rawUrl, policy = "balanced", ssrfOptions) {
+    const db = this.getDb();
+    const validated = normalizeAndValidateUrlSyntax(rawUrl, ssrfOptions ?? this.ssrfOptions);
+    const hostname = validated.hostname.toLowerCase();
+    const domainProfile = await db.getSirDomainProfile(tenantScope, hostname);
+    const pathProfiles = await db.listSirPathProfiles(tenantScope, hostname);
+    const capabilities = await db.listSirCapabilities(hostname, tenantScope);
+    const freshnessRecords = await db.listSirFreshnessForDomain(tenantScope, hostname);
     const recommendation = recommendRetrievalStrategy({
       url: validated.toString(),
       policy,
@@ -13936,15 +17795,16 @@ var SourceIntelligenceRegistry = class {
   }
   consultShadowStrategy(tenantScope, rawUrl, policy, actualLayer, actualSuccess, actualQuality, actualLatencyMs, ssrfOptions) {
     if (!this.enabled) return null;
+    const db = this.getSyncSqliteDb("consultShadowStrategy");
     const start = performance.now();
     try {
       const validated = normalizeAndValidateUrlSyntax(rawUrl, ssrfOptions ?? this.ssrfOptions);
       const hostname = validated.hostname.toLowerCase();
       const pathPattern = normalizePathPattern(validated.toString());
-      const domainProfile = this.db.getSirDomainProfile(tenantScope, hostname);
-      const pathProfiles = this.db.listSirPathProfiles(tenantScope, hostname);
-      const capabilities = this.db.listSirCapabilities(hostname, tenantScope);
-      const freshnessRecords = this.db.listSirFreshnessForDomain(tenantScope, hostname);
+      const domainProfile = db.getSirDomainProfile(tenantScope, hostname);
+      const pathProfiles = db.listSirPathProfiles(tenantScope, hostname);
+      const capabilities = db.listSirCapabilities(hostname, tenantScope);
+      const freshnessRecords = db.listSirFreshnessForDomain(tenantScope, hostname);
       const recommendation = recommendRetrievalStrategy({
         url: validated.toString(),
         policy,
@@ -13953,74 +17813,126 @@ var SourceIntelligenceRegistry = class {
         capabilities,
         freshnessRecords
       });
-      const consultationDurationMs = Math.max(1, Math.round(performance.now() - start));
-      this.shadowConsultationsCount++;
-      this.shadowLatenciesMs.push(consultationDurationMs);
-      if (this.shadowLatenciesMs.length > 200) this.shadowLatenciesMs.shift();
-      const hasEvidence = recommendation.matchedScope !== "cold_start";
-      if (!hasEvidence || recommendation.confidence <= 0) {
-        this.shadowInsufficientEvidenceCount++;
-      } else {
-        this.shadowRecommendationsGenerated++;
-      }
-      const recLayer = recommendation.recommendedLayer;
-      const matched = recLayer === actualLayer || (recLayer === "lite_http" || recLayer === "lite_feed" || recLayer === "edge_feed_upgrade") && (actualLayer === "lite_http" || actualLayer === "lite_feed" || actualLayer === "edge_feed_upgrade");
-      if (matched) {
-        this.shadowMatchCount++;
-      } else {
-        this.shadowMismatchCount++;
-      }
-      this.shadowConfidenceSum += recommendation.confidence;
-      this.recommendedMethodCounts[recLayer] = (this.recommendedMethodCounts[recLayer] ?? 0) + 1;
-      this.actualMethodCounts[actualLayer] = (this.actualMethodCounts[actualLayer] ?? 0) + 1;
-      const record = {
+      return this.finalizeShadowConsultation(
         tenantScope,
         hostname,
         pathPattern,
-        recommendedLayer: recLayer,
-        recommendedTier: recommendation.recommendedTier,
-        recommendationConfidence: recommendation.confidence,
-        confidenceLabel: recommendation.confidenceLabel,
-        evidenceSampleCount: domainProfile?.totalRequests ?? 0,
-        matchedScope: recommendation.matchedScope,
+        recommendation,
+        domainProfile?.totalRequests ?? 0,
         actualLayer,
         actualSuccess,
         actualQuality,
         actualLatencyMs,
-        matched,
-        consultationDurationMs,
-        skipReason: null,
-        timestamp: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      this.recentShadowComparisons.unshift(record);
-      if (this.recentShadowComparisons.length > 100) {
-        this.recentShadowComparisons.pop();
-      }
-      return record;
+        start
+      );
     } catch (err) {
-      const consultationDurationMs = Math.max(1, Math.round(performance.now() - start));
-      this.shadowConsultationsCount++;
-      const record = {
+      return this.recordShadowError(tenantScope, actualLayer, actualSuccess, actualQuality, actualLatencyMs, start, err);
+    }
+  }
+  async consultShadowStrategyAsync(tenantScope, rawUrl, policy, actualLayer, actualSuccess, actualQuality, actualLatencyMs, ssrfOptions) {
+    if (!this.enabled) return null;
+    const db = this.getDb();
+    const start = performance.now();
+    try {
+      const validated = normalizeAndValidateUrlSyntax(rawUrl, ssrfOptions ?? this.ssrfOptions);
+      const hostname = validated.hostname.toLowerCase();
+      const pathPattern = normalizePathPattern(validated.toString());
+      const domainProfile = await db.getSirDomainProfile(tenantScope, hostname);
+      const pathProfiles = await db.listSirPathProfiles(tenantScope, hostname);
+      const capabilities = await db.listSirCapabilities(hostname, tenantScope);
+      const freshnessRecords = await db.listSirFreshnessForDomain(tenantScope, hostname);
+      const recommendation = recommendRetrievalStrategy({
+        url: validated.toString(),
+        policy,
+        domainProfile,
+        pathProfiles,
+        capabilities,
+        freshnessRecords
+      });
+      return this.finalizeShadowConsultation(
         tenantScope,
-        hostname: "",
-        pathPattern: "",
-        recommendedLayer: "lite_http",
-        recommendedTier: "tier_2_http",
-        recommendationConfidence: 0,
-        confidenceLabel: "low_sample",
-        evidenceSampleCount: 0,
-        matchedScope: "error",
+        hostname,
+        pathPattern,
+        recommendation,
+        domainProfile?.totalRequests ?? 0,
         actualLayer,
         actualSuccess,
         actualQuality,
         actualLatencyMs,
-        matched: false,
-        consultationDurationMs,
-        skipReason: err instanceof Error ? err.message : "Consultation error",
-        timestamp: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      return record;
+        start
+      );
+    } catch (err) {
+      return this.recordShadowError(tenantScope, actualLayer, actualSuccess, actualQuality, actualLatencyMs, start, err);
     }
+  }
+  finalizeShadowConsultation(tenantScope, hostname, pathPattern, recommendation, evidenceSampleCount, actualLayer, actualSuccess, actualQuality, actualLatencyMs, start) {
+    const consultationDurationMs = Math.max(1, Math.round(performance.now() - start));
+    this.shadowConsultationsCount++;
+    this.shadowLatenciesMs.push(consultationDurationMs);
+    if (this.shadowLatenciesMs.length > 200) this.shadowLatenciesMs.shift();
+    const hasEvidence = recommendation.matchedScope !== "cold_start";
+    if (!hasEvidence || recommendation.confidence <= 0) {
+      this.shadowInsufficientEvidenceCount++;
+    } else {
+      this.shadowRecommendationsGenerated++;
+    }
+    const recLayer = recommendation.recommendedLayer;
+    const matched = recLayer === actualLayer || (recLayer === "lite_http" || recLayer === "lite_feed" || recLayer === "edge_feed_upgrade") && (actualLayer === "lite_http" || actualLayer === "lite_feed" || actualLayer === "edge_feed_upgrade");
+    if (matched) {
+      this.shadowMatchCount++;
+    } else {
+      this.shadowMismatchCount++;
+    }
+    this.shadowConfidenceSum += recommendation.confidence;
+    this.recommendedMethodCounts[recLayer] = (this.recommendedMethodCounts[recLayer] ?? 0) + 1;
+    this.actualMethodCounts[actualLayer] = (this.actualMethodCounts[actualLayer] ?? 0) + 1;
+    const record = {
+      tenantScope,
+      hostname,
+      pathPattern,
+      recommendedLayer: recLayer,
+      recommendedTier: recommendation.recommendedTier,
+      recommendationConfidence: recommendation.confidence,
+      confidenceLabel: recommendation.confidenceLabel,
+      evidenceSampleCount,
+      matchedScope: recommendation.matchedScope,
+      actualLayer,
+      actualSuccess,
+      actualQuality,
+      actualLatencyMs,
+      matched,
+      consultationDurationMs,
+      skipReason: null,
+      timestamp: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    this.recentShadowComparisons.unshift(record);
+    if (this.recentShadowComparisons.length > 100) {
+      this.recentShadowComparisons.pop();
+    }
+    return record;
+  }
+  recordShadowError(tenantScope, actualLayer, actualSuccess, actualQuality, actualLatencyMs, start, err) {
+    const consultationDurationMs = Math.max(1, Math.round(performance.now() - start));
+    this.shadowConsultationsCount++;
+    return {
+      tenantScope,
+      hostname: "",
+      pathPattern: "",
+      recommendedLayer: "lite_http",
+      recommendedTier: "tier_2_http",
+      recommendationConfidence: 0,
+      confidenceLabel: "low_sample",
+      evidenceSampleCount: 0,
+      matchedScope: "error",
+      actualLayer,
+      actualSuccess,
+      actualQuality,
+      actualLatencyMs,
+      matched: false,
+      consultationDurationMs,
+      skipReason: err instanceof Error ? err.message : "Consultation error",
+      timestamp: (/* @__PURE__ */ new Date()).toISOString()
+    };
   }
   getShadowMetrics(tenantScope) {
     const total = this.shadowConsultationsCount;
@@ -14059,7 +17971,7 @@ var SourceIntelligenceRegistry = class {
 };
 
 // server/mcp/mcpServer.ts
-import crypto12 from "node:crypto";
+import crypto16 from "node:crypto";
 import express2 from "express";
 import { z as z4 } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -14097,13 +18009,13 @@ function toSafeToolErrorMessage(err) {
   }
   return "MCP tool execution failed.";
 }
-function authenticateMcpRequest(req, authRegistry) {
+async function authenticateMcpRequestAsync(req, authRegistry) {
   if (req.query.apiKey !== void 0 || req.query.key !== void 0) {
     return null;
   }
   const rawKey = extractBearerOrApiKey(req);
   if (!rawKey) return null;
-  const tenant = authRegistry.verifyApiKey(rawKey);
+  const tenant = await authRegistry.verifyApiKeyAsync(rawKey);
   if (!tenant) return null;
   return {
     tenantId: tenant.tenantId,
@@ -14178,7 +18090,7 @@ function createOriginZeroMcpServer(options) {
         try {
           const parsedUrl = parseHttpUrl(url, false);
           const tenantScope = authContext.orgId || tenantId;
-          const allowance = checkRetrievalAllowance(tenantScope);
+          const allowance = await checkRetrievalAllowance(tenantScope);
           if (!allowance.allowed) {
             throw new Error(allowance.reason || "Retrieval quota or subscription limit exceeded.");
           }
@@ -14234,7 +18146,7 @@ function createOriginZeroMcpServer(options) {
         try {
           const parsedUrl = parseHttpUrl(url, false);
           const tenantScope = authContext.orgId || tenantId;
-          const allowance = checkRetrievalAllowance(tenantScope);
+          const allowance = await checkRetrievalAllowance(tenantScope);
           if (!allowance.allowed) {
             throw new Error(allowance.reason || "Retrieval quota exceeded.");
           }
@@ -14285,7 +18197,7 @@ function createOriginZeroMcpServer(options) {
         try {
           const parsedUrl = parseHttpUrl(url, false);
           const tenantScope = authContext.orgId || tenantId;
-          const allowance = checkRetrievalAllowance(tenantScope);
+          const allowance = await checkRetrievalAllowance(tenantScope);
           if (!allowance.allowed) {
             throw new Error(allowance.reason || "Retrieval quota exceeded.");
           }
@@ -14397,7 +18309,7 @@ function createOriginZeroMcpServer(options) {
         request_id: z4.string().trim().min(1).max(128).describe("OriginZero request ID (e.g., oz_...).")
       },
       async ({ request_id }) => {
-        const trace2 = persistentDb.getRetrievalTrace(request_id, {
+        const trace2 = await getDatabase().getRetrievalTrace(request_id, {
           tenantId,
           orgId: authContext.orgId,
           projectId
@@ -14528,11 +18440,11 @@ Authentication is header-only (\`Authorization: Bearer <API_KEY>\` or \`X-API-Ke
   }
   const router = express2.Router();
   router.use(async (req, res, next) => {
-    const hostHeader = (req.header("x-forwarded-host") || req.header("host") || "").toLowerCase();
-    if (!hostHeader) {
-      return res.status(400).json({ error: "Missing Host header.", code: "INVALID_HOST" });
+    const rawHost = (req.header("host") || "").split(",")[0].trim().toLowerCase();
+    if (!rawHost || !/^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost)) {
+      return res.status(400).json({ error: "Missing or invalid Host header.", code: "INVALID_HOST" });
     }
-    const authContext = authenticateMcpRequest(req, authRegistry);
+    const authContext = await authenticateMcpRequestAsync(req, authRegistry);
     if (!authContext) {
       return res.status(401).json({
         error: "Unauthorized: Valid OriginZero API key required in Authorization: Bearer or X-API-Key header.",
@@ -14540,7 +18452,8 @@ Authentication is header-only (\`Authorization: Bearer <API_KEY>\` or \`X-API-Ke
       });
     }
     if (rateLimiter) {
-      const rate = await rateLimiter.checkAsync(authContext.tenantId);
+      const rateScope = authContext.orgId || authContext.tenantId;
+      const rate = await rateLimiter.checkAsync(rateScope);
       res.setHeader("X-RateLimit-Limit", String(rate.limit));
       res.setHeader("X-RateLimit-Remaining", String(rate.remaining));
       res.setHeader("X-RateLimit-Reset", String(Math.ceil(rate.resetAt / 1e3)));
@@ -14556,7 +18469,7 @@ Authentication is header-only (\`Authorization: Bearer <API_KEY>\` or \`X-API-Ke
   });
   function createStatefulTransport(authContext) {
     const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: () => `sess_${crypto12.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+      sessionIdGenerator: () => `sess_${crypto16.randomUUID().replace(/-/g, "").slice(0, 16)}`,
       enableJsonResponse: true,
       onsessioninitialized: (sessionId) => {
         registerSession(sessionId, transport, authContext);
@@ -14654,14 +18567,18 @@ Authentication is header-only (\`Authorization: Bearer <API_KEY>\` or \`X-API-Ke
   return {
     router,
     activeSessions,
-    buildMcpInstance
+    buildMcpInstance,
+    async close() {
+      const sessions = Array.from(activeSessions.values());
+      activeSessions.clear();
+      await Promise.allSettled(sessions.map((s) => s.transport.close()));
+    }
   };
 }
 
 // server.ts
-var __dirname = path4.dirname(fileURLToPath(import.meta.url));
-var projectRoot = fs4.existsSync(path4.resolve(__dirname, "dist")) ? __dirname : path4.resolve(__dirname, "..");
-var waitlistSubmissions = [];
+var __dirname2 = path5.dirname(fileURLToPath2(import.meta.url));
+var projectRoot = fs5.existsSync(path5.resolve(__dirname2, "dist")) ? __dirname2 : path5.resolve(__dirname2, "..");
 async function createOriginZeroApp(options = {}) {
   const config = options.config ?? loadOriginZeroConfig();
   if (config.isProduction && config.auth.adminKey && config.auth.adminKey.trim().length < 16) {
@@ -14671,13 +18588,16 @@ async function createOriginZeroApp(options = {}) {
   }
   const app = express3();
   app.disable("x-powered-by");
-  app.set("trust proxy", 1);
+  app.set("trust proxy", config.security.trustProxy);
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
-    res.setHeader("Cross-Origin-Resource-Policy", "same-site");
+    res.setHeader(
+      "Cross-Origin-Resource-Policy",
+      req.path.startsWith("/api/") || req.path.startsWith("/mcp") ? "same-site" : "cross-origin"
+    );
     if (config.isProduction) {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     }
@@ -14686,7 +18606,16 @@ async function createOriginZeroApp(options = {}) {
     }
     next();
   });
+  app.get("/favicon.ico", (_req, res) => {
+    res.status(204).end();
+  });
   const allowedCorsOrigins = new Set(config.security.corsAllowedOrigins);
+  if (config.billing.appPublicUrl) {
+    try {
+      allowedCorsOrigins.add(new URL(config.billing.appPublicUrl).origin);
+    } catch {
+    }
+  }
   app.use("/api", (req, res, next) => {
     const reqOrigin = req.header("origin");
     if (!reqOrigin) {
@@ -14699,9 +18628,10 @@ async function createOriginZeroApp(options = {}) {
     } catch {
       parsedOrigin = null;
     }
-    const hostHeader = (req.header("x-forwarded-host") || req.header("host") || "").split(",")[0].trim();
-    const protoHeader = (req.header("x-forwarded-proto") || req.protocol || "http").split(",")[0].trim();
-    const selfOrigin = hostHeader ? `${protoHeader}://${hostHeader}` : null;
+    const rawHost = (req.header("host") || "").split(",")[0].trim();
+    const safeHost = /^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost) ? rawHost : "";
+    const proto = req.protocol === "https" ? "https" : "http";
+    const selfOrigin = safeHost ? `${proto}://${safeHost}` : null;
     const isSameHost = Boolean(parsedOrigin && selfOrigin && parsedOrigin === selfOrigin);
     const isExplicitlyAllowed = Boolean(parsedOrigin && allowedCorsOrigins.has(parsedOrigin));
     if (isExplicitlyAllowed || isSameHost) {
@@ -14759,6 +18689,7 @@ async function createOriginZeroApp(options = {}) {
   });
   const emailService = new ResendEmailService(config);
   const authRegistry = new AuthRegistry(config.auth);
+  await authRegistry.init();
   const customerAuth = new CustomerAuthService({
     config,
     emailService,
@@ -14775,6 +18706,8 @@ async function createOriginZeroApp(options = {}) {
     ssrfOptions: options.allowLoopbackForTests ? { allowLoopbackForTests: true } : void 0
   });
   const engine = new IntelligenceEngine({ config, registry });
+  await engine.init();
+  installGhostRetrieveHook(engine);
   const requireTenantAuth = createAuthMiddleware(authRegistry, {
     allowAnonymousPreviewFallback: config.auth.allowAnonymousPreviewFallback,
     customerAuth
@@ -14784,17 +18717,10 @@ async function createOriginZeroApp(options = {}) {
     customerAuth
   });
   const verifiedEmailGuard = requireVerifiedEmail(config);
-  const enforceRetrievalQuotaAndRateLimit = async (req, res, next) => {
+  const enforceTenantRateLimit = async (req, res, next) => {
     const tenant = req.tenant;
-    const quota = checkRetrievalAllowance(tenant.tenantId);
-    if (!quota.allowed) {
-      return res.status(402).json({
-        error: quota.reason || "Monthly quota reached.",
-        code: "QUOTA_EXCEEDED",
-        retryable: false
-      });
-    }
-    const rate = await tenantRateLimiter.checkAsync(tenant.tenantId);
+    const tenantScope = tenant.orgId || tenant.tenantId;
+    const rate = await tenantRateLimiter.checkAsync(tenantScope);
     res.set("X-RateLimit-Limit", String(rate.limit));
     res.set("X-RateLimit-Remaining", String(rate.remaining));
     res.set("X-RateLimit-Reset", String(Math.ceil(rate.resetAt / 1e3)));
@@ -14806,6 +18732,19 @@ async function createOriginZeroApp(options = {}) {
       });
     }
     return next();
+  };
+  const enforceRetrievalQuotaAndRateLimit = async (req, res, next) => {
+    const tenant = req.tenant;
+    const tenantScope = tenant.orgId || tenant.tenantId;
+    const quota = await checkRetrievalAllowance(tenantScope);
+    if (!quota.allowed) {
+      return res.status(402).json({
+        error: quota.reason || "Monthly quota reached.",
+        code: "QUOTA_EXCEEDED",
+        retryable: false
+      });
+    }
+    return enforceTenantRateLimit(req, res, next);
   };
   const enforceVerifiedRetrievalAndQuota = (req, res, next) => {
     return verifiedEmailGuard(req, res, (err) => {
@@ -14820,6 +18759,7 @@ async function createOriginZeroApp(options = {}) {
       status: "ok",
       engine: "originzero-v2",
       environment: config.environment,
+      databaseDriver: getActiveDatabaseDriver(),
       cacheBackend,
       browserMode,
       layers: {
@@ -14856,7 +18796,7 @@ async function createOriginZeroApp(options = {}) {
     assertAuthMode(["customer_session", "preview_session"]),
     requireVerifiedEmail(config),
     requireOrgRole(["owner", "admin"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       const isCustomerSession = tenant?.authMode === "customer_session" && Boolean(tenant.orgId);
       if (!isCustomerSession) {
@@ -14904,8 +18844,9 @@ async function createOriginZeroApp(options = {}) {
       const orgId = isCustomerSession ? tenant.orgId : null;
       let projectId = parsed.data.projectId?.trim() || null;
       let environment = parsed.data.environment ?? "production";
+      const db = getDatabase();
       if (isCustomerSession && orgId) {
-        const allowance = checkApiKeyAllowance(orgId);
+        const allowance = await checkApiKeyAllowance(orgId);
         if (!allowance.allowed) {
           return res.status(403).json({
             error: allowance.reason,
@@ -14913,7 +18854,7 @@ async function createOriginZeroApp(options = {}) {
           });
         }
         if (projectId) {
-          const project = persistentDb.getProject(projectId);
+          const project = await db.getProject(projectId);
           if (!project || project.orgId !== orgId) {
             return res.status(403).json({
               error: "Cannot bind API key to a project outside your organization.",
@@ -14925,15 +18866,15 @@ async function createOriginZeroApp(options = {}) {
           }
         }
       }
-      const issued = authRegistry.issueTenantApiKey(parsed.data.label, {
+      const issued = await authRegistry.issueTenantApiKeyAsync(parsed.data.label, {
         orgId,
         projectId,
         userId: tenant?.userId ?? null,
         environment
       });
       if (orgId) {
-        persistentDb.recordAuditLog({
-          auditId: `aud_${crypto13.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        await db.recordAuditLog({
+          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId,
           userId: tenant?.userId ?? null,
           action: "api_key.created",
@@ -14947,7 +18888,7 @@ async function createOriginZeroApp(options = {}) {
       return res.status(201).json(issued);
     }
   );
-  app.get("/api/keys", requireTenantAuth, (req, res) => {
+  app.get("/api/keys", requireTenantAuth, async (req, res) => {
     const tenant = req.tenant;
     const rawProjectId = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
     if (tenant.projectId && rawProjectId && rawProjectId !== tenant.projectId) {
@@ -14957,7 +18898,7 @@ async function createOriginZeroApp(options = {}) {
       });
     }
     const effectiveProjectId = tenant.projectId ?? rawProjectId;
-    const all = authRegistry.listKeySummaries(
+    const all = await authRegistry.listKeySummariesAsync(
       tenant.authMode === "admin_key" ? void 0 : tenant.tenantId,
       effectiveProjectId
     );
@@ -14990,7 +18931,7 @@ async function createOriginZeroApp(options = {}) {
     assertAuthMode(["customer_session"]),
     requireVerifiedEmail(config),
     requireOrgRole(["owner", "admin"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       const label = typeof req.body?.label === "string" ? req.body.label.trim() : "";
       if (label.length < 2 || label.length > 64) {
@@ -14999,7 +18940,7 @@ async function createOriginZeroApp(options = {}) {
           code: "VALIDATION_ERROR"
         });
       }
-      const outcome = authRegistry.renameTenantApiKey(req.params.keyId, label, tenant);
+      const outcome = await authRegistry.renameTenantApiKeyAsync(req.params.keyId, label, tenant);
       if (outcome.forbidden) {
         return res.status(403).json({ error: "Forbidden: key belongs to another tenant.", code: "FORBIDDEN" });
       }
@@ -15007,8 +18948,8 @@ async function createOriginZeroApp(options = {}) {
         return res.status(404).json({ error: "API key not found.", code: "NOT_FOUND" });
       }
       if (outcome.ok && tenant.orgId) {
-        persistentDb.recordAuditLog({
-          auditId: `aud_${crypto13.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        await getDatabase().recordAuditLog({
+          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
           action: "api_key.renamed",
@@ -15027,12 +18968,12 @@ async function createOriginZeroApp(options = {}) {
     assertAuthMode(["customer_session"]),
     requireVerifiedEmail(config),
     requireOrgRole(["owner", "admin"]),
-    (req, res) => {
+    async (req, res) => {
       const tenant = req.tenant;
       const revokePrevious = req.body?.revokePrevious !== false;
       const orgId = tenant.orgId;
       if (orgId && !revokePrevious) {
-        const allowance = checkApiKeyAllowance(orgId);
+        const allowance = await checkApiKeyAllowance(orgId);
         if (!allowance.allowed) {
           return res.status(403).json({
             error: allowance.reason,
@@ -15040,7 +18981,7 @@ async function createOriginZeroApp(options = {}) {
           });
         }
       }
-      const outcome = authRegistry.rotateTenantApiKey(req.params.keyId, tenant, {
+      const outcome = await authRegistry.rotateTenantApiKeyAsync(req.params.keyId, tenant, {
         revokeOldImmediately: revokePrevious
       });
       if (outcome.forbidden) {
@@ -15056,8 +18997,8 @@ async function createOriginZeroApp(options = {}) {
         });
       }
       if (tenant.orgId || outcome.issued.orgId) {
-        persistentDb.recordAuditLog({
-          auditId: `aud_${crypto13.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        await getDatabase().recordAuditLog({
+          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
           userId: tenant.userId ?? null,
           action: "api_key.rotated",
@@ -15074,9 +19015,10 @@ async function createOriginZeroApp(options = {}) {
       });
     }
   );
-  app.get("/api/usage", requireTenantAuth, (req, res) => {
+  app.get("/api/usage", requireTenantAuth, async (req, res) => {
     const tenant = req.tenant;
-    const rows = tenant.authMode === "admin_key" && typeof req.query.tenantId === "string" ? persistentDb.getUsageStatistics(req.query.tenantId) : persistentDb.getUsageStatistics(tenant.tenantId);
+    const db = getDatabase();
+    const rows = tenant.authMode === "admin_key" && typeof req.query.tenantId === "string" ? await db.getUsageStatistics(req.query.tenantId) : await db.getUsageStatistics(tenant.tenantId);
     const totals = rows.reduce(
       (acc, r) => {
         acc.requestsCount += r.requestsCount || 0;
@@ -15110,7 +19052,7 @@ async function createOriginZeroApp(options = {}) {
       }
       effectiveProjectId = tenant.projectId;
     } else if (requestedProjectId) {
-      const proj = persistentDb.getProject(requestedProjectId);
+      const proj = await getDatabase().getProject(requestedProjectId);
       const allowedOrg = tenant.orgId || tenant.tenantId;
       if (!proj || proj.orgId !== allowedOrg && tenant.authMode !== "admin_key") {
         return res.status(403).json({
@@ -15120,7 +19062,8 @@ async function createOriginZeroApp(options = {}) {
       }
       effectiveProjectId = proj.projectId;
     }
-    const quota = checkRetrievalAllowance(tenant.tenantId);
+    const tenantScope = tenant.orgId || tenant.tenantId;
+    const quota = await checkRetrievalAllowance(tenantScope);
     if (!quota.allowed) {
       return res.status(402).json({
         error: quota.reason || "Monthly quota reached.",
@@ -15136,7 +19079,7 @@ async function createOriginZeroApp(options = {}) {
     };
     res.on("close", onClose);
     try {
-      const rate = await tenantRateLimiter.checkAsync(tenant.tenantId);
+      const rate = await tenantRateLimiter.checkAsync(tenantScope);
       res.set("X-RateLimit-Limit", String(rate.limit));
       res.set("X-RateLimit-Remaining", String(rate.remaining));
       res.set("X-RateLimit-Reset", String(Math.ceil(rate.resetAt / 1e3)));
@@ -15222,8 +19165,9 @@ async function createOriginZeroApp(options = {}) {
       telemetry: summary
     });
   });
-  app.get("/api/history", requireTenantAuth, (req, res) => {
+  app.get("/api/history", requireTenantAuth, async (req, res) => {
     const tenant = req.tenant;
+    const db = getDatabase();
     const rawProjectId = typeof req.query.projectId === "string" && req.query.projectId.trim() ? req.query.projectId.trim() : void 0;
     if (tenant.projectId && rawProjectId && rawProjectId !== tenant.projectId) {
       return res.status(403).json({
@@ -15232,8 +19176,18 @@ async function createOriginZeroApp(options = {}) {
       });
     }
     const effectiveProjectId = tenant.projectId ?? rawProjectId;
+    if (effectiveProjectId && tenant.authMode !== "admin_key") {
+      const proj = await db.getProject(effectiveProjectId);
+      const allowedOrg = tenant.orgId || tenant.tenantId;
+      if (!proj || proj.orgId !== allowedOrg) {
+        return res.status(403).json({
+          error: "Forbidden: projectId does not belong to this workspace.",
+          code: "FORBIDDEN"
+        });
+      }
+    }
     try {
-      const history = persistentDb.listRetrievalHistoryForTenant(
+      const history = await db.listRetrievalHistoryForTenant(
         tenant.tenantId,
         25,
         effectiveProjectId
@@ -15242,11 +19196,15 @@ async function createOriginZeroApp(options = {}) {
         tenantId: tenant.tenantId,
         history
       });
-    } catch {
+    } catch (err) {
+      logStructured("warn", "history_read_failed", {
+        tenantId: tenant.tenantId,
+        error: err instanceof Error ? err.message : "Unknown DB error"
+      });
       return res.json({ tenantId: tenant.tenantId, history: [] });
     }
   });
-  app.post("/api/keys/revoke", requireTenantAuth, (req, res) => {
+  app.post("/api/keys/revoke", requireTenantAuth, async (req, res) => {
     const tenant = req.tenant;
     if (tenant.authMode === "preview_session") {
       return res.status(403).json({
@@ -15286,7 +19244,7 @@ async function createOriginZeroApp(options = {}) {
       });
     }
     if (keyId) {
-      const outcome2 = authRegistry.revokeApiKeyByIdForTenant(keyId, tenant);
+      const outcome2 = await authRegistry.revokeApiKeyByIdForTenantAsync(keyId, tenant);
       if (outcome2.forbidden) {
         return res.status(403).json({
           error: "Cannot revoke an API key belonging to another tenant.",
@@ -15294,8 +19252,8 @@ async function createOriginZeroApp(options = {}) {
         });
       }
       if (tenant.orgId && outcome2.revoked) {
-        persistentDb.recordAuditLog({
-          auditId: `aud_${crypto13.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        await getDatabase().recordAuditLog({
+          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
           action: "api_key.revoked",
@@ -15307,7 +19265,7 @@ async function createOriginZeroApp(options = {}) {
       return res.json({ ok: true, revoked: outcome2.revoked, keyId });
     }
     if (apiKey) {
-      const outcome2 = authRegistry.revokeApiKeyForTenant(apiKey, tenant);
+      const outcome2 = await authRegistry.revokeApiKeyForTenantAsync(apiKey, tenant);
       if (outcome2.forbidden) {
         return res.status(403).json({
           error: "Cannot revoke an API key belonging to another tenant.",
@@ -15316,7 +19274,7 @@ async function createOriginZeroApp(options = {}) {
       }
       return res.json({ ok: true, revoked: outcome2.revoked });
     }
-    const outcome = authRegistry.revokeApiKeysForTenantId(targetTenantId, tenant);
+    const outcome = await authRegistry.revokeApiKeysForTenantIdAsync(targetTenantId, tenant);
     if (outcome.forbidden) {
       return res.status(403).json({
         error: "Cannot revoke an API key belonging to another tenant or root admin.",
@@ -15325,8 +19283,8 @@ async function createOriginZeroApp(options = {}) {
     }
     return res.json({ ok: true, revoked: outcome.revoked, tenantId: targetTenantId });
   });
-  app.get("/api/db/health", requireTenantAuth, (_req, res) => {
-    return res.json(checkDatabaseHealth());
+  app.get("/api/db/health", requireTenantAuth, async (_req, res) => {
+    return res.json(await checkDatabaseHealthAsync());
   });
   app.post("/api/db/backup", requireTenantAuth, (req, res) => {
     const tenant = req.tenant;
@@ -15401,12 +19359,16 @@ async function createOriginZeroApp(options = {}) {
       volume: parsed.data.volume,
       submittedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
-    waitlistSubmissions.push(record);
     try {
-      persistentDb.saveWaitlist(record);
+      await getDatabase().saveWaitlist(record);
     } catch (dbErr) {
-      logStructured("warn", "waitlist_db_persist_failed", {
+      logStructured("error", "waitlist_db_persist_failed", {
         error: dbErr instanceof Error ? dbErr.message : "Unknown DB error"
+      });
+      return res.status(503).json({
+        ok: false,
+        error: "Waitlist storage is temporarily unavailable. Please retry shortly.",
+        code: "SERVICE_UNAVAILABLE"
       });
     }
     let emailQueued = false;
@@ -15464,7 +19426,11 @@ async function createOriginZeroApp(options = {}) {
     requireRegistryAuth,
     createRegistryRouter({
       registry,
-      allowLoopbackForTests: options.allowLoopbackForTests
+      allowLoopbackForTests: options.allowLoopbackForTests,
+      beforeDiscover: (req, res, next) => verifiedEmailGuard(req, res, (err) => {
+        if (err) return next(err);
+        return enforceTenantRateLimit(req, res, next);
+      })
     })
   );
   app.use(
@@ -15551,9 +19517,11 @@ export class ErrorOverlay {}
                 allowedHosts: true,
                 hmr: false,
                 ws: false,
-                watch: config.server.disableHmr ? null : void 0
+                watch: null
               },
               appType: "spa"
+            });
+            void vite.transformRequest("/src/main.tsx").catch(() => {
             });
             return vite.middlewares;
           }).catch((err) => {
@@ -15575,7 +19543,7 @@ export class ErrorOverlay {}
         }
       });
     } else {
-      const distPath = path4.resolve(projectRoot, "dist");
+      const distPath = path5.resolve(projectRoot, "dist");
       app.use(express3.static(distPath, { index: false }));
       app.get("*", (_req, res) => {
         res.set({
@@ -15583,65 +19551,124 @@ export class ErrorOverlay {}
           Pragma: "no-cache",
           Expires: "0"
         });
-        res.sendFile(path4.join(distPath, "index.html"));
+        res.sendFile(path5.join(distPath, "index.html"));
       });
     }
   }
   return { app, engine, authRegistry, customerAuth, tenantRateLimiter, registry, config, mcpServer };
 }
-var isEntryPoint = process.argv[1] && path4.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+var isEntryPoint = process.argv[1] && path5.resolve(process.argv[1]) === fileURLToPath2(import.meta.url);
 if (isEntryPoint) {
   try {
-    const { bootstrapRuntimeSecrets: bootstrapRuntimeSecrets2 } = await Promise.resolve().then(() => (init_secretsManager(), secretsManager_exports));
-    await bootstrapRuntimeSecrets2();
-    const bootConfig = loadOriginZeroConfig();
-    createOriginZeroApp({
-      config: bootConfig,
-      enableRegistryScheduler: process.env.ORIGINZERO_REGISTRY_SCHEDULER_ENABLED !== "false"
-    }).then(({ app, engine, customerAuth, tenantRateLimiter, config }) => {
-      const server = app.listen(config.server.port, "0.0.0.0", () => {
-        const summary = getSanitizedConfigSummary(config, {
-          cacheBackend: engine.ghost.getBackendMode(),
-          browserMode: engine.browserRenderer.mode
-        });
-        logStructured("info", "originzero_startup", summary);
-        if (config.isProduction && !config.auth.adminKey) {
-          logStructured("warn", "originzero_production_no_admin_key", {
-            note: "ORIGINZERO_ADMIN_KEY unset in production; API key minting and DB backups remain disabled fail-closed."
-          });
-        }
-        if (config.isProduction && config.auth.sessionSecretSource === "generated_ephemeral") {
-          logStructured("warn", "originzero_production_ephemeral_secret", {
-            note: "ORIGINZERO_SESSION_SECRET unset in production; using ephemeral per-process CSPRNG secret."
-          });
-        }
-        console.log(`OriginZero server listening on http://0.0.0.0:${config.server.port}`);
+    const listenPort = resolveServerPort();
+    let initialized = null;
+    let initFailed = false;
+    const appPromise = (async () => {
+      const { bootstrapRuntimeSecrets: bootstrapRuntimeSecrets2 } = await Promise.resolve().then(() => (init_secretsManager(), secretsManager_exports));
+      await bootstrapRuntimeSecrets2();
+      const bootConfig = loadOriginZeroConfig();
+      await initializeDatabase(process.env);
+      const created = await createOriginZeroApp({
+        config: bootConfig,
+        enableRegistryScheduler: process.env.ORIGINZERO_REGISTRY_SCHEDULER_ENABLED !== "false"
       });
-      try {
-        persistentDb.cleanupExpiredAuthState();
-      } catch {
+      initialized = created;
+      return created;
+    })();
+    const httpServer = http3.createServer((req, res) => {
+      if (initialized) {
+        initialized.app(req, res);
+        return;
       }
-      const authCleanupTimer = setInterval(() => {
-        try {
-          persistentDb.cleanupExpiredAuthState();
-        } catch {
+      if (initFailed) {
+        res.statusCode = 503;
+        res.end("OriginZero startup failed.");
+        return;
+      }
+      void appPromise.then(({ app }) => {
+        app(req, res);
+      }).catch(() => {
+        if (!res.headersSent) {
+          res.statusCode = 503;
+          res.end("OriginZero startup failed.");
         }
+      });
+    });
+    httpServer.listen(listenPort, "0.0.0.0", () => {
+      console.log(`OriginZero server listening on http://0.0.0.0:${listenPort}`);
+    });
+    let authCleanupTimer = null;
+    let shuttingDown = false;
+    const shutdown = async () => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      if (authCleanupTimer) {
+        clearInterval(authCleanupTimer);
+      }
+      const forceTimer = setTimeout(() => {
+        process.exit(1);
+      }, 5e3);
+      forceTimer.unref?.();
+      await new Promise((resolve) => {
+        httpServer.close(() => resolve());
+        httpServer.closeIdleConnections?.();
+      });
+      if (initialized) {
+        initialized.registry.scheduler.stop();
+        await Promise.allSettled([
+          initialized.mcpServer.close(),
+          initialized.engine.close(),
+          initialized.customerAuth.close(),
+          initialized.tenantRateLimiter.close()
+        ]);
+      }
+      await closeDatabase().catch(() => {
+      });
+      clearTimeout(forceTimer);
+      process.exit(0);
+    };
+    process.on("SIGTERM", () => void shutdown());
+    process.on("SIGINT", () => void shutdown());
+    appPromise.then(async ({ engine, config }) => {
+      try {
+        await getDatabase().cleanupExpiredAuthState();
+      } catch (err) {
+        logStructured("warn", "auth_cleanup_startup_failed", {
+          error: err instanceof Error ? err.message : "Unknown DB error"
+        });
+      }
+      authCleanupTimer = setInterval(() => {
+        void Promise.resolve(getDatabase().cleanupExpiredAuthState()).catch((err) => {
+          logStructured("warn", "auth_cleanup_interval_failed", {
+            error: err instanceof Error ? err.message : "Unknown DB error"
+          });
+        });
       }, 6 * 60 * 60 * 1e3);
       authCleanupTimer.unref?.();
-      const shutdown = async () => {
+      const summary = getSanitizedConfigSummary(config, {
+        cacheBackend: engine.ghost.getBackendMode(),
+        browserMode: engine.browserRenderer.mode
+      });
+      logStructured("info", "originzero_startup", summary);
+      if (config.isProduction && !config.auth.adminKey) {
+        logStructured("warn", "originzero_production_no_admin_key", {
+          note: "ORIGINZERO_ADMIN_KEY unset in production; API key minting and DB backups remain disabled fail-closed."
+        });
+      }
+      if (config.isProduction && config.auth.sessionSecretSource === "generated_ephemeral") {
+        logStructured("warn", "originzero_production_ephemeral_secret", {
+          note: "ORIGINZERO_SESSION_SECRET unset in production; using ephemeral per-process CSPRNG secret."
+        });
+      }
+    }).catch(async (err) => {
+      initFailed = true;
+      if (authCleanupTimer) {
         clearInterval(authCleanupTimer);
-        server.close();
-        await Promise.allSettled([
-          engine.close(),
-          customerAuth.close(),
-          tenantRateLimiter.close()
-        ]);
-        process.exit(0);
-      };
-      process.on("SIGTERM", () => void shutdown());
-      process.on("SIGINT", () => void shutdown());
-    }).catch((err) => {
+      }
       console.error("Fatal startup error in OriginZero:", err instanceof Error ? err.message : err);
+      await closeDatabase().catch(() => {
+      });
+      httpServer.close();
       process.exit(1);
     });
   } catch (err) {

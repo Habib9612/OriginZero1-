@@ -21,20 +21,20 @@ export function createRegistryRouter(options: {
     ? {allowLoopbackForTests: true}
     : undefined;
 
-  router.get('/domains', (req, res) => {
+  router.get('/domains', async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
     const rawLimit = Number(req.query.limit ?? 50);
     const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(200, Math.trunc(rawLimit))) : 50;
     const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 120) : '';
 
-    const domains = registry.listDomains(tenant.tenantId, limit, search);
+    const domains = await registry.listDomainsAsync(tenant.tenantId, limit, search);
     return res.json({
       tenantId: tenant.tenantId,
       domains,
     });
   });
 
-  router.get('/domain/:hostname', (req, res) => {
+  router.get('/domain/:hostname', async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
     const parsedHost = DomainParamSchema.safeParse(req.params.hostname);
     if (!parsedHost.success) {
@@ -44,7 +44,7 @@ export function createRegistryRouter(options: {
       });
     }
 
-    const detail = registry.getDomainDetail(tenant.tenantId, parsedHost.data);
+    const detail = await registry.getDomainDetailAsync(tenant.tenantId, parsedHost.data);
     return res.json(detail);
   });
 
@@ -94,7 +94,7 @@ export function createRegistryRouter(options: {
     }
   });
 
-  router.post('/recommend', (req, res) => {
+  router.post('/recommend', async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
     const parsed = RecommendRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -105,7 +105,7 @@ export function createRegistryRouter(options: {
     }
 
     try {
-      const result = registry.recommendStrategy(
+      const result = await registry.recommendStrategyAsync(
         tenant.tenantId,
         parsed.data.url,
         parsed.data.policy,

@@ -1,8 +1,10 @@
 name: gitleaks
+
 on:
   push:
     branches: [main, master]
   pull_request:
+
 jobs:
   scan:
     runs-on: ubuntu-latest

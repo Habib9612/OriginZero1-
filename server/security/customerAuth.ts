@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import type {NextFunction, Request, Response, RequestHandler} from 'express';
 import type {OriginZeroConfig} from '../config/env.ts';
-import {persistentDb} from '../db/persistentDb.ts';
+import type {UserRecord} from '../db/databaseTypes.ts';
+import {getDatabase} from '../db/index.ts';
 import type {ResendEmailService} from '../email/resendService.ts';
 import type {TenantContext} from '../types.ts';
 import {TenantRateLimiter} from './rateLimiter.ts';
@@ -190,8 +191,9 @@ export class CustomerAuthService {
       }
     | {ok: false; code: 'EMAIL_EXISTS' | 'WEAK_PASSWORD'; error: string}
   > {
+    const db = getDatabase();
     const email = input.email.trim().toLowerCase();
-    const existing = persistentDb.getUserByEmail(email);
+    const existing = await db.getUserByEmail(email);
     if (existing) {
       return {
         ok: false,
@@ -206,8 +208,8 @@ export class CustomerAuthService {
     const orgName = (input.organizationName || `${input.name.trim()}'s Workspace`).trim();
     const orgSlug = slugifyOrgName(orgName);
 
-    persistentDb.runInTransaction(() => {
-      persistentDb.createUser({
+    await db.runInTransaction(async () => {
+      await db.createUser({
         id: userId,
         email,
         name: input.name.trim(),
@@ -217,7 +219,7 @@ export class CustomerAuthService {
         defaultOrgId: orgId,
       });
 
-      persistentDb.createOrganizationWithOwner({
+      await db.createOrganizationWithOwner({
         orgId,
         name: orgName,
         slug: orgSlug,
@@ -226,7 +228,7 @@ export class CustomerAuthService {
 
       const periodStart = new Date();
       const periodEnd = new Date(periodStart.getTime() + 30 * 86_400_000);
-      persistentDb.upsertSubscription({
+      await db.upsertSubscription({
         orgId,
         planCode: 'FREE',
         status: 'active',
@@ -239,7 +241,7 @@ export class CustomerAuthService {
         currentPeriodEnd: periodEnd.toISOString(),
       });
 
-      persistentDb.recordAuditLog({
+      await db.recordAuditLog({
         auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
         orgId,
         userId,
@@ -258,14 +260,14 @@ export class CustomerAuthService {
       req: input.req,
     });
 
-    const sess = this.createSession({
+    const sess = await this.createSession({
       userId,
       activeOrgId: orgId,
       userAgent: input.req?.header('user-agent') ?? null,
       ipAddress: input.req?.ip ?? null,
     });
 
-    const createdUser = persistentDb.getUserById(userId)!;
+    const createdUser = (await db.getUserById(userId))!;
     return {
       ok: true,
       user: toPublicUser(createdUser),
@@ -287,7 +289,7 @@ export class CustomerAuthService {
     const rawToken = crypto.randomBytes(32).toString('base64url');
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + TOKEN_TTL_VERIFY_MS).toISOString();
-    persistentDb.saveAuthToken({
+    await getDatabase().saveAuthToken({
       tokenHash,
       userId: input.userId,
       purpose: 'email_verification',
@@ -315,14 +317,15 @@ export class CustomerAuthService {
     return res.sent;
   }
 
-  verifyEmailToken(rawToken: string): {ok: boolean; user?: CustomerPublicUser} {
+  async verifyEmailToken(rawToken: string): Promise<{ok: boolean; user?: CustomerPublicUser}> {
+    const db = getDatabase();
     const tokenHash = this.hashToken(rawToken.trim());
-    const consumed = persistentDb.consumeAuthToken(tokenHash, 'email_verification');
+    const consumed = await db.consumeAuthToken(tokenHash, 'email_verification');
     if (!consumed) return {ok: false};
-    persistentDb.markUserEmailVerified(consumed.userId);
-    const user = persistentDb.getUserById(consumed.userId);
+    await db.markUserEmailVerified(consumed.userId);
+    const user = await db.getUserById(consumed.userId);
     if (!user) return {ok: false};
-    persistentDb.recordAuditLog({
+    await db.recordAuditLog({
       auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
       orgId: user.defaultOrgId,
       userId: user.id,
@@ -348,8 +351,9 @@ export class CustomerAuthService {
       }
     | {ok: false; code: 'INVALID_CREDENTIALS'; error: string}
   > {
+    const db = getDatabase();
     const email = input.email.trim().toLowerCase();
-    const user = persistentDb.getUserByEmail(email);
+    const user = await db.getUserByEmail(email);
     const valid = user ? await verifyPasswordScrypt(input.password, user.passwordHash) : false;
     if (!user || !valid) {
       return {
@@ -359,16 +363,16 @@ export class CustomerAuthService {
       };
     }
 
-    const orgs = persistentDb.listOrganizationsForUser(user.id);
+    const orgs = await db.listOrganizationsForUser(user.id);
     const activeOrgId = user.defaultOrgId || orgs[0]?.orgId || '';
-    const sess = this.createSession({
+    const sess = await this.createSession({
       userId: user.id,
       activeOrgId,
       userAgent: input.req?.header('user-agent') ?? null,
       ipAddress: input.req?.ip ?? null,
     });
 
-    persistentDb.recordAuditLog({
+    await db.recordAuditLog({
       auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
       orgId: activeOrgId || null,
       userId: user.id,
@@ -389,7 +393,8 @@ export class CustomerAuthService {
   }
 
   async requestPasswordReset(input: {email: string; req?: Request}): Promise<{sent: boolean}> {
-    const user = persistentDb.getUserByEmail(input.email.trim().toLowerCase());
+    const db = getDatabase();
+    const user = await db.getUserByEmail(input.email.trim().toLowerCase());
     if (!user) {
       // Do not reveal account existence
       return {sent: false};
@@ -398,7 +403,7 @@ export class CustomerAuthService {
     const rawToken = crypto.randomBytes(32).toString('base64url');
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + TOKEN_TTL_RESET_MS).toISOString();
-    persistentDb.saveAuthToken({
+    await db.saveAuthToken({
       tokenHash,
       userId: user.id,
       purpose: 'password_reset',
@@ -429,16 +434,17 @@ export class CustomerAuthService {
     token: string;
     newPassword: string;
   }): Promise<{ok: boolean}> {
+    const db = getDatabase();
     const tokenHash = this.hashToken(input.token.trim());
-    const consumed = persistentDb.consumeAuthToken(tokenHash, 'password_reset');
+    const consumed = await db.consumeAuthToken(tokenHash, 'password_reset');
     if (!consumed) return {ok: false};
 
     const newHash = await hashPasswordScrypt(input.newPassword);
-    persistentDb.updateUserPasswordHash(consumed.userId, newHash);
+    await db.updateUserPasswordHash(consumed.userId, newHash);
     // Revoke all active sessions after password reset
-    persistentDb.revokeAllCustomerSessionsForUser(consumed.userId);
-    const user = persistentDb.getUserById(consumed.userId);
-    persistentDb.recordAuditLog({
+    await db.revokeAllCustomerSessionsForUser(consumed.userId);
+    const user = await db.getUserById(consumed.userId);
+    await db.recordAuditLog({
       auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
       orgId: user?.defaultOrgId ?? null,
       userId: consumed.userId,
@@ -460,7 +466,8 @@ export class CustomerAuthService {
     | {ok: true; revokedOtherSessions: number}
     | {ok: false; code: 'INVALID_CURRENT_PASSWORD' | 'USER_NOT_FOUND'; error: string}
   > {
-    const user = persistentDb.getUserById(input.userId);
+    const db = getDatabase();
+    const user = await db.getUserById(input.userId);
     if (!user) {
       return {ok: false, code: 'USER_NOT_FOUND', error: 'Account not found.'};
     }
@@ -474,12 +481,12 @@ export class CustomerAuthService {
     }
 
     const newHash = await hashPasswordScrypt(input.newPassword);
-    persistentDb.updateUserPasswordHash(user.id, newHash);
-    const revokedOtherSessions = persistentDb.revokeAllCustomerSessionsForUser(
+    await db.updateUserPasswordHash(user.id, newHash);
+    const revokedOtherSessions = await db.revokeAllCustomerSessionsForUser(
       user.id,
       input.currentSessionId
     );
-    persistentDb.recordAuditLog({
+    await db.recordAuditLog({
       auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
       orgId: input.orgId ?? user.defaultOrgId ?? null,
       userId: user.id,
@@ -492,12 +499,12 @@ export class CustomerAuthService {
     return {ok: true, revokedOtherSessions};
   }
 
-  createSession(input: {
+  async createSession(input: {
     userId: string;
     activeOrgId: string;
     userAgent: string | null;
     ipAddress: string | null;
-  }): {rawToken: string; sessionId: string; csrfToken: string; expiresInSeconds: number} {
+  }): Promise<{rawToken: string; sessionId: string; csrfToken: string; expiresInSeconds: number}> {
     const rawToken = `oz_csess_${crypto.randomBytes(32).toString('base64url')}`;
     const tokenHash = this.hashToken(rawToken);
     const sessionId = `sess_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
@@ -505,7 +512,7 @@ export class CustomerAuthService {
     const expiresInSeconds = this.config.auth.sessionTtlSeconds;
     const expiresAt = new Date(Date.now() + expiresInSeconds * 1000).toISOString();
 
-    persistentDb.saveCustomerSession({
+    await getDatabase().saveCustomerSession({
       sessionId,
       userId: input.userId,
       tokenHash,
@@ -532,22 +539,23 @@ export class CustomerAuthService {
     return null;
   }
 
-  resolveCustomerSessionFromRequest(req: Request): TenantContext | null {
+  async resolveCustomerSessionFromRequest(req: Request): Promise<TenantContext | null> {
     const rawToken = this.extractCustomerSessionToken(req);
     if (!rawToken) return null;
 
+    const db = getDatabase();
     const tokenHash = this.hashToken(rawToken);
-    const session = persistentDb.getCustomerSessionByTokenHash(tokenHash);
+    const session = await db.getCustomerSessionByTokenHash(tokenHash);
     if (!session) return null;
     if (session.revokedAt) return null;
     if (session.expiresAt <= new Date().toISOString()) return null;
 
-    const user = persistentDb.getUserById(session.userId);
+    const user = await db.getUserById(session.userId);
     if (!user) return null;
     const orgId = session.activeOrgId || user.defaultOrgId;
     if (!orgId) return null;
 
-    const membership = persistentDb.getOrganizationMember(orgId, user.id);
+    const membership = await db.getOrganizationMember(orgId, user.id);
     if (!membership) return null;
 
     return {
@@ -564,12 +572,13 @@ export class CustomerAuthService {
     };
   }
 
-  revokeSessionFromRequest(req: Request): boolean {
+  async revokeSessionFromRequest(req: Request): Promise<boolean> {
     const rawToken = this.extractCustomerSessionToken(req);
     if (!rawToken) return false;
-    const session = persistentDb.getCustomerSessionByTokenHash(this.hashToken(rawToken));
+    const db = getDatabase();
+    const session = await db.getCustomerSessionByTokenHash(this.hashToken(rawToken));
     if (!session) return false;
-    return persistentDb.revokeCustomerSessionById(session.sessionId, session.userId);
+    return await db.revokeCustomerSessionById(session.sessionId, session.userId);
   }
 }
 
@@ -599,7 +608,7 @@ export function verifyCsrfForCustomerSession(
   return next();
 }
 
-export function toPublicUser(user: NonNullable<ReturnType<typeof persistentDb.getUserById>>): CustomerPublicUser {
+export function toPublicUser(user: UserRecord): CustomerPublicUser {
   return {
     id: user.id,
     email: user.email,

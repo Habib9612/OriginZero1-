@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
+import type {GhostFieldRecord} from '../memory/ghostFieldCore.ts';
 import {
   GLOBAL_TENANT_SCOPE,
   LEGACY_QUARANTINE_SCOPE,
@@ -17,18 +19,34 @@ import {
   type SchedulerState,
 } from '../registry/types.ts';
 import type {RetrievalLayer} from '../types.ts';
+import type {
+  GhostFieldHistoryItem,
+  GhostFieldUpsertInput,
+  IDatabase,
+} from './databaseTypes.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'originzero.db');
 
-export class PersistentDatabase {
+export class PersistentDatabase implements IDatabase {
+  readonly driver = 'sqlite' as const;
   private db: DatabaseSync;
+  private readonly dbPath: string;
+  private asyncTxQueue: Promise<void> = Promise.resolve();
 
   constructor(dbPath = DB_PATH) {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, {recursive: true});
+    this.dbPath = dbPath;
+    if (dbPath !== ':memory:') {
+      const dir = path.dirname(dbPath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, {recursive: true});
+      }
     }
     this.db = new DatabaseSync(dbPath);
+    this.db.exec('PRAGMA busy_timeout = 10000');
+    if (dbPath !== ':memory:') {
+      this.db.exec('PRAGMA journal_mode = WAL');
+    }
     this.db.exec('PRAGMA foreign_keys = ON');
     this.initTables();
   }
@@ -352,6 +370,46 @@ export class PersistentDatabase {
         url TEXT,
         created_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS ghost_fields (
+        field_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        project_id TEXT,
+        project_scope TEXT NOT NULL DEFAULT '',
+        hostname TEXT NOT NULL,
+        url TEXT NOT NULL,
+        entity_key TEXT NOT NULL,
+        field_name TEXT NOT NULL,
+        value_text TEXT NOT NULL,
+        value_type TEXT NOT NULL DEFAULT 'string',
+        content_hash TEXT NOT NULL,
+        confidence INTEGER NOT NULL DEFAULT 0,
+        source_layer TEXT NOT NULL,
+        extraction_method TEXT NOT NULL,
+        verified INTEGER NOT NULL DEFAULT 0,
+        first_seen_at TEXT NOT NULL,
+        last_verified_at TEXT NOT NULL,
+        last_changed_at TEXT NOT NULL,
+        fetch_count INTEGER NOT NULL DEFAULT 1,
+        ttl_seconds INTEGER NOT NULL DEFAULT 3600,
+        UNIQUE(tenant_id, project_scope, url, field_name)
+      );
+
+      CREATE TABLE IF NOT EXISTS ghost_field_history (
+        history_id TEXT PRIMARY KEY,
+        field_id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL,
+        project_id TEXT,
+        field_name TEXT NOT NULL,
+        old_value_text TEXT,
+        new_value_text TEXT NOT NULL,
+        old_hash TEXT,
+        new_hash TEXT NOT NULL,
+        confidence INTEGER NOT NULL,
+        source_layer TEXT NOT NULL,
+        request_id TEXT,
+        observed_at TEXT NOT NULL
+      );
     `);
 
     this.migrateSirTenantScoping();
@@ -360,7 +418,66 @@ export class PersistentDatabase {
     this.migrateApiKeysSchema();
     this.migrateCustomerSaasSchema();
     this.migrateForeignKeys();
+    this.migrateGhostFieldSchema();
     this.ensureSirIndexes();
+  }
+
+  private migrateGhostFieldSchema(): void {
+    const fieldCols = this.getTableColumns('ghost_fields');
+    if (!fieldCols.has('project_scope')) {
+      this.runInTransaction(() => {
+        this.db.exec(`
+          CREATE TABLE ghost_fields_v2 (
+            field_id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL,
+            project_id TEXT,
+            project_scope TEXT NOT NULL DEFAULT '',
+            hostname TEXT NOT NULL,
+            url TEXT NOT NULL,
+            entity_key TEXT NOT NULL,
+            field_name TEXT NOT NULL,
+            value_text TEXT NOT NULL,
+            value_type TEXT NOT NULL DEFAULT 'string',
+            content_hash TEXT NOT NULL,
+            confidence INTEGER NOT NULL DEFAULT 0,
+            source_layer TEXT NOT NULL,
+            extraction_method TEXT NOT NULL,
+            verified INTEGER NOT NULL DEFAULT 0,
+            first_seen_at TEXT NOT NULL,
+            last_verified_at TEXT NOT NULL,
+            last_changed_at TEXT NOT NULL,
+            fetch_count INTEGER NOT NULL DEFAULT 1,
+            ttl_seconds INTEGER NOT NULL DEFAULT 3600,
+            UNIQUE(tenant_id, project_scope, url, field_name)
+          );
+          INSERT INTO ghost_fields_v2 (
+            field_id, tenant_id, project_id, project_scope, hostname, url, entity_key,
+            field_name, value_text, value_type, content_hash, confidence, source_layer,
+            extraction_method, verified, first_seen_at, last_verified_at, last_changed_at,
+            fetch_count, ttl_seconds
+          )
+          SELECT
+            field_id, tenant_id, project_id, COALESCE(project_id, ''), hostname, url, entity_key,
+            field_name, value_text, value_type, content_hash, confidence, source_layer,
+            extraction_method, verified, first_seen_at, last_verified_at, last_changed_at,
+            fetch_count, ttl_seconds
+          FROM ghost_fields;
+          DROP TABLE ghost_fields;
+          ALTER TABLE ghost_fields_v2 RENAME TO ghost_fields;
+        `);
+      });
+    }
+
+    const historyCols = this.getTableColumns('ghost_field_history');
+    if (!historyCols.has('project_id')) {
+      this.db.exec(`ALTER TABLE ghost_field_history ADD COLUMN project_id TEXT;`);
+    }
+
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_ghost_fields_tenant_url ON ghost_fields(tenant_id, project_scope, url);
+      CREATE INDEX IF NOT EXISTS idx_ghost_fields_tenant_host ON ghost_fields(tenant_id, hostname);
+      CREATE INDEX IF NOT EXISTS idx_ghost_field_history_field ON ghost_field_history(field_id, observed_at DESC);
+    `);
   }
 
   /** Additive non-secret key_prefix column on api_keys (idempotent). */
@@ -952,15 +1069,16 @@ export class PersistentDatabase {
     isRevoked?: boolean;
     concurrencyLimit: number;
     createdAt: string;
+    lastUsedAt?: string | null;
     rotatedFromKeyId?: string | null;
   }): void {
     const keyId = record.keyId ?? `key_${record.keyHash.slice(0, 16)}`;
     const stmt = this.db.prepare(`
       INSERT OR REPLACE INTO api_keys (
         key_hash, key_id, key_prefix, tenant_id, org_id, project_id, user_id,
-        environment, label, is_admin, is_revoked, concurrency_limit, created_at, rotated_from_key_id
+        environment, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, rotated_from_key_id
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       record.keyHash,
@@ -976,6 +1094,7 @@ export class PersistentDatabase {
       record.isRevoked ? 1 : 0,
       record.concurrencyLimit,
       record.createdAt,
+      record.lastUsedAt ?? null,
       record.rotatedFromKeyId ?? null
     );
   }
@@ -1344,17 +1463,64 @@ export class PersistentDatabase {
   }
 
   runInTransaction<T>(fn: () => T): T {
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
-      const result = fn();
-      this.db.exec('COMMIT');
-      return result;
-    } catch (err) {
+    const isAsyncFn = fn.constructor?.name === 'AsyncFunction';
+    if (!isAsyncFn) {
+      this.db.exec('BEGIN IMMEDIATE');
       try {
-        this.db.exec('ROLLBACK');
-      } catch {}
-      throw err;
+        const result = fn();
+        if (result instanceof Promise) {
+          // Promise returned from non-async wrapper: manage commit/rollback asynchronously.
+          return result.then(
+            (val) => {
+              this.db.exec('COMMIT');
+              return val;
+            },
+            (err) => {
+              try {
+                this.db.exec('ROLLBACK');
+              } catch {}
+              throw err;
+            }
+          ) as unknown as T;
+        }
+        this.db.exec('COMMIT');
+        return result;
+      } catch (err) {
+        try {
+          this.db.exec('ROLLBACK');
+        } catch {}
+        throw err;
+      }
     }
+
+    let release!: () => void;
+    const nextLock = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const prevLock = this.asyncTxQueue;
+    this.asyncTxQueue = prevLock.then(
+      () => nextLock,
+      () => nextLock
+    );
+
+    const execAsync = async () => {
+      await prevLock;
+      this.db.exec('BEGIN IMMEDIATE');
+      try {
+        const val = await (fn() as unknown as Promise<unknown>);
+        this.db.exec('COMMIT');
+        return val;
+      } catch (err) {
+        try {
+          this.db.exec('ROLLBACK');
+        } catch {}
+        throw err;
+      } finally {
+        release();
+      }
+    };
+
+    return execAsync() as unknown as T;
   }
 
   // ===========================================================================
@@ -3060,6 +3226,276 @@ export class PersistentDatabase {
       record.url ?? null,
       now
     );
+  }
+
+  // GHOST Field Memory
+  upsertGhostField(
+    input: GhostFieldUpsertInput
+  ): {written: boolean; changed: boolean; fieldId: string} {
+    const projectScope = input.projectId ?? '';
+    return this.runInTransaction(() => {
+      const existing = this.db
+        .prepare(
+          `SELECT field_id, content_hash, confidence, verified, value_text
+           FROM ghost_fields WHERE tenant_id = ? AND project_scope = ? AND url = ? AND field_name = ?`
+        )
+        .get(input.tenantId, projectScope, input.url, input.fieldName) as
+        | {
+            field_id: string;
+            content_hash: string;
+            confidence: number;
+            verified: number;
+            value_text: string;
+          }
+        | undefined;
+
+      if (existing) {
+        if (
+          Boolean(existing.verified) &&
+          existing.confidence > input.confidence &&
+          existing.content_hash !== input.contentHash
+        ) {
+          this.db
+            .prepare(
+              `UPDATE ghost_fields SET fetch_count = fetch_count + 1, last_verified_at = ? WHERE field_id = ?`
+            )
+            .run(input.observedAt, existing.field_id);
+          return {written: false, changed: false, fieldId: existing.field_id};
+        }
+
+        const changed = existing.content_hash !== input.contentHash;
+        if (changed) {
+          this.db
+            .prepare(
+              `UPDATE ghost_fields SET
+                project_id = ?, project_scope = ?, hostname = ?, entity_key = ?, value_text = ?, value_type = ?,
+                content_hash = ?, confidence = ?, source_layer = ?, extraction_method = ?,
+                verified = ?, last_verified_at = ?, last_changed_at = ?, fetch_count = fetch_count + 1,
+                ttl_seconds = ?
+              WHERE field_id = ?`
+            )
+            .run(
+              input.projectId,
+              projectScope,
+              input.hostname,
+              input.entityKey,
+              input.valueText,
+              input.valueType,
+              input.contentHash,
+              input.confidence,
+              input.sourceLayer,
+              input.extractionMethod,
+              input.verified ? 1 : 0,
+              input.observedAt,
+              input.observedAt,
+              input.ttlSeconds,
+              existing.field_id
+            );
+          this.db
+            .prepare(
+              `INSERT INTO ghost_field_history
+               (history_id, field_id, tenant_id, project_id, field_name, old_value_text, new_value_text,
+                old_hash, new_hash, confidence, source_layer, request_id, observed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+              `gfh_${crypto.randomBytes(8).toString('hex')}`,
+              existing.field_id,
+              input.tenantId,
+              input.projectId,
+              input.fieldName,
+              existing.value_text,
+              input.valueText,
+              existing.content_hash,
+              input.contentHash,
+              input.confidence,
+              input.sourceLayer,
+              input.requestId ?? null,
+              input.observedAt
+            );
+        } else {
+          this.db
+            .prepare(
+              `UPDATE ghost_fields SET
+                fetch_count = fetch_count + 1, last_verified_at = ?, confidence = ?,
+                source_layer = ?, extraction_method = ?, verified = ?, ttl_seconds = ?
+              WHERE field_id = ?`
+            )
+            .run(
+              input.observedAt,
+              input.confidence,
+              input.sourceLayer,
+              input.extractionMethod,
+              input.verified ? 1 : 0,
+              input.ttlSeconds,
+              existing.field_id
+            );
+        }
+        return {written: true, changed, fieldId: existing.field_id};
+      }
+
+      const fieldId = `gf_${crypto.randomBytes(8).toString('hex')}`;
+      this.db
+        .prepare(
+          `INSERT INTO ghost_fields
+           (field_id, tenant_id, project_id, project_scope, hostname, url, entity_key, field_name,
+            value_text, value_type, content_hash, confidence, source_layer, extraction_method,
+            verified, first_seen_at, last_verified_at, last_changed_at, fetch_count, ttl_seconds)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+        )
+        .run(
+          fieldId,
+          input.tenantId,
+          input.projectId,
+          projectScope,
+          input.hostname,
+          input.url,
+          input.entityKey,
+          input.fieldName,
+          input.valueText,
+          input.valueType,
+          input.contentHash,
+          input.confidence,
+          input.sourceLayer,
+          input.extractionMethod,
+          input.verified ? 1 : 0,
+          input.observedAt,
+          input.observedAt,
+          input.observedAt,
+          input.ttlSeconds
+        );
+      this.db
+        .prepare(
+          `INSERT INTO ghost_field_history
+           (history_id, field_id, tenant_id, project_id, field_name, old_value_text, new_value_text,
+            old_hash, new_hash, confidence, source_layer, request_id, observed_at)
+           VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          `gfh_${crypto.randomBytes(8).toString('hex')}`,
+          fieldId,
+          input.tenantId,
+          input.projectId,
+          input.fieldName,
+          input.valueText,
+          input.contentHash,
+          input.confidence,
+          input.sourceLayer,
+          input.requestId ?? null,
+          input.observedAt
+        );
+      return {written: true, changed: true, fieldId};
+    });
+  }
+
+  readGhostFieldsForUrl(
+    tenantId: string,
+    url: string,
+    opts?: {projectId?: string | null; onlyFresh?: boolean}
+  ): GhostFieldRecord[] {
+    const hasProjectScope = opts !== undefined && 'projectId' in opts && opts.projectId !== undefined;
+    const rows = hasProjectScope
+      ? (this.db
+          .prepare(
+            `SELECT * FROM ghost_fields WHERE tenant_id = ? AND project_scope = ? AND url = ? ORDER BY field_name ASC`
+          )
+          .all(tenantId, opts.projectId ?? '', url) as any[])
+      : (this.db
+          .prepare(`SELECT * FROM ghost_fields WHERE tenant_id = ? AND url = ? ORDER BY field_name ASC`)
+          .all(tenantId, url) as any[]);
+    const now = Date.now();
+    return rows
+      .filter((r) => {
+        if (opts?.onlyFresh) {
+          const verifiedAt = Date.parse(r.last_verified_at);
+          if (!Number.isFinite(verifiedAt)) return false;
+          if (now - verifiedAt > Number(r.ttl_seconds) * 1000) return false;
+        }
+        return true;
+      })
+      .map((r) => ({
+        fieldId: r.field_id,
+        tenantId: r.tenant_id,
+        projectId: r.project_id ?? null,
+        hostname: r.hostname,
+        url: r.url,
+        entityKey: r.entity_key,
+        fieldName: r.field_name,
+        valueText: r.value_text,
+        valueType: r.value_type,
+        contentHash: r.content_hash,
+        confidence: r.confidence,
+        sourceLayer: r.source_layer,
+        extractionMethod: r.extraction_method,
+        verified: Boolean(r.verified),
+        firstSeenAt: r.first_seen_at,
+        lastVerifiedAt: r.last_verified_at,
+        lastChangedAt: r.last_changed_at,
+        fetchCount: r.fetch_count,
+        ttlSeconds: r.ttl_seconds,
+      }));
+  }
+
+  getGhostFieldHistory(
+    tenantId: string,
+    fieldId: string,
+    limit = 20,
+    opts?: {projectId?: string | null}
+  ): GhostFieldHistoryItem[] {
+    const hasProjectScope = opts !== undefined && 'projectId' in opts && opts.projectId !== undefined;
+    const rows = hasProjectScope
+      ? (this.db
+          .prepare(
+            `SELECT h.* FROM ghost_field_history h
+             LEFT JOIN ghost_fields f ON f.field_id = h.field_id
+             WHERE h.tenant_id = ? AND h.field_id = ?
+               AND COALESCE(h.project_id, f.project_id, '') = ?
+             ORDER BY h.observed_at DESC LIMIT ?`
+          )
+          .all(tenantId, fieldId, opts.projectId ?? '', limit) as any[])
+      : (this.db
+          .prepare(
+            `SELECT * FROM ghost_field_history WHERE tenant_id = ? AND field_id = ?
+             ORDER BY observed_at DESC LIMIT ?`
+          )
+          .all(tenantId, fieldId, limit) as any[]);
+    return rows.map((r) => ({
+      historyId: r.history_id,
+      fieldId: r.field_id,
+      fieldName: r.field_name,
+      oldValueText: r.old_value_text ?? null,
+      newValueText: r.new_value_text,
+      observedAt: r.observed_at,
+      confidence: r.confidence,
+      sourceLayer: r.source_layer,
+    }));
+  }
+
+  async checkHealth(): Promise<{healthy: boolean; driver: string; details?: Record<string, unknown>}> {
+    try {
+      const start = Date.now();
+      const row = this.db.prepare('SELECT 1 AS alive').get() as {alive?: number} | undefined;
+      const latencyMs = Date.now() - start;
+      let sizeBytes: number | undefined;
+      if (this.dbPath !== ':memory:' && fs.existsSync(this.dbPath)) {
+        sizeBytes = fs.statSync(this.dbPath).size;
+      }
+      return {
+        healthy: Number(row?.alive) === 1,
+        driver: 'sqlite',
+        details: {
+          latencyMs,
+          dbPath: this.dbPath === ':memory:' ? ':memory:' : path.basename(this.dbPath),
+          ...(sizeBytes !== undefined ? {sizeBytes} : {}),
+        },
+      };
+    } catch (err) {
+      return {
+        healthy: false,
+        driver: 'sqlite',
+        details: {error: err instanceof Error ? err.message : 'Unknown SQLite error'},
+      };
+    }
   }
 
   close(): void {

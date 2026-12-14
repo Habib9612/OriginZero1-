@@ -1,7 +1,7 @@
 import {Router, type Request, type RequestHandler} from 'express';
 import {BENCHMARK_DATASET, BENCHMARK_DATASET_VERSION} from './dataset.ts';
 import {BenchmarkEngine} from './engine.ts';
-import {persistentDb} from '../db/persistentDb.ts';
+import {getDatabase} from '../db/index.ts';
 import type {TenantContext} from '../types.ts';
 
 type RequestWithTenant = Request & {tenant?: TenantContext};
@@ -48,7 +48,7 @@ export function createBenchmarkRouter(engine: any, options: BenchmarkRouterOptio
       }
       effectiveProjectId = tenant.projectId;
     } else if (requestedProjectId) {
-      const proj = persistentDb.getProject(requestedProjectId);
+      const proj = await getDatabase().getProject(requestedProjectId);
       const allowedOrg = tenant.orgId || tenant.tenantId;
       if (!proj || (proj.orgId !== allowedOrg && tenant.authMode !== 'admin_key')) {
         return res.status(403).json({
@@ -81,7 +81,7 @@ export function createBenchmarkRouter(engine: any, options: BenchmarkRouterOptio
   });
 
   // List historical benchmark runs scoped to tenant/project
-  router.get('/history', (req, res) => {
+  router.get('/history', async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant;
     if (!tenant) {
       return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
@@ -96,9 +96,10 @@ export function createBenchmarkRouter(engine: any, options: BenchmarkRouterOptio
         code: 'FORBIDDEN',
       });
     }
+    const db = getDatabase();
     const effectiveProjectId = tenant.projectId ?? rawProjectId;
     if (effectiveProjectId) {
-      const proj = persistentDb.getProject(effectiveProjectId);
+      const proj = await db.getProject(effectiveProjectId);
       const allowedOrg = tenant.orgId || tenant.tenantId;
       if (!proj || (proj.orgId !== allowedOrg && tenant.authMode !== 'admin_key')) {
         return res.status(403).json({
@@ -108,7 +109,7 @@ export function createBenchmarkRouter(engine: any, options: BenchmarkRouterOptio
       }
     }
     try {
-      const runs = persistentDb.listBenchmarkRuns(25, {
+      const runs = await db.listBenchmarkRuns(25, {
         tenantId: tenant.tenantId,
         projectId: effectiveProjectId,
         isAdmin: tenant.authMode === 'admin_key',
@@ -123,13 +124,13 @@ export function createBenchmarkRouter(engine: any, options: BenchmarkRouterOptio
   });
 
   // Get specific run detail and item results (enforces tenant & project ownership)
-  router.get('/run/:runId', (req, res) => {
+  router.get('/run/:runId', async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant;
     if (!tenant) {
       return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
     }
     try {
-      const detail = persistentDb.getBenchmarkRun(req.params.runId);
+      const detail = await getDatabase().getBenchmarkRun(req.params.runId);
       if (!detail) {
         return res.status(404).json({error: 'Benchmark run not found', code: 'NOT_FOUND'});
       }

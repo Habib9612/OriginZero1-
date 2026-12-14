@@ -7,20 +7,25 @@ on:
     branches: [main]
 
 jobs:
-  verify:
+  sqlite-verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Install dependencies
-        run: npm install --ignore-scripts
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
 
       - name: Typecheck
         run: npm run lint
@@ -28,13 +33,122 @@ jobs:
       - name: Build frontend and server
         run: npm run build
 
-      - name: Run full test suite
+      - name: Run SQLite test suite
         run: npm test
 
-      - name: Verify production boot fail-closed and healthy startup
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: originzero
+          POSTGRES_PASSWORD: originzero_ci_password
+          POSTGRES_DB: originzero_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U originzero -d originzero_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: Wait for PostgreSQL service
         run: |
-          if NODE_ENV=production node dist-server/server.mjs >/tmp/oz-fail.log 2>&1; then
+          for i in $(seq 1 30); do
+            if pg_isready -h 127.0.0.1 -p 5432 -U originzero -d originzero_test >/dev/null 2>&1; then
+              echo "PostgreSQL 16 is ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "PostgreSQL failed to become ready in time"
+          exit 1
+
+      - name: Typecheck
+        run: npm run lint
+
+      - name: Run real PostgreSQL integration test suite
+        env:
+          CI: 'true'
+          ORIGINZERO_DATABASE_DRIVER: postgres
+          ORIGINZERO_TEST_POSTGRES_URL: postgresql://originzero:originzero_ci_password@127.0.0.1:5432/originzero_test
+          DATABASE_URL: postgresql://originzero:originzero_ci_password@127.0.0.1:5432/originzero_test
+        run: npm run test:postgres
+
+      - name: Build frontend and server
+        run: npm run build
+
+      - name: Verify live PostgreSQL production server startup
+        env:
+          PORT: '3912'
+          NODE_ENV: production
+          ORIGINZERO_DATABASE_DRIVER: postgres
+          DATABASE_URL: postgresql://originzero:originzero_ci_password@127.0.0.1:5432/originzero_test
+          ORIGINZERO_SESSION_SECRET: ci-smoke-session-secret-0123456789abcdef
+        run: |
+          node dist-server/server.mjs >/tmp/oz-pg-boot.log 2>&1 &
+          PID=$!
+          trap "kill $PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3912/api/health >/tmp/oz-pg-health.json; then
+              cat /tmp/oz-pg-health.json
+              grep -q '"databaseDriver":"postgres"' /tmp/oz-pg-health.json
+              exit 0
+            fi
+            sleep 0.5
+          done
+          cat /tmp/oz-pg-boot.log
+          exit 1
+
+  production-startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: Build frontend and server
+        run: npm run build
+
+      - name: Verify fail-closed production startup guards and healthy SQLite boot
+        run: |
+          if NODE_ENV=production node dist-server/server.mjs >/tmp/oz-fail-secret.log 2>&1; then
             echo "Expected production startup without ORIGINZERO_SESSION_SECRET to fail"
+            exit 1
+          fi
+          if NODE_ENV=production ORIGINZERO_SESSION_SECRET="ci-smoke-session-secret-0123456789abcdef" ORIGINZERO_DATABASE_DRIVER=postgres node dist-server/server.mjs >/tmp/oz-fail-pg.log 2>&1; then
+            echo "Expected production startup with ORIGINZERO_DATABASE_DRIVER=postgres and no DB config to fail closed"
             exit 1
           fi
           PORT=3911 NODE_ENV=production ORIGINZERO_SESSION_SECRET="ci-smoke-session-secret-0123456789abcdef" node dist-server/server.mjs >/tmp/oz-boot.log 2>&1 &
@@ -43,6 +157,7 @@ jobs:
           for i in $(seq 1 20); do
             if curl -fsS http://127.0.0.1:3911/api/health >/tmp/oz-health.json; then
               cat /tmp/oz-health.json
+              grep -q '"databaseDriver":"sqlite"' /tmp/oz-health.json
               exit 0
             fi
             sleep 0.5

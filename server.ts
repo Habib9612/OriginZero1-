@@ -37,8 +37,16 @@ import {
   checkRetrievalAllowance,
 } from './server/billing/billingService.ts';
 import {createBillingWebhookHandler, createSaasRouter} from './server/routes/saasRoutes.ts';
-import {checkDatabaseHealth, createDatabaseBackup} from './server/db/maintenance.ts';
-import {persistentDb} from './server/db/persistentDb.ts';
+import {
+  checkDatabaseHealthAsync,
+  createDatabaseBackup,
+} from './server/db/maintenance.ts';
+import {
+  closeDatabase,
+  getActiveDatabaseDriver,
+  getDatabase,
+  initializeDatabase,
+} from './server/db/index.ts';
 import {createRegistryRouter} from './server/registry/routes.ts';
 import {createBenchmarkRouter} from './server/benchmark/routes.ts';
 import {SourceIntelligenceRegistry} from './server/registry/service.ts';
@@ -181,6 +189,7 @@ export async function createOriginZeroApp(options: {
 
   const emailService = new ResendEmailService(config);
   const authRegistry = new AuthRegistry(config.auth);
+  await authRegistry.init();
   const customerAuth = new CustomerAuthService({
     config,
     emailService,
@@ -197,6 +206,7 @@ export async function createOriginZeroApp(options: {
     ssrfOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
   });
   const engine = new IntelligenceEngine({config, registry});
+  await engine.init();
   installGhostRetrieveHook(engine);
   const requireTenantAuth = createAuthMiddleware(authRegistry, {
     allowAnonymousPreviewFallback: config.auth.allowAnonymousPreviewFallback,
@@ -229,7 +239,7 @@ export async function createOriginZeroApp(options: {
   const enforceRetrievalQuotaAndRateLimit: express.RequestHandler = async (req, res, next) => {
     const tenant = (req as RequestWithTenant).tenant!;
     const tenantScope = tenant.orgId || tenant.tenantId;
-    const quota = checkRetrievalAllowance(tenantScope);
+    const quota = await checkRetrievalAllowance(tenantScope);
     if (!quota.allowed) {
       return res.status(402).json({
         error: quota.reason || 'Monthly quota reached.',
@@ -254,6 +264,7 @@ export async function createOriginZeroApp(options: {
       status: 'ok',
       engine: 'originzero-v2',
       environment: config.environment,
+      databaseDriver: getActiveDatabaseDriver(),
       cacheBackend,
       browserMode,
       layers: {
@@ -296,7 +307,7 @@ export async function createOriginZeroApp(options: {
     assertAuthMode(['customer_session', 'preview_session']),
     requireVerifiedEmail(config),
     requireOrgRole(['owner', 'admin']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant;
       const isCustomerSession = tenant?.authMode === 'customer_session' && Boolean(tenant.orgId);
 
@@ -348,9 +359,10 @@ export async function createOriginZeroApp(options: {
     const orgId = isCustomerSession ? tenant!.orgId! : null;
     let projectId = parsed.data.projectId?.trim() || null;
     let environment = parsed.data.environment ?? 'production';
+    const db = getDatabase();
 
     if (isCustomerSession && orgId) {
-      const allowance = checkApiKeyAllowance(orgId);
+      const allowance = await checkApiKeyAllowance(orgId);
       if (!allowance.allowed) {
         return res.status(403).json({
           error: allowance.reason,
@@ -358,7 +370,7 @@ export async function createOriginZeroApp(options: {
         });
       }
       if (projectId) {
-        const project = persistentDb.getProject(projectId);
+        const project = await db.getProject(projectId);
         if (!project || project.orgId !== orgId) {
           return res.status(403).json({
             error: 'Cannot bind API key to a project outside your organization.',
@@ -371,7 +383,7 @@ export async function createOriginZeroApp(options: {
       }
     }
 
-    const issued = authRegistry.issueTenantApiKey(parsed.data.label, {
+    const issued = await authRegistry.issueTenantApiKeyAsync(parsed.data.label, {
       orgId,
       projectId,
       userId: tenant?.userId ?? null,
@@ -379,7 +391,7 @@ export async function createOriginZeroApp(options: {
     });
 
     if (orgId) {
-      persistentDb.recordAuditLog({
+      await db.recordAuditLog({
         auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
         orgId,
         userId: tenant?.userId ?? null,
@@ -396,7 +408,7 @@ export async function createOriginZeroApp(options: {
     }
   );
 
-  app.get('/api/keys', requireTenantAuth, (req, res) => {
+  app.get('/api/keys', requireTenantAuth, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
     const rawProjectId =
       typeof req.query.projectId === 'string' && req.query.projectId.trim()
@@ -409,7 +421,7 @@ export async function createOriginZeroApp(options: {
       });
     }
     const effectiveProjectId = tenant.projectId ?? rawProjectId;
-    const all = authRegistry.listKeySummaries(
+    const all = await authRegistry.listKeySummariesAsync(
       tenant.authMode === 'admin_key' ? undefined : tenant.tenantId,
       effectiveProjectId
     );
@@ -449,7 +461,7 @@ export async function createOriginZeroApp(options: {
     assertAuthMode(['customer_session']),
     requireVerifiedEmail(config),
     requireOrgRole(['owner', 'admin']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
       const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
       if (label.length < 2 || label.length > 64) {
@@ -458,7 +470,7 @@ export async function createOriginZeroApp(options: {
           code: 'VALIDATION_ERROR',
         });
       }
-      const outcome = authRegistry.renameTenantApiKey(req.params.keyId, label, tenant);
+      const outcome = await authRegistry.renameTenantApiKeyAsync(req.params.keyId, label, tenant);
       if (outcome.forbidden) {
         return res.status(403).json({error: 'Forbidden: key belongs to another tenant.', code: 'FORBIDDEN'});
       }
@@ -466,7 +478,7 @@ export async function createOriginZeroApp(options: {
         return res.status(404).json({error: 'API key not found.', code: 'NOT_FOUND'});
       }
       if (outcome.ok && tenant.orgId) {
-        persistentDb.recordAuditLog({
+        await getDatabase().recordAuditLog({
           auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
@@ -487,12 +499,12 @@ export async function createOriginZeroApp(options: {
     assertAuthMode(['customer_session']),
     requireVerifiedEmail(config),
     requireOrgRole(['owner', 'admin']),
-    (req, res) => {
+    async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
       const revokePrevious = req.body?.revokePrevious !== false;
       const orgId = tenant.orgId;
       if (orgId && !revokePrevious) {
-        const allowance = checkApiKeyAllowance(orgId);
+        const allowance = await checkApiKeyAllowance(orgId);
         if (!allowance.allowed) {
           return res.status(403).json({
             error: allowance.reason,
@@ -500,7 +512,7 @@ export async function createOriginZeroApp(options: {
           });
         }
       }
-      const outcome = authRegistry.rotateTenantApiKey(req.params.keyId, tenant, {
+      const outcome = await authRegistry.rotateTenantApiKeyAsync(req.params.keyId, tenant, {
         revokeOldImmediately: revokePrevious,
       });
       if (outcome.forbidden) {
@@ -516,7 +528,7 @@ export async function createOriginZeroApp(options: {
         });
       }
       if (tenant.orgId || outcome.issued.orgId) {
-        persistentDb.recordAuditLog({
+        await getDatabase().recordAuditLog({
           auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
           orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
           userId: tenant.userId ?? null,
@@ -535,12 +547,13 @@ export async function createOriginZeroApp(options: {
     }
   );
 
-  app.get('/api/usage', requireTenantAuth, (req, res) => {
+  app.get('/api/usage', requireTenantAuth, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
+    const db = getDatabase();
     const rows =
       tenant.authMode === 'admin_key' && typeof req.query.tenantId === 'string'
-        ? persistentDb.getUsageStatistics(req.query.tenantId)
-        : persistentDb.getUsageStatistics(tenant.tenantId);
+        ? await db.getUsageStatistics(req.query.tenantId)
+        : await db.getUsageStatistics(tenant.tenantId);
     const totals = rows.reduce(
       (acc, r) => {
         acc.requestsCount += r.requestsCount || 0;
@@ -576,7 +589,7 @@ export async function createOriginZeroApp(options: {
       }
       effectiveProjectId = tenant.projectId;
     } else if (requestedProjectId) {
-      const proj = persistentDb.getProject(requestedProjectId);
+      const proj = await getDatabase().getProject(requestedProjectId);
       const allowedOrg = tenant.orgId || tenant.tenantId;
       if (!proj || (proj.orgId !== allowedOrg && tenant.authMode !== 'admin_key')) {
         return res.status(403).json({
@@ -588,7 +601,7 @@ export async function createOriginZeroApp(options: {
     }
 
     const tenantScope = tenant.orgId || tenant.tenantId;
-    const quota = checkRetrievalAllowance(tenantScope);
+    const quota = await checkRetrievalAllowance(tenantScope);
     if (!quota.allowed) {
       return res.status(402).json({
         error: quota.reason || 'Monthly quota reached.',
@@ -699,8 +712,9 @@ export async function createOriginZeroApp(options: {
     });
   });
 
-  app.get('/api/history', requireTenantAuth, (req, res) => {
+  app.get('/api/history', requireTenantAuth, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
+    const db = getDatabase();
     const rawProjectId =
       typeof req.query.projectId === 'string' && req.query.projectId.trim()
         ? req.query.projectId.trim()
@@ -713,7 +727,7 @@ export async function createOriginZeroApp(options: {
     }
     const effectiveProjectId = tenant.projectId ?? rawProjectId;
     if (effectiveProjectId && tenant.authMode !== 'admin_key') {
-      const proj = persistentDb.getProject(effectiveProjectId);
+      const proj = await db.getProject(effectiveProjectId);
       const allowedOrg = tenant.orgId || tenant.tenantId;
       if (!proj || proj.orgId !== allowedOrg) {
         return res.status(403).json({
@@ -723,7 +737,7 @@ export async function createOriginZeroApp(options: {
       }
     }
     try {
-      const history = persistentDb.listRetrievalHistoryForTenant(
+      const history = await db.listRetrievalHistoryForTenant(
         tenant.tenantId,
         25,
         effectiveProjectId
@@ -741,7 +755,7 @@ export async function createOriginZeroApp(options: {
     }
   });
 
-  app.post('/api/keys/revoke', requireTenantAuth, (req, res) => {
+  app.post('/api/keys/revoke', requireTenantAuth, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
     if (tenant.authMode === 'preview_session') {
       return res.status(403).json({
@@ -783,7 +797,7 @@ export async function createOriginZeroApp(options: {
     }
 
     if (keyId) {
-      const outcome = authRegistry.revokeApiKeyByIdForTenant(keyId, tenant);
+      const outcome = await authRegistry.revokeApiKeyByIdForTenantAsync(keyId, tenant);
       if (outcome.forbidden) {
         return res.status(403).json({
           error: 'Cannot revoke an API key belonging to another tenant.',
@@ -791,7 +805,7 @@ export async function createOriginZeroApp(options: {
         });
       }
       if (tenant.orgId && outcome.revoked) {
-        persistentDb.recordAuditLog({
+        await getDatabase().recordAuditLog({
           auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
@@ -805,7 +819,7 @@ export async function createOriginZeroApp(options: {
     }
 
     if (apiKey) {
-      const outcome = authRegistry.revokeApiKeyForTenant(apiKey, tenant);
+      const outcome = await authRegistry.revokeApiKeyForTenantAsync(apiKey, tenant);
       if (outcome.forbidden) {
         return res.status(403).json({
           error: 'Cannot revoke an API key belonging to another tenant.',
@@ -815,7 +829,7 @@ export async function createOriginZeroApp(options: {
       return res.json({ok: true, revoked: outcome.revoked});
     }
 
-    const outcome = authRegistry.revokeApiKeysForTenantId(targetTenantId, tenant);
+    const outcome = await authRegistry.revokeApiKeysForTenantIdAsync(targetTenantId, tenant);
     if (outcome.forbidden) {
       return res.status(403).json({
         error: 'Cannot revoke an API key belonging to another tenant or root admin.',
@@ -825,8 +839,8 @@ export async function createOriginZeroApp(options: {
     return res.json({ok: true, revoked: outcome.revoked, tenantId: targetTenantId});
   });
 
-  app.get('/api/db/health', requireTenantAuth, (_req, res) => {
-    return res.json(checkDatabaseHealth());
+  app.get('/api/db/health', requireTenantAuth, async (_req, res) => {
+    return res.json(await checkDatabaseHealthAsync());
   });
 
   app.post('/api/db/backup', requireTenantAuth, (req, res) => {
@@ -909,7 +923,7 @@ export async function createOriginZeroApp(options: {
       submittedAt: new Date().toISOString(),
     };
     try {
-      persistentDb.saveWaitlist(record);
+      await getDatabase().saveWaitlist(record);
     } catch (dbErr) {
       logStructured('error', 'waitlist_db_persist_failed', {
         error: dbErr instanceof Error ? dbErr.message : 'Unknown DB error',
@@ -1138,6 +1152,7 @@ if (isEntryPoint) {
       const {bootstrapRuntimeSecrets} = await import('./server/config/secretsManager.ts');
       await bootstrapRuntimeSecrets();
       const bootConfig = loadOriginZeroConfig();
+      await initializeDatabase(process.env);
       const created = await createOriginZeroApp({
         config: bootConfig,
         enableRegistryScheduler: process.env.ORIGINZERO_REGISTRY_SCHEDULER_ENABLED !== 'false',
@@ -1172,29 +1187,15 @@ if (isEntryPoint) {
       console.log(`OriginZero server listening on http://0.0.0.0:${listenPort}`);
     });
 
-    try {
-      persistentDb.cleanupExpiredAuthState();
-    } catch (err) {
-      logStructured('warn', 'auth_cleanup_startup_failed', {
-        error: err instanceof Error ? err.message : 'Unknown DB error',
-      });
-    }
-    const authCleanupTimer = setInterval(() => {
-      try {
-        persistentDb.cleanupExpiredAuthState();
-      } catch (err) {
-        logStructured('warn', 'auth_cleanup_interval_failed', {
-          error: err instanceof Error ? err.message : 'Unknown DB error',
-        });
-      }
-    }, 6 * 60 * 60 * 1000);
-    authCleanupTimer.unref?.();
+    let authCleanupTimer: NodeJS.Timeout | null = null;
 
     let shuttingDown = false;
     const shutdown = async () => {
       if (shuttingDown) return;
       shuttingDown = true;
-      clearInterval(authCleanupTimer);
+      if (authCleanupTimer) {
+        clearInterval(authCleanupTimer);
+      }
       const forceTimer = setTimeout(() => {
         process.exit(1);
       }, 5000);
@@ -1214,9 +1215,7 @@ if (isEntryPoint) {
           initialized.tenantRateLimiter.close(),
         ]);
       }
-      try {
-        persistentDb.close();
-      } catch {}
+      await closeDatabase().catch(() => {});
       clearTimeout(forceTimer);
       process.exit(0);
     };
@@ -1224,7 +1223,23 @@ if (isEntryPoint) {
     process.on('SIGINT', () => void shutdown());
 
     appPromise
-      .then(({engine, config}) => {
+      .then(async ({engine, config}) => {
+        try {
+          await getDatabase().cleanupExpiredAuthState();
+        } catch (err) {
+          logStructured('warn', 'auth_cleanup_startup_failed', {
+            error: err instanceof Error ? err.message : 'Unknown DB error',
+          });
+        }
+        authCleanupTimer = setInterval(() => {
+          void Promise.resolve(getDatabase().cleanupExpiredAuthState()).catch((err) => {
+            logStructured('warn', 'auth_cleanup_interval_failed', {
+              error: err instanceof Error ? err.message : 'Unknown DB error',
+            });
+          });
+        }, 6 * 60 * 60 * 1000);
+        authCleanupTimer.unref?.();
+
         const summary = getSanitizedConfigSummary(config, {
           cacheBackend: engine.ghost.getBackendMode(),
           browserMode: engine.browserRenderer.mode,
@@ -1241,13 +1256,13 @@ if (isEntryPoint) {
           });
         }
       })
-      .catch((err) => {
+      .catch(async (err) => {
         initFailed = true;
-        clearInterval(authCleanupTimer);
+        if (authCleanupTimer) {
+          clearInterval(authCleanupTimer);
+        }
         console.error('Fatal startup error in OriginZero:', err instanceof Error ? err.message : err);
-        try {
-          persistentDb.close();
-        } catch {}
+        await closeDatabase().catch(() => {});
         httpServer.close();
         process.exit(1);
       });
