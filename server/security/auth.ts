@@ -300,6 +300,7 @@ export class AuthRegistry {
           orgId: record.orgId ?? record.tenantId,
           projectId: record.projectId,
           apiKeyId: record.keyId,
+          environment: record.environment,
           userId: record.userId,
         };
       }

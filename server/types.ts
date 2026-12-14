@@ -142,6 +142,7 @@ export interface TenantContext {
   orgRole?: string | null;
   projectId?: string | null;
   apiKeyId?: string | null;
+  environment?: 'development' | 'production';
   userId?: string | null;
   sessionId?: string | null;
   csrfToken?: string | null;

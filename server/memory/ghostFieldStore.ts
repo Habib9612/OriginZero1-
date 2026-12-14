@@ -19,16 +19,13 @@ const DB_PATH = path.join(DATA_DIR, 'originzero.db');
 
 let db: DatabaseSync | null = null;
 
-function getDb(): DatabaseSync {
-  if (db) return db;
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, {recursive: true});
-  db = new DatabaseSync(DB_PATH);
-  db.exec('PRAGMA foreign_keys = ON');
-  db.exec(`
+function ensureGhostFieldSchema(database: DatabaseSync): void {
+  database.exec(`
     CREATE TABLE IF NOT EXISTS ghost_fields (
       field_id TEXT PRIMARY KEY,
       tenant_id TEXT NOT NULL,
       project_id TEXT,
+      project_scope TEXT NOT NULL DEFAULT '',
       hostname TEXT NOT NULL,
       url TEXT NOT NULL,
       entity_key TEXT NOT NULL,
@@ -45,12 +42,13 @@ function getDb(): DatabaseSync {
       last_changed_at TEXT NOT NULL,
       fetch_count INTEGER NOT NULL DEFAULT 1,
       ttl_seconds INTEGER NOT NULL DEFAULT 3600,
-      UNIQUE(tenant_id, url, field_name)
+      UNIQUE(tenant_id, project_scope, url, field_name)
     );
     CREATE TABLE IF NOT EXISTS ghost_field_history (
       history_id TEXT PRIMARY KEY,
       field_id TEXT NOT NULL,
       tenant_id TEXT NOT NULL,
+      project_id TEXT,
       field_name TEXT NOT NULL,
       old_value_text TEXT,
       new_value_text TEXT NOT NULL,
@@ -61,10 +59,76 @@ function getDb(): DatabaseSync {
       request_id TEXT,
       observed_at TEXT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS idx_ghost_fields_tenant_url ON ghost_fields(tenant_id, url);
+  `);
+
+  const fieldCols = database.prepare(`PRAGMA table_info(ghost_fields)`).all() as Array<{name: string}>;
+  if (!fieldCols.some((c) => c.name === 'project_scope')) {
+    database.exec('BEGIN IMMEDIATE');
+    try {
+      database.exec(`
+        CREATE TABLE ghost_fields_v2 (
+          field_id TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL,
+          project_id TEXT,
+          project_scope TEXT NOT NULL DEFAULT '',
+          hostname TEXT NOT NULL,
+          url TEXT NOT NULL,
+          entity_key TEXT NOT NULL,
+          field_name TEXT NOT NULL,
+          value_text TEXT NOT NULL,
+          value_type TEXT NOT NULL DEFAULT 'string',
+          content_hash TEXT NOT NULL,
+          confidence INTEGER NOT NULL DEFAULT 0,
+          source_layer TEXT NOT NULL,
+          extraction_method TEXT NOT NULL,
+          verified INTEGER NOT NULL DEFAULT 0,
+          first_seen_at TEXT NOT NULL,
+          last_verified_at TEXT NOT NULL,
+          last_changed_at TEXT NOT NULL,
+          fetch_count INTEGER NOT NULL DEFAULT 1,
+          ttl_seconds INTEGER NOT NULL DEFAULT 3600,
+          UNIQUE(tenant_id, project_scope, url, field_name)
+        );
+        INSERT INTO ghost_fields_v2 (
+          field_id, tenant_id, project_id, project_scope, hostname, url, entity_key,
+          field_name, value_text, value_type, content_hash, confidence, source_layer,
+          extraction_method, verified, first_seen_at, last_verified_at, last_changed_at,
+          fetch_count, ttl_seconds
+        )
+        SELECT
+          field_id, tenant_id, project_id, COALESCE(project_id, ''), hostname, url, entity_key,
+          field_name, value_text, value_type, content_hash, confidence, source_layer,
+          extraction_method, verified, first_seen_at, last_verified_at, last_changed_at,
+          fetch_count, ttl_seconds
+        FROM ghost_fields;
+        DROP TABLE ghost_fields;
+        ALTER TABLE ghost_fields_v2 RENAME TO ghost_fields;
+      `);
+      database.exec('COMMIT');
+    } catch (err) {
+      database.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  const historyCols = database.prepare(`PRAGMA table_info(ghost_field_history)`).all() as Array<{name: string}>;
+  if (!historyCols.some((c) => c.name === 'project_id')) {
+    database.exec(`ALTER TABLE ghost_field_history ADD COLUMN project_id TEXT;`);
+  }
+
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_ghost_fields_tenant_url ON ghost_fields(tenant_id, project_scope, url);
     CREATE INDEX IF NOT EXISTS idx_ghost_fields_tenant_host ON ghost_fields(tenant_id, hostname);
     CREATE INDEX IF NOT EXISTS idx_ghost_field_history_field ON ghost_field_history(field_id, observed_at DESC);
   `);
+}
+
+function getDb(): DatabaseSync {
+  if (db) return db;
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, {recursive: true});
+  db = new DatabaseSync(DB_PATH);
+  db.exec('PRAGMA foreign_keys = ON');
+  ensureGhostFieldSchema(db);
   return db;
 }
 
@@ -87,12 +151,13 @@ function upsertGhostField(input: {
   requestId?: string | null;
 }): {written: boolean; changed: boolean; fieldId: string} {
   const database = getDb();
+  const projectScope = input.projectId ?? '';
   const existing = database
     .prepare(
       `SELECT field_id, content_hash, confidence, verified, value_text
-       FROM ghost_fields WHERE tenant_id = ? AND url = ? AND field_name = ?`
+       FROM ghost_fields WHERE tenant_id = ? AND project_scope = ? AND url = ? AND field_name = ?`
     )
-    .get(input.tenantId, input.url, input.fieldName) as
+    .get(input.tenantId, projectScope, input.url, input.fieldName) as
     | {
         field_id: string;
         content_hash: string;
@@ -121,7 +186,7 @@ function upsertGhostField(input: {
       database
         .prepare(
           `UPDATE ghost_fields SET
-            project_id = ?, hostname = ?, entity_key = ?, value_text = ?, value_type = ?,
+            project_id = ?, project_scope = ?, hostname = ?, entity_key = ?, value_text = ?, value_type = ?,
             content_hash = ?, confidence = ?, source_layer = ?, extraction_method = ?,
             verified = ?, last_verified_at = ?, last_changed_at = ?, fetch_count = fetch_count + 1,
             ttl_seconds = ?
@@ -129,6 +194,7 @@ function upsertGhostField(input: {
         )
         .run(
           input.projectId,
+          projectScope,
           input.hostname,
           input.entityKey,
           input.valueText,
@@ -146,14 +212,15 @@ function upsertGhostField(input: {
       database
         .prepare(
           `INSERT INTO ghost_field_history
-           (history_id, field_id, tenant_id, field_name, old_value_text, new_value_text,
+           (history_id, field_id, tenant_id, project_id, field_name, old_value_text, new_value_text,
             old_hash, new_hash, confidence, source_layer, request_id, observed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           `gfh_${crypto.randomBytes(8).toString('hex')}`,
           existing.field_id,
           input.tenantId,
+          input.projectId,
           input.fieldName,
           existing.value_text,
           input.valueText,
@@ -189,15 +256,16 @@ function upsertGhostField(input: {
   database
     .prepare(
       `INSERT INTO ghost_fields
-       (field_id, tenant_id, project_id, hostname, url, entity_key, field_name,
+       (field_id, tenant_id, project_id, project_scope, hostname, url, entity_key, field_name,
         value_text, value_type, content_hash, confidence, source_layer, extraction_method,
         verified, first_seen_at, last_verified_at, last_changed_at, fetch_count, ttl_seconds)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
     )
     .run(
       fieldId,
       input.tenantId,
       input.projectId,
+      projectScope,
       input.hostname,
       input.url,
       input.entityKey,
@@ -217,14 +285,15 @@ function upsertGhostField(input: {
   database
     .prepare(
       `INSERT INTO ghost_field_history
-       (history_id, field_id, tenant_id, field_name, old_value_text, new_value_text,
+       (history_id, field_id, tenant_id, project_id, field_name, old_value_text, new_value_text,
         old_hash, new_hash, confidence, source_layer, request_id, observed_at)
-       VALUES (?, ?, ?, ?, NULL, ?, NULL, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, ?, ?, ?)`
     )
     .run(
       `gfh_${crypto.randomBytes(8).toString('hex')}`,
       fieldId,
       input.tenantId,
+      input.projectId,
       input.fieldName,
       input.valueText,
       input.contentHash,
@@ -304,13 +373,19 @@ export function readGhostFieldsForUrl(
   url: string,
   opts?: {projectId?: string | null; onlyFresh?: boolean}
 ): GhostFieldRecord[] {
-  const rows = getDb()
-    .prepare(`SELECT * FROM ghost_fields WHERE tenant_id = ? AND url = ? ORDER BY field_name ASC`)
-    .all(tenantId, url) as any[];
+  const hasProjectScope = opts !== undefined && 'projectId' in opts && opts.projectId !== undefined;
+  const rows = hasProjectScope
+    ? (getDb()
+        .prepare(
+          `SELECT * FROM ghost_fields WHERE tenant_id = ? AND project_scope = ? AND url = ? ORDER BY field_name ASC`
+        )
+        .all(tenantId, opts.projectId ?? '', url) as any[])
+    : (getDb()
+        .prepare(`SELECT * FROM ghost_fields WHERE tenant_id = ? AND url = ? ORDER BY field_name ASC`)
+        .all(tenantId, url) as any[]);
   const now = Date.now();
   return rows
     .filter((r) => {
-      if (opts?.projectId && r.project_id && r.project_id !== opts.projectId) return false;
       if (opts?.onlyFresh) {
         const verifiedAt = Date.parse(r.last_verified_at);
         if (!Number.isFinite(verifiedAt)) return false;
@@ -344,7 +419,8 @@ export function readGhostFieldsForUrl(
 export function getGhostFieldHistory(
   tenantId: string,
   fieldId: string,
-  limit = 20
+  limit = 20,
+  opts?: {projectId?: string | null}
 ): Array<{
   historyId: string;
   fieldId: string;
@@ -355,12 +431,23 @@ export function getGhostFieldHistory(
   confidence: number;
   sourceLayer: string;
 }> {
-  const rows = getDb()
-    .prepare(
-      `SELECT * FROM ghost_field_history WHERE tenant_id = ? AND field_id = ?
-       ORDER BY observed_at DESC LIMIT ?`
-    )
-    .all(tenantId, fieldId, limit) as any[];
+  const hasProjectScope = opts !== undefined && 'projectId' in opts && opts.projectId !== undefined;
+  const rows = hasProjectScope
+    ? (getDb()
+        .prepare(
+          `SELECT h.* FROM ghost_field_history h
+           LEFT JOIN ghost_fields f ON f.field_id = h.field_id
+           WHERE h.tenant_id = ? AND h.field_id = ?
+             AND COALESCE(h.project_id, f.project_id, '') = ?
+           ORDER BY h.observed_at DESC LIMIT ?`
+        )
+        .all(tenantId, fieldId, opts.projectId ?? '', limit) as any[])
+    : (getDb()
+        .prepare(
+          `SELECT * FROM ghost_field_history WHERE tenant_id = ? AND field_id = ?
+           ORDER BY observed_at DESC LIMIT ?`
+        )
+        .all(tenantId, fieldId, limit) as any[]);
   return rows.map((r) => ({
     historyId: r.history_id,
     fieldId: r.field_id,

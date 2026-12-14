@@ -21,6 +21,7 @@ import {
   ConcurrencyLimitError,
   ConcurrencySemaphore,
   OriginCircuitBreaker,
+  RequestCancelledError,
   withRetry,
 } from '../reliability/resilience.ts';
 import {sanitizeUrlForRegistry} from '../registry/pathMatcher.ts';
@@ -118,7 +119,11 @@ export class IntelligenceEngine {
           lastUpdatedAt: r.last_updated_at,
         });
       });
-    } catch {}
+    } catch (err) {
+      logStructured('warn', 'origin_profiles_preload_failed', {
+        error: err instanceof Error ? err.message : 'Unknown DB error',
+      });
+    }
     this.globalSemaphore = new ConcurrencySemaphore(
       options.globalConcurrency ?? this.config.request.maxConcurrency
     );
@@ -185,7 +190,12 @@ export class IntelligenceEngine {
     this.originProfiles.set(hostname, updated);
     try {
       persistentDb.saveIntelligenceProfile(updated);
-    } catch {}
+    } catch (err) {
+      logStructured('warn', 'origin_profile_persist_failed', {
+        hostname,
+        error: err instanceof Error ? err.message : 'Unknown DB error',
+      });
+    }
   }
 
   async retrieve(input: RetrieveExecutionInput): Promise<RetrievalResult> {
@@ -400,6 +410,9 @@ export class IntelligenceEngine {
               retryCount = retried.retryCount;
               this.circuitBreaker.recordSuccess(hostname);
             } catch (err) {
+              if (err instanceof RequestCancelledError || input.signal?.aborted) {
+                throw err;
+              }
               const cls = classifyRetryableError(err);
               if (!(err instanceof SsrfBlockedError) && cls.retryable) {
                 this.circuitBreaker.recordFailure(hostname);

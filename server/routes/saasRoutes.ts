@@ -3,6 +3,7 @@ import express, {type Request, type Response, type RequestHandler} from 'express
 import {z} from 'zod';
 import {
   checkProjectAllowance,
+  checkRetrievalAllowance,
   getBillingSummaryForTenant,
   processVerifiedBillingWebhookEvent,
   verifyStripeWebhookSignature,
@@ -20,6 +21,8 @@ import {
   toPublicUser,
   verifyCsrfForCustomerSession,
 } from '../security/customerAuth.ts';
+import type {TenantRateLimiter} from '../security/rateLimiter.ts';
+import {SsrfBlockedError} from '../security/ssrf.ts';
 import type {TenantContext} from '../types.ts';
 
 type RequestWithTenant = Request & {tenant?: TenantContext};
@@ -87,9 +90,11 @@ export function createSaasRouter(deps: {
   customerAuth: CustomerAuthService;
   requireTenantAuth: RequestHandler;
   engine: IntelligenceEngine;
+  tenantRateLimiter?: TenantRateLimiter;
+  allowLoopbackForTests?: boolean;
 }) {
   const router = express.Router();
-  const {config, customerAuth, requireTenantAuth, engine} = deps;
+  const {config, customerAuth, requireTenantAuth, engine, tenantRateLimiter, allowLoopbackForTests} = deps;
 
   // =========================================================================
   // Phase B: Customer Authentication
@@ -136,6 +141,7 @@ export function createSaasRouter(deps: {
       user: result.user,
       organization: result.organization,
       csrfToken: result.csrfToken,
+      sessionToken: result.sessionToken,
       verificationEmailSent: result.verificationEmailSent,
       expiresInSeconds: result.expiresInSeconds,
     });
@@ -181,6 +187,7 @@ export function createSaasRouter(deps: {
       user: result.user,
       organizations: orgs,
       csrfToken: result.csrfToken,
+      sessionToken: result.sessionToken,
       expiresInSeconds: result.expiresInSeconds,
     });
   });
@@ -545,6 +552,31 @@ export function createSaasRouter(deps: {
         limit: 10,
         offset: 0,
       });
+
+      const isCustomerSession = tenant.authMode === 'customer_session';
+      if (!isCustomerSession) {
+        return res.json({
+          tenantId,
+          projectId: projectId ?? null,
+          kpis: {
+            totalRequests: analytics.totalRequests,
+            successfulRequests: analytics.successfulRequests,
+            failedRequests: analytics.failedRequests,
+            successRatePct: analytics.successRatePct,
+            cacheHitRatePct: analytics.cacheHitRatePct,
+            avgLatencyMs: analytics.avgLatencyMs,
+            p95LatencyMs: analytics.p95LatencyMs,
+            costUnitsUsed: analytics.costUnitsTotal,
+          },
+          layerDistribution: analytics.layerDistribution,
+          recentRequests: recent.items,
+          runtime: {
+            cacheBackend: engine.ghost.getBackendMode(),
+            browserMode: engine.browserRenderer.mode,
+          },
+        });
+      }
+
       const projects = persistentDb.listProjectsForOrg(orgId);
       const activeKeys = persistentDb.listApiKeys(tenantId, {projectId, includeRevoked: false});
       const billing = getBillingSummaryForTenant(tenantId, config);
@@ -879,11 +911,17 @@ export function createSaasRouter(deps: {
     url: z.string().trim().url('Enter a valid URL if applicable.').max(500).optional().or(z.literal('')),
   });
 
-  router.post('/api/feedback', requireTenantAuth, verifyCsrfForCustomerSession, async (req: RequestWithTenant, res: Response) => {
-    const tenant = req.tenant;
-    if (!tenant || !tenant.orgId || !tenant.userId) {
-      return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
-    }
+  router.post(
+    '/api/feedback',
+    requireTenantAuth,
+    assertAuthMode(['customer_session']),
+    requireVerifiedEmail(config),
+    verifyCsrfForCustomerSession,
+    async (req: RequestWithTenant, res: Response) => {
+      const tenant = req.tenant;
+      if (!tenant || !tenant.orgId || !tenant.userId) {
+        return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
+      }
     const parsed = FeedbackSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({
@@ -908,9 +946,10 @@ export function createSaasRouter(deps: {
   // =========================================================================
 
   router.get('/api/mcp/status', (req, res) => {
-    const hostHeader = (req.header('x-forwarded-host') || req.header('host') || '').split(',')[0].trim();
-    const protoHeader = (req.header('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
-    const baseUrl = config.billing.appPublicUrl || (hostHeader ? `${protoHeader}://${hostHeader}` : '');
+    const rawHost = (req.header('host') || '').split(',')[0].trim();
+    const safeHost = /^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost) ? rawHost : '';
+    const proto = req.protocol === 'https' ? 'https' : 'http';
+    const baseUrl = config.billing.appPublicUrl || (safeHost ? `${proto}://${safeHost}` : '');
 
     return res.json({
       status: 'operational',
@@ -972,6 +1011,8 @@ export function createSaasRouter(deps: {
   router.post(
     '/api/mcp/test',
     requireTenantAuth,
+    assertAuthMode(['customer_session', 'api_key']),
+    requireVerifiedEmail(config),
     verifyCsrfForCustomerSession,
     async (req: RequestWithTenant, res: Response) => {
       const tenant = req.tenant;
@@ -981,20 +1022,95 @@ export function createSaasRouter(deps: {
       const tenantId = tenant.tenantId;
       const body = req.body || {};
       const toolName = String(body.toolName || '').trim();
-      const args = body.arguments || {};
+      const args = (body.arguments && typeof body.arguments === 'object' ? body.arguments : {}) as Record<string, unknown>;
       const startTime = performance.now();
+
+      const requestedProjectId =
+        typeof body.projectId === 'string' && body.projectId.trim()
+          ? body.projectId.trim()
+          : null;
+      let effectiveProjectId: string | null = tenant.projectId ?? null;
+      if (tenant.projectId) {
+        if (requestedProjectId && requestedProjectId !== tenant.projectId) {
+          return res.status(403).json({
+            error: 'Forbidden: project-scoped API key cannot override projectId.',
+            code: 'FORBIDDEN',
+          });
+        }
+        effectiveProjectId = tenant.projectId;
+      } else if (requestedProjectId) {
+        const proj = persistentDb.getProject(requestedProjectId);
+        const allowedOrg = tenant.orgId || tenant.tenantId;
+        if (!proj || proj.orgId !== allowedOrg) {
+          return res.status(403).json({
+            error: 'Forbidden: projectId does not belong to this workspace.',
+            code: 'FORBIDDEN',
+          });
+        }
+        effectiveProjectId = proj.projectId;
+      }
+
+      const validateHttpUrlInput = (raw: string, allowImplicitHttps = false): URL => {
+        const candidate =
+          allowImplicitHttps && !raw.includes('://') ? `https://${raw}` : raw;
+        let parsed: URL;
+        try {
+          parsed = new URL(candidate);
+        } catch {
+          throw new Error('Invalid URL format. Enter a valid http:// or https:// URL.');
+        }
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          throw new Error('Only http:// and https:// URLs are supported.');
+        }
+        return parsed;
+      };
+
+      const checkQuotaAndRateLimit = async () => {
+        const tenantScope = tenant.orgId || tenantId;
+        const quota = checkRetrievalAllowance(tenantScope);
+        if (!quota.allowed) {
+          res.status(402).json({
+            ok: false,
+            toolName,
+            error: quota.reason || 'Monthly quota reached.',
+            code: 'QUOTA_EXCEEDED',
+          });
+          return false;
+        }
+        if (tenantRateLimiter) {
+          const rate = await tenantRateLimiter.checkAsync(tenantId);
+          res.setHeader('X-RateLimit-Limit', String(rate.limit));
+          res.setHeader('X-RateLimit-Remaining', String(rate.remaining));
+          res.setHeader('X-RateLimit-Reset', String(Math.ceil(rate.resetAt / 1000)));
+          if (!rate.allowed) {
+            res.status(429).json({
+              ok: false,
+              toolName,
+              error: 'Rate limit exceeded. Retry after the reset window.',
+              code: 'RATE_LIMITED',
+            });
+            return false;
+          }
+        }
+        return true;
+      };
 
       try {
         if (toolName === 'retrieve_url') {
           const url = String(args.url || '').trim();
           if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
+          const parsedUrl = validateHttpUrlInput(url, false);
+          if (!(await checkQuotaAndRateLimit())) return;
+
           const result = await engine.retrieve({
             tenantId,
-            tenantConcurrencyLimit: 12,
-            projectId: body.projectId || tenant.projectId || null,
-            url,
+            tenantConcurrencyLimit: tenant.concurrencyLimit,
+            projectId: effectiveProjectId,
+            apiKeyId: tenant.apiKeyId ?? null,
+            url: parsedUrl.toString(),
             policy: args.freshness === '1h' ? 'max_freshness' : 'balanced',
             allowBrowser: args.mode !== 'lite',
+            ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
           });
           const durationMs = Math.round(performance.now() - startTime);
           return res.json({
@@ -1019,13 +1135,26 @@ export function createSaasRouter(deps: {
         if (toolName === 'extract_content') {
           const url = String(args.url || '').trim();
           if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
+          const parsedUrl = validateHttpUrlInput(url, false);
+          if (!(await checkQuotaAndRateLimit())) return;
+
           const result = await engine.retrieve({
             tenantId,
-            tenantConcurrencyLimit: 12,
-            projectId: body.projectId || tenant.projectId || null,
-            url,
+            tenantConcurrencyLimit: tenant.concurrencyLimit,
+            projectId: effectiveProjectId,
+            apiKeyId: tenant.apiKeyId ?? null,
+            url: parsedUrl.toString(),
             policy: 'balanced',
+            ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
           });
+          const structuredRecord =
+            result.structuredJson && typeof result.structuredJson === 'object'
+              ? (result.structuredJson as Record<string, unknown>)
+              : undefined;
+          const structuredLinks =
+            Boolean(args.include_links) && Array.isArray(structuredRecord?.links)
+              ? structuredRecord.links
+              : undefined;
           const durationMs = Math.round(performance.now() - startTime);
           return res.json({
             ok: true,
@@ -1038,6 +1167,8 @@ export function createSaasRouter(deps: {
               content: result.markdown,
               contentType: result.contentType,
               qualityScore: result.qualityScore,
+              links: structuredLinks,
+              metadata: args.include_metadata ? result.structuredJson : undefined,
             },
           });
         }
@@ -1045,12 +1176,17 @@ export function createSaasRouter(deps: {
         if (toolName === 'extract_structured_data') {
           const url = String(args.url || '').trim();
           if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
+          const parsedUrl = validateHttpUrlInput(url, false);
+          if (!(await checkQuotaAndRateLimit())) return;
+
           const result = await engine.retrieve({
             tenantId,
-            tenantConcurrencyLimit: 12,
-            projectId: body.projectId || tenant.projectId || null,
-            url,
+            tenantConcurrencyLimit: tenant.concurrencyLimit,
+            projectId: effectiveProjectId,
+            apiKeyId: tenant.apiKeyId ?? null,
+            url: parsedUrl.toString(),
             policy: 'balanced',
+            ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
           });
           const durationMs = Math.round(performance.now() - startTime);
           return res.json({
@@ -1068,7 +1204,7 @@ export function createSaasRouter(deps: {
         if (toolName === 'check_freshness') {
           const url = String(args.url || '').trim();
           if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
-          const parsedUrl = new URL(url.includes('://') ? url : `https://${url}`);
+          const parsedUrl = validateHttpUrlInput(url, true);
           const profile = engine.getOriginProfile(parsedUrl.hostname);
           const durationMs = Math.round(performance.now() - startTime);
           return res.json({
@@ -1090,7 +1226,7 @@ export function createSaasRouter(deps: {
         if (toolName === 'inspect_source') {
           const url = String(args.url || '').trim();
           if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
-          const parsedUrl = new URL(url.includes('://') ? url : `https://${url}`);
+          const parsedUrl = validateHttpUrlInput(url, true);
           const profile = engine.getOriginProfile(parsedUrl.hostname);
           const durationMs = Math.round(performance.now() - startTime);
           return res.json({
@@ -1114,13 +1250,12 @@ export function createSaasRouter(deps: {
         if (toolName === 'get_retrieval_trace') {
           const requestId = String(args.request_id || '').trim();
           if (!requestId) return res.status(400).json({error: 'request_id is required', code: 'INVALID_ARGUMENT'});
-          const db = (persistentDb as any).db;
-          const row = db
-            .prepare(
-              'SELECT * FROM retrieval_history WHERE request_id = ? AND (tenant_id = ? OR tenant_id = ?)'
-            )
-            .get(requestId, tenantId, tenant.orgId || tenantId) as any;
-          if (!row) {
+          const trace = persistentDb.getRetrievalTrace(requestId, {
+            tenantId,
+            orgId: tenant.orgId,
+            projectId: effectiveProjectId,
+          });
+          if (!trace) {
             return res.status(404).json({error: 'Retrieval request trace not found or access denied.'});
           }
           const durationMs = Math.round(performance.now() - startTime);
@@ -1128,21 +1263,22 @@ export function createSaasRouter(deps: {
             ok: true,
             toolName,
             durationMs,
-            requestId: row.request_id,
+            requestId: trace.requestId,
             result: {
-              requestId: row.request_id,
-              traceId: row.trace_id,
-              hostname: row.hostname,
-              url: row.url,
-              layer: row.layer,
-              cacheStatus: row.cache_status,
-              latencyMs: row.latency_ms,
-              qualityScore: row.quality_score,
-              retryCount: row.retry_count,
-              failed: Boolean(row.failed),
-              timestamp: row.timestamp,
-              steps: JSON.parse(row.steps_json || '[]'),
-              decision: JSON.parse(row.decision_json || '{}'),
+              requestId: trace.requestId,
+              traceId: trace.traceId,
+              projectId: trace.projectId,
+              hostname: trace.hostname,
+              url: trace.url,
+              layer: trace.layer,
+              cacheStatus: trace.cacheStatus,
+              latencyMs: trace.latencyMs,
+              qualityScore: trace.qualityScore,
+              retryCount: trace.retryCount,
+              failed: trace.failed,
+              timestamp: trace.timestamp,
+              steps: trace.steps,
+              decision: trace.decision,
             },
           });
         }
@@ -1150,11 +1286,24 @@ export function createSaasRouter(deps: {
         return res.status(400).json({error: `Unknown tool: ${toolName}`, code: 'UNKNOWN_TOOL'});
       } catch (err) {
         const durationMs = Math.round(performance.now() - startTime);
-        return res.status(500).json({
+        if (err instanceof SsrfBlockedError) {
+          return res.status(403).json({
+            ok: false,
+            toolName,
+            durationMs,
+            error: err.message,
+            code: 'SSRF_BLOCKED',
+          });
+        }
+        const safeMessage =
+          err instanceof Error ? err.message.split('\n')[0].slice(0, 300) : 'Tool test failed.';
+        const isValidation =
+          safeMessage.startsWith('Invalid URL') || safeMessage.startsWith('Only http');
+        return res.status(isValidation ? 400 : 500).json({
           ok: false,
           toolName,
           durationMs,
-          error: err instanceof Error ? err.message : 'Tool test failed.',
+          error: safeMessage,
         });
       }
     }

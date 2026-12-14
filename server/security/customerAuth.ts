@@ -155,9 +155,10 @@ export class CustomerAuthService {
       return this.config.billing.appPublicUrl;
     }
     if (req) {
-      const host = (req.header('x-forwarded-host') || req.header('host') || '').split(',')[0].trim();
-      const proto = (req.header('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
-      if (host) return `${proto}://${host}`;
+      const rawHost = (req.header('host') || '').split(',')[0].trim();
+      const safeHost = /^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost) ? rawHost : '';
+      const proto = req.protocol === 'https' ? 'https' : 'http';
+      if (safeHost) return `${proto}://${safeHost}`;
     }
     return `http://localhost:${this.config.server.port}`;
   }
@@ -518,10 +519,22 @@ export class CustomerAuthService {
     return {rawToken, sessionId, csrfToken, expiresInSeconds};
   }
 
-  resolveCustomerSessionFromRequest(req: Request): TenantContext | null {
+  private extractCustomerSessionToken(req: Request): string | null {
     const cookies = parseCookieHeader(req.header('cookie'));
-    const rawToken = cookies[CUSTOMER_SESSION_COOKIE];
-    if (!rawToken || !rawToken.startsWith('oz_csess_')) return null;
+    const cookieToken = cookies[CUSTOMER_SESSION_COOKIE];
+    if (cookieToken && cookieToken.startsWith('oz_csess_')) {
+      return cookieToken;
+    }
+    const headerToken = req.header('x-customer-session')?.trim();
+    if (headerToken && headerToken.startsWith('oz_csess_')) {
+      return headerToken;
+    }
+    return null;
+  }
+
+  resolveCustomerSessionFromRequest(req: Request): TenantContext | null {
+    const rawToken = this.extractCustomerSessionToken(req);
+    if (!rawToken) return null;
 
     const tokenHash = this.hashToken(rawToken);
     const session = persistentDb.getCustomerSessionByTokenHash(tokenHash);
@@ -552,8 +565,7 @@ export class CustomerAuthService {
   }
 
   revokeSessionFromRequest(req: Request): boolean {
-    const cookies = parseCookieHeader(req.header('cookie'));
-    const rawToken = cookies[CUSTOMER_SESSION_COOKIE];
+    const rawToken = this.extractCustomerSessionToken(req);
     if (!rawToken) return false;
     const session = persistentDb.getCustomerSessionByTokenHash(this.hashToken(rawToken));
     if (!session) return false;

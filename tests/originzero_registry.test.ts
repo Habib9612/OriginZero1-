@@ -1096,7 +1096,15 @@ test('Task 1: Production configuration hardening & API key creation enforcement 
   assert.equal(cfgNoAdmin.auth.adminKey, null);
 
   assert.throws(
-    () => loadOriginZeroConfig({NODE_ENV: 'production', ORIGINZERO_ADMIN_KEY: 'too-short-key'}, ['node', 'server.ts']),
+    () =>
+      loadOriginZeroConfig(
+        {
+          NODE_ENV: 'production',
+          ORIGINZERO_SESSION_SECRET: sessionSecret,
+          ORIGINZERO_ADMIN_KEY: 'too-short-key',
+        },
+        ['node', 'server.ts']
+      ),
     (err: unknown) => {
       assert.ok(err instanceof ConfigurationError);
       assert.ok((err as Error).message.includes('at least 16 characters'));

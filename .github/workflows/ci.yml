@@ -1,0 +1,52 @@
+name: OriginZero CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install --ignore-scripts
+
+      - name: Typecheck
+        run: npm run lint
+
+      - name: Build frontend and server
+        run: npm run build
+
+      - name: Run full test suite
+        run: npm test
+
+      - name: Verify production boot fail-closed and healthy startup
+        run: |
+          if NODE_ENV=production node dist-server/server.mjs >/tmp/oz-fail.log 2>&1; then
+            echo "Expected production startup without ORIGINZERO_SESSION_SECRET to fail"
+            exit 1
+          fi
+          PORT=3911 NODE_ENV=production ORIGINZERO_SESSION_SECRET="ci-smoke-session-secret-0123456789abcdef" node dist-server/server.mjs >/tmp/oz-boot.log 2>&1 &
+          PID=$!
+          trap "kill $PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:3911/api/health >/tmp/oz-health.json; then
+              cat /tmp/oz-health.json
+              exit 0
+            fi
+            sleep 0.5
+          done
+          cat /tmp/oz-boot.log
+          exit 1

@@ -1,58 +1,1258 @@
-/**
- * OriginZero entry — restores full server.ts from last known-good commit,
- * injects Ghost field memory retrieve hook, re-exports createOriginZeroApp, then boots.
- */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
+import express, {type Request} from 'express';
+import {
+  ConfigurationError,
+  getSanitizedConfigSummary,
+  loadOriginZeroConfig,
+  resolveServerPort,
+  type OriginZeroConfig,
+} from './server/config/env.ts';
+import {IntelligenceEngine, mapRetrievalErrorToHttp} from './server/intelligence/routerEngine.ts';
+import {installGhostRetrieveHook} from './server/memory/installGhostRetrieveHook.ts';
+import {logStructured, telemetryStore} from './server/observability/telemetry.ts';
+import {AuthRegistry, createAuthMiddleware} from './server/security/auth.ts';
+import {TenantRateLimiter} from './server/security/rateLimiter.ts';
+import {ResendEmailService} from './server/email/resendService.ts';
+import {
+  CacheInvalidateSchema,
+  CreateApiKeySchema,
+  EmailTestRequestSchema,
+  RetrieveRequestSchema,
+  type TenantContext,
+  WaitlistRequestSchema,
+} from './server/types.ts';
+import {
+  assertAuthMode,
+  CustomerAuthService,
+  type DispatchTokenHookPayload,
+  requireOrgRole,
+  requireVerifiedEmail,
+} from './server/security/customerAuth.ts';
+import {
+  checkApiKeyAllowance,
+  checkRetrievalAllowance,
+} from './server/billing/billingService.ts';
+import {createBillingWebhookHandler, createSaasRouter} from './server/routes/saasRoutes.ts';
+import {checkDatabaseHealth, createDatabaseBackup} from './server/db/maintenance.ts';
+import {persistentDb} from './server/db/persistentDb.ts';
+import {createRegistryRouter} from './server/registry/routes.ts';
+import {createBenchmarkRouter} from './server/benchmark/routes.ts';
+import {SourceIntelligenceRegistry} from './server/registry/service.ts';
+import {createOriginZeroMcpServer} from './server/mcp/mcpServer.ts';
 
-const root = path.dirname(fileURLToPath(import.meta.url));
-const generated = path.join(root, '.generated-server.ts');
-const GOOD_COMMIT = 'e11e5e3ea6b22804942eb78824679be44e87c27d';
-const RAW_URL = `https://raw.githubusercontent.com/Habib9612/OriginZero1-/${GOOD_COMMIT}/server.ts`;
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const projectRoot = fs.existsSync(path.resolve(__dirname, 'dist'))
+  ? __dirname
+  : path.resolve(__dirname, '..');
 
-async function expand(): Promise<string> {
-  if (fs.existsSync(generated)) {
-    const existing = fs.readFileSync(generated, 'utf8');
-    if (
-      existing.includes('createOriginZeroApp') &&
-      existing.includes('installGhostRetrieveHook(engine)')
-    ) {
-      return generated;
+type RequestWithTenant = Request & {tenant?: TenantContext};
+
+export async function createOriginZeroApp(options: {
+  config?: OriginZeroConfig;
+  allowLoopbackForTests?: boolean;
+  skipVite?: boolean;
+  enableRegistryScheduler?: boolean;
+  onDispatchAuthToken?: (payload: DispatchTokenHookPayload) => void;
+} = {}) {
+  const config = options.config ?? loadOriginZeroConfig();
+  if (config.isProduction && config.auth.adminKey && config.auth.adminKey.trim().length < 16) {
+    throw new ConfigurationError(
+      'Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode.'
+    );
+  }
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.security.trustProxy);
+
+  // Baseline HTTP security headers
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader(
+      'Cross-Origin-Resource-Policy',
+      req.path.startsWith('/api/') || req.path.startsWith('/mcp') ? 'same-site' : 'cross-origin'
+    );
+    if (config.isProduction) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Cache-Control', 'no-store');
+    }
+    next();
+  });
+
+  app.get('/favicon.ico', (_req, res) => {
+    res.status(204).end();
+  });
+
+  // Strict CORS allowlist on /api/* (never wildcard on authenticated API endpoints)
+  const allowedCorsOrigins = new Set(config.security.corsAllowedOrigins);
+  if (config.billing.appPublicUrl) {
+    try {
+      allowedCorsOrigins.add(new URL(config.billing.appPublicUrl).origin);
+    } catch {}
+  }
+  app.use('/api', (req, res, next) => {
+    const reqOrigin = req.header('origin');
+    if (!reqOrigin) {
+      return next();
+    }
+
+    res.setHeader('Vary', 'Origin');
+    let parsedOrigin: string | null = null;
+    try {
+      parsedOrigin = new URL(reqOrigin).origin;
+    } catch {
+      parsedOrigin = null;
+    }
+
+    const rawHost = (req.header('host') || '').split(',')[0].trim();
+    const safeHost = /^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost) ? rawHost : '';
+    const proto = req.protocol === 'https' ? 'https' : 'http';
+    const selfOrigin = safeHost ? `${proto}://${safeHost}` : null;
+    const isSameHost = Boolean(parsedOrigin && selfOrigin && parsedOrigin === selfOrigin);
+    const isExplicitlyAllowed = Boolean(parsedOrigin && allowedCorsOrigins.has(parsedOrigin));
+
+    if (isExplicitlyAllowed || isSameHost) {
+      res.setHeader('Access-Control-Allow-Origin', parsedOrigin!);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Authorization, Content-Type, X-API-Key, X-OriginZero-Preview, X-CSRF-Token, X-Customer-Session'
+      );
+      res.setHeader('Access-Control-Max-Age', '600');
+      if (req.method === 'OPTIONS') {
+        return res.status(204).end();
+      }
+      return next();
+    }
+
+    if (req.method === 'OPTIONS') {
+      return res.status(403).json({
+        error: 'Origin not allowed by CORS policy.',
+        code: 'CORS_FORBIDDEN',
+      });
+    }
+    return next();
+  });
+
+  // CORS support for /mcp endpoint
+  app.use('/mcp', (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Authorization, Content-Type, X-API-Key, Mcp-Session-Id, Mcp-Protocol-Version, Accept'
+    );
+    res.setHeader(
+      'Access-Control-Expose-Headers',
+      'Mcp-Session-Id, Mcp-Protocol-Version'
+    );
+    if (req.method === 'OPTIONS') {
+      return res.status(204).end();
+    }
+    next();
+  });
+
+  // Raw-body Stripe-compatible webhook signature verification BEFORE express.json()
+  app.post(
+    '/api/webhooks/billing',
+    express.raw({type: 'application/json', limit: '256kb'}),
+    createBillingWebhookHandler(config)
+  );
+
+  app.use(express.json({limit: '64kb'}));
+  app.use((err: unknown, _req: Request, res: express.Response, next: express.NextFunction) => {
+    if (err instanceof SyntaxError && 'status' in err && (err as {status?: number}).status === 400) {
+      return res.status(400).json({
+        error: 'Malformed JSON request body.',
+        code: 'INVALID_JSON',
+      });
+    }
+    return next(err);
+  });
+
+  const emailService = new ResendEmailService(config);
+  const authRegistry = new AuthRegistry(config.auth);
+  const customerAuth = new CustomerAuthService({
+    config,
+    emailService,
+    onDispatchToken: options.onDispatchAuthToken,
+  });
+  const tenantRateLimiter = new TenantRateLimiter(
+    config.auth.tenantRateLimitPerMin,
+    60_000,
+    {valkeyUrl: config.valkey.url}
+  );
+  const registry = new SourceIntelligenceRegistry({
+    enabled: process.env.ORIGINZERO_REGISTRY_ENABLED !== 'false',
+    schedulerEnabled: Boolean(options.enableRegistryScheduler),
+    ssrfOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+  });
+  const engine = new IntelligenceEngine({config, registry});
+  installGhostRetrieveHook(engine);
+  const requireTenantAuth = createAuthMiddleware(authRegistry, {
+    allowAnonymousPreviewFallback: config.auth.allowAnonymousPreviewFallback,
+    customerAuth,
+  });
+  const requireRegistryAuth = createAuthMiddleware(authRegistry, {
+    allowAnonymousPreviewFallback: false,
+    customerAuth,
+  });
+
+  const verifiedEmailGuard = requireVerifiedEmail(config);
+
+  const enforceTenantRateLimit: express.RequestHandler = async (req, res, next) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const tenantScope = tenant.orgId || tenant.tenantId;
+    const rate = await tenantRateLimiter.checkAsync(tenantScope);
+    res.set('X-RateLimit-Limit', String(rate.limit));
+    res.set('X-RateLimit-Remaining', String(rate.remaining));
+    res.set('X-RateLimit-Reset', String(Math.ceil(rate.resetAt / 1000)));
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: 'Tenant rate limit exceeded. Retry after the reset window.',
+        code: 'RATE_LIMITED',
+        retryable: true,
+      });
+    }
+    return next();
+  };
+
+  const enforceRetrievalQuotaAndRateLimit: express.RequestHandler = async (req, res, next) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const tenantScope = tenant.orgId || tenant.tenantId;
+    const quota = checkRetrievalAllowance(tenantScope);
+    if (!quota.allowed) {
+      return res.status(402).json({
+        error: quota.reason || 'Monthly quota reached.',
+        code: 'QUOTA_EXCEEDED',
+        retryable: false,
+      });
+    }
+    return enforceTenantRateLimit(req, res, next);
+  };
+
+  const enforceVerifiedRetrievalAndQuota: express.RequestHandler = (req, res, next) => {
+    return verifiedEmailGuard(req, res, (err?: unknown) => {
+      if (err) return next(err);
+      return enforceRetrievalQuotaAndRateLimit(req, res, next);
+    });
+  };
+
+  app.get('/api/health', (_req, res) => {
+    const cacheBackend = engine.ghost.getBackendMode();
+    const browserMode = engine.browserRenderer.mode;
+    res.json({
+      status: 'ok',
+      engine: 'originzero-v2',
+      environment: config.environment,
+      cacheBackend,
+      browserMode,
+      layers: {
+        ghost: 'operational',
+        lite: 'operational',
+        edge: 'operational',
+        live: browserMode === 'disabled' ? 'disabled' : 'operational',
+      },
+      auth: {
+        requireApiKey: config.auth.requireApiKey,
+        adminConfigured: authRegistry.hasAdminConfigured(),
+      },
+    });
+  });
+
+  // Issues an isolated, short-lived preview session token for interactive browser users.
+  app.post('/api/auth/session', (_req, res) => {
+    if (!config.auth.allowPreviewAuth) {
+      return res.status(403).json({
+        error: 'Interactive preview sessions are disabled in this environment.',
+        code: 'PREVIEW_AUTH_DISABLED',
+      });
+    }
+    if (config.auth.requireApiKey) {
+      return res.status(403).json({
+        error: 'Preview sessions are disabled when ORIGINZERO_REQUIRE_API_KEY=true.',
+        code: 'FORBIDDEN',
+      });
+    }
+    const session = authRegistry.issuePreviewSessionToken();
+    return res.status(201).json(session);
+  });
+
+  // Issues a scoped tenant API key.
+  // Signed-in workspace customers (customer_session) can mint keys scoped to their own org/project;
+  // raw external callers require admin_key when admin is configured or in production.
+  app.post(
+    '/api/keys',
+    requireTenantAuth,
+    assertAuthMode(['customer_session', 'preview_session']),
+    requireVerifiedEmail(config),
+    requireOrgRole(['owner', 'admin']),
+    (req, res) => {
+      const tenant = (req as RequestWithTenant).tenant;
+      const isCustomerSession = tenant?.authMode === 'customer_session' && Boolean(tenant.orgId);
+
+      if (!isCustomerSession) {
+        if (config.isProduction || authRegistry.hasAdminConfigured()) {
+          if (!authRegistry.hasAdminConfigured()) {
+            return res.status(403).json({
+              error: 'Admin API key is not configured on this server.',
+              code: 'FORBIDDEN',
+            });
+          }
+          if (tenant?.authMode !== 'admin_key') {
+            return res.status(403).json({
+              error: 'Admin API key required to mint new tenant keys.',
+              code: 'FORBIDDEN',
+            });
+          }
+        } else if (!tenant || (tenant.authMode !== 'preview_session' && tenant.authMode !== 'admin_key')) {
+          return res.status(403).json({
+            error: 'Authentication required to create API keys.',
+            code: 'FORBIDDEN',
+          });
+        }
+      }
+
+    const parsed = CreateApiKeySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid key request.',
+        code: 'VALIDATION_ERROR',
+      });
+    }
+
+    if (tenant?.authMode === 'preview_session') {
+      if (!config.auth.allowPreviewAuth) {
+        return res.status(403).json({
+          error: 'Preview session key minting is disabled in this environment.',
+          code: 'FORBIDDEN',
+        });
+      }
+      if ((parsed.data.environment ?? 'production') === 'production') {
+        return res.status(403).json({
+          error: 'Preview sessions cannot mint production (oz_live_) API keys.',
+          code: 'FORBIDDEN',
+        });
+      }
+    }
+
+    const orgId = isCustomerSession ? tenant!.orgId! : null;
+    let projectId = parsed.data.projectId?.trim() || null;
+    let environment = parsed.data.environment ?? 'production';
+
+    if (isCustomerSession && orgId) {
+      const allowance = checkApiKeyAllowance(orgId);
+      if (!allowance.allowed) {
+        return res.status(403).json({
+          error: allowance.reason,
+          code: 'PLAN_LIMIT_REACHED',
+        });
+      }
+      if (projectId) {
+        const project = persistentDb.getProject(projectId);
+        if (!project || project.orgId !== orgId) {
+          return res.status(403).json({
+            error: 'Cannot bind API key to a project outside your organization.',
+            code: 'FORBIDDEN',
+          });
+        }
+        if (!parsed.data.environment) {
+          environment = project.environment;
+        }
+      }
+    }
+
+    const issued = authRegistry.issueTenantApiKey(parsed.data.label, {
+      orgId,
+      projectId,
+      userId: tenant?.userId ?? null,
+      environment,
+    });
+
+    if (orgId) {
+      persistentDb.recordAuditLog({
+        auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+        orgId,
+        userId: tenant?.userId ?? null,
+        action: 'api_key.created',
+        resourceType: 'api_key',
+        resourceId: issued.keyId,
+        metadata: {label: issued.label, environment: issued.environment, projectId},
+        ipAddress: req.ip ?? null,
+      });
+    }
+
+      logStructured('info', 'api_key_issued', {tenantId: issued.tenantId, label: issued.label});
+      return res.status(201).json(issued);
+    }
+  );
+
+  app.get('/api/keys', requireTenantAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const rawProjectId =
+      typeof req.query.projectId === 'string' && req.query.projectId.trim()
+        ? req.query.projectId.trim()
+        : undefined;
+    if (tenant.projectId && rawProjectId && rawProjectId !== tenant.projectId) {
+      return res.status(403).json({
+        error: 'Forbidden: project-scoped API key cannot access keys for another project.',
+        code: 'FORBIDDEN',
+      });
+    }
+    const effectiveProjectId = tenant.projectId ?? rawProjectId;
+    const all = authRegistry.listKeySummaries(
+      tenant.authMode === 'admin_key' ? undefined : tenant.tenantId,
+      effectiveProjectId
+    );
+    const keys =
+      tenant.authMode === 'admin_key'
+        ? all
+        : all.filter(
+            (k) =>
+              (k.tenantId === tenant.tenantId || (tenant.orgId && k.orgId === tenant.orgId)) &&
+              (!tenant.projectId || k.projectId === tenant.projectId)
+          );
+    // Never return keyHash or raw secrets.
+    return res.json({
+      tenantId: tenant.tenantId,
+      authMode: tenant.authMode,
+      keys: keys.map((k) => ({
+        keyId: k.keyId,
+        tenantId: k.tenantId,
+        orgId: k.orgId,
+        projectId: k.projectId,
+        environment: k.environment,
+        keyPrefix: k.keyPrefix,
+        label: k.label,
+        isAdmin: k.isAdmin,
+        isRevoked: k.isRevoked,
+        revokedAt: k.revokedAt,
+        concurrencyLimit: k.concurrencyLimit,
+        createdAt: k.createdAt,
+        lastUsedAt: k.lastUsedAt,
+      })),
+    });
+  });
+
+  app.patch(
+    '/api/keys/:keyId',
+    requireTenantAuth,
+    assertAuthMode(['customer_session']),
+    requireVerifiedEmail(config),
+    requireOrgRole(['owner', 'admin']),
+    (req, res) => {
+      const tenant = (req as RequestWithTenant).tenant!;
+      const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
+      if (label.length < 2 || label.length > 64) {
+        return res.status(400).json({
+          error: 'Key label must be between 2 and 64 characters.',
+          code: 'VALIDATION_ERROR',
+        });
+      }
+      const outcome = authRegistry.renameTenantApiKey(req.params.keyId, label, tenant);
+      if (outcome.forbidden) {
+        return res.status(403).json({error: 'Forbidden: key belongs to another tenant.', code: 'FORBIDDEN'});
+      }
+      if (outcome.notFound) {
+        return res.status(404).json({error: 'API key not found.', code: 'NOT_FOUND'});
+      }
+      if (outcome.ok && tenant.orgId) {
+        persistentDb.recordAuditLog({
+          auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+          orgId: tenant.orgId,
+          userId: tenant.userId ?? null,
+          action: 'api_key.renamed',
+          resourceType: 'api_key',
+          resourceId: req.params.keyId,
+          metadata: {label},
+          ipAddress: req.ip ?? null,
+        });
+      }
+      return res.json({ok: outcome.ok, keyId: req.params.keyId, label});
+    }
+  );
+
+  app.post(
+    '/api/keys/:keyId/rotate',
+    requireTenantAuth,
+    assertAuthMode(['customer_session']),
+    requireVerifiedEmail(config),
+    requireOrgRole(['owner', 'admin']),
+    (req, res) => {
+      const tenant = (req as RequestWithTenant).tenant!;
+      const revokePrevious = req.body?.revokePrevious !== false;
+      const orgId = tenant.orgId;
+      if (orgId && !revokePrevious) {
+        const allowance = checkApiKeyAllowance(orgId);
+        if (!allowance.allowed) {
+          return res.status(403).json({
+            error: allowance.reason,
+            code: 'PLAN_LIMIT_REACHED',
+          });
+        }
+      }
+      const outcome = authRegistry.rotateTenantApiKey(req.params.keyId, tenant, {
+        revokeOldImmediately: revokePrevious,
+      });
+      if (outcome.forbidden) {
+        return res.status(403).json({
+          error: 'Forbidden: cannot rotate a key outside your workspace.',
+          code: 'FORBIDDEN',
+        });
+      }
+      if (outcome.notFound || !outcome.issued) {
+        return res.status(404).json({
+          error: 'Active API key not found for rotation.',
+          code: 'NOT_FOUND',
+        });
+      }
+      if (tenant.orgId || outcome.issued.orgId) {
+        persistentDb.recordAuditLog({
+          auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+          orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
+          userId: tenant.userId ?? null,
+          action: 'api_key.rotated',
+          resourceType: 'api_key',
+          resourceId: outcome.issued.keyId,
+          metadata: {rotatedFromKeyId: req.params.keyId, revokedPrevious: outcome.revokedPrevious},
+          ipAddress: req.ip ?? null,
+        });
+      }
+      return res.status(201).json({
+        ...outcome.issued,
+        rotatedFromKeyId: req.params.keyId,
+        revokedPrevious: Boolean(outcome.revokedPrevious),
+      });
+    }
+  );
+
+  app.get('/api/usage', requireTenantAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const rows =
+      tenant.authMode === 'admin_key' && typeof req.query.tenantId === 'string'
+        ? persistentDb.getUsageStatistics(req.query.tenantId)
+        : persistentDb.getUsageStatistics(tenant.tenantId);
+    const totals = rows.reduce(
+      (acc, r) => {
+        acc.requestsCount += r.requestsCount || 0;
+        acc.cacheHitsCount += r.cacheHitsCount || 0;
+        acc.costUnitsSum += r.costUnitsSum || 0;
+        acc.failedCount += r.failedCount || 0;
+        return acc;
+      },
+      {requestsCount: 0, cacheHitsCount: 0, costUnitsSum: 0, failedCount: 0}
+    );
+    return res.json({tenantId: tenant.tenantId, days: rows, totals});
+  });
+
+  app.post('/api/retrieve', requireTenantAuth, verifiedEmailGuard, async (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const parsed = RetrieveRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid retrieval payload.',
+        code: 'VALIDATION_ERROR',
+        retryable: false,
+      });
+    }
+
+    const requestedProjectId = parsed.data.projectId?.trim() || null;
+    let effectiveProjectId = tenant.projectId ?? null;
+    if (tenant.projectId) {
+      if (requestedProjectId && requestedProjectId !== tenant.projectId) {
+        return res.status(403).json({
+          error: 'Forbidden: project-scoped API key cannot access another project.',
+          code: 'FORBIDDEN',
+        });
+      }
+      effectiveProjectId = tenant.projectId;
+    } else if (requestedProjectId) {
+      const proj = persistentDb.getProject(requestedProjectId);
+      const allowedOrg = tenant.orgId || tenant.tenantId;
+      if (!proj || (proj.orgId !== allowedOrg && tenant.authMode !== 'admin_key')) {
+        return res.status(403).json({
+          error: 'Forbidden: projectId does not belong to this workspace.',
+          code: 'FORBIDDEN',
+        });
+      }
+      effectiveProjectId = proj.projectId;
+    }
+
+    const tenantScope = tenant.orgId || tenant.tenantId;
+    const quota = checkRetrievalAllowance(tenantScope);
+    if (!quota.allowed) {
+      return res.status(402).json({
+        error: quota.reason || 'Monthly quota reached.',
+        code: 'QUOTA_EXCEEDED',
+        retryable: false,
+      });
+    }
+
+    const abortController = new AbortController();
+    const onClose = () => {
+      if (!res.writableFinished) {
+        abortController.abort();
+      }
+    };
+    res.on('close', onClose);
+
+    try {
+      const rate = await tenantRateLimiter.checkAsync(tenantScope);
+      res.set('X-RateLimit-Limit', String(rate.limit));
+      res.set('X-RateLimit-Remaining', String(rate.remaining));
+      res.set('X-RateLimit-Reset', String(Math.ceil(rate.resetAt / 1000)));
+      if (!rate.allowed) {
+        return res.status(429).json({
+          error: 'Tenant rate limit exceeded. Retry after the reset window.',
+          code: 'RATE_LIMITED',
+          retryable: true,
+        });
+      }
+
+      const result = await engine.retrieve({
+        tenantId: tenant.tenantId,
+        tenantConcurrencyLimit: tenant.concurrencyLimit,
+        projectId: effectiveProjectId,
+        apiKeyId: tenant.apiKeyId ?? null,
+        url: parsed.data.url,
+        policy: parsed.data.policy,
+        bypassCache: parsed.data.bypassCache,
+        allowBrowser: parsed.data.allowBrowser,
+        maxAgeSeconds: parsed.data.maxAgeSeconds,
+        signal: abortController.signal,
+        ssrfOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+      });
+
+      res.set('X-OriginZero-Request-Id', result.requestId);
+      res.set('X-OriginZero-Trace-Id', result.traceId);
+      res.set('X-OriginZero-Layer', result.selectedLayer);
+      res.set('X-OriginZero-Cache', result.cacheStatus);
+      return res.status(200).json(result);
+    } catch (err) {
+      if (abortController.signal.aborted) {
+        return;
+      }
+      const mapped = mapRetrievalErrorToHttp(err);
+      logStructured('warn', 'retrieval_error', {
+        tenantId: tenant.tenantId,
+        code: mapped.code,
+        status: mapped.status,
+      });
+      return res.status(mapped.status).json({
+        error: mapped.error,
+        code: mapped.code,
+        retryable: mapped.retryable,
+      });
+    } finally {
+      res.off('close', onClose);
+    }
+  });
+
+  app.get('/api/cache/stats', requireTenantAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    return res.json(engine.ghost.getStats(tenant.tenantId));
+  });
+
+  app.post('/api/cache/invalidate', requireTenantAuth, async (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const parsed = CacheInvalidateSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({error: 'Invalid cache invalidation request.', code: 'VALIDATION_ERROR'});
+    }
+    if (tenant.authMode === 'api_key' && tenant.projectId && parsed.data.all) {
+      return res.status(403).json({
+        error: 'Project-scoped API keys cannot invalidate organization-wide caches.',
+        code: 'FORBIDDEN',
+      });
+    }
+
+    const removed = await engine.ghost.invalidate(
+      tenant.tenantId,
+      parsed.data.all ? undefined : parsed.data.url
+    );
+    return res.json({
+      ok: true,
+      tenantId: tenant.tenantId,
+      removed,
+      stats: engine.ghost.getStats(tenant.tenantId),
+    });
+  });
+
+  app.get('/api/metrics', requireTenantAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const summary = telemetryStore.getSummary(
+      tenant.authMode === 'admin_key' ? undefined : tenant.tenantId
+    );
+    return res.json({
+      tenantId: tenant.tenantId,
+      cache: engine.ghost.getStats(tenant.tenantId),
+      telemetry: summary,
+    });
+  });
+
+  app.get('/api/history', requireTenantAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const rawProjectId =
+      typeof req.query.projectId === 'string' && req.query.projectId.trim()
+        ? req.query.projectId.trim()
+        : undefined;
+    if (tenant.projectId && rawProjectId && rawProjectId !== tenant.projectId) {
+      return res.status(403).json({
+        error: 'Forbidden: project-scoped API key cannot access history for another project.',
+        code: 'FORBIDDEN',
+      });
+    }
+    const effectiveProjectId = tenant.projectId ?? rawProjectId;
+    if (effectiveProjectId && tenant.authMode !== 'admin_key') {
+      const proj = persistentDb.getProject(effectiveProjectId);
+      const allowedOrg = tenant.orgId || tenant.tenantId;
+      if (!proj || proj.orgId !== allowedOrg) {
+        return res.status(403).json({
+          error: 'Forbidden: projectId does not belong to this workspace.',
+          code: 'FORBIDDEN',
+        });
+      }
+    }
+    try {
+      const history = persistentDb.listRetrievalHistoryForTenant(
+        tenant.tenantId,
+        25,
+        effectiveProjectId
+      );
+      return res.json({
+        tenantId: tenant.tenantId,
+        history,
+      });
+    } catch (err) {
+      logStructured('warn', 'history_read_failed', {
+        tenantId: tenant.tenantId,
+        error: err instanceof Error ? err.message : 'Unknown DB error',
+      });
+      return res.json({tenantId: tenant.tenantId, history: []});
+    }
+  });
+
+  app.post('/api/keys/revoke', requireTenantAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    if (tenant.authMode === 'preview_session') {
+      return res.status(403).json({
+        error: 'Preview sessions cannot revoke workspace API keys.',
+        code: 'FORBIDDEN',
+      });
+    }
+    if (tenant.authMode === 'api_key' && tenant.projectId) {
+      return res.status(403).json({
+        error: 'Project API keys cannot revoke credentials; manage keys from your customer workspace session.',
+        code: 'FORBIDDEN',
+      });
+    }
+    if (tenant.authMode === 'customer_session') {
+      if (!tenant.emailVerified && !(!config.isProduction && config.auth.allowUnverifiedDev)) {
+        return res.status(403).json({
+          error: 'Email verification required to perform this action. Please verify your email address.',
+          code: 'EMAIL_NOT_VERIFIED',
+        });
+      }
+      const role = (tenant.orgRole || '').toLowerCase();
+      if (role !== 'owner' && role !== 'admin') {
+        return res.status(403).json({
+          error: 'Insufficient workspace permissions for this action.',
+          code: 'FORBIDDEN',
+        });
+      }
+    }
+    const body = (req.body || {}) as {apiKey?: unknown; tenantId?: unknown; keyId?: unknown};
+    const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+    const targetTenantId = typeof body.tenantId === 'string' ? body.tenantId.trim() : '';
+    const keyId = typeof body.keyId === 'string' ? body.keyId.trim() : '';
+
+    if (!apiKey && !targetTenantId && !keyId) {
+      return res.status(400).json({
+        error: 'Provide keyId, apiKey, or tenantId for revocation.',
+        code: 'VALIDATION_ERROR',
+      });
+    }
+
+    if (keyId) {
+      const outcome = authRegistry.revokeApiKeyByIdForTenant(keyId, tenant);
+      if (outcome.forbidden) {
+        return res.status(403).json({
+          error: 'Cannot revoke an API key belonging to another tenant.',
+          code: 'FORBIDDEN',
+        });
+      }
+      if (tenant.orgId && outcome.revoked) {
+        persistentDb.recordAuditLog({
+          auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+          orgId: tenant.orgId,
+          userId: tenant.userId ?? null,
+          action: 'api_key.revoked',
+          resourceType: 'api_key',
+          resourceId: keyId,
+          ipAddress: req.ip ?? null,
+        });
+      }
+      return res.json({ok: true, revoked: outcome.revoked, keyId});
+    }
+
+    if (apiKey) {
+      const outcome = authRegistry.revokeApiKeyForTenant(apiKey, tenant);
+      if (outcome.forbidden) {
+        return res.status(403).json({
+          error: 'Cannot revoke an API key belonging to another tenant.',
+          code: 'FORBIDDEN',
+        });
+      }
+      return res.json({ok: true, revoked: outcome.revoked});
+    }
+
+    const outcome = authRegistry.revokeApiKeysForTenantId(targetTenantId, tenant);
+    if (outcome.forbidden) {
+      return res.status(403).json({
+        error: 'Cannot revoke an API key belonging to another tenant or root admin.',
+        code: 'FORBIDDEN',
+      });
+    }
+    return res.json({ok: true, revoked: outcome.revoked, tenantId: targetTenantId});
+  });
+
+  app.get('/api/db/health', requireTenantAuth, (_req, res) => {
+    return res.json(checkDatabaseHealth());
+  });
+
+  app.post('/api/db/backup', requireTenantAuth, (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    if ((config.isProduction || authRegistry.hasAdminConfigured()) && tenant.authMode !== 'admin_key') {
+      return res.status(403).json({
+        error: 'Admin API key required to trigger database backups.',
+        code: 'FORBIDDEN',
+      });
+    }
+    const result = createDatabaseBackup();
+    return res.json(result);
+  });
+
+  app.post('/api/benchmark', requireTenantAuth, enforceVerifiedRetrievalAndQuota, async (req, res) => {
+    const parsedUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    const targetUrl = parsedUrl || 'https://example.com';
+    const tenant = (req as RequestWithTenant).tenant!;
+
+    const startTime = performance.now();
+    try {
+      const result = await engine.retrieve({
+        tenantId: tenant.tenantId,
+        tenantConcurrencyLimit: tenant.concurrencyLimit,
+        projectId: tenant.projectId ?? null,
+        apiKeyId: tenant.apiKeyId ?? null,
+        url: targetUrl,
+        policy: 'balanced',
+        bypassCache: false,
+        allowBrowser: true,
+        ssrfOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+      });
+
+      const totalMs = Math.max(1, Math.round(performance.now() - startTime));
+      const isHttpOk = (result.httpStatus >= 200 && result.httpStatus < 300) || result.httpStatus === 304;
+      const isSuccess = isHttpOk && result.decision.resultStatus === 'success';
+
+      return res.json({
+        url: targetUrl,
+        measured: true,
+        sampleCount: 1,
+        results: [
+          {
+            engine: 'OriginZero Auto (Hybrid)',
+            success: isSuccess,
+            httpStatus: result.httpStatus,
+            resultStatus: result.decision.resultStatus,
+            p50LatencyMs: totalMs,
+            p95LatencyMs: totalMs,
+            qualityScore: result.qualityScore,
+            freshness: result.cacheStatus === 'HIT' ? 'Cached' : 'Real-time',
+            browserFallbackFreq: result.fallbackUsed ? '100%' : '0%',
+            resourceConsumption: `Adaptive (${result.selectedLayer})`,
+          },
+        ],
+      });
+    } catch (err) {
+      const mapped = mapRetrievalErrorToHttp(err);
+      return res.status(mapped.status).json({
+        error: mapped.error,
+        code: mapped.code,
+        retryable: mapped.retryable,
+      });
+    }
+  });
+
+  app.post('/api/waitlist', async (req, res) => {
+    const parsed = WaitlistRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid submission fields.',
+        code: 'VALIDATION_ERROR',
+      });
+    }
+
+    const record = {
+      email: parsed.data.email,
+      workload: parsed.data.workload,
+      volume: parsed.data.volume,
+      submittedAt: new Date().toISOString(),
+    };
+    try {
+      persistentDb.saveWaitlist(record);
+    } catch (dbErr) {
+      logStructured('error', 'waitlist_db_persist_failed', {
+        error: dbErr instanceof Error ? dbErr.message : 'Unknown DB error',
+      });
+      return res.status(503).json({
+        ok: false,
+        error: 'Waitlist storage is temporarily unavailable. Please retry shortly.',
+        code: 'SERVICE_UNAVAILABLE',
+      });
+    }
+
+    let emailQueued = false;
+    if (emailService.isConfigured()) {
+      try {
+        const mail = await emailService.sendWaitlistWelcomeEmail({
+          email: record.email,
+          workload: record.workload,
+          volume: record.volume,
+          submittedAt: record.submittedAt,
+        });
+        emailQueued = mail.sent;
+        if (!mail.sent) {
+          logStructured('warn', 'waitlist_email_not_sent', {reason: mail.reason || 'unknown'});
+        }
+      } catch (mailErr) {
+        logStructured('warn', 'waitlist_email_failed', {
+          error: mailErr instanceof Error ? mailErr.message : 'Unknown mail error',
+        });
+      }
+    }
+
+    return res.status(201).json({ok: true, submission: record, emailQueued});
+  });
+
+  app.get('/api/email/status', requireTenantAuth, (_req, res) => {
+    return res.json(emailService.getStatus());
+  });
+
+  app.post('/api/email/test', requireTenantAuth, async (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    if ((config.isProduction || authRegistry.hasAdminConfigured()) && tenant.authMode !== 'admin_key') {
+      return res.status(403).json({
+        error: 'Admin API key required to send test transactional emails.',
+        code: 'FORBIDDEN',
+      });
+    }
+
+    const parsed = EmailTestRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid email test payload.',
+        code: 'VALIDATION_ERROR',
+      });
+    }
+
+    const result = await emailService.sendTestEmail(parsed.data);
+    if (!result.sent) {
+      return res.status(result.statusCode || 503).json({
+        ok: false,
+        sent: false,
+        error: result.reason || 'Email delivery unavailable.',
+        code: result.statusCode === 503 ? 'EMAIL_UNCONFIGURED' : 'EMAIL_SEND_FAILED',
+      });
+    }
+    return res.json({ok: true, sent: true, id: result.id});
+  });
+
+  app.use(
+    '/api/registry',
+    requireRegistryAuth,
+    createRegistryRouter({
+      registry,
+      allowLoopbackForTests: options.allowLoopbackForTests,
+      beforeDiscover: (req, res, next) =>
+        verifiedEmailGuard(req, res, (err?: unknown) => {
+          if (err) return next(err);
+          return enforceTenantRateLimit(req, res, next);
+        }),
+    })
+  );
+
+  app.use(
+    '/api/benchmarks',
+    requireTenantAuth,
+    createBenchmarkRouter(engine, {
+      beforeRun: enforceVerifiedRetrievalAndQuota,
+    })
+  );
+
+  app.use(
+    createSaasRouter({
+      config,
+      customerAuth,
+      requireTenantAuth,
+      engine,
+      tenantRateLimiter,
+      allowLoopbackForTests: options.allowLoopbackForTests,
+    })
+  );
+
+  const mcpServer = createOriginZeroMcpServer({
+    engine,
+    authRegistry,
+    rateLimiter: tenantRateLimiter,
+    appPublicUrl: config.billing.appPublicUrl ?? undefined,
+    allowLoopbackForTests: options.allowLoopbackForTests,
+  });
+  app.use('/mcp', mcpServer.router);
+
+  if (!options.skipVite) {
+    if (!config.isProduction) {
+      app.get('/@vite/client', (_req, res) => {
+        res.set({
+          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+          Pragma: 'no-cache',
+          Expires: '0',
+        });
+        res.type('application/javascript').send(`import "/@vite/env";
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+  } else {
+    style.textContent = content;
+  }
+  sheetsMap.set(id, style);
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    style.remove();
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(id) {
+  return id;
+}
+export class ErrorOverlay {}
+`);
+      });
+
+      let viteMiddlewaresPromise: Promise<express.RequestHandler> | null = null;
+      const getViteMiddlewares = () => {
+        if (!viteMiddlewaresPromise) {
+          viteMiddlewaresPromise = import('vite')
+            .then(async ({createServer: createViteServer}) => {
+              const vite = await createViteServer({
+                server: {
+                  middlewareMode: true,
+                  allowedHosts: true,
+                  hmr: false,
+                  ws: false,
+                  watch: null,
+                },
+                appType: 'spa',
+              });
+              // Pre-warm client module graph / dep optimization in background so first browser load is fast
+              void vite.transformRequest('/src/main.tsx').catch(() => {});
+              return vite.middlewares as unknown as express.RequestHandler;
+            })
+            .catch((err) => {
+              viteMiddlewaresPromise = null;
+              throw err;
+            });
+        }
+        return viteMiddlewaresPromise;
+      };
+
+      getViteMiddlewares().catch((err) => {
+        console.error('Failed to initialize Vite middleware:', err);
+      });
+
+      app.use(async (req, res, next) => {
+        try {
+          const middlewares = await getViteMiddlewares();
+          middlewares(req, res, next);
+        } catch (err) {
+          next(err);
+        }
+      });
+    } else {
+      const distPath = path.resolve(projectRoot, 'dist');
+      app.use(express.static(distPath, {index: false}));
+      app.get('*', (_req, res) => {
+        res.set({
+          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+          Pragma: 'no-cache',
+          Expires: '0',
+        });
+        res.sendFile(path.join(distPath, 'index.html'));
+      });
     }
   }
 
-  const res = await fetch(RAW_URL);
-  if (!res.ok) {
-    throw new Error(`Failed to download good server.ts (${res.status}) from ${RAW_URL}`);
-  }
-  let text = await res.text();
-  if (!text.includes('createOriginZeroApp')) {
-    throw new Error('Downloaded server.ts is invalid (missing createOriginZeroApp)');
-  }
-
-  const importLine =
-    "import {IntelligenceEngine, mapRetrievalErrorToHttp} from './server/intelligence/routerEngine.ts';";
-  const hookImport =
-    "import {installGhostRetrieveHook} from './server/memory/installGhostRetrieveHook.ts';";
-  if (!text.includes('installGhostRetrieveHook')) {
-    if (!text.includes(importLine)) {
-      throw new Error('Could not locate IntelligenceEngine import for hook injection');
-    }
-    text = text.replace(importLine, `${importLine}\n${hookImport}`, 1);
-    const needle = '  const engine = new IntelligenceEngine({config, registry});';
-    if (!text.includes(needle)) {
-      throw new Error('Could not locate IntelligenceEngine construction for hook injection');
-    }
-    text = text.replace(needle, `${needle}\n  installGhostRetrieveHook(engine);`, 1);
-  }
-
-  fs.writeFileSync(generated, text, 'utf8');
-  return generated;
+  return {app, engine, authRegistry, customerAuth, tenantRateLimiter, registry, config, mcpServer};
 }
 
-const target = await expand();
-const mod = await import(pathToFileURL(target).href);
+const isEntryPoint =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
-/** Re-export for tests and tooling that import from server.ts */
-export const createOriginZeroApp = mod.createOriginZeroApp;
+if (isEntryPoint) {
+  try {
+    const listenPort = resolveServerPort();
+    let initialized: Awaited<ReturnType<typeof createOriginZeroApp>> | null = null;
+    let initFailed = false;
+
+    const appPromise = (async () => {
+      const {bootstrapRuntimeSecrets} = await import('./server/config/secretsManager.ts');
+      await bootstrapRuntimeSecrets();
+      const bootConfig = loadOriginZeroConfig();
+      const created = await createOriginZeroApp({
+        config: bootConfig,
+        enableRegistryScheduler: process.env.ORIGINZERO_REGISTRY_SCHEDULER_ENABLED !== 'false',
+      });
+      initialized = created;
+      return created;
+    })();
+
+    const httpServer = http.createServer((req, res) => {
+      if (initialized) {
+        initialized.app(req, res);
+        return;
+      }
+      if (initFailed) {
+        res.statusCode = 503;
+        res.end('OriginZero startup failed.');
+        return;
+      }
+      void appPromise
+        .then(({app}) => {
+          app(req, res);
+        })
+        .catch(() => {
+          if (!res.headersSent) {
+            res.statusCode = 503;
+            res.end('OriginZero startup failed.');
+          }
+        });
+    });
+
+    httpServer.listen(listenPort, '0.0.0.0', () => {
+      console.log(`OriginZero server listening on http://0.0.0.0:${listenPort}`);
+    });
+
+    try {
+      persistentDb.cleanupExpiredAuthState();
+    } catch (err) {
+      logStructured('warn', 'auth_cleanup_startup_failed', {
+        error: err instanceof Error ? err.message : 'Unknown DB error',
+      });
+    }
+    const authCleanupTimer = setInterval(() => {
+      try {
+        persistentDb.cleanupExpiredAuthState();
+      } catch (err) {
+        logStructured('warn', 'auth_cleanup_interval_failed', {
+          error: err instanceof Error ? err.message : 'Unknown DB error',
+        });
+      }
+    }, 6 * 60 * 60 * 1000);
+    authCleanupTimer.unref?.();
+
+    let shuttingDown = false;
+    const shutdown = async () => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      clearInterval(authCleanupTimer);
+      const forceTimer = setTimeout(() => {
+        process.exit(1);
+      }, 5000);
+      forceTimer.unref?.();
+
+      await new Promise<void>((resolve) => {
+        httpServer.close(() => resolve());
+        httpServer.closeIdleConnections?.();
+      });
+
+      if (initialized) {
+        initialized.registry.scheduler.stop();
+        await Promise.allSettled([
+          initialized.mcpServer.close(),
+          initialized.engine.close(),
+          initialized.customerAuth.close(),
+          initialized.tenantRateLimiter.close(),
+        ]);
+      }
+      try {
+        persistentDb.close();
+      } catch {}
+      clearTimeout(forceTimer);
+      process.exit(0);
+    };
+    process.on('SIGTERM', () => void shutdown());
+    process.on('SIGINT', () => void shutdown());
+
+    appPromise
+      .then(({engine, config}) => {
+        const summary = getSanitizedConfigSummary(config, {
+          cacheBackend: engine.ghost.getBackendMode(),
+          browserMode: engine.browserRenderer.mode,
+        });
+        logStructured('info', 'originzero_startup', summary);
+        if (config.isProduction && !config.auth.adminKey) {
+          logStructured('warn', 'originzero_production_no_admin_key', {
+            note: 'ORIGINZERO_ADMIN_KEY unset in production; API key minting and DB backups remain disabled fail-closed.',
+          });
+        }
+        if (config.isProduction && config.auth.sessionSecretSource === 'generated_ephemeral') {
+          logStructured('warn', 'originzero_production_ephemeral_secret', {
+            note: 'ORIGINZERO_SESSION_SECRET unset in production; using ephemeral per-process CSPRNG secret.',
+          });
+        }
+      })
+      .catch((err) => {
+        initFailed = true;
+        clearInterval(authCleanupTimer);
+        console.error('Fatal startup error in OriginZero:', err instanceof Error ? err.message : err);
+        try {
+          persistentDb.close();
+        } catch {}
+        httpServer.close();
+        process.exit(1);
+      });
+  } catch (err) {
+    console.error('Fatal startup error in OriginZero:', err instanceof Error ? err.message : err);
+    process.exit(1);
+  }
+}

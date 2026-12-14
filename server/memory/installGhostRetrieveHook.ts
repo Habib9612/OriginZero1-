@@ -2,6 +2,7 @@
  * Wraps IntelligenceEngine.retrieve to persist field-level Ghost memory.
  * Safe no-op on failures; never throws into the retrieval path.
  */
+import {logStructured} from '../observability/telemetry.ts';
 import {ingestRetrievalIntoGhostFields} from './ghostFieldMemory.ts';
 
 type RetrieveFn = (input: any) => Promise<any>;
@@ -36,8 +37,12 @@ export function installGhostRetrieveHook(engine: {retrieve: RetrieveFn}): void {
           requestId: result.requestId,
         });
       }
-    } catch {
-      // Field memory must never break the retrieval path
+    } catch (err) {
+      logStructured('warn', 'ghost_field_ingest_failed', {
+        tenantId: typeof input?.tenantId === 'string' ? input.tenantId : 'unknown',
+        projectId: typeof input?.projectId === 'string' ? input.projectId : null,
+        error: err instanceof Error ? err.message : 'Unknown ghost field ingest error',
+      });
     }
     return result;
   };

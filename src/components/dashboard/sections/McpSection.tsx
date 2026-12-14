@@ -52,34 +52,27 @@ const MCP_TOOLS: McpToolSpec[] = [
       'Retrieve live web content through OriginZero multi-tier pipeline (GHOST cache -> LITE direct HTTP -> EDGE evaluation -> LIVE browser escalation). Returns extracted markdown, HTTP status, and cache/routing metadata.',
     category: 'retrieval',
     parameters: [
-      { name: 'url', type: 'string', required: true, description: 'Target URL to retrieve' },
+      { name: 'url', type: 'string', required: true, description: 'Target http:// or https:// URL to retrieve' },
       {
         name: 'mode',
         type: 'string',
         required: false,
         default: 'auto',
-        description: 'Retrieval mode: auto (pipeline managed), lite (direct HTTP only), or full (browser enabled)',
+        description: 'Retrieval mode: auto (pipeline managed), lite (HTTP only), or live (browser fallback enabled)',
       },
       {
         name: 'freshness',
         type: 'string',
         required: false,
         default: 'auto',
-        description: 'Freshness policy: auto (standard TTL), 1h (max 1 hour old), or raw',
-      },
-      {
-        name: 'include_links',
-        type: 'boolean',
-        required: false,
-        default: 'false',
-        description: 'Whether to extract and return discovered hyperlinks in response',
+        description: 'Freshness policy: auto, 1h (forces max_freshness), 1d, or 7d',
       },
       {
         name: 'include_metadata',
         type: 'boolean',
         required: false,
-        default: 'true',
-        description: 'Include pipeline routing decision, layer, and quality score in result',
+        default: 'false',
+        description: 'Include pipeline routing decisions and trace steps in result',
       },
     ],
     sampleArgs: {
@@ -92,42 +85,44 @@ const MCP_TOOLS: McpToolSpec[] = [
   {
     name: 'extract_content',
     description:
-      'Extract clean, noise-free text and markdown from a webpage. Strips boilerplate navigation, cookie dialogs, banners, and intrusive advertisements.',
+      'Extract readable website content, title, and clean markdown from a URL.',
     category: 'extraction',
     parameters: [
-      { name: 'url', type: 'string', required: true, description: 'Target URL to extract content from' },
+      { name: 'url', type: 'string', required: true, description: 'Target http:// or https:// URL to extract content from' },
       {
-        name: 'selector',
-        type: 'string',
+        name: 'include_links',
+        type: 'boolean',
         required: false,
-        description: 'Optional CSS selector to scope content extraction to specific container',
+        default: 'false',
+        description: 'Include discovered hyperlinks in the response',
       },
       {
-        name: 'format',
-        type: 'string',
+        name: 'include_metadata',
+        type: 'boolean',
         required: false,
-        default: 'markdown',
-        description: 'Output format: markdown, text, or html',
+        default: 'false',
+        description: 'Include structured metadata and quality scores',
       },
     ],
     sampleArgs: {
       url: 'https://example.com',
-      format: 'markdown',
+      include_links: false,
+      include_metadata: true,
     },
   },
   {
     name: 'extract_structured_data',
     description:
-      'Extract structured metadata and semantic entities discovered on a webpage (JSON-LD schemas, OpenGraph tags, Twitter cards, and Schema.org microdata).',
+      'Extract structured information (JSON-LD, OpenGraph, Schema.org) discovered on a webpage.',
     category: 'extraction',
     parameters: [
-      { name: 'url', type: 'string', required: true, description: 'Target URL to inspect for structured schemas' },
+      { name: 'url', type: 'string', required: true, description: 'Target http:// or https:// URL to inspect for structured data' },
       {
         name: 'format',
         type: 'string',
         required: false,
         default: 'auto',
-        description: 'Schema format filter: auto, jsonld, opengraph, or all',
+        description: 'Desired structured data format: auto, jsonld, or metadata',
       },
     ],
     sampleArgs: {
@@ -227,6 +222,7 @@ export function McpSection({
   const [newKeyProjectId, setNewKeyProjectId] = useState<string>(selectedProjectId || projects[0]?.projectId || '');
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
   const [createKeyBusy, setCreateKeyBusy] = useState(false);
+  const [createKeyError, setCreateKeyError] = useState<string | null>(null);
 
   const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://originzero.dev';
   const mcpEndpointUrl = `${originUrl}/mcp`;
@@ -444,6 +440,7 @@ console.log(result.content[0].text);`;
 
   const handleCreateNewMcpKey = async () => {
     setCreateKeyBusy(true);
+    setCreateKeyError(null);
     try {
       const res = await apiRequest<{ apiKey: string; key: ApiKeySummary }>('/api/keys', {
         method: 'POST',
@@ -457,7 +454,7 @@ console.log(result.content[0].text);`;
       setCustomKeyText(res.apiKey);
       await loadKeysAndStatus();
     } catch (err: any) {
-      alert(`Failed to create API key: ${err.message}`);
+      setCreateKeyError(err.message || 'Failed to create API key.');
     } finally {
       setCreateKeyBusy(false);
     }
@@ -1150,10 +1147,10 @@ console.log(result.content[0].text);`;
                 <div className="p-4 bg-[#FFFFFF]">
                   {resultTab === 'preview' && (
                     <div className="space-y-3">
-                      {playgroundResult.result?.markdown ? (
+                      {playgroundResult.result?.markdown || playgroundResult.result?.content ? (
                         <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 max-h-96 overflow-y-auto">
                           <pre className="font-mono text-xs whitespace-pre-wrap text-[#111111]">
-                            {playgroundResult.result.markdown}
+                            {playgroundResult.result.markdown || playgroundResult.result.content}
                           </pre>
                         </div>
                       ) : (
@@ -1398,6 +1395,12 @@ console.log(result.content[0].text);`;
                     ))}
                   </select>
                 </div>
+
+                {createKeyError && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                    {createKeyError}
+                  </div>
+                )}
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <Button

@@ -68,6 +68,7 @@ export interface OriginZeroConfig {
   };
   security: {
     corsAllowedOrigins: string[];
+    trustProxy: boolean | number | string;
   };
   billing: {
     stripeSecretKey: string | null;
@@ -108,6 +109,26 @@ function resolvePort(argv: string[], envPort: string | undefined): number {
     if (Number.isInteger(parsed) && parsed > 0) return parsed;
   }
   return clampInt(envPort, 3000, 1, 65535);
+}
+
+export function resolveServerPort(
+  env: NodeJS.ProcessEnv = process.env,
+  argv: string[] = process.argv
+): number {
+  return resolvePort(argv, env.PORT);
+}
+
+function parseTrustProxy(rawValue: string | undefined): boolean | number | string {
+  const trimmed = rawValue?.trim();
+  if (!trimmed) return 1;
+  const lower = trimmed.toLowerCase();
+  if (lower === 'false' || lower === '0') return false;
+  if (lower === 'true') return true;
+  if (/^\d+$/.test(trimmed)) {
+    const parsed = Number(trimmed);
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 1;
+  }
+  return trimmed;
 }
 
 function resolveEnvironment(rawEnv: string | undefined): RuntimeEnvironment {
@@ -329,11 +350,14 @@ export function loadOriginZeroConfig(
     },
     security: {
       corsAllowedOrigins: parseCorsAllowedOrigins(env.ORIGINZERO_CORS_ORIGINS),
+      trustProxy: parseTrustProxy(env.ORIGINZERO_TRUST_PROXY),
     },
     billing: {
       stripeSecretKey: env.STRIPE_SECRET_KEY?.trim() || null,
       stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET?.trim() || null,
-      appPublicUrl: sanitizeOptionalHttpUrl(env.ORIGINZERO_PUBLIC_URL || env.APP_URL),
+      appPublicUrl: sanitizeOptionalHttpUrl(
+        env.ORIGINZERO_PUBLIC_URL || env.ORIGINZERO_APP_PUBLIC_URL || env.APP_URL
+      ),
     },
   };
 }

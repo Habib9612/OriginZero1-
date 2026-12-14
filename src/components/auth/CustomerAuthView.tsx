@@ -94,7 +94,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
 
     try {
       if (mode === 'login') {
-        await login(email, password);
+        await login(email.trim(), password);
         navigate('/console');
       } else if (mode === 'register') {
         const res = await register({
@@ -247,6 +247,10 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                   id="auth-email"
                   type="email"
                   required
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
@@ -298,6 +302,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                     type={showPassword ? 'text' : 'password'}
                     required
                     minLength={mode === 'login' ? 1 : 8}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={mode === 'login' ? 'Enter password' : 'Minimum 8 characters'}

@@ -5,7 +5,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type {Duplex} from 'node:stream';
-import {chromium, type Browser, type BrowserContext} from 'playwright-core';
+import type {Browser, BrowserContext} from 'playwright-core';
 import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
 import {
   ConcurrencyLimitError,
@@ -108,15 +108,6 @@ export function findChromiumExecutable(customPath?: string | null): string | und
   );
   for (const candidate of explicit) {
     if (fs.existsSync(candidate)) return candidate;
-  }
-
-  try {
-    const defaultPwPath = chromium.executablePath();
-    if (defaultPwPath && fs.existsSync(defaultPwPath)) {
-      return defaultPwPath;
-    }
-  } catch {
-    // Ignore playwright default resolution failure
   }
 
   const cacheDirs = [
@@ -503,24 +494,26 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
 
     if (!this.browserPromise) {
       const executablePath = this.executablePath ?? findChromiumExecutable();
-      const launched = chromium
-        .launch({
-          headless: true,
-          ...(executablePath ? {executablePath} : {}),
-          args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-gpu',
-            '--disable-extensions',
-            '--disable-background-networking',
-            `--proxy-server=http://127.0.0.1:${proxyPort}`,
-            '--proxy-bypass-list=<-loopback>',
-            '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-            '--disable-features=AsyncDns,DnsOverHttps',
-            '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
-          ],
-        })
+      const launched = import('playwright-core')
+        .then(({chromium}) =>
+          chromium.launch({
+            headless: true,
+            ...(executablePath ? {executablePath} : {}),
+            args: [
+              '--no-sandbox',
+              '--disable-setuid-sandbox',
+              '--disable-dev-shm-usage',
+              '--disable-gpu',
+              '--disable-extensions',
+              '--disable-background-networking',
+              `--proxy-server=http://127.0.0.1:${proxyPort}`,
+              '--proxy-bypass-list=<-loopback>',
+              '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+              '--disable-features=AsyncDns,DnsOverHttps',
+              '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+            ],
+          })
+        )
         .then((browser) => {
           this.activeBrowser = browser;
           this.rendersSinceLaunch = 0;

@@ -75,7 +75,12 @@ class TelemetryStore {
         costUnits: estimated.costUnits,
         estimatedCostPer1k: estimated.estimatedCostPer1k,
       });
-    } catch {}
+    } catch (err) {
+      logStructured('warn', 'retrieval_history_persist_failed', {
+        requestId: event.requestId,
+        error: err instanceof Error ? err.message : 'Unknown DB error',
+      });
+    }
 
     if (event.cacheStatus === 'HIT') this.cacheHitsTotal += 1;
     if (event.cacheStatus === 'REVALIDATED_304') this.cacheRevalidations304Total += 1;

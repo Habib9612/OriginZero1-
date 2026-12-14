@@ -2582,6 +2582,54 @@ export class PersistentDatabase {
     };
   }
 
+  getRetrievalTrace(
+    requestId: string,
+    opts: {
+      tenantId: string;
+      orgId?: string | null;
+      projectId?: string | null;
+    }
+  ): ReturnType<PersistentDatabase['getRetrievalDetail']> {
+    const org = opts.orgId ?? opts.tenantId;
+    const r = this.db
+      .prepare(
+        'SELECT * FROM retrieval_history WHERE request_id = ? AND (tenant_id = ? OR tenant_id = ?)'
+      )
+      .get(requestId, opts.tenantId, org) as any;
+    if (!r) return null;
+    if (opts.projectId && r.project_id !== opts.projectId) {
+      return null;
+    }
+    return {
+      requestId: r.request_id,
+      traceId: r.trace_id,
+      tenantId: r.tenant_id,
+      projectId: r.project_id ?? null,
+      apiKeyId: r.api_key_id ?? null,
+      hostname: r.hostname,
+      url: r.url || `https://${r.hostname}/`,
+      policy: r.policy ?? null,
+      httpStatus: r.http_status !== null && r.http_status !== undefined ? Number(r.http_status) : null,
+      resultStatus: r.result_status || (r.failed ? 'failed' : 'success'),
+      errorCode: r.error_code ?? null,
+      errorMessage: r.error_message ?? null,
+      layer: r.layer,
+      cacheStatus: r.cache_status,
+      latencyMs: Number(r.latency_ms ?? 0),
+      qualityScore: Number(r.quality_score ?? 0),
+      retryCount: Number(r.retry_count ?? 0),
+      browserExecuted: Boolean(r.browser_executed),
+      failed: Boolean(r.failed),
+      costUnits: Number(r.cost_units ?? 0),
+      estimatedCostPer1k: String(r.estimated_cost_per_1k ?? '$0.00'),
+      contentType: r.content_type ?? null,
+      steps: safeJsonParse<unknown[]>(r.steps_json, []),
+      decision: safeJsonParse<Record<string, unknown> | null>(r.decision_json, null),
+      markdownPreview: r.markdown_preview ?? null,
+      timestamp: r.timestamp,
+    };
+  }
+
   getOverviewAndAnalytics(
     tenantId: string,
     opts: {projectId?: string; days?: number} = {}

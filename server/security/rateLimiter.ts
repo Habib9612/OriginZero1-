@@ -1,4 +1,5 @@
 import Redis from 'ioredis';
+import {logStructured} from '../observability/telemetry.ts';
 
 export interface RateLimitDecision {
   allowed: boolean;
@@ -19,6 +20,7 @@ export class TenantRateLimiter {
   private readonly keyPrefix: string;
   private redisClient: Redis | null = null;
   private redisHealthy = false;
+  private fallbackWarned = false;
 
   constructor(
     limitPerMin: number,
@@ -39,19 +41,38 @@ export class TenantRateLimiter {
         });
         client.on('ready', () => {
           this.redisHealthy = true;
+          this.fallbackWarned = false;
         });
-        client.on('error', () => {
+        client.on('error', (err) => {
           this.redisHealthy = false;
+          if (!this.fallbackWarned) {
+            this.fallbackWarned = true;
+            logStructured('warn', 'valkey_rate_limiter_fallback', {
+              keyPrefix: this.keyPrefix,
+              error: err instanceof Error ? err.message : 'Valkey connection error',
+            });
+          }
         });
         client.on('end', () => {
           this.redisHealthy = false;
         });
         this.redisClient = client;
-        void client.connect().catch(() => {
+        void client.connect().catch((err) => {
           this.redisHealthy = false;
+          if (!this.fallbackWarned) {
+            this.fallbackWarned = true;
+            logStructured('warn', 'valkey_rate_limiter_connect_failed', {
+              keyPrefix: this.keyPrefix,
+              error: err instanceof Error ? err.message : 'Valkey connect failed',
+            });
+          }
         });
-      } catch {
+      } catch (err) {
         this.redisClient = null;
+        logStructured('warn', 'valkey_rate_limiter_init_failed', {
+          keyPrefix: this.keyPrefix,
+          error: err instanceof Error ? err.message : 'Valkey init failed',
+        });
       }
     }
   }

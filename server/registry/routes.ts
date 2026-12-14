@@ -1,4 +1,4 @@
-import {Router, type Request} from 'express';
+import {Router, type Request, type RequestHandler} from 'express';
 import {SsrfBlockedError, type SsrfValidationOptions} from '../security/ssrf.ts';
 import type {TenantContext} from '../types.ts';
 import type {SourceIntelligenceRegistry} from './service.ts';
@@ -13,6 +13,7 @@ type RequestWithTenant = Request & {tenant?: TenantContext};
 export function createRegistryRouter(options: {
   registry: SourceIntelligenceRegistry;
   allowLoopbackForTests?: boolean;
+  beforeDiscover?: RequestHandler;
 }): Router {
   const router = Router();
   const {registry} = options;
@@ -47,7 +48,9 @@ export function createRegistryRouter(options: {
     return res.json(detail);
   });
 
-  router.post('/discover', async (req, res) => {
+  const discoverMiddleware: RequestHandler[] = options.beforeDiscover ? [options.beforeDiscover] : [];
+
+  router.post('/discover', ...discoverMiddleware, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
     const parsed = DiscoverRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {

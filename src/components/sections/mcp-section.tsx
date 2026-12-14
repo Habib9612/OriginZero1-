@@ -42,7 +42,7 @@ const MCP_FEATURE_TOOLS = [
     category: 'Clean Text',
     description:
       'Strips navigation headers, cookie walls, sticky banners, and noise, outputting pristine reader-mode markdown.',
-    example: 'extract_content({ url: "https://example.com/post", format: "markdown" })',
+    example: 'extract_content({ url: "https://example.com/post", include_metadata: true })',
   },
   {
     name: 'extract_structured_data',

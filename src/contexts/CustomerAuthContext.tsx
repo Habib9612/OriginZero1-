@@ -1,5 +1,11 @@
 import React, {createContext, useCallback, useContext, useEffect, useState} from 'react';
-import {apiRequest, getApiCsrfToken, setApiCsrfToken} from '@/src/lib/apiClient';
+import {
+  apiRequest,
+  getApiCsrfToken,
+  getApiSessionToken,
+  setApiCsrfToken,
+  setApiSessionToken,
+} from '@/src/lib/apiClient';
 
 export interface CustomerUser {
   id: string;
@@ -102,6 +108,7 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
 
   const clearAuth = useCallback(() => {
     setApiCsrfToken(null);
+    setApiSessionToken(null);
     setCsrfToken(null);
     setAuthenticated(false);
     setUser(null);
@@ -110,38 +117,64 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
     setOnboarding(null);
   }, []);
 
-  const refreshAuth = useCallback(async () => {
+  const refreshAuthInternal = useCallback(async (): Promise<boolean> => {
     try {
       const data = await apiRequest<any>('/api/auth/me');
       if (data?.authenticated) {
         applyMeResponse(data);
+        return true;
       } else {
         clearAuth();
+        return false;
       }
     } catch {
       clearAuth();
+      return false;
     } finally {
       setReady(true);
     }
   }, [applyMeResponse, clearAuth]);
 
+  const refreshAuth = useCallback(async (): Promise<void> => {
+    await refreshAuthInternal();
+  }, [refreshAuthInternal]);
+
   useEffect(() => {
-    void refreshAuth();
-  }, [refreshAuth]);
+    void refreshAuthInternal();
+  }, [refreshAuthInternal]);
+
+  const establishSession = useCallback(
+    async (sessionToken?: string) => {
+      // Try HttpOnly cookie first so standard browsers never store session tokens in JS.
+      setApiSessionToken(null);
+      const cookieOk = await refreshAuthInternal();
+      if (cookieOk) return;
+
+      // Embedded iframes (e.g. iOS Safari ITP) block third-party cookies; fall back to X-Customer-Session.
+      if (sessionToken) {
+        setApiSessionToken(sessionToken);
+        const headerOk = await refreshAuthInternal();
+        if (headerOk) return;
+      }
+
+      throw new Error('Unable to establish workspace session. Please retry signing in.');
+    },
+    [refreshAuthInternal]
+  );
 
   const login = useCallback(
     async (email: string, password: string) => {
       const res = await apiRequest<any>('/api/auth/login', {
         method: 'POST',
-        body: {email, password},
+        body: {email: email.trim(), password},
       });
       if (res?.csrfToken) {
         setApiCsrfToken(res.csrfToken);
         setCsrfToken(res.csrfToken);
       }
-      await refreshAuth();
+      await establishSession(res?.sessionToken);
     },
-    [refreshAuth]
+    [establishSession]
   );
 
   const register = useCallback(
@@ -153,16 +186,16 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
     }) => {
       const res = await apiRequest<any>('/api/auth/register', {
         method: 'POST',
-        body: input,
+        body: {...input, email: input.email.trim()},
       });
       if (res?.csrfToken) {
         setApiCsrfToken(res.csrfToken);
         setCsrfToken(res.csrfToken);
       }
-      await refreshAuth();
+      await establishSession(res?.sessionToken);
       return {verificationEmailSent: Boolean(res?.verificationEmailSent)};
     },
-    [refreshAuth]
+    [establishSession]
   );
 
   const logout = useCallback(async () => {
@@ -175,9 +208,11 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
 
   const getDashboardHeaders = useCallback((): Record<string, string> => {
     const token = getApiCsrfToken();
+    const sessionToken = getApiSessionToken();
     return {
       'Content-Type': 'application/json',
       ...(token ? {'X-CSRF-Token': token} : {}),
+      ...(sessionToken ? {'X-Customer-Session': sessionToken} : {}),
     };
   }, []);
 

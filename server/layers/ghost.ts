@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import Redis from 'ioredis';
 import {LRUCache} from 'lru-cache';
 import {loadOriginZeroConfig} from '../config/env.ts';
+import {logStructured} from '../observability/telemetry.ts';
 import type {CacheStats, PolicyMode, RetrievalLayer, TraceStep} from '../types.ts';
 
 export interface GhostCacheEntry {
@@ -99,6 +100,7 @@ export class GhostCache {
   private readonly counters = new Map<string, TenantCounters>();
   private valkey: Redis | null = null;
   private valkeyReady = false;
+  private fallbackWarned = false;
 
   constructor(
     options: {
@@ -151,20 +153,36 @@ export class GhostCache {
       });
       client.on('ready', () => {
         this.valkeyReady = true;
+        this.fallbackWarned = false;
       });
-      client.on('error', () => {
+      client.on('error', (err) => {
         this.valkeyReady = false;
+        if (!this.fallbackWarned) {
+          this.fallbackWarned = true;
+          logStructured('warn', 'valkey_cache_fallback', {
+            error: err instanceof Error ? err.message : 'Valkey cache error',
+          });
+        }
       });
       client.on('close', () => {
         this.valkeyReady = false;
       });
       this.valkey = client;
-      client.connect().catch(() => {
+      client.connect().catch((err) => {
         this.valkeyReady = false;
+        if (!this.fallbackWarned) {
+          this.fallbackWarned = true;
+          logStructured('warn', 'valkey_cache_connect_failed', {
+            error: err instanceof Error ? err.message : 'Valkey connect failed',
+          });
+        }
       });
-    } catch {
+    } catch (err) {
       this.valkey = null;
       this.valkeyReady = false;
+      logStructured('warn', 'valkey_cache_init_failed', {
+        error: err instanceof Error ? err.message : 'Valkey init failed',
+      });
     }
   }
 

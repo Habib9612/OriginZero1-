@@ -5,9 +5,15 @@ import test from 'node:test';
 import {createOriginZeroApp} from '../server.ts';
 import {ConfigurationError, loadOriginZeroConfig} from '../server/config/env.ts';
 import {checkDatabaseHealth} from '../server/db/maintenance.ts';
+import {persistentDb} from '../server/db/persistentDb.ts';
 import {extractFromHtml} from '../server/layers/lite.ts';
 import {PythonServiceClient} from '../server/python/pythonClient.ts';
 import {classifyRetryableError} from '../server/reliability/resilience.ts';
+import {
+  assertSafeRedirectTarget,
+  resolveAndPinPublicUrl,
+  SsrfBlockedError,
+} from '../server/security/ssrf.ts';
 
 test('Production config starts safely without ORIGINZERO_ADMIN_KEY while staying fail-closed', async () => {
   assert.throws(
@@ -188,6 +194,160 @@ test('Production API hardening: JSON errors, cross-tenant key revocation block, 
     assert.equal(checkDatabaseHealth().dbPath, 'originzero.db');
   } finally {
     await engine.close();
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('SSRF trailing-dot, alternate IP encodings, DNS rebinding, and redirect downgrade blocking', async () => {
+  const blockedTargets = [
+    'http://localhost./',
+    'http://127.0.0.1./',
+    'http://metadata.google.internal./latest/meta-data/',
+    'http://0177.0.0.1/',
+    'http://0x7f000001/',
+    'http://2130706433/',
+    'http://[::ffff:127.0.0.1]/',
+    'http://[::ffff:7f00:1]/',
+    'http://[fe80::1]/',
+    'http://user:pass@example.com/',
+  ];
+  for (const target of blockedTargets) {
+    await assert.rejects(
+      () => resolveAndPinPublicUrl(target),
+      SsrfBlockedError,
+      `Expected SSRF protection to block ${target}`
+    );
+  }
+
+  await assert.rejects(
+    () =>
+      resolveAndPinPublicUrl('https://rebind.example/data', {
+        dnsLookup: async () => [
+          {address: '93.184.216.34', family: 4},
+          {address: '10.0.0.5', family: 4},
+        ],
+      }),
+    SsrfBlockedError
+  );
+
+  assert.throws(
+    () =>
+      assertSafeRedirectTarget(
+        new URL('https://example.com/start'),
+        new URL('http://example.com/downgrade'),
+        '443'
+      ),
+    SsrfBlockedError
+  );
+});
+
+test('CORS rejects X-Forwarded-Host spoofing, waitlist persists to SQLite, history enforces org ownership, and registry discover is rate-limited', async () => {
+  const prodConfig = loadOriginZeroConfig(
+    {
+      NODE_ENV: 'production',
+      ORIGINZERO_SESSION_SECRET: 'audit-regression-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'audit-regression-api-secret-0123456789abcdef',
+      ORIGINZERO_APP_PUBLIC_URL: 'https://console.originzero.test',
+      ORIGINZERO_TENANT_RATE_LIMIT_PER_MIN: '2',
+    },
+    ['node', 'server.ts']
+  );
+  assert.equal(prodConfig.billing.appPublicUrl, 'https://console.originzero.test');
+
+  const {app, engine, authRegistry, customerAuth, tenantRateLimiter} = await createOriginZeroApp({
+    config: prodConfig,
+    skipVite: true,
+    enableRegistryScheduler: false,
+  });
+
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  try {
+    // 1. X-Forwarded-Host must NOT bypass CORS origin check
+    const spoofedPreflight = await fetch(`${baseUrl}/api/health`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://evil.attacker.example',
+        'X-Forwarded-Host': 'evil.attacker.example',
+        'X-Forwarded-Proto': 'https',
+      },
+    });
+    assert.equal(spoofedPreflight.status, 403);
+    assert.equal(spoofedPreflight.headers.get('access-control-allow-origin'), null);
+
+    // 2. Waitlist persists into SQLite (no memory-only storage)
+    const wlEmail = `audit-waitlist-${Date.now()}@originzero.test`;
+    const wlRes = await fetch(`${baseUrl}/api/waitlist`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        email: wlEmail,
+        workload: 'agent-search',
+        volume: '10k/mo',
+      }),
+    });
+    assert.equal(wlRes.status, 201);
+
+    // 3. /api/history blocks cross-org projectId queries with 403
+    const keyA = authRegistry.issueTenantApiKey('History Scope Tenant');
+    const foreignOrg = `org_foreign_${Date.now()}`;
+    const foreignOwner = `usr_foreign_${Date.now()}`;
+    const foreignProj = `proj_foreign_${Date.now()}`;
+    persistentDb.createUser({
+      id: foreignOwner,
+      email: `foreign-${Date.now()}@originzero.test`,
+      name: 'Foreign Owner',
+      passwordHash: 'unused-hash',
+      emailVerified: true,
+      defaultOrgId: foreignOrg,
+    });
+    persistentDb.createOrganizationWithOwner({
+      orgId: foreignOrg,
+      name: 'Foreign Org',
+      slug: `foreign-org-${Date.now()}`,
+      ownerUserId: foreignOwner,
+    });
+    persistentDb.createProject({
+      projectId: foreignProj,
+      orgId: foreignOrg,
+      name: 'Foreign Proj',
+      environment: 'production',
+    });
+
+    const histForbidden = await fetch(
+      `${baseUrl}/api/history?projectId=${encodeURIComponent(foreignProj)}`,
+      {headers: {Authorization: `Bearer ${keyA.apiKey}`}}
+    );
+    assert.equal(histForbidden.status, 403);
+
+    // 4. /api/registry/discover enforces tenant rate limiting (budget=2)
+    for (let i = 0; i < 2; i++) {
+      const r = await fetch(`${baseUrl}/api/registry/discover`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${keyA.apiKey}`,
+        },
+        body: JSON.stringify({url: 'http://127.0.0.1/blocked'}),
+      });
+      assert.equal(r.status, 400);
+    }
+    const rateLimited = await fetch(`${baseUrl}/api/registry/discover`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${keyA.apiKey}`,
+      },
+      body: JSON.stringify({url: 'http://127.0.0.1/blocked'}),
+    });
+    assert.equal(rateLimited.status, 429);
+  } finally {
+    await engine.close();
+    await customerAuth.close();
+    await tenantRateLimiter.close();
     server.closeAllConnections?.();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

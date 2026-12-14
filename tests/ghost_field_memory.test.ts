@@ -110,3 +110,54 @@ test('Ghost field memory: confidence helper bounds', () => {
   assert.ok(confidenceForField(80, 'live_browser', 'structured.top_level') >= 80);
   assert.ok(confidenceForField(10, 'ghost_cache', 'extraction.title') <= 10);
 });
+
+test('Ghost field memory: same-tenant project isolation & installGhostRetrieveHook wiring', async () => {
+  const {installGhostRetrieveHook} = await import('../server/memory/installGhostRetrieveHook.ts');
+  const sharedOrgTenant = `org_ghost_proj_${Date.now()}`;
+  const projectA = `proj_a_${Date.now()}`;
+  const projectB = `proj_b_${Date.now()}`;
+  const url = `https://example.com/pricing/plan-${Date.now()}`;
+
+  const mockEngine = {
+    async retrieve(input: {tenantId: string; projectId?: string | null; url: string}) {
+      const price = input.projectId === projectA ? 49 : 99;
+      return {
+        requestId: `req_${input.projectId ?? 'org'}`,
+        url: input.url,
+        selectedLayer: 'lite_http',
+        qualityScore: 91,
+        markdown: `# Plan\nPrice: $${price}`,
+        structuredJson: {
+          title: `Plan ${input.projectId ?? 'org'}`,
+          price,
+        },
+        decision: {resultStatus: 'success'},
+      };
+    },
+  };
+
+  installGhostRetrieveHook(mockEngine);
+
+  await mockEngine.retrieve({tenantId: sharedOrgTenant, projectId: projectA, url});
+  await mockEngine.retrieve({tenantId: sharedOrgTenant, projectId: projectB, url});
+
+  const fieldsA = readGhostFieldsForUrl(sharedOrgTenant, url, {projectId: projectA});
+  const fieldsB = readGhostFieldsForUrl(sharedOrgTenant, url, {projectId: projectB});
+  const fieldsUnscoped = readGhostFieldsForUrl(sharedOrgTenant, url, {projectId: null});
+
+  const priceA = fieldsA.find((f) => f.fieldName === 'price');
+  const priceB = fieldsB.find((f) => f.fieldName === 'price');
+  assert.ok(priceA);
+  assert.ok(priceB);
+  assert.equal(priceA!.valueText, '49');
+  assert.equal(priceB!.valueText, '99');
+  assert.equal(priceA!.projectId, projectA);
+  assert.equal(priceB!.projectId, projectB);
+  assert.notEqual(priceA!.fieldId, priceB!.fieldId);
+  assert.equal(fieldsUnscoped.length, 0);
+
+  const histA = getGhostFieldHistory(sharedOrgTenant, priceA!.fieldId, 10, {projectId: projectA});
+  const histBFromA = getGhostFieldHistory(sharedOrgTenant, priceB!.fieldId, 10, {projectId: projectA});
+  assert.ok(histA.length >= 1);
+  assert.equal(histBFromA.length, 0);
+});

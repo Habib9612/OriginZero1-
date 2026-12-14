@@ -8,6 +8,8 @@ import {persistentDb} from '../db/persistentDb.ts';
 import type {IntelligenceEngine} from '../intelligence/routerEngine.ts';
 import {AuthRegistry, extractBearerOrApiKey} from '../security/auth.ts';
 import type {TenantRateLimiter} from '../security/rateLimiter.ts';
+import {SsrfBlockedError} from '../security/ssrf.ts';
+import type {TenantContext} from '../types.ts';
 
 export interface McpServerOptions {
   engine: IntelligenceEngine;
@@ -22,23 +24,76 @@ export interface McpAuthenticatedContext {
   orgId: string | null;
   projectId: string | null;
   apiKeyId: string | null;
+  authMode: TenantContext['authMode'];
+  concurrencyLimit: number;
+  environment?: 'development' | 'production';
   keyLabel?: string;
 }
 
+interface BoundMcpSession {
+  transport: StreamableHTTPServerTransport;
+  tenantId: string;
+  orgId: string | null;
+  projectId: string | null;
+  apiKeyId: string | null;
+  createdAt: number;
+}
+
+function parseHttpUrl(rawUrl: string, allowImplicitHttps = false): URL {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    throw new Error('URL is required.');
+  }
+  const candidate =
+    allowImplicitHttps && !trimmed.includes('://') ? `https://${trimmed}` : trimmed;
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    throw new Error('Invalid URL format. Provide a valid http:// or https:// URL.');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Invalid URL protocol. Only http:// and https:// URLs are supported.');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('URLs with embedded credentials are not permitted.');
+  }
+  return parsed;
+}
+
+function toSafeToolErrorMessage(err: unknown): string {
+  if (err instanceof SsrfBlockedError) {
+    return err.message;
+  }
+  if (err instanceof Error) {
+    const msg = err.message || 'MCP tool execution failed.';
+    if (
+      msg.includes('blocked') ||
+      msg.includes('SSRF') ||
+      msg.includes('private') ||
+      msg.includes('Invalid URL') ||
+      msg.includes('quota') ||
+      msg.includes('access denied') ||
+      msg.includes('limit') ||
+      msg.includes('Retrieval request not found')
+    ) {
+      return msg;
+    }
+    return msg.split('\n')[0].slice(0, 300);
+  }
+  return 'MCP tool execution failed.';
+}
+
 /**
- * Resolves and authenticates an incoming MCP request using OriginZero's existing API key registry.
- * Header-only credentials (Authorization Bearer or X-API-Key). Query-string API keys are rejected.
+ * Resolves and authenticates an incoming MCP request using AuthRegistry's public API.
+ * Only header authentication (Authorization: Bearer or X-API-Key) is accepted.
+ * Query-string API keys are strictly rejected.
  */
 export function authenticateMcpRequest(
   req: Request,
   authRegistry: AuthRegistry
 ): McpAuthenticatedContext | null {
-  const q = req.query as Record<string, unknown>;
-  if (
-    (typeof q.apiKey === 'string' && q.apiKey.trim()) ||
-    (typeof q.key === 'string' && q.key.trim()) ||
-    (typeof q.api_key === 'string' && q.api_key.trim())
-  ) {
+  if (req.query.apiKey !== undefined || req.query.key !== undefined) {
     return null;
   }
 
@@ -47,13 +102,15 @@ export function authenticateMcpRequest(
 
   const tenant = authRegistry.verifyApiKey(rawKey);
   if (!tenant) return null;
-  if (tenant.authMode !== 'api_key' && tenant.authMode !== 'admin_key') return null;
 
   return {
     tenantId: tenant.tenantId,
-    orgId: tenant.orgId ?? null,
+    orgId: tenant.orgId ?? tenant.tenantId,
     projectId: tenant.projectId ?? null,
     apiKeyId: tenant.apiKeyId ?? null,
+    authMode: tenant.authMode,
+    concurrencyLimit: tenant.concurrencyLimit,
+    environment: tenant.environment,
     keyLabel: tenant.label,
   };
 }
@@ -61,11 +118,61 @@ export function authenticateMcpRequest(
 export function createOriginZeroMcpServer(options: McpServerOptions) {
   const {engine, authRegistry, rateLimiter, allowLoopbackForTests} = options;
 
-  const activeTransports = new Map<
-    string,
-    {transport: StreamableHTTPServerTransport; tenantId: string; apiKeyId: string | null}
-  >();
+  // Active stateful sessions indexed by sessionId, bound to owning tenant & API key
+  const activeSessions = new Map<string, BoundMcpSession>();
 
+  function verifySessionOwnership(
+    sessionId: string,
+    authContext: McpAuthenticatedContext
+  ):
+    | {ok: true; session: BoundMcpSession}
+    | {ok: false; status: 403 | 404; code: string; message: string} {
+    const session = activeSessions.get(sessionId);
+    if (!session) {
+      return {
+        ok: false,
+        status: 404,
+        code: 'SESSION_NOT_FOUND',
+        message: 'Session not found or expired.',
+      };
+    }
+
+    const tenantMatch = session.tenantId === authContext.tenantId;
+    const apiKeyMatch = session.apiKeyId === authContext.apiKeyId;
+    const orgMatch = session.orgId === authContext.orgId;
+    const projectMatch = session.projectId === authContext.projectId;
+
+    if (!tenantMatch || !apiKeyMatch || !orgMatch || !projectMatch) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'FORBIDDEN',
+        message: 'Forbidden: MCP session belongs to another API key or tenant.',
+      };
+    }
+
+    return {ok: true, session};
+  }
+
+  function registerSession(
+    sessionId: string,
+    transport: StreamableHTTPServerTransport,
+    authContext: McpAuthenticatedContext
+  ) {
+    activeSessions.set(sessionId, {
+      transport,
+      tenantId: authContext.tenantId,
+      orgId: authContext.orgId,
+      projectId: authContext.projectId,
+      apiKeyId: authContext.apiKeyId,
+      createdAt: Date.now(),
+    });
+    transport.onclose = () => {
+      activeSessions.delete(sessionId);
+    };
+  }
+
+  // Helper to instantiate a configured McpServer with tools, resources, and prompts
   function buildMcpInstance(authContext: McpAuthenticatedContext) {
     const server = new McpServer({
       name: 'originzero-mcp',
@@ -75,152 +182,203 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
     const tenantId = authContext.tenantId;
     const projectId = authContext.projectId;
     const apiKeyId = authContext.apiKeyId;
+    const concurrencyLimit = authContext.concurrencyLimit;
 
+    // TOOL 1: retrieve_url
     server.tool(
       'retrieve_url',
       'Retrieve information from a website using the OriginZero intelligent retrieval pipeline (GHOST caching -> LITE HTTP -> EDGE quality evaluation -> LIVE browser fallback).',
       {
-        url: z.string().describe('Target URL to retrieve (http:// or https://).'),
-        freshness: z.enum(['1h', '1d', '7d', 'auto']).optional().describe('Optional freshness requirement.'),
-        mode: z.enum(['auto', 'lite', 'live']).optional().describe('Preferred retrieval mode.'),
-        include_metadata: z.boolean().optional().describe('Include routing decisions and trace steps.'),
+        url: z.string().trim().min(1).max(2048).describe('Target URL to retrieve (http:// or https://).'),
+        freshness: z
+          .enum(['1h', '1d', '7d', 'auto'])
+          .optional()
+          .describe('Optional freshness requirement.'),
+        mode: z
+          .enum(['auto', 'lite', 'live'])
+          .optional()
+          .describe('Preferred retrieval mode.'),
+        include_metadata: z
+          .boolean()
+          .optional()
+          .describe('Include routing decisions and trace steps.'),
       },
       async ({url, freshness, mode, include_metadata}) => {
-        const tenantScope = authContext.orgId || tenantId;
-        const allowance = checkRetrievalAllowance(tenantScope);
-        if (!allowance.allowed) {
-          throw new Error(allowance.reason || 'Retrieval quota or subscription limit exceeded.');
+        try {
+          const parsedUrl = parseHttpUrl(url, false);
+          const tenantScope = authContext.orgId || tenantId;
+          const allowance = checkRetrievalAllowance(tenantScope);
+          if (!allowance.allowed) {
+            throw new Error(allowance.reason || 'Retrieval quota or subscription limit exceeded.');
+          }
+
+          const policy = freshness === '1h' ? 'max_freshness' : 'balanced';
+          const allowBrowser = mode !== 'lite';
+
+          const result = await engine.retrieve({
+            tenantId,
+            tenantConcurrencyLimit: concurrencyLimit,
+            projectId,
+            apiKeyId,
+            url: parsedUrl.toString(),
+            policy,
+            allowBrowser,
+            ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+          });
+
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(
+                  {
+                    requestId: result.requestId,
+                    url: result.url,
+                    httpStatus: result.httpStatus,
+                    selectedLayer: result.selectedLayer,
+                    cacheStatus: result.cacheStatus,
+                    qualityScore: result.qualityScore,
+                    latencyMs: result.latencyMs,
+                    reason: result.reason,
+                    markdown: result.markdown,
+                    metadata: include_metadata ? result.decision : undefined,
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
         }
-
-        const policy = freshness === '1h' ? 'max_freshness' : 'balanced';
-        const allowBrowser = mode !== 'lite';
-
-        const result = await engine.retrieve({
-          tenantId,
-          tenantConcurrencyLimit: 12,
-          projectId,
-          apiKeyId,
-          url,
-          policy,
-          allowBrowser,
-          ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
-        });
-
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(
-                {
-                  requestId: result.requestId,
-                  url: result.url,
-                  httpStatus: result.httpStatus,
-                  selectedLayer: result.selectedLayer,
-                  cacheStatus: result.cacheStatus,
-                  qualityScore: result.qualityScore,
-                  latencyMs: result.latencyMs,
-                  reason: result.reason,
-                  markdown: result.markdown,
-                  metadata: include_metadata ? result.decision : undefined,
-                },
-                null,
-                2
-              ),
-            },
-          ],
-        };
       }
     );
 
+    // TOOL 2: extract_content
     server.tool(
       'extract_content',
       'Extract readable website content, title, and clean markdown from a URL.',
       {
-        url: z.string().describe('Target URL to extract content from.'),
+        url: z.string().trim().min(1).max(2048).describe('Target URL to extract content from.'),
         include_links: z.boolean().optional().describe('Include discovered hyperlinks.'),
         include_metadata: z.boolean().optional().describe('Include metadata and quality scores.'),
       },
-      async ({url, include_metadata}) => {
-        const tenantScope = authContext.orgId || tenantId;
-        const allowance = checkRetrievalAllowance(tenantScope);
-        if (!allowance.allowed) {
-          throw new Error(allowance.reason || 'Retrieval quota exceeded.');
+      async ({url, include_links, include_metadata}) => {
+        try {
+          const parsedUrl = parseHttpUrl(url, false);
+          const tenantScope = authContext.orgId || tenantId;
+          const allowance = checkRetrievalAllowance(tenantScope);
+          if (!allowance.allowed) {
+            throw new Error(allowance.reason || 'Retrieval quota exceeded.');
+          }
+
+          const result = await engine.retrieve({
+            tenantId,
+            tenantConcurrencyLimit: concurrencyLimit,
+            projectId,
+            apiKeyId,
+            url: parsedUrl.toString(),
+            policy: 'balanced',
+            ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+          });
+
+          const structuredRecord =
+            result.structuredJson && typeof result.structuredJson === 'object'
+              ? (result.structuredJson as Record<string, unknown>)
+              : undefined;
+          const structuredLinks =
+            include_links && Array.isArray(structuredRecord?.links)
+              ? structuredRecord.links
+              : undefined;
+
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(
+                  {
+                    title: result.structuredJson?.title || 'Extracted Document',
+                    url: result.url,
+                    content: result.markdown,
+                    contentType: result.contentType,
+                    qualityScore: result.qualityScore,
+                    links: structuredLinks,
+                    metadata: include_metadata ? result.structuredJson : undefined,
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
         }
-
-        const result = await engine.retrieve({
-          tenantId,
-          tenantConcurrencyLimit: 12,
-          projectId,
-          apiKeyId,
-          url,
-          policy: 'balanced',
-          ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
-        });
-
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(
-                {
-                  title: result.structuredJson?.title || 'Extracted Document',
-                  url: result.url,
-                  content: result.markdown,
-                  contentType: result.contentType,
-                  qualityScore: result.qualityScore,
-                  metadata: include_metadata ? result.structuredJson : undefined,
-                },
-                null,
-                2
-              ),
-            },
-          ],
-        };
       }
     );
 
+    // TOOL 3: extract_structured_data
     server.tool(
       'extract_structured_data',
       'Extract structured information (JSON-LD, OpenGraph, Schema.org) discovered on a webpage.',
       {
-        url: z.string().describe('Target URL to inspect for structured data.'),
-        format: z.enum(['auto', 'jsonld', 'metadata']).optional().describe('Desired structured data format.'),
+        url: z.string().trim().min(1).max(2048).describe('Target URL to inspect for structured data.'),
+        format: z
+          .enum(['auto', 'jsonld', 'metadata'])
+          .optional()
+          .describe('Desired structured data format.'),
       },
       async ({url}) => {
-        const tenantScope = authContext.orgId || tenantId;
-        const allowance = checkRetrievalAllowance(tenantScope);
-        if (!allowance.allowed) {
-          throw new Error(allowance.reason || 'Retrieval quota exceeded.');
+        try {
+          const parsedUrl = parseHttpUrl(url, false);
+          const tenantScope = authContext.orgId || tenantId;
+          const allowance = checkRetrievalAllowance(tenantScope);
+          if (!allowance.allowed) {
+            throw new Error(allowance.reason || 'Retrieval quota exceeded.');
+          }
+
+          const result = await engine.retrieve({
+            tenantId,
+            tenantConcurrencyLimit: concurrencyLimit,
+            projectId,
+            apiKeyId,
+            url: parsedUrl.toString(),
+            policy: 'balanced',
+            ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+          });
+
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(
+                  {
+                    url: result.url,
+                    structuredData: result.structuredJson || {},
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
         }
-
-        const result = await engine.retrieve({
-          tenantId,
-          tenantConcurrencyLimit: 12,
-          projectId,
-          apiKeyId,
-          url,
-          policy: 'balanced',
-          ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
-        });
-
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({url: result.url, structuredData: result.structuredJson || {}}, null, 2),
-            },
-          ],
-        };
       }
     );
 
+    // TOOL 4: check_freshness
     server.tool(
       'check_freshness',
-      'Check available freshness indicators and Source Intelligence observations for a URL hostname.',
-      {url: z.string().describe('Target URL to check freshness for.')},
+      'Check available freshness indicators, cache age, and HTTP Last-Modified / ETag headers for a URL.',
+      {
+        url: z.string().trim().min(1).max(2048).describe('Target URL to check freshness for.'),
+      },
       async ({url}) => {
         try {
-          const parsedUrl = new URL(url.includes('://') ? url : `https://${url}`);
+          const parsedUrl = parseHttpUrl(url, true);
           const profile = engine.getOriginProfile(parsedUrl.hostname);
           return {
             content: [
@@ -244,19 +402,22 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
               },
             ],
           };
-        } catch {
-          throw new Error(`Invalid URL format: ${url}`);
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
         }
       }
     );
 
+    // TOOL 5: inspect_source
     server.tool(
       'inspect_source',
-      'Expose Source Intelligence Registry (SIR) domain intelligence and historical reliability.',
-      {url: z.string().describe('Target URL or hostname to inspect.')},
+      'Expose Source Intelligence Registry (SIR) domain intelligence, path classification, and historical reliability.',
+      {
+        url: z.string().trim().min(1).max(2048).describe('Target URL or hostname to inspect.'),
+      },
       async ({url}) => {
         try {
-          const parsedUrl = new URL(url.includes('://') ? url : `https://${url}`);
+          const parsedUrl = parseHttpUrl(url, true);
           const profile = engine.getOriginProfile(parsedUrl.hostname);
           return {
             content: [
@@ -280,29 +441,28 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
               },
             ],
           };
-        } catch {
-          throw new Error(`Invalid URL format: ${url}`);
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
         }
       }
     );
 
+    // TOOL 6: get_retrieval_trace
     server.tool(
       'get_retrieval_trace',
-      'Return the execution trace for a retrieval request ID owned by this API key workspace.',
-      {request_id: z.string().describe('OriginZero request ID (e.g., oz_...).')},
+      'Return the complete execution trace, timing, routing decisions, and quality report for a retrieval request ID.',
+      {
+        request_id: z.string().trim().min(1).max(128).describe('OriginZero request ID (e.g., oz_...).'),
+      },
       async ({request_id}) => {
-        const detail =
-          persistentDb.getRetrievalDetail(tenantId, request_id) ||
-          (authContext.orgId && authContext.orgId !== tenantId
-            ? persistentDb.getRetrievalDetail(authContext.orgId, request_id)
-            : null);
+        const trace = persistentDb.getRetrievalTrace(request_id, {
+          tenantId,
+          orgId: authContext.orgId,
+          projectId,
+        });
 
-        if (!detail) {
+        if (!trace) {
           throw new Error('Retrieval request not found or access denied for this workspace.');
-        }
-
-        if (projectId && detail.projectId && detail.projectId !== projectId) {
-          throw new Error('Retrieval request belongs to another project in this workspace.');
         }
 
         return {
@@ -311,19 +471,20 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
               type: 'text',
               text: JSON.stringify(
                 {
-                  requestId: detail.requestId,
-                  traceId: detail.traceId,
-                  hostname: detail.hostname,
-                  url: detail.url,
-                  layer: detail.layer,
-                  cacheStatus: detail.cacheStatus,
-                  latencyMs: detail.latencyMs,
-                  qualityScore: detail.qualityScore,
-                  retryCount: detail.retryCount,
-                  failed: detail.failed,
-                  timestamp: detail.timestamp,
-                  steps: detail.steps || [],
-                  decision: detail.decision || {},
+                  requestId: trace.requestId,
+                  traceId: trace.traceId,
+                  projectId: trace.projectId,
+                  hostname: trace.hostname,
+                  url: trace.url,
+                  layer: trace.layer,
+                  cacheStatus: trace.cacheStatus,
+                  latencyMs: trace.latencyMs,
+                  qualityScore: trace.qualityScore,
+                  retryCount: trace.retryCount,
+                  failed: trace.failed,
+                  timestamp: trace.timestamp,
+                  steps: trace.steps,
+                  decision: trace.decision,
                 },
                 null,
                 2
@@ -334,104 +495,121 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
       }
     );
 
+    // RESOURCES
     server.resource(
       'capabilities',
       'originzero://capabilities',
-      {description: 'OriginZero intelligent retrieval pipeline capabilities and routing tiers.', mimeType: 'application/json'},
-      async () => ({
-        contents: [
-          {
-            uri: 'originzero://capabilities',
-            mimeType: 'application/json',
-            text: JSON.stringify(
-              {
-                platform: 'OriginZero',
-                architecture: 'GHOST -> LITE -> EDGE -> LIVE',
-                tiers: {
-                  ghost: 'Edge memory and Valkey cache layer',
-                  lite: 'Direct HTTP retrieval & Readability extraction',
-                  edge: 'Quality scoring, alternate feed detection & extraction rescue',
-                  live: 'Isolated Playwright Chromium browser rendering fallback',
+      {
+        description: 'OriginZero intelligent retrieval pipeline capabilities and routing tiers.',
+        mimeType: 'application/json',
+      },
+      async () => {
+        return {
+          contents: [
+            {
+              uri: 'originzero://capabilities',
+              mimeType: 'application/json',
+              text: JSON.stringify(
+                {
+                  platform: 'OriginZero',
+                  architecture: 'GHOST -> LITE -> EDGE -> LIVE',
+                  tiers: {
+                    ghost: 'Edge memory and Valkey cache layer',
+                    lite: 'Direct HTTP retrieval & Readability extraction',
+                    edge: 'Quality scoring, alternate feed detection & extraction rescue',
+                    live: 'Isolated Playwright Chromium browser rendering fallback',
+                  },
                 },
-              },
-              null,
-              2
-            ),
-          },
-        ],
-      })
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
     );
+
+    const mcpEndpointDisplay = options.appPublicUrl
+      ? `${options.appPublicUrl.replace(/\/$/, '')}/mcp`
+      : 'https://<your-originzero-host>/mcp';
 
     server.resource(
       'documentation',
       'originzero://documentation',
-      {description: 'Quickstart integration guide for OriginZero MCP.', mimeType: 'text/markdown'},
-      async () => ({
-        contents: [
-          {
-            uri: 'originzero://documentation',
-            mimeType: 'text/markdown',
-            text: '# OriginZero MCP\n\nUse header Authorization: Bearer YOUR_API_KEY only (never query string).\n',
-          },
-        ],
-      })
+      {
+        description: 'Quickstart integration guide for OriginZero MCP.',
+        mimeType: 'text/markdown',
+      },
+      async () => {
+        return {
+          contents: [
+            {
+              uri: 'originzero://documentation',
+              mimeType: 'text/markdown',
+              text: `# OriginZero MCP Integration\n\nOriginZero provides unified web retrieval infrastructure for AI applications via Model Context Protocol.\n\nAuthentication is header-only (\`Authorization: Bearer <API_KEY>\` or \`X-API-Key: <API_KEY>\`). Query-string API keys are rejected.\n\n\`\`\`json\n{\n  "mcpServers": {\n    "originzero": {\n      "url": "${mcpEndpointDisplay}",\n      "headers": {\n        "Authorization": "Bearer YOUR_ORIGINZERO_API_KEY"\n      }\n    }\n  }\n}\n\`\`\`\n`,
+            },
+          ],
+        };
+      }
     );
 
+    // PROMPTS
     server.prompt(
       'research_url',
       'Research and extract structured intelligence from a URL using OriginZero.',
-      {url: z.string().describe('Target URL to research')},
-      async ({url}) => ({
-        messages: [
-          {
-            role: 'user',
-            content: {
-              type: 'text',
-              text: `Please research ${url} by calling the OriginZero retrieve_url and extract_structured_data tools.`,
+      {
+        url: z.string().trim().min(1).max(2048).describe('Target URL to research'),
+      },
+      async ({url}) => {
+        return {
+          messages: [
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text: `Please research ${url} by calling the OriginZero retrieve_url and extract_structured_data tools. Analyze the extracted contents, source freshness, and main topics.`,
+              },
             },
-          },
-        ],
-      })
+          ],
+        };
+      }
     );
 
     return server;
   }
 
+  // Create Express Router for /mcp
   const router = express.Router();
 
+  // Middleware: Authenticate every MCP request
   router.use(async (req: Request, res: Response, next) => {
-    const hostHeader = (req.header('x-forwarded-host') || req.header('host') || '').toLowerCase();
-    if (!hostHeader) {
-      return res.status(400).json({error: 'Missing Host header.', code: 'INVALID_HOST'});
-    }
-
-    const qParams = req.query as Record<string, unknown>;
-    if (
-      (typeof qParams.apiKey === 'string' && qParams.apiKey.trim()) ||
-      (typeof qParams.key === 'string' && qParams.key.trim()) ||
-      (typeof qParams.api_key === 'string' && qParams.api_key.trim())
-    ) {
-      return res.status(401).json({
-        error: 'API keys must be sent via Authorization or X-API-Key headers only (not query string).',
-        code: 'UNAUTHORIZED_QUERY_KEY',
-      });
+    // DNS rebinding and host validation (require syntactically valid Host header)
+    const rawHost = (req.header('host') || '').split(',')[0].trim().toLowerCase();
+    if (!rawHost || !/^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost)) {
+      return res.status(400).json({error: 'Missing or invalid Host header.', code: 'INVALID_HOST'});
     }
 
     const authContext = authenticateMcpRequest(req, authRegistry);
     if (!authContext) {
       return res.status(401).json({
-        error: 'Unauthorized: Valid OriginZero API key required (Bearer token or X-API-Key).',
+        error:
+          'Unauthorized: Valid OriginZero API key required in Authorization: Bearer or X-API-Key header.',
         code: 'UNAUTHORIZED',
       });
     }
 
+    // Rate limiting per tenant/org scope
     if (rateLimiter) {
-      const rate = await rateLimiter.checkAsync(authContext.tenantId);
+      const rateScope = authContext.orgId || authContext.tenantId;
+      const rate = await rateLimiter.checkAsync(rateScope);
       res.setHeader('X-RateLimit-Limit', String(rate.limit));
       res.setHeader('X-RateLimit-Remaining', String(rate.remaining));
       res.setHeader('X-RateLimit-Reset', String(Math.ceil(rate.resetAt / 1000)));
       if (!rate.allowed) {
-        return res.status(429).json({error: 'Rate limit exceeded for this API key.', code: 'RATE_LIMITED'});
+        return res.status(429).json({
+          error: 'Rate limit exceeded for this API key.',
+          code: 'RATE_LIMITED',
+        });
       }
     }
 
@@ -439,85 +617,86 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
     next();
   });
 
-  router.get('/', async (req: Request, res: Response) => {
-    const authContext = (req as Request & {mcpAuth?: McpAuthenticatedContext}).mcpAuth!;
-    const serverInstance = buildMcpInstance(authContext);
+  function createStatefulTransport(authContext: McpAuthenticatedContext): StreamableHTTPServerTransport {
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => `sess_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
       enableJsonResponse: true,
+      onsessioninitialized: (sessionId) => {
+        registerSession(sessionId, transport, authContext);
+      },
+      onsessionclosed: (sessionId) => {
+        activeSessions.delete(sessionId);
+      },
     });
+    return transport;
+  }
+
+  // GET /mcp (SSE stream connection or existing session attachment)
+  router.get('/', async (req: Request, res: Response) => {
+    const authContext = (req as Request & {mcpAuth: McpAuthenticatedContext}).mcpAuth;
+    const reqSessionId =
+      req.header('mcp-session-id') ||
+      (typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined);
+
+    let transport: StreamableHTTPServerTransport;
+    if (reqSessionId) {
+      const check = verifySessionOwnership(reqSessionId, authContext);
+      if (!check.ok) {
+        return res.status(check.status).json({error: check.message, code: check.code});
+      }
+      transport = check.session.transport;
+    } else {
+      const serverInstance = buildMcpInstance(authContext);
+      transport = createStatefulTransport(authContext);
+      try {
+        await serverInstance.connect(transport);
+      } catch {
+        if (!res.headersSent) {
+          return res.status(500).json({error: 'Internal MCP connection error.'});
+        }
+        return;
+      }
+    }
 
     try {
-      await serverInstance.connect(transport);
-      const sessId = transport.sessionId;
-      if (sessId) {
-        activeTransports.set(sessId, {
-          transport,
-          tenantId: authContext.tenantId,
-          apiKeyId: authContext.apiKeyId,
-        });
-        transport.onclose = () => {
-          activeTransports.delete(sessId);
-        };
-      }
       await transport.handleRequest(req, res);
-    } catch (err) {
+    } catch {
       if (!res.headersSent) {
-        res.status(500).json({error: err instanceof Error ? err.message : 'Internal MCP connection error.'});
+        res.status(500).json({error: 'Internal MCP connection error.'});
       }
     }
   });
 
+  // POST /mcp (Streamable HTTP client POST messages)
   router.post('/', async (req: Request, res: Response) => {
-    const authContext = (req as Request & {mcpAuth?: McpAuthenticatedContext}).mcpAuth!;
-    const serverInstance = buildMcpInstance(authContext);
-
+    const authContext = (req as Request & {mcpAuth: McpAuthenticatedContext}).mcpAuth;
     const reqSessionId =
       req.header('mcp-session-id') ||
       (typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined);
 
     let transport: StreamableHTTPServerTransport | undefined;
     if (reqSessionId) {
-      const bound = activeTransports.get(reqSessionId);
-      if (!bound) {
-        return res.status(404).json({
+      const check = verifySessionOwnership(reqSessionId, authContext);
+      if (!check.ok) {
+        return res.status(check.status).json({
           jsonrpc: '2.0',
-          error: {code: -32001, message: 'Session not found or expired.'},
+          error: {
+            code: check.status === 403 ? -32003 : -32001,
+            message: check.message,
+          },
           id: req.body?.id ?? null,
         });
       }
-      if (
-        bound.tenantId !== authContext.tenantId ||
-        (bound.apiKeyId && authContext.apiKeyId && bound.apiKeyId !== authContext.apiKeyId)
-      ) {
-        return res.status(403).json({
-          jsonrpc: '2.0',
-          error: {code: -32003, message: 'Session belongs to a different API key or tenant.'},
-          id: req.body?.id ?? null,
-        });
-      }
-      transport = bound.transport;
+      transport = check.session.transport;
     }
 
     if (!transport) {
+      const serverInstance = buildMcpInstance(authContext);
       const isInitRequest = req.body?.method === 'initialize';
+
       if (isInitRequest) {
-        transport = new StreamableHTTPServerTransport({
-          sessionIdGenerator: () => `sess_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
-          enableJsonResponse: true,
-        });
+        transport = createStatefulTransport(authContext);
         await serverInstance.connect(transport);
-        const sessId = transport.sessionId;
-        if (sessId) {
-          activeTransports.set(sessId, {
-            transport,
-            tenantId: authContext.tenantId,
-            apiKeyId: authContext.apiKeyId,
-          });
-          transport.onclose = () => {
-            activeTransports.delete(sessId);
-          };
-        }
       } else {
         transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: undefined,
@@ -529,15 +708,16 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
 
     try {
       await transport.handleRequest(req, res, req.body);
-    } catch (err) {
+    } catch {
       if (!res.headersSent) {
-        res.status(500).json({error: err instanceof Error ? err.message : 'Internal MCP execution error.'});
+        res.status(500).json({error: 'Internal MCP execution error.'});
       }
     }
   });
 
+  // DELETE /mcp (Session termination)
   router.delete('/', async (req: Request, res: Response) => {
-    const authContext = (req as Request & {mcpAuth?: McpAuthenticatedContext}).mcpAuth!;
+    const authContext = (req as Request & {mcpAuth: McpAuthenticatedContext}).mcpAuth;
     const reqSessionId =
       req.header('mcp-session-id') ||
       (typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined);
@@ -545,27 +725,24 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
       return res.status(400).json({error: 'Missing session ID.', code: 'INVALID_REQUEST'});
     }
 
-    const bound = activeTransports.get(reqSessionId);
-    if (!bound) {
-      return res.status(404).json({error: 'Session not found.', code: 'SESSION_NOT_FOUND'});
+    const check = verifySessionOwnership(reqSessionId, authContext);
+    if (!check.ok) {
+      return res.status(check.status).json({error: check.message, code: check.code});
     }
-    if (
-      bound.tenantId !== authContext.tenantId ||
-      (bound.apiKeyId && authContext.apiKeyId && bound.apiKeyId !== authContext.apiKeyId)
-    ) {
-      return res.status(403).json({
-        error: 'Session belongs to a different API key or tenant.',
-        code: 'SESSION_FORBIDDEN',
-      });
-    }
-    await bound.transport.close();
-    activeTransports.delete(reqSessionId);
+
+    await check.session.transport.close();
+    activeSessions.delete(reqSessionId);
     return res.status(200).json({ok: true, message: 'Session closed.'});
   });
 
   return {
     router,
-    activeTransports,
+    activeSessions,
     buildMcpInstance,
+    async close() {
+      const sessions = Array.from(activeSessions.values());
+      activeSessions.clear();
+      await Promise.allSettled(sessions.map((s) => s.transport.close()));
+    },
   };
 }

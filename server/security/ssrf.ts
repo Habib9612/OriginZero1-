@@ -110,13 +110,14 @@ export function parseIpv6ToBigInt(ip: string): bigint | null {
 }
 
 export function isPrivateOrRestrictedIp(ip: string, options: SsrfValidationOptions = {}): boolean {
+  const cleanIp = ip.trim().replace(/\.+$/, '');
   const allowLoopback = Boolean(options.allowLoopbackForTests);
-  const v4 = parseIpv4ToUint32(ip);
+  const v4 = parseIpv4ToUint32(cleanIp);
   if (v4 !== null) {
     return isRestrictedIpv4Uint32(v4, allowLoopback);
   }
 
-  const v6 = parseIpv6ToBigInt(ip);
+  const v6 = parseIpv6ToBigInt(cleanIp);
   if (v6 !== null) {
     if (v6 === 0n) return true; // :: unspecified
     if (v6 === 1n) return !allowLoopback; // ::1 loopback
@@ -179,7 +180,7 @@ export function normalizeAndValidateUrlSyntax(
     throw new SsrfBlockedError('URLs with embedded credentials are not permitted.');
   }
 
-  const rawHostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  const rawHostname = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
   if (!rawHostname) {
     throw new SsrfBlockedError('Target URL must include a valid hostname.');
   }
@@ -281,7 +282,7 @@ export function assertSafePort(
     throw new SsrfBlockedError(`Target port "${effectivePortStr}" is invalid.`);
   }
 
-  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
   const isLoopback =
     host === 'localhost' ||
     host === '127.0.0.1' ||
@@ -373,7 +374,7 @@ export async function resolveAndPinPublicUrl(
 ): Promise<PinnedResolution> {
   const parsed = normalizeAndValidateUrlSyntax(rawUrl, options);
   assertSafePort(parsed, options);
-  const host = parsed.hostname.replace(/^\[|\]$/g, '');
+  const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '');
 
   const ipType = net.isIP(host);
   if (ipType === 4 || ipType === 6) {
@@ -405,12 +406,12 @@ export async function resolveAndPinPublicUrl(
 }
 
 export function createPinnedDispatcher(pinned: PinnedResolution): Agent {
-  const expectedHost = pinned.url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  const expectedHost = pinned.url.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
   return new Agent({
     connect: {
       timeout: 5000,
       lookup: (hostname, _options, callback) => {
-        const clean = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+        const clean = hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
         if (clean !== expectedHost) {
           callback(new SsrfBlockedError('Unexpected hostname during pinned socket connect.'), '', 4);
           return;

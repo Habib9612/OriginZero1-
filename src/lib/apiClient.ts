@@ -1,4 +1,14 @@
+const SESSION_STORAGE_KEY = 'oz_iframe_sess_token';
+
 let activeCsrfToken: string | null = null;
+let activeSessionToken: string | null = (() => {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      return window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    }
+  } catch {}
+  return null;
+})();
 
 export function setApiCsrfToken(token: string | null): void {
   activeCsrfToken = token;
@@ -6,6 +16,23 @@ export function setApiCsrfToken(token: string | null): void {
 
 export function getApiCsrfToken(): string | null {
   return activeCsrfToken;
+}
+
+export function setApiSessionToken(token: string | null): void {
+  activeSessionToken = token;
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      if (token) {
+        window.sessionStorage.setItem(SESSION_STORAGE_KEY, token);
+      } else {
+        window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    }
+  } catch {}
+}
+
+export function getApiSessionToken(): string | null {
+  return activeSessionToken;
 }
 
 export class ApiError extends Error {
@@ -32,6 +59,7 @@ export async function apiRequest<T = any>(
   const method = (options.method || 'GET').toUpperCase();
   const headers: Record<string, string> = {
     ...(options.body !== undefined ? {'Content-Type': 'application/json'} : {}),
+    ...(activeSessionToken ? {'X-Customer-Session': activeSessionToken} : {}),
     ...(options.headers || {}),
   };
 
