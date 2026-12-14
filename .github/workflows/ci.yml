@@ -6,21 +6,24 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   sqlite-verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: '1.4.5'
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
 
@@ -55,32 +58,46 @@ jobs:
           --health-retries 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: '1.4.5'
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
 
       - name: Install dependencies (frozen lockfile)
         run: bun install --frozen-lockfile
 
-      - name: Wait for PostgreSQL service
+      - name: Wait for PostgreSQL 16 service
+        env:
+          ORIGINZERO_TEST_POSTGRES_URL: postgresql://originzero:originzero_ci_password@127.0.0.1:5432/originzero_test
         run: |
-          for i in $(seq 1 30); do
-            if pg_isready -h 127.0.0.1 -p 5432 -U originzero -d originzero_test >/dev/null 2>&1; then
-              echo "PostgreSQL 16 is ready"
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "PostgreSQL failed to become ready in time"
-          exit 1
+          node --input-type=module -e '
+            import pg from "pg";
+            const url = process.env.ORIGINZERO_TEST_POSTGRES_URL;
+            for (let i = 1; i <= 30; i++) {
+              const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 2000 });
+              try {
+                await client.connect();
+                await client.query("SELECT 1");
+                await client.end();
+                console.log("PostgreSQL 16 is ready");
+                process.exit(0);
+              } catch (err) {
+                try { await client.end(); } catch {}
+                if (i === 30) {
+                  console.error("PostgreSQL failed to become ready in time:", err?.message || err);
+                  process.exit(1);
+                }
+                await new Promise((r) => setTimeout(r, 1000));
+              }
+            }
+          '
 
       - name: Typecheck
         run: npm run lint
@@ -91,7 +108,14 @@ jobs:
           ORIGINZERO_DATABASE_DRIVER: postgres
           ORIGINZERO_TEST_POSTGRES_URL: postgresql://originzero:originzero_ci_password@127.0.0.1:5432/originzero_test
           DATABASE_URL: postgresql://originzero:originzero_ci_password@127.0.0.1:5432/originzero_test
-        run: npm run test:postgres
+        run: |
+          set -o pipefail
+          test -n "$ORIGINZERO_TEST_POSTGRES_URL"
+          npm run test:postgres 2>&1 | tee /tmp/oz-pg-test.log
+          if grep -qE '^ok [0-9]+ - .*# SKIP' /tmp/oz-pg-test.log; then
+            echo "ERROR: PostgreSQL integration suite must not skip when CI=true"
+            exit 1
+          fi
 
       - name: Build frontend and server
         run: npm run build
@@ -123,15 +147,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: '1.4.5'
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
 
