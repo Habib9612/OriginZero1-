@@ -1,31 +1,55 @@
 /**
- * OriginZero entry — expands full server source from base64 parts (recovery).
- * Includes Ghost field memory retrieve hook (installGhostRetrieveHook).
+ * OriginZero entry — restores full server.ts from last known-good commit,
+ * injects Ghost field memory retrieve hook, then boots.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const partDir = path.join(root, 'server');
 const generated = path.join(root, '.generated-server.ts');
-const PART_COUNT = 27;
+const GOOD_COMMIT = 'e11e5e3ea6b22804942eb78824679be44e87c27d';
+const RAW_URL = `https://raw.githubusercontent.com/Habib9612/OriginZero1-/${GOOD_COMMIT}/server.ts`;
 
-function expand(): string {
-  const parts = [];
-  for (let i = 0; i < PART_COUNT; i++) {
-    const name = `t${String(i).padStart(2, '0')}.txt`;
-    const p = path.join(partDir, name);
-    if (!fs.existsSync(p)) throw new Error(`Missing server restore part: ${p}`);
-    parts.push(fs.readFileSync(p, 'utf8').trim());
+async function expand(): Promise<string> {
+  if (fs.existsSync(generated)) {
+    const existing = fs.readFileSync(generated, 'utf8');
+    if (
+      existing.includes('createOriginZeroApp') &&
+      existing.includes('installGhostRetrieveHook(engine)')
+    ) {
+      return generated;
+    }
   }
-  const code = Buffer.from(parts.join(''), 'base64').toString('utf8');
-  if (!code.includes('createOriginZeroApp') || !code.includes('installGhostRetrieveHook')) {
-    throw new Error('Restored server content invalid');
+
+  const res = await fetch(RAW_URL);
+  if (!res.ok) {
+    throw new Error(`Failed to download good server.ts (${res.status}) from ${RAW_URL}`);
   }
-  fs.writeFileSync(generated, code, 'utf8');
+  let text = await res.text();
+  if (!text.includes('createOriginZeroApp')) {
+    throw new Error('Downloaded server.ts is invalid (missing createOriginZeroApp)');
+  }
+
+  const importLine =
+    "import {IntelligenceEngine, mapRetrievalErrorToHttp} from './server/intelligence/routerEngine.ts';";
+  const hookImport =
+    "import {installGhostRetrieveHook} from './server/memory/installGhostRetrieveHook.ts';";
+  if (!text.includes('installGhostRetrieveHook')) {
+    if (!text.includes(importLine)) {
+      throw new Error('Could not locate IntelligenceEngine import for hook injection');
+    }
+    text = text.replace(importLine, `${importLine}\n${hookImport}`, 1);
+    const needle = '  const engine = new IntelligenceEngine({config, registry});';
+    if (!text.includes(needle)) {
+      throw new Error('Could not locate IntelligenceEngine construction for hook injection');
+    }
+    text = text.replace(needle, `${needle}\n  installGhostRetrieveHook(engine);`, 1);
+  }
+
+  fs.writeFileSync(generated, text, 'utf8');
   return generated;
 }
 
-const target = expand();
+const target = await expand();
 await import(pathToFileURL(target).href);
