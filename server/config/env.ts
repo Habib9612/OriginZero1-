@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import {assertProductionSessionSecret} from './productionGuard.ts';
+import {ConfigurationError} from './errors.ts';
+export {ConfigurationError} from './errors.ts';
 
 dotenv.config({quiet: true});
 
@@ -12,13 +14,7 @@ export interface OriginZeroConfig {
   isDevelopment: boolean;
   isProduction: boolean;
   server: {port: number; disableHmr: boolean};
-  valkey: {
-    url: string | null;
-    cacheTtlSeconds: number;
-    maxEntries: number;
-    maxBytes: number;
-    fallbackMode: 'memory_lru';
-  };
+  valkey: {url: string | null; cacheTtlSeconds: number; maxEntries: number; maxBytes: number; fallbackMode: 'memory_lru'};
   auth: {
     sessionSecret: string;
     sessionSecretSource: SecretSource;
@@ -37,14 +33,7 @@ export interface OriginZeroConfig {
     tenantRateLimitPerMin: number;
   };
   email: {resendApiKey: string | null; resendFromEmail: string | null; resendReplyTo: string | null};
-  request: {
-    timeoutMs: number;
-    maxBytes: number;
-    maxRedirects: number;
-    maxConcurrency: number;
-    retryMaxAttempts: number;
-    userAgent: string;
-  };
+  request: {timeoutMs: number; maxBytes: number; maxRedirects: number; maxConcurrency: number; retryMaxAttempts: number; userAgent: string};
   browserService: {
     enabled: boolean;
     url: string | null;
@@ -126,24 +115,12 @@ function sanitizeOptionalHttpUrl(rawUrl: string | undefined): string | null {
   }
 }
 
-export class ConfigurationError extends Error {
-  readonly code = 'CONFIG_ERROR';
-  constructor(message: string) {
-    super(message);
-    this.name = 'ConfigurationError';
-  }
-}
-
 function parseMinMemoryMb(rawValue: string | undefined, fallback = 512): number {
   if (rawValue === undefined || rawValue.trim() === '') return fallback;
   const trimmed = rawValue.trim();
-  if (!/^\d+$/.test(trimmed)) {
-    throw new ConfigurationError(`Invalid ORIGINZERO_LIVE_MIN_MEMORY_MB "${rawValue}": must be a non-negative integer in MB.`);
-  }
+  if (!/^\d+$/.test(trimmed)) throw new ConfigurationError(`Invalid ORIGINZERO_LIVE_MIN_MEMORY_MB "${rawValue}": must be a non-negative integer in MB.`);
   const parsed = Number(trimmed);
-  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 1_048_576) {
-    throw new ConfigurationError(`Invalid ORIGINZERO_LIVE_MIN_MEMORY_MB "${rawValue}": must be between 0 and 1048576 MB.`);
-  }
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 1_048_576) throw new ConfigurationError(`Invalid ORIGINZERO_LIVE_MIN_MEMORY_MB "${rawValue}": must be between 0 and 1048576 MB.`);
   return parsed;
 }
 
@@ -159,9 +136,7 @@ function parseCorsAllowedOrigins(rawValue: string | undefined): string[] {
     } catch {
       throw new ConfigurationError(`Invalid ORIGINZERO_CORS_ORIGINS entry "${entry}": must be a valid http:// or https:// origin.`);
     }
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      throw new ConfigurationError(`Invalid ORIGINZERO_CORS_ORIGINS protocol for "${entry}": only http:// and https:// are allowed.`);
-    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new ConfigurationError(`Invalid ORIGINZERO_CORS_ORIGINS protocol for "${entry}": only http:// and https:// are allowed.`);
     if (!normalized.includes(parsed.origin)) normalized.push(parsed.origin);
   }
   return normalized;
@@ -171,44 +146,30 @@ export function loadOriginZeroConfig(env: NodeJS.ProcessEnv = process.env, argv:
   const environment = resolveEnvironment(env.NODE_ENV);
   const isProduction = environment === 'production';
   const isDevelopment = !isProduction;
-
   const envSessionSecret = env.ORIGINZERO_SESSION_SECRET?.trim();
-  if (envSessionSecret && envSessionSecret.length < 16) {
-    throw new ConfigurationError('ORIGINZERO_SESSION_SECRET must be at least 16 characters when set.');
-  }
+  if (envSessionSecret && envSessionSecret.length < 16) throw new ConfigurationError('ORIGINZERO_SESSION_SECRET must be at least 16 characters when set.');
   const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
-  // Enforce fail-closed here as well as during runtime secret bootstrap. Tests and
-  // other callers that load config directly must get the same production guarantee.
+  // Enforce fail-closed in direct config loads as well as runtime bootstrap.
   assertProductionSessionSecret(isProduction, hasValidSessionSecret);
-
   const sessionSecret = hasValidSessionSecret ? envSessionSecret! : crypto.randomBytes(32).toString('hex');
   const envApiSecret = env.ORIGINZERO_API_SECRET?.trim();
-  if (envApiSecret && envApiSecret.length < 16) {
-    throw new ConfigurationError('ORIGINZERO_API_SECRET must be at least 16 characters when set.');
-  }
+  if (envApiSecret && envApiSecret.length < 16) throw new ConfigurationError('ORIGINZERO_API_SECRET must be at least 16 characters when set.');
   const hasValidApiSecret = Boolean(envApiSecret && envApiSecret.length >= 16);
   const apiSigningSecret = hasValidApiSecret ? envApiSecret! : hasValidSessionSecret ? envSessionSecret! : crypto.randomBytes(32).toString('hex');
   const apiSigningSecretPrevious = env.ORIGINZERO_API_SECRET_PREVIOUS?.trim() || null;
-  if (apiSigningSecretPrevious && apiSigningSecretPrevious.length < 16) {
-    throw new ConfigurationError('ORIGINZERO_API_SECRET_PREVIOUS must be at least 16 characters when set.');
-  }
-
+  if (apiSigningSecretPrevious && apiSigningSecretPrevious.length < 16) throw new ConfigurationError('ORIGINZERO_API_SECRET_PREVIOUS must be at least 16 characters when set.');
   const multiKeys = (env.ORIGINZERO_API_KEYS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const singleKey = env.ORIGINZERO_API_KEY?.trim();
   const apiKeys = Array.from(new Set(singleKey ? [...multiKeys, singleKey] : multiKeys));
   const requireApiKey = isProduction ? true : parseBooleanFlag(env.ORIGINZERO_REQUIRE_API_KEY, false);
   const rawAdminKey = env.ORIGINZERO_ADMIN_KEY?.trim() || null;
-  if (isProduction && rawAdminKey && rawAdminKey.length < 16) {
-    throw new ConfigurationError('Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode.');
-  }
+  if (isProduction && rawAdminKey && rawAdminKey.length < 16) throw new ConfigurationError('Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode.');
   const adminKey = rawAdminKey;
   const browserEnabled = parseBooleanFlag(env.BROWSER_SERVICE_ENABLED, true) && parseBooleanFlag(env.ORIGINZERO_LIVE_ENABLED, true);
   const valkeyUrl = env.VALKEY_URL?.trim() || env.REDIS_URL?.trim() || null;
 
   return {
-    environment,
-    isDevelopment,
-    isProduction,
+    environment, isDevelopment, isProduction,
     server: {port: resolvePort(argv, env.PORT), disableHmr: parseBooleanFlag(env.DISABLE_HMR, false)},
     valkey: {
       url: valkeyUrl,
@@ -218,15 +179,11 @@ export function loadOriginZeroConfig(env: NodeJS.ProcessEnv = process.env, argv:
       fallbackMode: 'memory_lru',
     },
     auth: {
-      sessionSecret,
-      sessionSecretSource: hasValidSessionSecret ? 'env' : 'generated_ephemeral',
-      apiSigningSecret,
-      apiSigningSecretPrevious,
+      sessionSecret, sessionSecretSource: hasValidSessionSecret ? 'env' : 'generated_ephemeral',
+      apiSigningSecret, apiSigningSecretPrevious,
       apiSigningSecretSource: hasValidApiSecret ? 'env' : hasValidSessionSecret ? 'env' : 'generated_ephemeral',
       sessionTtlSeconds: clampInt(env.ORIGINZERO_SESSION_TTL_SECONDS, 43200, 300, 604800),
-      apiKeys,
-      adminKey,
-      requireApiKey,
+      apiKeys, adminKey, requireApiKey,
       allowAnonymousPreviewFallback: isProduction ? false : !requireApiKey,
       allowUnverifiedDev: isProduction ? false : parseBooleanFlag(env.ORIGINZERO_ALLOW_UNVERIFIED_DEV, false),
       allowPreviewAuth: isProduction ? false : parseBooleanFlag(env.ORIGINZERO_ALLOW_PREVIEW_AUTH, false),
@@ -234,11 +191,7 @@ export function loadOriginZeroConfig(env: NodeJS.ProcessEnv = process.env, argv:
       tenantConcurrencyLimit: clampInt(env.ORIGINZERO_API_TENANT_CONCURRENCY, 12, 1, 64),
       tenantRateLimitPerMin: clampInt(env.ORIGINZERO_TENANT_RATE_LIMIT_PER_MIN, 120, 1, 10000),
     },
-    email: {
-      resendApiKey: env.RESEND_API_KEY?.trim() || null,
-      resendFromEmail: env.RESEND_FROM_EMAIL?.trim() || null,
-      resendReplyTo: env.RESEND_REPLY_TO?.trim() || null,
-    },
+    email: {resendApiKey: env.RESEND_API_KEY?.trim() || null, resendFromEmail: env.RESEND_FROM_EMAIL?.trim() || null, resendReplyTo: env.RESEND_REPLY_TO?.trim() || null},
     request: {
       timeoutMs: clampInt(env.ORIGINZERO_REQUEST_TIMEOUT_MS, 6500, 1000, 30000),
       maxBytes: clampInt(env.ORIGINZERO_REQUEST_MAX_BYTES, 2 * 1024 * 1024, 64 * 1024, 5 * 1024 * 1024),
@@ -248,9 +201,7 @@ export function loadOriginZeroConfig(env: NodeJS.ProcessEnv = process.env, argv:
       userAgent: env.ORIGINZERO_REQUEST_USER_AGENT?.trim() || 'OriginZero-Retriever/0.1 (+https://github.com/Habib9612/OriginZero1-)',
     },
     browserService: {
-      enabled: browserEnabled,
-      url: sanitizeOptionalHttpUrl(env.BROWSER_SERVICE_URL),
-      token: env.BROWSER_SERVICE_TOKEN?.trim() || null,
+      enabled: browserEnabled, url: sanitizeOptionalHttpUrl(env.BROWSER_SERVICE_URL), token: env.BROWSER_SERVICE_TOKEN?.trim() || null,
       timeoutMs: clampInt(env.BROWSER_SERVICE_TIMEOUT_MS, 8000, 2000, 30000),
       maxConcurrentBrowsers: clampInt(env.MAX_LIVE_BROWSERS, 2, 1, 10),
       maxRendersPerBrowser: clampInt(env.BROWSER_MAX_RENDERS_PER_INSTANCE, 100, 1, 5000),
@@ -258,14 +209,8 @@ export function loadOriginZeroConfig(env: NodeJS.ProcessEnv = process.env, argv:
       chromiumExecutablePath: env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?.trim() || null,
       minMemoryMb: parseMinMemoryMb(env.ORIGINZERO_LIVE_MIN_MEMORY_MB, 512),
     },
-    extractionRescue: {
-      timeoutMs: clampInt(env.PYTHON_RESCUE_TIMEOUT_MS, 2500, 300, 10000),
-      maxConcurrency: clampInt(env.PYTHON_MAX_CONCURRENCY, 4, 1, 16),
-    },
-    security: {
-      corsAllowedOrigins: parseCorsAllowedOrigins(env.ORIGINZERO_CORS_ORIGINS),
-      trustProxy: parseTrustProxy(env.ORIGINZERO_TRUST_PROXY),
-    },
+    extractionRescue: {timeoutMs: clampInt(env.PYTHON_RESCUE_TIMEOUT_MS, 2500, 300, 10000), maxConcurrency: clampInt(env.PYTHON_MAX_CONCURRENCY, 4, 1, 16)},
+    security: {corsAllowedOrigins: parseCorsAllowedOrigins(env.ORIGINZERO_CORS_ORIGINS), trustProxy: parseTrustProxy(env.ORIGINZERO_TRUST_PROXY)},
     billing: {
       stripeSecretKey: env.STRIPE_SECRET_KEY?.trim() || null,
       stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET?.trim() || null,
@@ -274,28 +219,16 @@ export function loadOriginZeroConfig(env: NodeJS.ProcessEnv = process.env, argv:
   };
 }
 
-export function getSanitizedConfigSummary(
-  config: OriginZeroConfig,
-  runtimeStatus: {cacheBackend: 'valkey' | 'memory'; browserMode: string}
-): Record<string, string | number | boolean> {
+export function getSanitizedConfigSummary(config: OriginZeroConfig, runtimeStatus: {cacheBackend: 'valkey' | 'memory'; browserMode: string}): Record<string, string | number | boolean> {
   return {
-    environment: config.environment,
-    port: config.server.port,
-    cacheBackend: runtimeStatus.cacheBackend,
-    valkeyConfigured: Boolean(config.valkey.url),
-    cacheTtlSeconds: config.valkey.cacheTtlSeconds,
-    browserMode: runtimeStatus.browserMode,
-    browserServiceConfigured: Boolean(config.browserService.url),
-    liveMinMemoryMb: config.browserService.minMemoryMb,
-    corsOriginsCount: config.security.corsAllowedOrigins.length,
-    requireApiKey: config.auth.requireApiKey,
-    adminConfigured: Boolean(config.auth.adminKey),
-    preloadedApiKeysCount: config.auth.apiKeys.length,
-    sessionSecretSource: config.auth.sessionSecretSource,
-    apiSigningSecretSource: config.auth.apiSigningSecretSource,
-    requestTimeoutMs: config.request.timeoutMs,
-    requestMaxBytes: config.request.maxBytes,
-    requestMaxRedirects: config.request.maxRedirects,
+    environment: config.environment, port: config.server.port, cacheBackend: runtimeStatus.cacheBackend,
+    valkeyConfigured: Boolean(config.valkey.url), cacheTtlSeconds: config.valkey.cacheTtlSeconds,
+    browserMode: runtimeStatus.browserMode, browserServiceConfigured: Boolean(config.browserService.url),
+    liveMinMemoryMb: config.browserService.minMemoryMb, corsOriginsCount: config.security.corsAllowedOrigins.length,
+    requireApiKey: config.auth.requireApiKey, adminConfigured: Boolean(config.auth.adminKey),
+    preloadedApiKeysCount: config.auth.apiKeys.length, sessionSecretSource: config.auth.sessionSecretSource,
+    apiSigningSecretSource: config.auth.apiSigningSecretSource, requestTimeoutMs: config.request.timeoutMs,
+    requestMaxBytes: config.request.maxBytes, requestMaxRedirects: config.request.maxRedirects,
     requestMaxConcurrency: config.request.maxConcurrency,
   };
 }
