@@ -21,6 +21,7 @@ import {
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { SourceIntelligencePanel } from '@/src/components/SourceIntelligencePanel';
 import { BenchmarkDashboard } from '@/src/components/BenchmarkDashboard';
+import { TierBadge } from '@/src/components/shared/tier-badge';
 import { cn } from '@/src/lib/utils';
 
 type PortalTab = 'keys' | 'playground' | 'history' | 'benchmark' | 'intelligence' | 'docs';
@@ -388,12 +389,12 @@ export function DeveloperPortal() {
   ];
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] text-[#111111]">
+    <div className="overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-soft">
       {/* Console Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EAEAEA] bg-[#F7F7F7] px-5 py-4 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-secondary/80 px-5 py-4 sm:px-6">
         <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280] font-mono">
-            <h3 className="font-display text-base font-semibold tracking-tight text-[#111111]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground font-mono">
+            <h3 className="font-display text-base font-semibold tracking-tight text-foreground">
               OriginZero Live Sandbox
             </h3>
             <span aria-hidden="true">·</span>
@@ -401,21 +402,28 @@ export function DeveloperPortal() {
             {dbHealth && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 text-[#111111]">
-                  <Database className="size-3" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 text-foreground">
+                  <Database className="size-3 text-brand-accent" aria-hidden="true" />
                   {Math.round(dbHealth.sizeBytes / 1024)} KB
                 </span>
               </>
             )}
           </div>
-          <p className="mt-1 text-xs text-[#6B7280]">
+          <p className="mt-1 text-xs text-muted-foreground">
             Test live URLs, inspect SQLite request logs, or sign into your customer workspace console.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {backupMessage && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[#111111]">
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-mono',
+                backupMessage.ok
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-red-200 bg-red-50 text-red-800'
+              )}
+            >
               {backupMessage.ok ? (
                 <CheckCircle2 className="size-3.5" />
               ) : (
@@ -428,21 +436,21 @@ export function DeveloperPortal() {
           <button
             type="button"
             onClick={handleBackupDb}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#111111] transition-colors hover:border-[#111111] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-secondary whitespace-nowrap shrink-0 cursor-pointer"
           >
             Snapshot DB
           </button>
 
           {authReady && authenticated && user ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-mono text-[#6B7280]">
-                <UserIcon className="size-3.5 text-[#111111]" />
-                <span className="max-w-[160px] truncate text-[#111111]">{user.email}</span>
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-mono text-muted-foreground">
+                <UserIcon className="size-3.5 text-brand-accent" />
+                <span className="max-w-[160px] truncate text-foreground">{user.email}</span>
               </span>
               <button
                 type="button"
                 onClick={() => navigate('/console')}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#111111] px-3.5 py-1.5 text-xs font-medium text-[#FFFFFF] hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Open Console</span>
                 <ArrowRight className="size-3.5" />
@@ -450,7 +458,7 @@ export function DeveloperPortal() {
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#6B7280] hover:border-[#111111] hover:text-[#111111] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <LogOut className="size-3.5" />
                 <span>Sign out</span>
@@ -461,7 +469,7 @@ export function DeveloperPortal() {
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-secondary whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <LogIn className="size-3.5" />
                 <span>Sign In</span>
@@ -469,7 +477,7 @@ export function DeveloperPortal() {
               <button
                 type="button"
                 onClick={() => navigate('/register')}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#111111] px-3.5 py-1.5 text-xs font-medium text-[#FFFFFF] hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Create Account</span>
                 <ArrowRight className="size-3.5" />
@@ -480,20 +488,20 @@ export function DeveloperPortal() {
       </div>
 
       {/* API Key In-Memory Connection Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAEAEA] bg-[#FFFFFF] px-5 py-3 text-xs sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-5 py-3 text-xs sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
-          <Key className="size-3.5 text-[#111111]" />
-          <span className="font-medium text-[#111111]">Credential Scope:</span>
+          <Key className="size-3.5 text-brand-accent" />
+          <span className="font-medium text-foreground">Credential Scope:</span>
           {connectedApiKey ? (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#111111]/25 bg-[#F7F7F7] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#111111]">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-800">
               Connected ({connectedApiKey.slice(0, 10)}...{connectedApiKey.slice(-4)})
             </span>
           ) : authenticated ? (
-            <span className="inline-flex items-center rounded-md border border-[#EAEAEA] bg-[#F7F7F7] px-2.5 py-0.5 font-mono text-[11px] text-[#111111]">
+            <span className="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-indigo-800">
               Workspace Session ({activeOrg?.name || 'Customer'})
             </span>
           ) : (
-            <span className="inline-flex items-center rounded-md border border-[#EAEAEA] bg-[#F7F7F7] px-2 py-0.5 font-mono text-[11px] text-[#6B7280]">
+            <span className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
               {sessionToken ? 'Preview Session Active' : 'No API Key Connected'}
             </span>
           )}
@@ -501,11 +509,11 @@ export function DeveloperPortal() {
 
         {connectedApiKey ? (
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-[#6B7280] hidden md:inline">Held in-memory only</span>
+            <span className="text-[11px] text-muted-foreground hidden md:inline">Held in-memory only</span>
             <button
               type="button"
               onClick={handleDisconnectApiKey}
-              className="inline-flex items-center gap-1 rounded-md border border-[#EAEAEA] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#111111] hover:border-[#111111] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-secondary cursor-pointer"
             >
               Disconnect Key
             </button>
@@ -520,12 +528,12 @@ export function DeveloperPortal() {
                 setInputApiKey(e.target.value);
                 if (keyAuthError) setKeyAuthError(null);
               }}
-              className="h-9 w-48 sm:w-64 rounded-lg border border-[#EAEAEA] bg-[#FFFFFF] px-3 font-mono text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+              className="h-9 w-48 sm:w-64 rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
             />
             <button
               type="submit"
               disabled={keyConnecting || !inputApiKey.trim()}
-              className="inline-flex h-9 items-center justify-center rounded-lg bg-[#111111] px-3.5 text-xs font-medium text-[#FFFFFF] transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
             >
               {keyConnecting ? 'Connecting...' : 'Connect'}
             </button>
@@ -534,20 +542,20 @@ export function DeveloperPortal() {
       </div>
 
       {keyAuthError && (
-        <div className="flex items-center gap-2 border-b border-[#EAEAEA] bg-[#F7F7F7] px-6 py-2.5 text-xs text-[#111111]">
-          <AlertCircle className="size-3.5 shrink-0" />
+        <div className="flex items-center gap-2 border-b border-red-200 bg-red-50 px-6 py-2.5 text-xs text-red-900">
+          <AlertCircle className="size-3.5 shrink-0 text-red-600" />
           <span>{keyAuthError}</span>
         </div>
       )}
       {keySuccessMessage && (
-        <div className="flex items-center gap-2 border-b border-[#EAEAEA] bg-[#F7F7F7] px-6 py-2.5 text-xs text-[#111111]">
-          <CheckCircle2 className="size-3.5 shrink-0" />
+        <div className="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-6 py-2.5 text-xs text-emerald-900">
+          <CheckCircle2 className="size-3.5 shrink-0 text-emerald-600" />
           <span>{keySuccessMessage}</span>
         </div>
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex overflow-x-auto border-b border-[#EAEAEA] bg-[#F7F7F7] px-4">
+      <div className="flex overflow-x-auto border-b border-border bg-secondary/60 px-4">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -559,11 +567,11 @@ export function DeveloperPortal() {
               className={cn(
                 'inline-flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer',
                 active
-                  ? 'border-[#111111] text-[#111111]'
-                  : 'border-transparent text-[#6B7280] hover:text-[#111111]'
+                  ? 'border-brand-accent text-foreground bg-card/60'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
               )}
             >
-              <Icon className="size-3.5" aria-hidden="true" />
+              <Icon className={cn('size-3.5', active && 'text-brand-accent')} aria-hidden="true" />
               <span>{tab.label}</span>
             </button>
           );
@@ -576,19 +584,19 @@ export function DeveloperPortal() {
         {activeTab === 'keys' && (
           <div className="space-y-6">
             {!authenticated && (
-              <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 sm:flex-row sm:items-center">
+              <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-4 sm:flex-row sm:items-center">
                 <div>
-                  <h4 className="text-sm font-semibold text-[#111111]">
+                  <h4 className="text-sm font-semibold text-foreground">
                     Provision a Dedicated Customer Workspace
                   </h4>
-                  <p className="mt-0.5 text-xs text-[#6B7280]">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Create an isolated organization account to manage projects, Test/Live API keys, usage quotas, and audit logs.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => navigate('/register')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#111111] bg-[#FFFFFF] px-4 py-1.5 text-xs font-medium text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#FFFFFF] whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>Create Customer Account</span>
                   <ArrowRight className="size-3.5" />
@@ -596,13 +604,13 @@ export function DeveloperPortal() {
               </div>
             )}
 
-            <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
+            <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="font-display text-base font-semibold text-[#111111]">
+                <h4 className="font-display text-base font-semibold text-foreground">
                   Generate Developer API Key
                 </h4>
                 {serverAuthPolicy && (
-                  <span className="font-mono text-[11px] text-[#6B7280]">
+                  <span className="font-mono text-[11px] text-muted-foreground">
                     {serverAuthPolicy.requireApiKey
                       ? 'Production Auth · Session or API Key Required'
                       : serverAuthPolicy.adminConfigured
@@ -611,7 +619,7 @@ export function DeveloperPortal() {
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-xs text-[#6B7280]">
+              <p className="mt-1 text-xs text-muted-foreground">
                 API keys authenticate agent requests, enforce rate limits, and isolate cache/usage per tenant in SQLite.
               </p>
 
@@ -622,32 +630,32 @@ export function DeveloperPortal() {
                   value={newKeyLabel}
                   onChange={(e) => setNewKeyLabel(e.target.value)}
                   placeholder="Key label (e.g. Production RAG Agent)"
-                  className="min-h-[44px] flex-1 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-4 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                  className="min-h-[44px] flex-1 rounded-xl border border-border bg-card px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#111111] px-5 py-2.5 text-sm font-medium text-[#FFFFFF] transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Create API Key
                 </button>
               </form>
 
               {rawIssuedKey && (
-                <div className="mt-5 rounded-xl border border-[#111111]/30 bg-[#F7F7F7] p-4">
+                <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-[#111111]">
+                    <span className="text-xs font-medium text-emerald-950">
                       Save this credential immediately — it will not be displayed again.
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyRawKey}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#111111] transition-colors hover:border-[#111111] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-card px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-emerald-50 cursor-pointer"
                     >
-                      {copiedKey ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                      {copiedKey ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
                       <span>{copiedKey ? 'Copied' : 'Copy Key'}</span>
                     </button>
                   </div>
-                  <div className="mt-2.5 select-all break-all rounded-lg border border-[#EAEAEA] bg-[#FFFFFF] p-3 font-mono text-xs text-[#111111]">
+                  <div className="mt-2.5 select-all break-all rounded-lg border border-slate-800 bg-[#0B0F19] p-3 font-mono text-xs text-emerald-300">
                     {rawIssuedKey}
                   </div>
                 </div>
@@ -656,43 +664,43 @@ export function DeveloperPortal() {
 
             {tenantUsage && (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 font-mono text-xs">
-                <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-4">
-                  <span className="text-[#6B7280]">Tenant Requests</span>
-                  <div className="mt-1 text-base font-semibold tabular-nums text-[#111111]">
+                <div className="rounded-xl border border-border bg-card p-4 shadow-subtle">
+                  <span className="text-muted-foreground">Tenant Requests</span>
+                  <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
                     {tenantUsage.requestsCount}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-4">
-                  <span className="text-[#6B7280]">GHOST Cache Hits</span>
-                  <div className="mt-1 text-base font-semibold tabular-nums text-[#111111]">
+                <div className="rounded-xl border border-border bg-card p-4 shadow-subtle">
+                  <span className="text-muted-foreground">GHOST Cache Hits</span>
+                  <div className="mt-1 text-base font-semibold tabular-nums text-emerald-600">
                     {tenantUsage.cacheHitsCount}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-4">
-                  <span className="text-[#6B7280]">Usage Cost Units</span>
-                  <div className="mt-1 text-base font-semibold tabular-nums text-[#111111]">
+                <div className="rounded-xl border border-border bg-card p-4 shadow-subtle">
+                  <span className="text-muted-foreground">Usage Cost Units</span>
+                  <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
                     {tenantUsage.costUnitsSum.toFixed(2)}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-4">
-                  <span className="text-[#6B7280]">Failed Calls</span>
-                  <div className="mt-1 text-base font-semibold tabular-nums text-[#111111]">
+                <div className="rounded-xl border border-border bg-card p-4 shadow-subtle">
+                  <span className="text-muted-foreground">Failed Calls</span>
+                  <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
                     {tenantUsage.failedCount}
                   </div>
                 </div>
               </div>
             )}
 
-            <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
-              <h4 className="font-display text-base font-semibold text-[#111111]">
+            <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+              <h4 className="font-display text-base font-semibold text-foreground">
                 Active Tenant Keys
               </h4>
               {loadingKeys ? (
-                <p className="mt-3 font-mono text-xs text-[#6B7280]">Loading keys...</p>
+                <p className="mt-3 font-mono text-xs text-muted-foreground">Loading keys...</p>
               ) : (
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full text-left font-mono text-xs">
-                    <thead className="border-b border-[#EAEAEA] text-[#6B7280] uppercase">
+                    <thead className="border-b border-border text-muted-foreground uppercase">
                       <tr>
                         <th className="pb-3 font-medium">Prefix</th>
                         <th className="pb-3 font-medium">Label</th>
@@ -702,54 +710,62 @@ export function DeveloperPortal() {
                         <th className="pb-3 font-medium text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EAEAEA] text-[#111111]">
+                    <tbody className="divide-y divide-border text-foreground">
                       {sessionToken && !connectedApiKey && !authenticated && (
                         <tr>
-                          <td className="py-3 text-[#6B7280]">oz_sess_...</td>
+                          <td className="py-3 text-muted-foreground">oz_sess_...</td>
                           <td className="py-3">Interactive Studio Pilot</td>
-                          <td className="py-3 text-[#6B7280]">preview</td>
-                          <td className="py-3 text-[#6B7280]">Session active</td>
-                          <td className="py-3 font-medium text-[#111111]">active</td>
-                          <td className="py-3 text-right text-[#6B7280]">Default</td>
+                          <td className="py-3 text-muted-foreground">preview</td>
+                          <td className="py-3 text-muted-foreground">Session active</td>
+                          <td className="py-3">
+                            <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                              active
+                            </span>
+                          </td>
+                          <td className="py-3 text-right text-muted-foreground">Default</td>
                         </tr>
                       )}
                       {serverKeys.map((k) => (
-                        <tr key={k.keyId || `${k.tenantId}-${k.createdAt}`}>
-                          <td className="py-3 text-[#111111]">{k.keyPrefix || 'oz_***'}</td>
-                          <td className="py-3">{k.label}</td>
-                          <td className="py-3 text-[#6B7280]">{k.environment || 'production'}</td>
-                          <td className="py-3 text-[#6B7280]">
+                        <tr key={k.keyId || `${k.tenantId}-${k.createdAt}`} className="transition-colors hover:bg-secondary/50">
+                          <td className="py-3 text-foreground">{k.keyPrefix || 'oz_***'}</td>
+                          <td className="py-3 font-sans font-medium">{k.label}</td>
+                          <td className="py-3 text-muted-foreground">{k.environment || 'production'}</td>
+                          <td className="py-3 text-muted-foreground">
                             {k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleString() : 'Never'}
                           </td>
-                          <td
-                            className={cn(
-                              'py-3 font-medium',
-                              k.isRevoked ? 'text-[#6B7280]' : 'text-[#111111]'
-                            )}
-                          >
-                            {k.isRevoked ? 'revoked' : 'active'}
+                          <td className="py-3">
+                            <span
+                              className={cn(
+                                'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
+                                k.isRevoked
+                                  ? 'border-border bg-secondary text-muted-foreground'
+                                  : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              )}
+                            >
+                              {k.isRevoked ? 'revoked' : 'active'}
+                            </span>
                           </td>
                           <td className="py-3 text-right">
                             {k.isAdmin ? (
-                              <span className="text-[#6B7280]">Admin</span>
+                              <span className="text-muted-foreground">Admin</span>
                             ) : !k.isRevoked ? (
                               <button
                                 type="button"
                                 onClick={() => void handleRevokeServerKey(k.tenantId, k.keyId)}
-                                className="inline-flex items-center gap-1 text-xs text-[#111111] hover:underline cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs text-red-600 hover:underline cursor-pointer"
                               >
                                 <Trash2 className="size-3" />
                                 <span>Revoke</span>
                               </button>
                             ) : (
-                              <span className="text-[#6B7280]">Revoked</span>
+                              <span className="text-muted-foreground">Revoked</span>
                             )}
                           </td>
                         </tr>
                       ))}
                       {!sessionToken && !authenticated && serverKeys.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="py-6 text-center text-[#6B7280]">
+                          <td colSpan={6} className="py-6 text-center text-muted-foreground">
                             Sign in or connect an API key above to inspect tenant credentials.
                           </td>
                         </tr>
@@ -765,13 +781,13 @@ export function DeveloperPortal() {
         {/* TAB 2: PLAYGROUND */}
         {activeTab === 'playground' && (
           <div className="space-y-6">
-            <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
+            <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
               <form onSubmit={handleRunPlayground} className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                   <div className="lg:col-span-7">
                     <label
                       htmlFor="pg-url"
-                      className="mb-1.5 block font-mono text-xs text-[#6B7280]"
+                      className="mb-1.5 block font-mono text-xs text-muted-foreground"
                     >
                       Target URL or Feed
                     </label>
@@ -782,14 +798,14 @@ export function DeveloperPortal() {
                       value={pgUrl}
                       onChange={(e) => setPgUrl(e.target.value)}
                       placeholder="https://example.com/article"
-                      className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-4 py-2.5 font-mono text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                      className="min-h-[44px] w-full rounded-xl border border-border bg-card px-4 py-2.5 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                     />
                   </div>
 
                   <div className="lg:col-span-5">
                     <label
                       htmlFor="pg-policy"
-                      className="mb-1.5 block font-mono text-xs text-[#6B7280]"
+                      className="mb-1.5 block font-mono text-xs text-muted-foreground"
                     >
                       Routing Policy
                     </label>
@@ -797,7 +813,7 @@ export function DeveloperPortal() {
                       id="pg-policy"
                       value={pgPolicy}
                       onChange={(e) => setPgPolicy(e.target.value)}
-                      className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+                      className="min-h-[44px] w-full rounded-xl border border-border bg-card px-3.5 py-2.5 font-mono text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                     >
                       <option value="balanced">Balanced (Adaptive Auto)</option>
                       <option value="lowest_cost">Lowest Cost (No Chromium)</option>
@@ -808,7 +824,7 @@ export function DeveloperPortal() {
                 </div>
 
                 {pgError && (
-                  <p role="alert" className="font-mono text-xs text-[#111111]">
+                  <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 font-mono text-xs text-red-800">
                     {pgError}
                   </p>
                 )}
@@ -816,7 +832,7 @@ export function DeveloperPortal() {
                 <button
                   type="submit"
                   disabled={pgLoading}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#111111] px-5 py-2.5 text-sm font-medium text-[#FFFFFF] transition-opacity hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 cursor-pointer"
                 >
                   {pgLoading ? (
                     <RefreshCw className="size-4 animate-spin" />
@@ -830,54 +846,52 @@ export function DeveloperPortal() {
 
             {pgResult && (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
-                  <div className="flex items-center justify-between border-b border-[#EAEAEA] pb-3">
-                    <h4 className="font-display text-sm font-semibold text-[#111111]">
+                <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+                  <div className="flex items-center justify-between border-b border-border pb-3">
+                    <h4 className="font-display text-sm font-semibold text-foreground">
                       Extracted Markdown
                     </h4>
-                    <span className="font-mono text-xs text-[#111111]">
-                      {pgResult.selectedTier || pgResult.selectedLayer || 'OriginZero'}
-                    </span>
+                    <TierBadge label={pgResult.selectedTier || pgResult.selectedLayer || 'OriginZero'} />
                   </div>
-                  <pre className="mt-4 max-h-96 overflow-y-auto rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 font-mono text-xs leading-relaxed text-[#111111] whitespace-pre-wrap">
+                  <pre className="mt-4 max-h-96 overflow-y-auto rounded-xl border border-slate-800 bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed text-slate-200 whitespace-pre-wrap">
                     {pgResult.markdown}
                   </pre>
                 </div>
 
-                <div className="space-y-4 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
-                  <h4 className="border-b border-[#EAEAEA] pb-3 font-display text-sm font-semibold text-[#111111]">
+                <div className="space-y-4 rounded-xl border border-border bg-card p-6 shadow-subtle">
+                  <h4 className="border-b border-border pb-3 font-display text-sm font-semibold text-foreground">
                     Routing Diagnostics
                   </h4>
                   <div className="grid grid-cols-2 gap-3 font-mono text-xs">
-                    <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-3.5">
-                      <span className="text-[#6B7280]">Latency</span>
-                      <div className="mt-1 text-sm font-semibold tabular-nums text-[#111111]">
+                    <div className="rounded-xl border border-border bg-secondary p-3.5">
+                      <span className="text-muted-foreground">Latency</span>
+                      <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
                         {pgResult.latencyMs} ms
                       </div>
                     </div>
-                    <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-3.5">
-                      <span className="text-[#6B7280]">Quality Score</span>
-                      <div className="mt-1 text-sm font-semibold tabular-nums text-[#111111]">
+                    <div className="rounded-xl border border-border bg-secondary p-3.5">
+                      <span className="text-muted-foreground">Quality Score</span>
+                      <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
                         {pgResult.qualityScore} / 100
                       </div>
                     </div>
-                    <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-3.5">
-                      <span className="text-[#6B7280]">Cache Status</span>
-                      <div className="mt-1 text-sm font-semibold text-[#111111]">
+                    <div className="rounded-xl border border-border bg-secondary p-3.5">
+                      <span className="text-muted-foreground">Cache Status</span>
+                      <div className="mt-1 text-sm font-semibold text-foreground">
                         {pgResult.cacheStatus}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-3.5">
-                      <span className="text-[#6B7280]">Estimated Cost</span>
-                      <div className="mt-1 text-sm font-semibold tabular-nums text-[#111111]">
+                    <div className="rounded-xl border border-border bg-secondary p-3.5">
+                      <span className="text-muted-foreground">Estimated Cost</span>
+                      <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
                         {pgResult.estimatedCostPer1k || '$0.28 / 1k'}
                       </div>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 font-mono text-xs">
-                    <span className="font-semibold text-[#111111]">Decision Trace</span>
-                    <p className="mt-1 leading-relaxed text-[#6B7280]">{pgResult.reason}</p>
+                  <div className="rounded-xl border border-border bg-secondary p-4 font-mono text-xs">
+                    <span className="font-semibold text-foreground">Decision Trace</span>
+                    <p className="mt-1 leading-relaxed text-muted-foreground">{pgResult.reason}</p>
                   </div>
                 </div>
               </div>
@@ -887,13 +901,13 @@ export function DeveloperPortal() {
 
         {/* TAB 3: HISTORY */}
         {activeTab === 'history' && (
-          <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
+          <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h4 className="font-display text-base font-semibold text-[#111111]">
+                <h4 className="font-display text-base font-semibold text-foreground">
                   Request Audit Trail
                 </h4>
-                <p className="text-xs text-[#6B7280]">
+                <p className="text-xs text-muted-foreground">
                   Persisted per tenant in SQLite. Open your full SaaS console for trace drawers and search filters.
                 </p>
               </div>
@@ -901,7 +915,7 @@ export function DeveloperPortal() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left font-mono text-xs">
-                <thead className="border-b border-[#EAEAEA] text-[#6B7280] uppercase">
+                <thead className="border-b border-border text-muted-foreground uppercase">
                   <tr>
                     <th className="pb-3 font-medium">Request ID</th>
                     <th className="pb-3 font-medium">Target URL</th>
@@ -912,16 +926,18 @@ export function DeveloperPortal() {
                     <th className="pb-3 font-medium text-right">Time</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EAEAEA] text-[#111111]">
+                <tbody className="divide-y divide-border text-foreground">
                   {historyItems.map((item) => (
-                    <tr key={item.requestId}>
-                      <td className="py-3 text-[#6B7280]">{item.requestId}</td>
-                      <td className="max-w-[220px] truncate py-3">{item.url}</td>
-                      <td className="py-3 font-medium">{item.layer}</td>
-                      <td className="py-3 text-[#6B7280]">{item.cacheStatus}</td>
+                    <tr key={item.requestId} className="transition-colors hover:bg-secondary/50">
+                      <td className="py-3 text-muted-foreground">{item.requestId}</td>
+                      <td className="max-w-[220px] truncate py-3 font-sans font-medium">{item.url}</td>
+                      <td className="py-3">
+                        <TierBadge label={item.layer} />
+                      </td>
+                      <td className="py-3 text-muted-foreground">{item.cacheStatus}</td>
                       <td className="py-3 tabular-nums">{item.latencyMs} ms</td>
-                      <td className="py-3 tabular-nums text-[#111111]">{item.qualityScore}/100</td>
-                      <td className="py-3 text-right tabular-nums text-[#6B7280]">
+                      <td className="py-3 tabular-nums text-foreground">{item.qualityScore}/100</td>
+                      <td className="py-3 text-right tabular-nums text-muted-foreground">
                         {new Date(item.timestamp).toLocaleTimeString()}
                       </td>
                     </tr>
@@ -929,7 +945,7 @@ export function DeveloperPortal() {
 
                   {historyItems.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-[#6B7280]">
+                      <td colSpan={7} className="py-8 text-center text-muted-foreground">
                         No requests recorded yet. Execute a URL in the Playground tab to generate audit logs.
                       </td>
                     </tr>
@@ -956,14 +972,14 @@ export function DeveloperPortal() {
 
         {/* TAB 6: API REFERENCE */}
         {activeTab === 'docs' && (
-          <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-4">
-            <h4 className="font-display text-base font-semibold text-[#111111]">
+          <div className="rounded-xl border border-border bg-card p-6 shadow-subtle space-y-4">
+            <h4 className="font-display text-base font-semibold text-foreground">
               REST API Quick Reference
             </h4>
-            <p className="text-sm leading-relaxed text-[#6B7280]">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               Pass any target URL and routing policy to the unified endpoint. OriginZero handles cache checks, DNS pinning, semantic Markdown extraction, and browser fallback automatically.
             </p>
-            <pre className="overflow-x-auto rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 font-mono text-xs leading-relaxed text-[#111111]">
+            <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed text-slate-100">
               {`POST /api/retrieve HTTP/1.1
 Authorization: Bearer oz_live_your_key_here
 Content-Type: application/json

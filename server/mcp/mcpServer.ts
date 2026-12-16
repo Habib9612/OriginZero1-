@@ -609,6 +609,19 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
 
   // Middleware: Authenticate every MCP request
   router.use(async (req: Request, res: Response, next) => {
+    // If request is a browser navigating to the /mcp page (GET with Accept: text/html and no MCP auth headers),
+    // skip MCP API handler and pass down to the SPA frontend handler.
+    if (
+      req.method === 'GET' &&
+      req.accepts('html') &&
+      !req.accepts('text/event-stream') &&
+      !req.header('mcp-session-id') &&
+      !req.header('authorization') &&
+      !req.header('x-api-key')
+    ) {
+      return next('router');
+    }
+
     // DNS rebinding and host validation (require syntactically valid Host header)
     const rawHost = (req.header('host') || '').split(',')[0].trim().toLowerCase();
     if (!rawHost || !/^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost)) {

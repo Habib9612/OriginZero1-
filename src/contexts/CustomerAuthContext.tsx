@@ -84,9 +84,17 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
       return;
     }
     const targetUrl = new URL(to, window.location.origin);
+    const samePath = window.location.pathname === targetUrl.pathname;
     window.history.pushState({}, '', targetUrl.pathname + targetUrl.search + targetUrl.hash);
     setRoutePath(targetUrl.pathname);
-    window.scrollTo({top: 0, behavior: 'auto'});
+    if (targetUrl.hash) {
+      const targetId = targetUrl.hash.slice(1);
+      setTimeout(() => {
+        document.getElementById(targetId)?.scrollIntoView({behavior: 'smooth'});
+      }, samePath ? 0 : 60);
+    } else {
+      window.scrollTo({top: 0, behavior: 'auto'});
+    }
   }, []);
 
   useEffect(() => {

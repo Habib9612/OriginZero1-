@@ -80,11 +80,18 @@ export function SdkQuickstart() {
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/50 px-4 py-3">
-        <span className="font-mono text-xs text-muted-foreground">{current.filename}</span>
+    <div className="overflow-hidden rounded-2xl border border-slate-800 bg-[#0B0F19] shadow-float">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/70 px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            <span className="size-2.5 rounded-full bg-slate-700" />
+            <span className="size-2.5 rounded-full bg-slate-700" />
+            <span className="size-2.5 rounded-full bg-slate-700" />
+          </div>
+          <span className="font-mono text-xs text-slate-400">{current.filename}</span>
+        </div>
 
-        <div className="flex items-center gap-1 rounded-full border border-border bg-background p-0.5">
+        <div className="flex items-center gap-1 rounded-full border border-slate-800 bg-slate-950/70 p-0.5">
           {SNIPPETS.map((tab) => (
             <button
               key={tab.id}
@@ -93,8 +100,8 @@ export function SdkQuickstart() {
               className={cn(
                 'rounded-full px-3 py-1 font-mono text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                 activeTab === tab.id
-                  ? 'bg-primary text-primary-foreground font-medium'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-brand-accent text-white font-medium shadow-xs'
+                  : 'text-slate-400 hover:text-slate-100'
               )}
             >
               {tab.label}
@@ -105,23 +112,23 @@ export function SdkQuickstart() {
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
         >
           {copied ? (
             <>
-              <Check className="size-3.5 text-success" />
+              <Check className="size-3.5 text-emerald-400" />
               <span>Copied</span>
             </>
           ) : (
             <>
-              <Copy className="size-3.5 text-muted-foreground" />
+              <Copy className="size-3.5 text-slate-400" />
               <span>Copy</span>
             </>
           )}
         </button>
       </div>
 
-      <pre className="overflow-x-auto bg-background/50 p-5 font-mono text-xs leading-relaxed text-foreground sm:text-sm">
+      <pre className="overflow-x-auto bg-[#0B0F19] p-5 font-mono text-xs leading-relaxed text-slate-100 sm:text-sm">
         <code>{current.code}</code>
       </pre>
     </div>

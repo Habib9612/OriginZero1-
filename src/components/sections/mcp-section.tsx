@@ -136,22 +136,19 @@ export function McpSection() {
   };
 
   return (
-    <section id="mcp" className="scroll-mt-20 border-t border-border py-20 sm:py-28 bg-background">
+    <section id="mcp" className="scroll-mt-20 py-20 sm:py-28 bg-background">
       <div className="container-page space-y-16">
         {/* Section Heading */}
         <div className="mx-auto max-w-3xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/60 px-3.5 py-1 text-xs font-mono text-foreground mb-4">
-            <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>MODEL CONTEXT PROTOCOL (MCP)</span>
-            <span className="text-muted-foreground">·</span>
-            <span className="text-muted-foreground">Streamable HTTP</span>
-          </div>
+          <p className="mb-4 font-mono text-xs font-semibold tracking-[0.14em] text-brand-accent uppercase">
+            MODEL CONTEXT PROTOCOL (MCP) · Streamable HTTP
+          </p>
 
-          <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground [text-wrap:balance] sm:text-5xl lg:text-6xl">
             Your AI agents. Connected to the web.
-          </h2>
+          </h1>
 
-          <p className="mt-4 text-base text-muted-foreground sm:text-lg">
+          <p className="mt-4 text-base text-muted-foreground sm:text-lg leading-relaxed">
             Stop forcing agents to manage fragile local browser scrapers. OriginZero provides an
             authoritative Model Context Protocol server, giving Claude Desktop, Cursor, and autonomous
             runtimes direct access to a managed multi-tier retrieval pipeline.
@@ -163,9 +160,9 @@ export function McpSection() {
           {COMPATIBILITY_BADGES.map((badge) => (
             <div
               key={badge.name}
-              className="flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground shadow-xs"
+              className="flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground shadow-subtle"
             >
-              <Bot className="size-3.5 text-muted-foreground" />
+              <Bot className="size-3.5 text-brand-accent" />
               <span className="font-semibold">{badge.name}</span>
               <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                 {badge.highlight}
@@ -175,9 +172,9 @@ export function McpSection() {
         </div>
 
         {/* Architecture Flow Banner */}
-        <div className="rounded-2xl border border-border bg-card p-6 sm:p-8">
+        <div className="rounded-2xl border border-border bg-card p-6 shadow-soft sm:p-8">
           <div className="text-center mb-6">
-            <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+            <div className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-accent">
               Intelligent Pipeline Architecture
             </div>
             <div className="text-sm font-semibold text-foreground mt-1">
@@ -187,8 +184,8 @@ export function McpSection() {
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-5 items-center">
             {/* Step 1: Agent */}
-            <div className="rounded-xl border border-border bg-muted/40 p-4 text-center space-y-1.5">
-              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
+            <div className="rounded-xl border border-border bg-secondary p-4 text-center space-y-1.5">
+              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Bot className="size-4" />
               </div>
               <div className="font-semibold text-xs text-foreground">AI Agent Client</div>
@@ -199,8 +196,8 @@ export function McpSection() {
             </div>
 
             {/* Step 2: Protocol Transport */}
-            <div className="rounded-xl border border-border bg-muted/40 p-4 text-center space-y-1.5">
-              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
+            <div className="rounded-xl border border-border bg-secondary p-4 text-center space-y-1.5">
+              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Server className="size-4" />
               </div>
               <div className="font-semibold text-xs text-foreground">MCP Server Boundary</div>
@@ -209,18 +206,18 @@ export function McpSection() {
             </div>
 
             {/* Step 3: OriginZero Router */}
-            <div className="rounded-xl border border-foreground/30 bg-foreground/5 p-4 text-center space-y-1.5">
-              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
+            <div className="rounded-xl border border-brand-accent/40 bg-brand-accent/[0.04] p-4 text-center space-y-1.5 ring-1 ring-brand-accent/15">
+              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-brand-accent text-white">
                 <Cpu className="size-4" />
               </div>
               <div className="font-semibold text-xs text-foreground">Intelligent Routing</div>
-              <div className="font-mono text-[11px] text-foreground font-medium">GHOST → LIVE</div>
+              <div className="font-mono text-[11px] text-brand-accent font-semibold">GHOST → LIVE</div>
               <div className="text-[10px] text-muted-foreground">Fastest & lowest cost layer</div>
             </div>
 
             {/* Step 4: Pipeline Execution */}
-            <div className="rounded-xl border border-border bg-muted/40 p-4 text-center space-y-1.5">
-              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
+            <div className="rounded-xl border border-border bg-secondary p-4 text-center space-y-1.5">
+              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Layers className="size-4" />
               </div>
               <div className="font-semibold text-xs text-foreground">Tier Resolution</div>
@@ -229,8 +226,8 @@ export function McpSection() {
             </div>
 
             {/* Step 5: Clean Output */}
-            <div className="rounded-xl border border-border bg-muted/40 p-4 text-center space-y-1.5">
-              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
+            <div className="rounded-xl border border-border bg-secondary p-4 text-center space-y-1.5">
+              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Sparkles className="size-4" />
               </div>
               <div className="font-semibold text-xs text-foreground">Agent Ready Payload</div>
@@ -245,10 +242,10 @@ export function McpSection() {
           {/* Left Column: 6 Tools */}
           <div className="lg:col-span-6 space-y-4">
             <div>
-              <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+              <div className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-accent">
                 Registered Tools
               </div>
-              <h3 className="text-xl font-bold text-foreground">
+              <h3 className="mt-1 font-display text-xl font-bold text-foreground">
                 6 Standardized Tools. Zero Configuration.
               </h3>
             </div>
@@ -257,16 +254,16 @@ export function McpSection() {
               {MCP_FEATURE_TOOLS.map((tool) => (
                 <div
                   key={tool.name}
-                  className="rounded-xl border border-border bg-card p-4 space-y-2 hover:border-foreground/30 transition-colors"
+                  className="rounded-xl border border-border bg-card p-4 space-y-2 shadow-subtle hover:border-slate-300 transition-colors"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-foreground">{tool.name}</span>
-                    <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                    <span className="rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
                       {tool.category}
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">{tool.description}</p>
-                  <div className="rounded-lg bg-muted/60 px-2.5 py-1.5 font-mono text-[11px] text-foreground/80 truncate">
+                  <div className="rounded-lg border border-border/70 bg-muted/60 px-2.5 py-1.5 font-mono text-[11px] text-foreground/85 truncate">
                     <code>{tool.example}</code>
                   </div>
                 </div>
@@ -277,15 +274,15 @@ export function McpSection() {
           {/* Right Column: Pre-configured Config Snippets */}
           <div className="lg:col-span-6 space-y-4">
             <div>
-              <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+              <div className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-accent">
                 Instant Integration
               </div>
-              <h3 className="text-xl font-bold text-foreground">
+              <h3 className="mt-1 font-display text-xl font-bold text-foreground">
                 Copy. Paste. Converse.
               </h3>
             </div>
 
-            <div className="rounded-2xl border border-border bg-card overflow-hidden">
+            <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-soft">
               <div className="flex items-center justify-between border-b border-border bg-muted/40 px-4">
                 <div className="flex">
                   {[
@@ -300,7 +297,7 @@ export function McpSection() {
                       className={cn(
                         'border-b-2 px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer',
                         activeSnippetTab === tab.id
-                          ? 'border-foreground text-foreground font-semibold bg-card'
+                          ? 'border-brand-accent text-foreground font-semibold bg-card'
                           : 'border-transparent text-muted-foreground hover:text-foreground'
                       )}
                     >
@@ -329,13 +326,13 @@ export function McpSection() {
                 </Button>
               </div>
 
-              <div className="p-4 bg-[#111111] text-[#FFFFFF]">
-                <pre className="font-mono text-xs overflow-x-auto text-[#E0E0E0] leading-relaxed">
+              <div className="p-4 bg-[#0B0F19] text-slate-100">
+                <pre className="font-mono text-xs overflow-x-auto text-slate-200 leading-relaxed">
                   {snippets[activeSnippetTab]}
                 </pre>
               </div>
 
-              <div className="border-t border-border p-4 bg-muted/20 text-xs text-muted-foreground space-y-1 font-mono">
+              <div className="border-t border-border p-4 bg-secondary text-xs text-muted-foreground space-y-1 font-mono">
                 {activeSnippetTab === 'claude' && (
                   <div>
                     File path: <code className="text-foreground">~/Library/Application Support/Claude/claude_desktop_config.json</code>
@@ -355,32 +352,29 @@ export function McpSection() {
             </div>
 
             {/* Quick CTA Box */}
-            <div className="rounded-2xl border border-border bg-muted/40 p-5 space-y-3">
+            <div className="rounded-2xl border border-border bg-card p-5 space-y-3 shadow-subtle">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-4 text-emerald-600" />
                 <span className="font-semibold text-xs text-foreground">
                   Ready for Production Workloads
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 Get your workspace API key, configure rate limits, test tools in the interactive playground,
                 and trace retrieval requests in real time.
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Button
                   onClick={handleCta}
-                  className="rounded-xl bg-foreground text-background text-xs font-semibold hover:bg-foreground/90 cursor-pointer"
+                  className="text-xs font-semibold cursor-pointer"
                 >
                   <span>{authenticated ? 'Open MCP Console' : 'Get API Key for MCP'}</span>
                   <ArrowRight className="ml-1.5 size-3.5" />
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() => {
-                    const el = document.getElementById('access');
-                    el?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="rounded-xl border-border text-xs font-medium cursor-pointer"
+                  onClick={() => navigate('/pricing')}
+                  className="text-xs font-medium cursor-pointer"
                 >
                   View Pricing & Access
                 </Button>

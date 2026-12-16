@@ -91,14 +91,22 @@ const TIERS: TierDetail[] = [
   },
 ];
 
+const TIER_COLORS: Record<string, { badge: string; text: string; ring: string }> = {
+  ghost: { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', text: 'text-emerald-600', ring: 'border-emerald-500/60 ring-emerald-500/20' },
+  lite: { badge: 'bg-sky-50 text-sky-700 border-sky-200', text: 'text-sky-600', ring: 'border-sky-500/60 ring-sky-500/20' },
+  edge: { badge: 'bg-violet-50 text-violet-700 border-violet-200', text: 'text-violet-600', ring: 'border-violet-500/60 ring-violet-500/20' },
+  live: { badge: 'bg-amber-50 text-amber-700 border-amber-200', text: 'text-amber-600', ring: 'border-amber-500/60 ring-amber-500/20' },
+};
+
 export function ArchitectureSection() {
   const [mode, setMode] = useState<'pipeline' | 'savings'>('pipeline');
   const [selectedTierId, setSelectedTierId] = useState<string>('ghost');
 
   const activeTier = TIERS.find((t) => t.id === selectedTierId) ?? TIERS[0];
+  const activeColor = TIER_COLORS[activeTier.id] || TIER_COLORS.ghost;
 
   return (
-    <section id="architecture" className="scroll-mt-20 border-t border-border py-20 sm:py-28">
+    <section id="architecture" className="scroll-mt-20 border-t border-border py-20 sm:py-28 bg-card/40">
       <div className="container-page">
         <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
           <SectionHeading
@@ -112,7 +120,7 @@ export function ArchitectureSection() {
           <div
             role="tablist"
             aria-label="Architecture view"
-            className="inline-flex items-center gap-1 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] p-1 shrink-0"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-card p-1 shrink-0 shadow-subtle"
           >
             <button
               type="button"
@@ -122,8 +130,8 @@ export function ArchitectureSection() {
               className={cn(
                 'rounded-full px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                 mode === 'pipeline'
-                  ? 'bg-[#111111] text-[#FFFFFF]'
-                  : 'text-[#6B7280] hover:text-[#111111]'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
               )}
             >
               4-Tier Pipeline
@@ -136,8 +144,8 @@ export function ArchitectureSection() {
               className={cn(
                 'rounded-full px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                 mode === 'savings'
-                  ? 'bg-[#111111] text-[#FFFFFF]'
-                  : 'text-[#6B7280] hover:text-[#111111]'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
               )}
             >
               Compute Savings Model
@@ -151,27 +159,28 @@ export function ArchitectureSection() {
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {TIERS.map((tier) => {
                 const isSelected = tier.id === activeTier.id;
+                const colors = TIER_COLORS[tier.id] || TIER_COLORS.ghost;
                 return (
                   <button
                     key={tier.id}
                     type="button"
                     onClick={() => setSelectedTierId(tier.id)}
                     className={cn(
-                      'rounded-2xl border p-5 text-left transition-all duration-150 cursor-pointer',
+                      'rounded-2xl border p-4 sm:p-5 text-left transition-all duration-150 cursor-pointer',
                       isSelected
-                        ? 'border-primary bg-card shadow-float ring-1 ring-primary/30'
-                        : 'border-border bg-card/60 hover:bg-card'
+                        ? cn('bg-card shadow-card ring-2', colors.ring)
+                        : 'border-border bg-card/70 hover:bg-card hover:border-slate-300'
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className={cn('font-mono text-xs font-semibold', isSelected ? 'text-primary' : 'text-foreground')}>
+                      <span className={cn('font-mono text-xs font-bold tracking-tight', isSelected ? colors.text : 'text-foreground')}>
                         {tier.name}
                       </span>
-                      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                      <span className="font-mono text-[10px] tabular-nums text-muted-foreground font-semibold">
                         {tier.latencyRange}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs text-muted-foreground">{tier.role}</p>
+                    <p className="mt-1.5 text-xs text-muted-foreground">{tier.role}</p>
                   </button>
                 );
               })}

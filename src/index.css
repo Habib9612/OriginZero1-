@@ -4,37 +4,46 @@
    ORIGINZERO THEME TOKENS (tweakcn / Radix Monochrome Apple-Style Light)
    ========================================================================== */
 :root {
-  /* Neutral Accent */
-  --primary: #111111;
+  /* Signature Brand Accent (Signal Indigo) */
+  --primary: #0f172a;
   --primary-foreground: #ffffff;
-  --brand-accent: #111111;
-  --brand-glow: transparent;
+  --brand-accent: #4f46e5;
+  --brand-accent-hover: #4338ca;
+  --brand-glow: rgba(79, 70, 229, 0.15);
 
-  /* Surfaces (#FFFFFF everywhere) */
-  --background: #ffffff;
-  --foreground: #111111;
+  /* Architectural Canvas & Surfaces */
+  --background: #fafafc;
+  --foreground: #090d16;
   --card: #ffffff;
-  --card-foreground: #111111;
+  --card-foreground: #090d16;
   --popover: #ffffff;
-  --popover-foreground: #111111;
-  --muted: #ffffff;
-  --muted-foreground: #6b7280;
-  --secondary: #ffffff;
-  --secondary-foreground: #111111;
-  --accent: #f7f7f7;
-  --accent-foreground: #111111;
-  --inverse: #ffffff;
-  --inverse-foreground: #111111;
+  --popover-foreground: #090d16;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --secondary: #f8fafc;
+  --secondary-foreground: #0f172a;
+  --accent: #eef2f6;
+  --accent-foreground: #0f172a;
+  --inverse: #090d16;
+  --inverse-foreground: #ffffff;
 
-  /* Hairline Borders */
-  --border: #eaeaea;
-  --input: #eaeaea;
-  --ring: #111111;
+  /* Hairline Borders & Inputs */
+  --border: #e2e8f0;
+  --border-subtle: #edf2f7;
+  --input: #e2e8f0;
+  --ring: #4f46e5;
 
-  /* Monochrome Feedback */
-  --destructive: #111111;
-  --success: #111111;
-  --warning: #6b7280;
+  /* Tier Telemetry Semantic Colors */
+  --tier-ghost: #10b981;
+  --tier-lite: #0ea5e9;
+  --tier-edge: #8b5cf6;
+  --tier-live: #f59e0b;
+
+  /* Semantic Feedback */
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --success: #10b981;
+  --warning: #f59e0b;
 
   /* Shape */
   --radius: 0.75rem;
@@ -54,6 +63,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-brand-accent: var(--brand-accent);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -63,11 +73,17 @@
   --color-inverse: var(--inverse);
   --color-inverse-foreground: var(--inverse-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-tier-ghost: var(--tier-ghost);
+  --color-tier-lite: var(--tier-lite);
+  --color-tier-edge: var(--tier-edge);
+  --color-tier-live: var(--tier-live);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -76,8 +92,10 @@
   --radius-2xl: calc(var(--radius) * 1.75);
   --radius-3xl: calc(var(--radius) * 2.25);
 
-  --shadow-soft: none;
-  --shadow-float: none;
+  --shadow-subtle: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  --shadow-soft: 0 1px 3px 0 rgb(15 23 42 / 0.05), 0 1px 2px -1px rgb(15 23 42 / 0.03);
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.03), 0 1px 2px -1px rgb(0 0 0 / 0.02);
+  --shadow-float: 0 10px 25px -5px rgb(15 23 42 / 0.06), 0 8px 10px -6px rgb(15 23 42 / 0.03);
 }
 
 @utility container-page {
@@ -107,12 +125,12 @@
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
     letter-spacing: -0.025em;
-    color: #111111;
+    color: var(--foreground);
   }
 
   ::selection {
-    background: rgb(17 17 17 / 0.1);
-    color: #111111;
+    background: rgb(79 70 229 / 0.14);
+    color: var(--foreground);
   }
 
   details::details-content {
@@ -147,9 +165,9 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #ffffff;
+  background: var(--background);
 }
 ::-webkit-scrollbar-thumb {
-  background: #e5e5e5;
+  background: var(--border);
   border-radius: 9999px;
 }

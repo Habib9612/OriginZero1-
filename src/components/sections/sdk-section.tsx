@@ -22,7 +22,7 @@ export function SdkSection() {
           <ul className="mt-7 space-y-3 text-sm text-muted-foreground">
             {sdkHighlights.map((item) => (
               <li key={item} className="flex items-start gap-2.5">
-                <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <Check className="mt-0.5 size-4 shrink-0 text-brand-accent" aria-hidden="true" />
                 <span>{item}</span>
               </li>
             ))}

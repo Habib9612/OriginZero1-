@@ -165,10 +165,10 @@ export function ConsoleShell() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#111111] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-[#EAEAEA] lg:bg-[#FFFFFF]">
-        <div className="flex h-14 items-center justify-between border-b border-[#EAEAEA] px-5">
+      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-card">
+        <div className="flex h-14 items-center justify-between border-b border-border px-5">
           <Logo
             href="/"
             onClick={(e) => {
@@ -178,13 +178,19 @@ export function ConsoleShell() {
           />
         </div>
 
-        <div className="border-b border-[#EAEAEA] px-4 py-3">
-          <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
-            <span>Workspace</span>
-            {activeOrg?.role && <span>{activeOrg.role}</span>}
-          </div>
-          <div className="mt-0.5 truncate text-xs font-semibold text-[#111111]">
-            {activeOrg?.name || 'OriginZero Workspace'}
+        <div className="border-b border-border px-4 py-3">
+          <div className="rounded-xl border border-border/80 bg-secondary/70 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              <span>Workspace</span>
+              {activeOrg?.role && (
+                <span className="rounded bg-card px-1.5 py-0.5 text-[10px] font-semibold text-foreground border border-border">
+                  {activeOrg.role}
+                </span>
+              )}
+            </div>
+            <div className="mt-1 truncate text-xs font-semibold text-foreground">
+              {activeOrg?.name || 'OriginZero Workspace'}
+            </div>
           </div>
         </div>
 
@@ -201,30 +207,30 @@ export function ConsoleShell() {
                   handleSelectSection(item.id);
                 }}
                 className={cn(
-                  'flex w-full min-h-[40px] items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer',
+                  'flex w-full min-h-[40px] items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-medium transition-all cursor-pointer',
                   active
-                    ? 'bg-[#111111] text-[#FFFFFF]'
-                    : 'text-[#6B7280] hover:bg-[#F7F7F7] hover:text-[#111111]'
+                    ? 'bg-primary text-primary-foreground shadow-subtle'
+                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                 )}
               >
-                <Icon className="size-4 shrink-0" />
+                <Icon className={cn('size-4 shrink-0', active ? 'text-indigo-300' : '')} />
                 <span>{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="border-t border-[#EAEAEA] p-4 space-y-3">
+        <div className="border-t border-border p-4 space-y-3 bg-secondary/30">
           <div className="min-w-0">
-            <div className="truncate text-xs font-semibold text-[#111111]">
+            <div className="truncate text-xs font-semibold text-foreground">
               {user?.name || 'Developer'}
             </div>
-            <div className="truncate font-mono text-[11px] text-[#6B7280]">{user?.email}</div>
+            <div className="truncate font-mono text-[11px] text-muted-foreground">{user?.email}</div>
           </div>
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex w-full min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] py-2 text-xs font-medium text-[#111111] hover:border-[#111111] cursor-pointer"
+            className="flex w-full min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-border bg-card py-2 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
           >
             <LogOut className="size-3.5" />
             <span>Sign Out</span>
@@ -234,9 +240,9 @@ export function ConsoleShell() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden bg-[#111111]/25">
-          <div className="flex h-full w-72 max-w-[85vw] flex-col border-r border-[#EAEAEA] bg-[#FFFFFF]">
-            <div className="flex h-14 items-center justify-between border-b border-[#EAEAEA] px-5">
+        <div className="fixed inset-0 z-50 flex lg:hidden bg-slate-950/30 backdrop-blur-[1px]">
+          <div className="flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-card shadow-float">
+            <div className="flex h-14 items-center justify-between border-b border-border px-5">
               <Logo
                 href="/"
                 onClick={(e) => {
@@ -249,7 +255,7 @@ export function ConsoleShell() {
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setMobileOpen(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#6B7280] hover:text-[#111111] cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="size-5" />
               </button>
@@ -267,23 +273,23 @@ export function ConsoleShell() {
                       handleSelectSection(item.id);
                     }}
                     className={cn(
-                      'flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-medium cursor-pointer',
+                      'flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer',
                       active
-                        ? 'bg-[#111111] text-[#FFFFFF]'
-                        : 'text-[#6B7280] hover:bg-[#F7F7F7] hover:text-[#111111]'
+                        ? 'bg-primary text-primary-foreground shadow-subtle'
+                        : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                     )}
                   >
-                    <Icon className="size-4 shrink-0" />
+                    <Icon className={cn('size-4 shrink-0', active ? 'text-indigo-300' : '')} />
                     <span>{item.label}</span>
                   </button>
                 );
               })}
             </nav>
-            <div className="border-t border-[#EAEAEA] p-4">
+            <div className="border-t border-border p-4 bg-secondary/30">
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="flex w-full min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#EAEAEA] py-2 text-xs font-medium text-[#111111] cursor-pointer"
+                className="flex w-full min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-card py-2 text-xs font-medium text-foreground cursor-pointer"
               >
                 <LogOut className="size-3.5" />
                 <span>Sign Out</span>
@@ -297,19 +303,19 @@ export function ConsoleShell() {
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col min-w-0">
         {/* Compact Sticky Top Bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[#EAEAEA] bg-[#FFFFFF]/95 px-4 sm:px-8 backdrop-blur-md">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/90 px-4 sm:px-8 backdrop-blur-xl">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               aria-label="Open navigation"
               onClick={() => setMobileOpen(true)}
-              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[#EAEAEA] text-[#111111] lg:hidden cursor-pointer"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-border bg-card text-foreground lg:hidden cursor-pointer"
             >
               <Menu className="size-4" />
             </button>
-            <span className="truncate font-mono text-xs text-[#6B7280]">
+            <span className="truncate font-mono text-xs text-muted-foreground">
               <span className="hidden sm:inline">{activeOrg?.name || 'Workspace'} / </span>
-              <span className="font-semibold text-[#111111]">
+              <span className="font-semibold text-foreground">
                 {showOnboarding
                   ? 'Onboarding'
                   : NAV_ITEMS.find((i) => i.id === section)?.label}
@@ -322,7 +328,7 @@ export function ConsoleShell() {
               aria-label="Project Scope Filter"
               value={selectedProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="h-9 max-w-[150px] sm:max-w-[220px] truncate rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-2.5 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+              className="h-9 max-w-[150px] sm:max-w-[220px] truncate rounded-xl border border-border bg-card px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
             >
               <option value="">All Projects</option>
               {projects.map((p) => (
@@ -335,7 +341,7 @@ export function ConsoleShell() {
               <button
                 type="button"
                 onClick={() => setOnboardingDismissed(false)}
-                className="hidden sm:inline-flex min-h-[36px] items-center rounded-full border border-[#111111] px-3 py-1 text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-[#FFFFFF] cursor-pointer"
+                className="hidden sm:inline-flex min-h-[36px] items-center rounded-full border border-brand-accent/40 bg-indigo-50/70 px-3 py-1 text-xs font-medium text-brand-accent hover:bg-brand-accent hover:text-white transition-colors cursor-pointer"
               >
                 Resume Setup
               </button>
@@ -347,17 +353,17 @@ export function ConsoleShell() {
           {user && !user.emailVerified && (
             <div
               role="status"
-              className="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#111111]/20 bg-[#F7F7F7] px-5 py-3.5 text-xs text-[#111111]"
+              className="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-5 py-3.5 text-xs text-amber-950 shadow-subtle"
             >
               <div className="flex items-start gap-2.5">
-                <Mail className="mt-0.5 size-4 shrink-0 text-[#111111]" />
+                <Mail className="mt-0.5 size-4 shrink-0 text-amber-700" />
                 <div>
                   <span className="font-semibold">Email verification required:</span>{' '}
-                  <span className="text-[#6B7280]">
-                    Verify <span className="font-mono text-[#111111]">{user.email}</span> to create projects, issue API keys, and manage workspace billing.
+                  <span className="text-amber-900/80">
+                    Verify <span className="font-mono font-semibold text-amber-950">{user.email}</span> to create projects, issue API keys, and manage workspace billing.
                   </span>
                   {verifyNotice && (
-                    <div className="mt-1 font-mono text-[11px] text-[#111111]">{verifyNotice}</div>
+                    <div className="mt-1 font-mono text-[11px] font-medium text-amber-950">{verifyNotice}</div>
                   )}
                 </div>
               </div>
@@ -366,7 +372,7 @@ export function ConsoleShell() {
                   type="button"
                   disabled={verifyBusy}
                   onClick={() => void handleResendVerification()}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#111111] bg-[#111111] px-3.5 py-1.5 text-xs font-medium text-[#FFFFFF] hover:bg-[#111111]/90 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
                 >
                   {verifyBusy ? <RefreshCw className="size-3.5 animate-spin" /> : null}
                   <span>Resend Verification Email</span>
@@ -374,7 +380,7 @@ export function ConsoleShell() {
                 <button
                   type="button"
                   onClick={() => void refreshAuth()}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] cursor-pointer"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-amber-300 bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-amber-500 cursor-pointer"
                 >
                   <span>Refresh Status</span>
                 </button>
@@ -393,7 +399,14 @@ export function ConsoleShell() {
             />
           ) : (
             <div className="mx-auto max-w-6xl">
-              <Suspense fallback={<div className="py-16 text-center font-mono text-xs text-[#6B7280]">Loading section...</div>}>
+              <Suspense
+                fallback={
+                  <div className="flex flex-col items-center justify-center gap-3 py-20">
+                    <div className="size-6 rounded-full border-2 border-border border-t-brand-accent animate-spin" />
+                    <span className="font-mono text-xs text-muted-foreground">Loading section...</span>
+                  </div>
+                }
+              >
                 {section === 'overview' && (
                   <OverviewSection
                     selectedProjectId={selectedProjectId}

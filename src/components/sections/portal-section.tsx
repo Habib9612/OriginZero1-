@@ -9,7 +9,7 @@ export function PortalSection() {
   const { authenticated, navigate } = useCustomerAuth();
 
   return (
-    <section id="portal" className="scroll-mt-20 border-t border-[#EAEAEA] bg-[#FFFFFF] py-20 sm:py-28">
+    <section id="portal" className="scroll-mt-20 border-t border-border bg-card/40 py-20 sm:py-28">
       <div className="container-page">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <SectionHeading

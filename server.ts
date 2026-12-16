@@ -76,16 +76,12 @@ export async function createOriginZeroApp(options: {
   app.disable('x-powered-by');
   app.set('trust proxy', config.security.trustProxy);
 
-  // Baseline HTTP security headers
+  // Baseline HTTP security headers (iframe-friendly for AI Studio preview)
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
-    res.setHeader(
-      'Cross-Origin-Resource-Policy',
-      req.path.startsWith('/api/') || req.path.startsWith('/mcp') ? 'same-site' : 'cross-origin'
-    );
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     if (config.isProduction) {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
@@ -114,8 +110,11 @@ export async function createOriginZeroApp(options: {
 
     res.setHeader('Vary', 'Origin');
     let parsedOrigin: string | null = null;
+    let hostFromParsed = '';
     try {
-      parsedOrigin = new URL(reqOrigin).origin;
+      const parsedUrl = new URL(reqOrigin);
+      parsedOrigin = parsedUrl.origin;
+      hostFromParsed = parsedUrl.host.toLowerCase();
     } catch {
       parsedOrigin = null;
     }
@@ -124,7 +123,14 @@ export async function createOriginZeroApp(options: {
     const safeHost = /^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost) ? rawHost : '';
     const proto = req.protocol === 'https' ? 'https' : 'http';
     const selfOrigin = safeHost ? `${proto}://${safeHost}` : null;
-    const isSameHost = Boolean(parsedOrigin && selfOrigin && parsedOrigin === selfOrigin);
+    const isSameHost = Boolean(
+      parsedOrigin &&
+        safeHost &&
+        (parsedOrigin === selfOrigin ||
+          parsedOrigin === `https://${safeHost}` ||
+          parsedOrigin === `http://${safeHost}` ||
+          hostFromParsed === safeHost.toLowerCase())
+    );
     const isExplicitlyAllowed = Boolean(parsedOrigin && allowedCorsOrigins.has(parsedOrigin));
 
     if (isExplicitlyAllowed || isSameHost) {

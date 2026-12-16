@@ -34,7 +34,7 @@ export function Features() {
                 <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-soft transition-shadow hover:shadow-float sm:p-7">
                   <FeatureArt visual={item.visual} />
                   <div className="mt-6 flex flex-col gap-2.5">
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                    <span className="flex size-9 items-center justify-center rounded-lg border border-brand-accent/20 bg-brand-accent/10 text-brand-accent">
                       <Icon className="size-[1.1rem]" aria-hidden="true" />
                     </span>
                     <h3 className="text-lg font-semibold tracking-tight text-foreground">
@@ -58,7 +58,7 @@ function FeatureArt({ visual }: { visual: FeatureVisual }) {
   return (
     <div
       aria-hidden="true"
-      className="relative h-44 overflow-hidden rounded-xl border border-border bg-muted/40 sm:h-48"
+      className="relative h-44 overflow-hidden rounded-xl border border-border bg-secondary sm:h-48"
     >
       {visual === 'routing' && <RoutingArt />}
       {visual === 'cache' && <CacheArt />}
@@ -71,10 +71,10 @@ function FeatureArt({ visual }: { visual: FeatureVisual }) {
 
 function RoutingArt() {
   const tiers = [
-    { label: 'GHOST Cache', share: 32, latency: '1 ms' },
-    { label: 'LITE HTTP / Feeds', share: 53, latency: '42 ms' },
-    { label: 'EDGE Readability', share: 78, latency: '115 ms' },
-    { label: 'LIVE Chromium', share: 15, latency: '890 ms' },
+    { label: 'GHOST Cache', share: 32, latency: '1 ms', bar: 'bg-emerald-500' },
+    { label: 'LITE HTTP / Feeds', share: 53, latency: '42 ms', bar: 'bg-sky-500' },
+    { label: 'EDGE Readability', share: 78, latency: '115 ms', bar: 'bg-violet-500' },
+    { label: 'LIVE Chromium', share: 15, latency: '890 ms', bar: 'bg-amber-500' },
   ];
   return (
     <div className="absolute inset-0 flex flex-col justify-between p-5">
@@ -83,14 +83,14 @@ function RoutingArt() {
           <p className="text-[11px] font-mono text-muted-foreground">Browser sessions avoided</p>
           <p className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums text-foreground">85.0%</p>
         </div>
-        <span className="font-mono text-[11px] text-primary">4-tier dispatch</span>
+        <span className="font-mono text-[11px] font-semibold text-brand-accent">4-tier dispatch</span>
       </div>
       <ul className="flex flex-col gap-2">
         {tiers.map((t) => (
           <li key={t.label} className="flex items-center gap-3 text-[11px]">
             <span className="w-28 truncate font-mono text-muted-foreground">{t.label}</span>
-            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#F0F0F0]">
-              <span className="block h-full rounded-full bg-[#111111]" style={{ width: `${t.share}%` }} />
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
+              <span className={cn('block h-full rounded-full', t.bar)} style={{ width: `${t.share}%` }} />
             </span>
             <span className="w-12 text-right font-mono tabular-nums text-foreground">{t.latency}</span>
           </li>
@@ -103,10 +103,10 @@ function RoutingArt() {
 function CacheArt() {
   return (
     <div className="absolute inset-0 flex flex-col justify-center gap-2.5 p-5">
-      <div className="rounded-lg border border-border bg-card p-3 shadow-soft">
+      <div className="rounded-lg border border-border bg-card p-3 shadow-subtle">
         <div className="flex items-center justify-between text-[11px] font-mono">
           <span className="text-muted-foreground">If-None-Match</span>
-          <span className="text-primary font-semibold">304 Not Modified</span>
+          <span className="text-emerald-600 font-semibold">304 Not Modified</span>
         </div>
         <p className="mt-1.5 font-mono text-xs text-foreground truncate">
           etag: "6d8f-api-v1-verified"
@@ -131,10 +131,10 @@ function PythonArt() {
       {engines.map((e) => (
         <div
           key={e.name}
-          className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 shadow-soft"
+          className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 shadow-subtle"
         >
           <span className="inline-flex items-center gap-2 text-xs font-medium text-foreground">
-            <Layers className="size-3.5 text-primary" />
+            <Layers className="size-3.5 text-violet-600" />
             {e.name}
           </span>
           <span className="font-mono text-[10px] text-muted-foreground">{e.role}</span>
@@ -147,9 +147,9 @@ function PythonArt() {
 function BrowserArt() {
   return (
     <div className="absolute inset-0 flex flex-col justify-center gap-2.5 p-5">
-      <div className="rounded-lg border border-border bg-card p-3 shadow-soft">
+      <div className="rounded-lg border border-border bg-card p-3 shadow-subtle">
         <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-          <Globe className="size-3.5 text-primary" />
+          <Globe className="size-3.5 text-amber-600" />
           <span>Isolated BrowserContext</span>
         </div>
         <p className="mt-1.5 font-mono text-[11px] text-muted-foreground">
@@ -157,7 +157,7 @@ function BrowserArt() {
         </p>
       </div>
       <div className="flex items-center gap-2 px-1 text-[11px] font-mono text-muted-foreground">
-        <Check className="size-3.5 text-primary" />
+        <Check className="size-3.5 text-emerald-600" />
         <span>Allocated only when static HTML fails</span>
       </div>
     </div>
@@ -175,11 +175,11 @@ function SecurityArt() {
       {checks.map((c) => (
         <div
           key={c.label}
-          className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2 shadow-soft"
+          className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2 shadow-subtle"
         >
-          <ShieldCheck className="size-3.5 text-primary shrink-0" />
+          <ShieldCheck className="size-3.5 text-brand-accent shrink-0" />
           <span className="text-xs font-medium text-foreground truncate">{c.label}</span>
-          <span className="ml-auto font-mono text-[10px] text-muted-foreground">{c.state}</span>
+          <span className="ml-auto font-mono text-[10px] font-medium text-emerald-600">{c.state}</span>
         </div>
       ))}
     </div>

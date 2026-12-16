@@ -140,8 +140,15 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#111111] flex flex-col">
-      <header className="border-b border-[#EAEAEA] bg-[#FFFFFF]">
+    <div className="relative min-h-screen bg-background text-foreground flex flex-col overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <div className="absolute -top-40 left-1/2 -translate-x-1/2 h-[420px] w-[680px] rounded-full bg-brand-accent/[0.06] blur-3xl" />
+      </div>
+
+      <header className="border-b border-border bg-card/85 backdrop-blur-md">
         <div className="container-page flex h-16 items-center justify-between">
           <Logo
             href="/"
@@ -154,7 +161,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-[#6B7280] hover:text-[#111111] cursor-pointer px-2"
+            className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground cursor-pointer px-2"
           >
             <ArrowLeft className="size-3.5" />
             <span>Back to OriginZero</span>
@@ -163,18 +170,18 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
       </header>
 
       <main className="flex flex-1 items-center justify-center px-4 py-10 sm:py-12">
-        <div className="w-full max-w-md rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 sm:p-8">
-          <p className="font-mono text-[11px] font-medium tracking-[0.14em] text-[#6B7280] uppercase">
+        <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-float sm:p-8">
+          <p className="font-mono text-[11px] font-medium tracking-[0.14em] text-brand-accent uppercase">
             OriginZero Control Plane
           </p>
-          <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-[#111111]">
+          <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-foreground">
             {mode === 'login' && 'Sign in to your workspace'}
             {mode === 'register' && 'Create your OriginZero account'}
             {mode === 'forgot' && 'Reset your password'}
             {mode === 'reset' && 'Set a new password'}
             {mode === 'verify' && 'Verify your email address'}
           </h1>
-          <p className="mt-1.5 text-sm text-[#6B7280]">
+          <p className="mt-1.5 text-sm text-muted-foreground">
             {mode === 'login' &&
               'Inspect live retrieval traces, manage API keys, and monitor SIR intelligence.'}
             {mode === 'register' &&
@@ -190,16 +197,16 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
           {error && (
             <div
               role="alert"
-              className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#111111]/25 bg-[#F7F7F7] p-3.5 text-xs text-[#111111]"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-900"
             >
-              <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#111111]" />
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
               <span>{error}</span>
             </div>
           )}
 
           {notice && (
-            <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-3.5 text-xs text-[#111111]">
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#111111]" />
+            <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
               <span>{notice}</span>
             </div>
           )}
@@ -208,7 +215,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
             {mode === 'register' && (
               <>
                 <div>
-                  <label htmlFor="auth-name" className="mb-1.5 block text-xs font-medium text-[#111111]">
+                  <label htmlFor="auth-name" className="mb-1.5 block text-xs font-medium text-foreground">
                     Full Name
                   </label>
                   <input
@@ -219,12 +226,12 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Ada Lovelace"
-                    className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label htmlFor="auth-org" className="mb-1.5 block text-xs font-medium text-[#111111]">
-                    Organization Name <span className="text-[#6B7280] font-normal">(optional)</span>
+                  <label htmlFor="auth-org" className="mb-1.5 block text-xs font-medium text-foreground">
+                    Organization Name <span className="text-muted-foreground font-normal">(optional)</span>
                   </label>
                   <input
                     id="auth-org"
@@ -232,7 +239,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
                     placeholder="Acme AI Labs"
-                    className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                   />
                 </div>
               </>
@@ -240,7 +247,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
 
             {(mode === 'login' || mode === 'register' || mode === 'forgot') && (
               <div>
-                <label htmlFor="auth-email" className="mb-1.5 block text-xs font-medium text-[#111111]">
+                <label htmlFor="auth-email" className="mb-1.5 block text-xs font-medium text-foreground">
                   Work Email
                 </label>
                 <input
@@ -254,14 +261,14 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
-                  className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                 />
               </div>
             )}
 
             {(mode === 'reset' || mode === 'verify') && (
               <div>
-                <label htmlFor="auth-token" className="mb-1.5 block text-xs font-medium text-[#111111]">
+                <label htmlFor="auth-token" className="mb-1.5 block text-xs font-medium text-foreground">
                   Verification / Reset Token
                 </label>
                 <input
@@ -271,7 +278,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   placeholder="Paste token from email"
-                  className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                 />
               </div>
             )}
@@ -279,7 +286,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
             {(mode === 'login' || mode === 'register' || mode === 'reset') && (
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label htmlFor="auth-password" className="block text-xs font-medium text-[#111111]">
+                  <label htmlFor="auth-password" className="block text-xs font-medium text-foreground">
                     {mode === 'reset' ? 'New Password' : 'Password'}
                   </label>
                   {mode === 'login' && (
@@ -290,7 +297,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                         setError(null);
                         setNotice(null);
                       }}
-                      className="text-xs text-[#6B7280] hover:text-[#111111] cursor-pointer py-1"
+                      className="text-xs text-muted-foreground hover:text-brand-accent cursor-pointer py-1"
                     >
                       Forgot password?
                     </button>
@@ -306,13 +313,13 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={mode === 'login' ? 'Enter password' : 'Minimum 8 characters'}
-                    className="min-h-[44px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] pl-3.5 pr-12 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-border bg-card pl-3.5 pr-12 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-1 flex min-w-[40px] items-center justify-center text-[#6B7280] hover:text-[#111111] cursor-pointer"
+                    className="absolute inset-y-0 right-1 flex min-w-[40px] items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
@@ -342,18 +349,18 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
           </form>
 
           {mode === 'verify' && authenticated && user && !user.emailVerified && (
-            <div className="mt-4 rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-3.5 text-xs">
-              <div className="font-medium text-[#111111]">
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs">
+              <div className="font-medium text-foreground">
                 Signed in as <span className="font-mono">{user.email}</span>
               </div>
-              <p className="mt-1 text-[#6B7280]">
+              <p className="mt-1 text-muted-foreground">
                 Need a new link? Request a fresh verification token for this workspace email.
               </p>
               <button
                 type="button"
                 disabled={resendLoading}
                 onClick={() => void handleResendVerification()}
-                className="mt-2.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#111111] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#111111] hover:bg-[#111111] hover:text-[#FFFFFF] disabled:opacity-50 cursor-pointer"
+                className="mt-2.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50 cursor-pointer"
               >
                 {resendLoading ? (
                   <RefreshCw className="size-3.5 animate-spin" />
@@ -365,7 +372,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
             </div>
           )}
 
-          <div className="mt-6 border-t border-[#EAEAEA] pt-5 text-center text-xs text-[#6B7280]">
+          <div className="mt-6 border-t border-border pt-5 text-center text-xs text-muted-foreground">
             {mode === 'login' ? (
               <span>
                 New to OriginZero?{' '}
@@ -375,7 +382,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                     setMode('register');
                     navigate('/register');
                   }}
-                  className="font-medium text-[#111111] hover:underline cursor-pointer py-1"
+                  className="font-medium text-brand-accent hover:underline cursor-pointer py-1"
                 >
                   Create workspace account
                 </button>
@@ -389,7 +396,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                     setMode('login');
                     navigate('/login');
                   }}
-                  className="font-medium text-[#111111] hover:underline cursor-pointer py-1"
+                  className="font-medium text-brand-accent hover:underline cursor-pointer py-1"
                 >
                   Sign in
                 </button>

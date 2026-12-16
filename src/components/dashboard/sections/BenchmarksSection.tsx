@@ -14,10 +14,10 @@ export function BenchmarksSection() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-semibold tracking-tight text-[#111111]">
+        <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
           Benchmarks
         </h2>
-        <p className="mt-0.5 text-xs text-[#6B7280]">
+        <p className="mt-0.5 text-xs text-muted-foreground">
           Run live dataset benchmark suites against OriginZero GHOST → LITE → EDGE → LIVE and export reproducible JSON metrics.
         </p>
       </div>

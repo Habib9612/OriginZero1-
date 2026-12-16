@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { cn } from '@/src/lib/utils';
+import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 
 interface WorkloadProfile {
   id: string;
@@ -65,6 +66,7 @@ function formatNumber(val: number): string {
 }
 
 export function ComputeSavingsCalculator() {
+  const { navigate } = useCustomerAuth();
   const [volumeIdx, setVolumeIdx] = useState(3);
   const [profileId, setProfileId] = useState('balanced');
 
@@ -94,7 +96,7 @@ export function ComputeSavingsCalculator() {
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* Controls */}
         <div className="border-b border-border p-6 sm:p-8 lg:col-span-6 lg:border-r lg:border-b-0">
-          <p className="font-mono text-xs uppercase tracking-wider text-primary">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-accent">
             Compute Economics
           </p>
           <h3 className="mt-2 font-display text-xl font-semibold text-foreground">
@@ -109,7 +111,7 @@ export function ComputeSavingsCalculator() {
               <label htmlFor="volume-slider" className="text-xs font-medium text-foreground">
                 Monthly Agent Requests
               </label>
-              <span className="font-mono text-lg font-semibold tabular-nums text-primary">
+              <span className="font-mono text-lg font-semibold tabular-nums text-brand-accent">
                 {formatNumber(monthlyRequests)}
               </span>
             </div>
@@ -121,7 +123,7 @@ export function ComputeSavingsCalculator() {
               step={1}
               value={volumeIdx}
               onChange={(e) => setVolumeIdx(Number(e.target.value))}
-              className="mt-4 h-1.5 w-full cursor-pointer rounded-lg bg-border accent-primary"
+              className="mt-4 h-1.5 w-full cursor-pointer rounded-lg bg-border accent-brand-accent"
             />
             <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-muted-foreground">
               <span>50k</span>
@@ -144,12 +146,12 @@ export function ComputeSavingsCalculator() {
                     className={cn(
                       'rounded-xl border p-3.5 text-left transition-all duration-150 cursor-pointer',
                       active
-                        ? 'border-primary bg-accent/60 ring-1 ring-primary/30'
+                        ? 'border-brand-accent/60 bg-brand-accent/[0.04] ring-1 ring-brand-accent/25'
                         : 'border-border bg-background hover:bg-muted/50'
                     )}
                   >
                     <div className="text-xs font-semibold text-foreground">{item.label}</div>
-                    <div className="mt-1 font-mono text-[11px] text-primary tabular-nums">
+                    <div className="mt-1 font-mono text-[11px] font-medium text-brand-accent tabular-nums">
                       {Math.round((1 - item.browserShare) * 100)}% without browser
                     </div>
                   </button>
@@ -170,7 +172,7 @@ export function ComputeSavingsCalculator() {
                 </p>
                 <div className="mt-2 flex items-baseline gap-2.5 font-mono text-3xl font-semibold tabular-nums text-foreground sm:text-4xl">
                   <span>{formatCurrency(monthlySavings)}</span>
-                  <span className="text-sm font-medium text-primary">
+                  <span className="text-sm font-semibold text-emerald-600">
                     {savingsPct}% lower
                   </span>
                 </div>
@@ -193,21 +195,21 @@ export function ComputeSavingsCalculator() {
                     {formatCurrency(browserOnlyCost)} / mo · ~1,650 ms
                   </span>
                 </div>
-                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F0F0F0]">
-                  <div className="h-full w-full rounded-full bg-[#6B7280]" />
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div className="h-full w-full rounded-full bg-slate-400" />
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#111111] bg-[#FFFFFF] p-4">
+              <div className="rounded-xl border border-brand-accent/40 bg-card p-4 shadow-subtle">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#111111]">OriginZero Adaptive Routing</span>
-                  <span className="font-mono font-semibold tabular-nums text-[#111111]">
+                  <span className="font-semibold text-foreground">OriginZero Adaptive Routing</span>
+                  <span className="font-mono font-semibold tabular-nums text-brand-accent">
                     {formatCurrency(originZeroCost)} / mo · {avgOriginZeroLatencyMs} ms
                   </span>
                 </div>
-                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F0F0F0]">
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                   <div
-                    className="h-full rounded-full bg-[#111111] transition-all duration-300"
+                    className="h-full rounded-full bg-brand-accent transition-all duration-300"
                     style={{ width: `${Math.max(8, Math.round((originZeroCost / browserOnlyCost) * 100))}%` }}
                   />
                 </div>
@@ -249,7 +251,14 @@ export function ComputeSavingsCalculator() {
 
           <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
             <span className="font-mono">Zero idle browser pool seats</span>
-            <a href="#access" className="font-medium text-primary hover:underline">
+            <a
+              href="/#access"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/#access');
+              }}
+              className="font-medium text-brand-accent hover:underline"
+            >
               Request Pilot Key →
             </a>
           </div>

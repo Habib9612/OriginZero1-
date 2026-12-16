@@ -41,6 +41,7 @@ var secretsManager_exports = {};
 __export(secretsManager_exports, {
   bootstrapRuntimeSecrets: () => bootstrapRuntimeSecrets
 });
+import crypto17 from "node:crypto";
 function mapInfisicalEnv(nodeEnv) {
   const override = process.env.INFISICAL_ENV?.trim();
   if (override) return override;
@@ -59,6 +60,17 @@ async function bootstrapRuntimeSecrets() {
   const clientId = process.env.INFISICAL_CLIENT_ID?.trim();
   const clientSecret = process.env.INFISICAL_CLIENT_SECRET?.trim();
   const projectId = process.env.INFISICAL_PROJECT_ID?.trim();
+  if (process.env.NODE_ENV === "production") {
+    if (!process.env.ORIGINZERO_SESSION_SECRET || process.env.ORIGINZERO_SESSION_SECRET.trim().length < 16) {
+      console.warn(
+        "WARNING: ORIGINZERO_SESSION_SECRET was not provided in production runtime. Generating ephemeral session secret for this instance."
+      );
+      process.env.ORIGINZERO_SESSION_SECRET = crypto17.randomBytes(32).toString("hex");
+    }
+    if (!process.env.ORIGINZERO_API_SECRET || process.env.ORIGINZERO_API_SECRET.trim().length < 16) {
+      process.env.ORIGINZERO_API_SECRET = crypto17.randomBytes(32).toString("hex");
+    }
+  }
   if (!clientId || !clientSecret || !projectId) {
     validateProductionSessionSecret();
     return { source: "env", injected: 0 };
@@ -131,7 +143,7 @@ var init_secretsManager = __esm({
 });
 
 // server.ts
-import crypto17 from "node:crypto";
+import crypto18 from "node:crypto";
 import fs5 from "node:fs";
 import http3 from "node:http";
 import path5 from "node:path";
@@ -18440,6 +18452,9 @@ Authentication is header-only (\`Authorization: Bearer <API_KEY>\` or \`X-API-Ke
   }
   const router = express2.Router();
   router.use(async (req, res, next) => {
+    if (req.method === "GET" && req.accepts("html") && !req.accepts("text/event-stream") && !req.header("mcp-session-id") && !req.header("authorization") && !req.header("x-api-key")) {
+      return next("router");
+    }
     const rawHost = (req.header("host") || "").split(",")[0].trim().toLowerCase();
     if (!rawHost || !/^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost)) {
       return res.status(400).json({ error: "Missing or invalid Host header.", code: "INVALID_HOST" });
@@ -18593,11 +18608,7 @@ async function createOriginZeroApp(options = {}) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-    res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
-    res.setHeader(
-      "Cross-Origin-Resource-Policy",
-      req.path.startsWith("/api/") || req.path.startsWith("/mcp") ? "same-site" : "cross-origin"
-    );
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     if (config.isProduction) {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     }
@@ -18623,8 +18634,11 @@ async function createOriginZeroApp(options = {}) {
     }
     res.setHeader("Vary", "Origin");
     let parsedOrigin = null;
+    let hostFromParsed = "";
     try {
-      parsedOrigin = new URL(reqOrigin).origin;
+      const parsedUrl = new URL(reqOrigin);
+      parsedOrigin = parsedUrl.origin;
+      hostFromParsed = parsedUrl.host.toLowerCase();
     } catch {
       parsedOrigin = null;
     }
@@ -18632,7 +18646,9 @@ async function createOriginZeroApp(options = {}) {
     const safeHost = /^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost) ? rawHost : "";
     const proto = req.protocol === "https" ? "https" : "http";
     const selfOrigin = safeHost ? `${proto}://${safeHost}` : null;
-    const isSameHost = Boolean(parsedOrigin && selfOrigin && parsedOrigin === selfOrigin);
+    const isSameHost = Boolean(
+      parsedOrigin && safeHost && (parsedOrigin === selfOrigin || parsedOrigin === `https://${safeHost}` || parsedOrigin === `http://${safeHost}` || hostFromParsed === safeHost.toLowerCase())
+    );
     const isExplicitlyAllowed = Boolean(parsedOrigin && allowedCorsOrigins.has(parsedOrigin));
     if (isExplicitlyAllowed || isSameHost) {
       res.setHeader("Access-Control-Allow-Origin", parsedOrigin);
@@ -18874,7 +18890,7 @@ async function createOriginZeroApp(options = {}) {
       });
       if (orgId) {
         await db.recordAuditLog({
-          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto18.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId,
           userId: tenant?.userId ?? null,
           action: "api_key.created",
@@ -18949,7 +18965,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (outcome.ok && tenant.orgId) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto18.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
           action: "api_key.renamed",
@@ -18998,7 +19014,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (tenant.orgId || outcome.issued.orgId) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto18.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
           userId: tenant.userId ?? null,
           action: "api_key.rotated",
@@ -19253,7 +19269,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (tenant.orgId && outcome2.revoked) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto18.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
           action: "api_key.revoked",

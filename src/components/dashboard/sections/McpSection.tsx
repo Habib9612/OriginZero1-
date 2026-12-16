@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
+import { TierBadge } from '@/src/components/shared/tier-badge';
 import { Button } from '@/src/components/ui/button';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
@@ -467,15 +468,15 @@ console.log(result.content[0].text);`;
       {/* Top Banner & Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-[#111111] text-[#FFFFFF]">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-indigo-300 shadow-subtle">
               <Bot className="size-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-[#111111]">
+              <h1 className="font-display text-xl font-bold tracking-tight text-foreground">
                 Model Context Protocol (MCP)
               </h1>
-              <p className="font-mono text-xs text-[#6B7280]">
+              <p className="font-mono text-xs text-muted-foreground">
                 Standardized agent protocol interface for Claude Desktop, Cursor, and autonomous web agents.
               </p>
             </div>
@@ -484,14 +485,14 @@ console.log(result.content[0].text);`;
 
         {/* Quick Endpoint Copy Pill */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] px-3 py-1.5 font-mono text-xs text-[#111111]">
-            <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5 font-mono text-xs text-foreground shadow-subtle">
+            <span className="size-2 rounded-full bg-emerald-500" />
             <span className="font-semibold text-emerald-700">POST</span>
-            <span className="truncate max-w-[200px] text-[#6B7280]">{mcpEndpointUrl}</span>
+            <span className="truncate max-w-[200px] text-muted-foreground">{mcpEndpointUrl}</span>
             <button
               type="button"
               onClick={() => copyToClipboard(mcpEndpointUrl, setCopiedEndpoint)}
-              className="ml-1 text-[#6B7280] hover:text-[#111111] cursor-pointer"
+              className="ml-1 text-muted-foreground hover:text-foreground cursor-pointer"
               title="Copy MCP Endpoint"
             >
               {copiedEndpoint ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
@@ -502,44 +503,44 @@ console.log(result.content[0].text);`;
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">Status</div>
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Status</div>
           <div className="mt-1 flex items-center gap-2">
             <span className="size-2 rounded-full bg-emerald-500" />
-            <span className="text-sm font-semibold text-[#111111] capitalize">
+            <span className="text-sm font-semibold text-foreground capitalize">
               {serverStatus.status}
             </span>
           </div>
-          <div className="mt-1 font-mono text-[11px] text-[#6B7280]">Ready for client connections</div>
+          <div className="mt-1 font-mono text-[11px] text-muted-foreground">Ready for client connections</div>
         </div>
 
-        <div className="rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">Protocol Spec</div>
-          <div className="mt-1 font-mono text-sm font-semibold text-[#111111]">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Protocol Spec</div>
+          <div className="mt-1 font-mono text-sm font-semibold text-foreground">
             {serverStatus.protocolVersion}
           </div>
-          <div className="mt-1 font-mono text-[11px] text-[#6B7280]">{serverStatus.transport}</div>
+          <div className="mt-1 font-mono text-[11px] text-muted-foreground">{serverStatus.transport}</div>
         </div>
 
-        <div className="rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">Registered Tools</div>
-          <div className="mt-1 font-mono text-sm font-semibold text-[#111111]">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Registered Tools</div>
+          <div className="mt-1 font-mono text-sm font-semibold text-foreground">
             {serverStatus.toolsCount} Active Tools
           </div>
-          <div className="mt-1 font-mono text-[11px] text-[#6B7280]">GHOST, LITE, EDGE, LIVE, SIR</div>
+          <div className="mt-1 font-mono text-[11px] text-muted-foreground">GHOST, LITE, EDGE, LIVE, SIR</div>
         </div>
 
-        <div className="rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">Resources & Prompts</div>
-          <div className="mt-1 font-mono text-sm font-semibold text-[#111111]">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Resources & Prompts</div>
+          <div className="mt-1 font-mono text-sm font-semibold text-foreground">
             2 Resources / 1 Prompt
           </div>
-          <div className="mt-1 font-mono text-[11px] text-[#6B7280]">originzero:// capabilities</div>
+          <div className="mt-1 font-mono text-[11px] text-muted-foreground">originzero:// capabilities</div>
         </div>
       </div>
 
       {/* Main Navigation Tabs */}
-      <div className="flex border-b border-[#EAEAEA] gap-2 overflow-x-auto">
+      <div className="flex border-b border-border gap-2 overflow-x-auto">
         {[
           { id: 'setup', label: 'Connection Setup', icon: Terminal },
           { id: 'tools', label: 'Tools Catalog (6)', icon: Layers },
@@ -557,8 +558,8 @@ console.log(result.content[0].text);`;
               className={cn(
                 'flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
                 active
-                  ? 'border-[#111111] text-[#111111] font-semibold'
-                  : 'border-transparent text-[#6B7280] hover:border-[#EAEAEA] hover:text-[#111111]'
+                  ? 'border-brand-accent text-brand-accent font-semibold'
+                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
               )}
             >
               <Icon className="size-4" />
@@ -572,11 +573,11 @@ console.log(result.content[0].text);`;
       {activeTab === 'setup' && (
         <div className="space-y-6">
           {/* Key Injector Selector */}
-          <div className="rounded-2xl border border-[#EAEAEA] bg-[#F7F7F7]/60 p-4">
+          <div className="rounded-2xl border border-border bg-secondary/60 p-4 shadow-subtle">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="text-xs font-semibold text-[#111111]">Active API Key Selection</div>
-                <div className="font-mono text-[11px] text-[#6B7280]">
+                <div className="text-xs font-semibold text-foreground">Active API Key Selection</div>
+                <div className="font-mono text-[11px] text-muted-foreground">
                   Select an existing API key to automatically inject into config snippets below.
                 </div>
               </div>
@@ -590,7 +591,7 @@ console.log(result.content[0].text);`;
                       setSelectedKeyId(e.target.value);
                       setCustomKeyText('');
                     }}
-                    className="h-9 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                    className="h-9 rounded-xl border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   >
                     {keys.map((k) => (
                       <option key={k.keyId} value={k.keyId}>
@@ -599,14 +600,14 @@ console.log(result.content[0].text);`;
                     ))}
                   </select>
                 ) : (
-                  <span className="font-mono text-xs text-amber-600">No active keys found</span>
+                  <span className="font-mono text-xs text-amber-700">No active keys found</span>
                 )}
 
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setShowCreateKeyModal(true)}
-                  className="rounded-xl border-[#111111] text-xs font-medium cursor-pointer"
+                  className="rounded-xl border-brand-accent/40 text-xs font-medium text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
                 >
                   <Plus className="mr-1 size-3.5" />
                   Generate MCP Key
@@ -615,20 +616,20 @@ console.log(result.content[0].text);`;
             </div>
 
             {/* Custom Key Paste Option */}
-            <div className="mt-3 flex items-center gap-2 border-t border-[#EAEAEA] pt-3">
-              <span className="font-mono text-[11px] text-[#6B7280]">Or paste plaintext key:</span>
+            <div className="mt-3 flex items-center gap-2 border-t border-border pt-3">
+              <span className="font-mono text-[11px] text-muted-foreground">Or paste plaintext key:</span>
               <input
                 type="text"
                 placeholder="oz_live_..."
                 value={customKeyText}
                 onChange={(e) => setCustomKeyText(e.target.value)}
-                className="h-7 w-64 rounded-lg border border-[#EAEAEA] bg-[#FFFFFF] px-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                className="h-7 w-64 rounded-lg border border-border bg-card px-2 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
               />
               {customKeyText && (
                 <button
                   type="button"
                   onClick={() => setCustomKeyText('')}
-                  className="font-mono text-[11px] text-[#6B7280] hover:text-[#111111]"
+                  className="font-mono text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   Clear
                 </button>
@@ -637,8 +638,8 @@ console.log(result.content[0].text);`;
           </div>
 
           {/* Client Selection Sub-Tabs */}
-          <div className="rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] overflow-hidden">
-            <div className="flex border-b border-[#EAEAEA] bg-[#F7F7F7] px-4">
+          <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-subtle">
+            <div className="flex border-b border-border bg-secondary/70 px-4">
               {[
                 { id: 'claude', label: 'Claude Desktop' },
                 { id: 'cursor', label: 'Cursor IDE' },
@@ -652,8 +653,8 @@ console.log(result.content[0].text);`;
                   className={cn(
                     'border-b-2 px-4 py-3 text-xs font-medium transition-colors cursor-pointer',
                     clientTab === client.id
-                      ? 'border-[#111111] text-[#111111] font-semibold bg-[#FFFFFF]'
-                      : 'border-transparent text-[#6B7280] hover:text-[#111111]'
+                      ? 'border-brand-accent text-brand-accent font-semibold bg-card'
+                      : 'border-transparent text-muted-foreground hover:text-foreground'
                   )}
                 >
                   {client.label}
@@ -666,10 +667,10 @@ console.log(result.content[0].text);`;
                 <div className="space-y-4">
                   <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <div className="text-sm font-semibold text-[#111111]">
+                      <div className="text-sm font-semibold text-foreground">
                         Claude Desktop Configuration
                       </div>
-                      <div className="text-xs text-[#6B7280]">
+                      <div className="text-xs text-muted-foreground">
                         Paste this block into your Claude Desktop configuration file to grant Claude web browsing capabilities.
                       </div>
                     </div>
@@ -677,7 +678,7 @@ console.log(result.content[0].text);`;
                       variant="outline"
                       size="sm"
                       onClick={() => copyToClipboard(claudeDesktopConfig, setCopiedConfig)}
-                      className="rounded-xl border-[#EAEAEA] text-xs font-mono cursor-pointer"
+                      className="rounded-xl border-border text-xs font-mono cursor-pointer"
                     >
                       {copiedConfig ? (
                         <>
@@ -694,30 +695,30 @@ console.log(result.content[0].text);`;
                   </div>
 
                   {/* Code block */}
-                  <div className="relative rounded-xl border border-[#EAEAEA] bg-[#111111] p-4 text-[#FFFFFF]">
-                    <pre className="font-mono text-xs overflow-x-auto text-[#E0E0E0]">{claudeDesktopConfig}</pre>
+                  <div className="relative rounded-xl border border-slate-800 bg-[#0B0F19] p-4 text-slate-100">
+                    <pre className="font-mono text-xs overflow-x-auto text-slate-100">{claudeDesktopConfig}</pre>
                   </div>
 
                   {/* File paths card */}
-                  <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 space-y-2">
-                    <div className="font-mono text-[11px] font-semibold text-[#111111] uppercase tracking-wider">
+                  <div className="rounded-xl border border-border bg-secondary/70 p-4 space-y-2">
+                    <div className="font-mono text-[11px] font-semibold text-foreground uppercase tracking-wider">
                       Configuration File Locations
                     </div>
-                    <div className="space-y-1 font-mono text-xs text-[#6B7280]">
+                    <div className="space-y-1 font-mono text-xs text-muted-foreground">
                       <div className="flex items-start gap-2">
-                        <span className="font-semibold text-[#111111] min-w-[70px]">macOS:</span>
-                        <code className="bg-[#FFFFFF] px-2 py-0.5 rounded border border-[#EAEAEA] text-[#111111] break-all select-all">
+                        <span className="font-semibold text-foreground min-w-[70px]">macOS:</span>
+                        <code className="bg-card px-2 py-0.5 rounded border border-border text-foreground break-all select-all">
                           ~/Library/Application Support/Claude/claude_desktop_config.json
                         </code>
                       </div>
                       <div className="flex items-start gap-2">
-                        <span className="font-semibold text-[#111111] min-w-[70px]">Windows:</span>
-                        <code className="bg-[#FFFFFF] px-2 py-0.5 rounded border border-[#EAEAEA] text-[#111111] break-all select-all">
+                        <span className="font-semibold text-foreground min-w-[70px]">Windows:</span>
+                        <code className="bg-card px-2 py-0.5 rounded border border-border text-foreground break-all select-all">
                           %APPDATA%\Claude\claude_desktop_config.json
                         </code>
                       </div>
                     </div>
-                    <div className="pt-2 text-[11px] text-[#6B7280]">
+                    <div className="pt-2 text-[11px] text-muted-foreground">
                       After editing, completely restart Claude Desktop. The hammer icon in the bottom-right of chat will display all 6 OriginZero tools.
                     </div>
                   </div>
@@ -728,8 +729,8 @@ console.log(result.content[0].text);`;
                 <div className="space-y-4">
                   <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <div className="text-sm font-semibold text-[#111111]">Cursor IDE Configuration</div>
-                      <div className="text-xs text-[#6B7280]">
+                      <div className="text-sm font-semibold text-foreground">Cursor IDE Configuration</div>
+                      <div className="text-xs text-muted-foreground">
                         Add OriginZero to your project root under <code className="font-mono">.cursor/mcp.json</code> or through Cursor Settings → Features → MCP.
                       </div>
                     </div>
@@ -737,7 +738,7 @@ console.log(result.content[0].text);`;
                       variant="outline"
                       size="sm"
                       onClick={() => copyToClipboard(cursorConfig, setCopiedConfig)}
-                      className="rounded-xl border-[#EAEAEA] text-xs font-mono cursor-pointer"
+                      className="rounded-xl border-border text-xs font-mono cursor-pointer"
                     >
                       {copiedConfig ? (
                         <>
@@ -753,20 +754,20 @@ console.log(result.content[0].text);`;
                     </Button>
                   </div>
 
-                  <div className="relative rounded-xl border border-[#EAEAEA] bg-[#111111] p-4 text-[#FFFFFF]">
-                    <pre className="font-mono text-xs overflow-x-auto text-[#E0E0E0]">{cursorConfig}</pre>
+                  <div className="relative rounded-xl border border-slate-800 bg-[#0B0F19] p-4 text-slate-100">
+                    <pre className="font-mono text-xs overflow-x-auto text-slate-100">{cursorConfig}</pre>
                   </div>
 
-                  <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 space-y-2">
-                    <div className="font-mono text-[11px] font-semibold text-[#111111] uppercase tracking-wider">
+                  <div className="rounded-xl border border-border bg-secondary/70 p-4 space-y-2">
+                    <div className="font-mono text-[11px] font-semibold text-foreground uppercase tracking-wider">
                       Quick Setup Steps
                     </div>
-                    <ol className="list-decimal pl-5 space-y-1 text-xs text-[#6B7280]">
+                    <ol className="list-decimal pl-5 space-y-1 text-xs text-muted-foreground">
                       <li>
-                        Create file <code className="font-mono text-[#111111]">.cursor/mcp.json</code> in your project repository root.
+                        Create file <code className="font-mono text-foreground">.cursor/mcp.json</code> in your project repository root.
                       </li>
                       <li>Paste the configuration above.</li>
-                      <li>In Cursor, open Composer or Agent chat and type <code className="font-mono text-[#111111]">@originzero</code> or instruct Cursor to search the web using OriginZero tools.</li>
+                      <li>In Cursor, open Composer or Agent chat and type <code className="font-mono text-foreground">@originzero</code> or instruct Cursor to search the web using OriginZero tools.</li>
                     </ol>
                   </div>
                 </div>
@@ -775,27 +776,27 @@ console.log(result.content[0].text);`;
               {clientTab === 'curl' && (
                 <div className="space-y-4">
                   <div>
-                    <div className="text-sm font-semibold text-[#111111]">Direct Streamable HTTP / cURL</div>
-                    <div className="text-xs text-[#6B7280]">
+                    <div className="text-sm font-semibold text-foreground">Direct Streamable HTTP / cURL</div>
+                    <div className="text-xs text-muted-foreground">
                       The OriginZero MCP server communicates over Streamable HTTP (POST /mcp) with SSE support.
                     </div>
                   </div>
 
                   <div>
-                    <div className="font-mono text-xs font-semibold text-[#111111] mb-1">
+                    <div className="font-mono text-xs font-semibold text-foreground mb-1">
                       1. Session Initialization Request
                     </div>
-                    <div className="relative rounded-xl border border-[#EAEAEA] bg-[#111111] p-4 text-[#FFFFFF]">
-                      <pre className="font-mono text-xs overflow-x-auto text-[#E0E0E0]">{curlInitialize}</pre>
+                    <div className="relative rounded-xl border border-slate-800 bg-[#0B0F19] p-4 text-slate-100">
+                      <pre className="font-mono text-xs overflow-x-auto text-slate-100">{curlInitialize}</pre>
                     </div>
                   </div>
 
                   <div>
-                    <div className="font-mono text-xs font-semibold text-[#111111] mb-1">
+                    <div className="font-mono text-xs font-semibold text-foreground mb-1">
                       2. Tool Invocation Request (tools/call)
                     </div>
-                    <div className="relative rounded-xl border border-[#EAEAEA] bg-[#111111] p-4 text-[#FFFFFF]">
-                      <pre className="font-mono text-xs overflow-x-auto text-[#E0E0E0]">{curlToolCall}</pre>
+                    <div className="relative rounded-xl border border-slate-800 bg-[#0B0F19] p-4 text-slate-100">
+                      <pre className="font-mono text-xs overflow-x-auto text-slate-100">{curlToolCall}</pre>
                     </div>
                   </div>
                 </div>
@@ -804,14 +805,14 @@ console.log(result.content[0].text);`;
               {clientTab === 'typescript' && (
                 <div className="space-y-4">
                   <div>
-                    <div className="text-sm font-semibold text-[#111111]">TypeScript SDK Integration</div>
-                    <div className="text-xs text-[#6B7280]">
+                    <div className="text-sm font-semibold text-foreground">TypeScript SDK Integration</div>
+                    <div className="text-xs text-muted-foreground">
                       Connect from Node.js, Next.js, or Bun using the official <code className="font-mono">@modelcontextprotocol/sdk</code> package.
                     </div>
                   </div>
 
-                  <div className="relative rounded-xl border border-[#EAEAEA] bg-[#111111] p-4 text-[#FFFFFF]">
-                    <pre className="font-mono text-xs overflow-x-auto text-[#E0E0E0]">{typescriptSnippet}</pre>
+                  <div className="relative rounded-xl border border-slate-800 bg-[#0B0F19] p-4 text-slate-100">
+                    <pre className="font-mono text-xs overflow-x-auto text-slate-100">{typescriptSnippet}</pre>
                   </div>
                 </div>
               )}
@@ -825,8 +826,8 @@ console.log(result.content[0].text);`;
         <div className="space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="text-sm font-semibold text-[#111111]">OriginZero MCP Tools Specification</div>
-              <div className="text-xs text-[#6B7280]">
+              <div className="text-sm font-semibold text-foreground">OriginZero MCP Tools Specification</div>
+              <div className="text-xs text-muted-foreground">
                 All tools are registered on the Streamable HTTP endpoint and enforce organization tenant isolation and rate limits.
               </div>
             </div>
@@ -836,32 +837,32 @@ console.log(result.content[0].text);`;
             {MCP_TOOLS.map((tool) => (
               <div
                 key={tool.name}
-                className="rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-5 space-y-4"
+                className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-subtle"
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-bold text-[#111111]">{tool.name}</span>
+                      <span className="font-mono text-sm font-bold text-foreground">{tool.name}</span>
                       <span
                         className={cn(
                           'rounded-full px-2 py-0.5 font-mono text-[10px] uppercase font-semibold',
-                          tool.category === 'retrieval' && 'bg-blue-100 text-blue-800',
-                          tool.category === 'extraction' && 'bg-purple-100 text-purple-800',
-                          tool.category === 'intelligence' && 'bg-amber-100 text-amber-800',
-                          tool.category === 'trace' && 'bg-zinc-100 text-zinc-800'
+                          tool.category === 'retrieval' && 'bg-indigo-50 text-indigo-700 border border-indigo-200',
+                          tool.category === 'extraction' && 'bg-violet-50 text-violet-700 border border-violet-200',
+                          tool.category === 'intelligence' && 'bg-amber-50 text-amber-700 border border-amber-200',
+                          tool.category === 'trace' && 'bg-secondary text-foreground border border-border'
                         )}
                       >
                         {tool.category}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-[#6B7280]">{tool.description}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{tool.description}</p>
                   </div>
 
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => handleSelectToolForPlayground(tool)}
-                    className="shrink-0 rounded-xl border-[#111111] text-xs cursor-pointer"
+                    className="shrink-0 rounded-xl border-brand-accent/40 text-xs text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
                   >
                     <Play className="mr-1.5 size-3" />
                     Try in Playground
@@ -872,7 +873,7 @@ console.log(result.content[0].text);`;
                 <div className="overflow-x-auto">
                   <table className="w-full text-left font-mono text-xs">
                     <thead>
-                      <tr className="border-b border-[#EAEAEA] text-[10px] uppercase tracking-wider text-[#6B7280]">
+                      <tr className="border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
                         <th className="py-1.5 pr-4">Parameter</th>
                         <th className="py-1.5 pr-4">Type</th>
                         <th className="py-1.5 pr-4">Required</th>
@@ -880,20 +881,20 @@ console.log(result.content[0].text);`;
                         <th className="py-1.5">Description</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EAEAEA]/60">
+                    <tbody className="divide-y divide-border/70">
                       {tool.parameters.map((param) => (
                         <tr key={param.name}>
-                          <td className="py-2 pr-4 font-semibold text-[#111111]">{param.name}</td>
-                          <td className="py-2 pr-4 text-[#6B7280]">{param.type}</td>
+                          <td className="py-2 pr-4 font-semibold text-foreground">{param.name}</td>
+                          <td className="py-2 pr-4 text-muted-foreground">{param.type}</td>
                           <td className="py-2 pr-4">
                             {param.required ? (
-                              <span className="text-rose-600 font-semibold">Yes</span>
+                              <span className="text-red-600 font-semibold">Yes</span>
                             ) : (
-                              <span className="text-[#6B7280]">No</span>
+                              <span className="text-muted-foreground">No</span>
                             )}
                           </td>
-                          <td className="py-2 pr-4 text-[#6B7280]">{param.default || '—'}</td>
-                          <td className="py-2 text-[#111111] font-sans text-xs">{param.description}</td>
+                          <td className="py-2 pr-4 text-muted-foreground">{param.default || '—'}</td>
+                          <td className="py-2 text-foreground font-sans text-xs">{param.description}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -904,27 +905,27 @@ console.log(result.content[0].text);`;
           </div>
 
           {/* Resources & Prompts Card */}
-          <div className="rounded-2xl border border-[#EAEAEA] bg-[#F7F7F7] p-5 space-y-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-[#111111]">
+          <div className="rounded-2xl border border-border bg-secondary/60 p-5 space-y-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-foreground">
               MCP Resources & Prompts
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-3.5 space-y-1">
-                <div className="font-mono text-xs font-bold text-[#111111]">originzero://capabilities</div>
-                <div className="text-xs text-[#6B7280]">
+              <div className="rounded-xl border border-border bg-card p-3.5 space-y-1 shadow-subtle">
+                <div className="font-mono text-xs font-bold text-foreground">originzero://capabilities</div>
+                <div className="text-xs text-muted-foreground">
                   Dynamic resource detailing active pipeline engines, GHOST cache status, browser modes, and supported features.
                 </div>
               </div>
-              <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-3.5 space-y-1">
-                <div className="font-mono text-xs font-bold text-[#111111]">originzero://documentation</div>
-                <div className="text-xs text-[#6B7280]">
+              <div className="rounded-xl border border-border bg-card p-3.5 space-y-1 shadow-subtle">
+                <div className="font-mono text-xs font-bold text-foreground">originzero://documentation</div>
+                <div className="text-xs text-muted-foreground">
                   Comprehensive guide on tool parameters, policies, cache headers, and error codes.
                 </div>
               </div>
-              <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-3.5 space-y-1 sm:col-span-2">
-                <div className="font-mono text-xs font-bold text-[#111111]">Prompt: research_url</div>
-                <div className="text-xs text-[#6B7280]">
-                  Pre-configured agent prompt template that chains <code className="font-mono">inspect_source</code>, <code className="font-mono">retrieve_url</code>, and <code className="font-mono">extract_structured_data</code> to produce a synthesized research dossier.
+              <div className="rounded-xl border border-border bg-card p-3.5 space-y-1 shadow-subtle sm:col-span-2">
+                <div className="font-mono text-xs font-bold text-foreground">Prompt: research_url</div>
+                <div className="text-xs text-muted-foreground">
+                  Pre-configured agent prompt template that chains <code className="font-mono text-foreground">inspect_source</code>, <code className="font-mono text-foreground">retrieve_url</code>, and <code className="font-mono text-foreground">extract_structured_data</code> to produce a synthesized research dossier.
                 </div>
               </div>
             </div>
@@ -935,22 +936,22 @@ console.log(result.content[0].text);`;
       {/* TAB 3: MCP PLAYGROUND */}
       {activeTab === 'playground' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-5">
+          <div className="rounded-2xl border border-border bg-card p-6 space-y-5 shadow-subtle">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="text-sm font-semibold text-[#111111]">Interactive Tool Tester</div>
-                <div className="text-xs text-[#6B7280]">
+                <div className="text-sm font-semibold text-foreground">Interactive Tool Tester</div>
+                <div className="text-xs text-muted-foreground">
                   Execute live MCP tool calls against your workspace environment and inspect output in real time.
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
-                <label className="flex items-center gap-2 font-mono text-xs text-[#6B7280] cursor-pointer">
+                <label className="flex items-center gap-2 font-mono text-xs text-muted-foreground cursor-pointer">
                   <input
                     type="checkbox"
                     checked={useRawJson}
                     onChange={(e) => setUseRawJson(e.target.checked)}
-                    className="size-3.5 rounded border-[#EAEAEA] text-[#111111]"
+                    className="size-3.5 rounded border-border accent-brand-accent"
                   />
                   <span>Edit Raw JSON</span>
                 </label>
@@ -960,13 +961,13 @@ console.log(result.content[0].text);`;
             <form onSubmit={handleExecutePlayground} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block font-mono text-xs font-medium text-[#111111] mb-1">
+                  <label className="block font-mono text-xs font-medium text-foreground mb-1">
                     Select MCP Tool
                   </label>
                   <select
                     value={selectedTool}
                     onChange={(e) => handleToolChange(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   >
                     {MCP_TOOLS.map((t) => (
                       <option key={t.name} value={t.name}>
@@ -977,13 +978,13 @@ console.log(result.content[0].text);`;
                 </div>
 
                 <div>
-                  <label className="block font-mono text-xs font-medium text-[#111111] mb-1">
+                  <label className="block font-mono text-xs font-medium text-foreground mb-1">
                     Project Scope
                   </label>
                   <select
                     value={selectedProjectId}
                     disabled
-                    className="h-10 w-full rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] px-3 font-mono text-xs text-[#6B7280]"
+                    className="h-10 w-full rounded-xl border border-border bg-secondary/70 px-3 font-mono text-xs text-muted-foreground"
                   >
                     <option value="">Default Workspace Scope</option>
                     {projects.map((p) => (
@@ -998,34 +999,34 @@ console.log(result.content[0].text);`;
               {/* Form Input fields or Raw JSON */}
               {useRawJson ? (
                 <div>
-                  <label className="block font-mono text-xs font-medium text-[#111111] mb-1">
+                  <label className="block font-mono text-xs font-medium text-foreground mb-1">
                     Tool Arguments (JSON)
                   </label>
                   <textarea
                     rows={6}
                     value={rawArgsJson}
                     onChange={(e) => setRawArgsJson(e.target.value)}
-                    className="w-full rounded-xl border border-[#EAEAEA] bg-[#111111] p-3 font-mono text-xs text-[#FFFFFF] focus:outline-none"
+                    className="w-full rounded-xl border border-slate-800 bg-[#0B0F19] p-3 font-mono text-xs text-slate-100 focus:border-brand-accent focus:outline-none"
                   />
                 </div>
               ) : (
-                <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 space-y-3">
-                  <div className="font-mono text-[11px] font-semibold text-[#111111] uppercase tracking-wider">
+                <div className="rounded-xl border border-border bg-secondary/60 p-4 space-y-3">
+                  <div className="font-mono text-[11px] font-semibold text-foreground uppercase tracking-wider">
                     Parameters for {selectedTool}
                   </div>
 
                   {currentToolSpec.parameters.map((param) => (
                     <div key={param.name} className="space-y-1">
                       <div className="flex items-center justify-between">
-                        <label className="font-mono text-xs text-[#111111]">
+                        <label className="font-mono text-xs text-foreground">
                           {param.name}{' '}
                           {param.required ? (
-                            <span className="text-rose-600">*</span>
+                            <span className="text-red-600">*</span>
                           ) : (
-                            <span className="text-[#6B7280]">(optional)</span>
+                            <span className="text-muted-foreground">(optional)</span>
                           )}
                         </label>
-                        <span className="text-[11px] text-[#6B7280]">{param.description}</span>
+                        <span className="text-[11px] text-muted-foreground">{param.description}</span>
                       </div>
 
                       {param.type === 'boolean' ? (
@@ -1037,7 +1038,7 @@ console.log(result.content[0].text);`;
                               [param.name]: e.target.value === 'true',
                             })
                           }
-                          className="h-9 w-full rounded-lg border border-[#EAEAEA] bg-[#FFFFFF] px-3 font-mono text-xs"
+                          className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                         >
                           <option value="true">true</option>
                           <option value="false">false</option>
@@ -1053,7 +1054,7 @@ console.log(result.content[0].text);`;
                             })
                           }
                           placeholder={param.default || param.name}
-                          className="h-9 w-full rounded-lg border border-[#EAEAEA] bg-[#FFFFFF] px-3 font-mono text-xs"
+                          className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                         />
                       )}
                     </div>
@@ -1065,7 +1066,7 @@ console.log(result.content[0].text);`;
                 <Button
                   type="submit"
                   disabled={executing}
-                  className="rounded-xl bg-[#111111] px-5 py-2.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#111111]/90 cursor-pointer"
+                  className="rounded-xl px-5 py-2.5 text-xs font-semibold cursor-pointer"
                 >
                   {executing ? (
                     <>
@@ -1081,8 +1082,8 @@ console.log(result.content[0].text);`;
                 </Button>
 
                 {playgroundResult?.durationMs && (
-                  <span className="font-mono text-xs text-[#6B7280]">
-                    Execution latency: <span className="font-semibold text-[#111111]">{playgroundResult.durationMs}ms</span>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    Execution latency: <span className="font-semibold text-foreground">{playgroundResult.durationMs}ms</span>
                   </span>
                 )}
               </div>
@@ -1090,31 +1091,31 @@ console.log(result.content[0].text);`;
 
             {/* Error view */}
             {playgroundError && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
-                <AlertCircle className="size-4 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">
+                <AlertCircle className="size-4 shrink-0 mt-0.5 text-red-600" />
                 <div>
                   <div className="font-semibold">Execution Failed</div>
-                  <div className="font-mono text-[11px] mt-0.5">{playgroundError}</div>
+                  <div className="font-mono text-[11px] mt-0.5 text-red-800/80">{playgroundError}</div>
                 </div>
               </div>
             )}
 
             {/* Result view */}
             {playgroundResult && (
-              <div className="rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] overflow-hidden space-y-0">
-                <div className="flex items-center justify-between border-b border-[#EAEAEA] bg-[#F7F7F7] px-4 py-2.5">
+              <div className="rounded-2xl border border-border bg-card overflow-hidden space-y-0 shadow-subtle">
+                <div className="flex items-center justify-between border-b border-border bg-secondary/60 px-4 py-2.5">
                   <div className="flex items-center gap-3">
                     <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-emerald-700">
                       <span className="size-2 rounded-full bg-emerald-500" />
                       Status 200 OK
                     </span>
                     {playgroundResult.requestId && (
-                      <span className="font-mono text-xs text-[#6B7280]">
+                      <span className="font-mono text-xs text-muted-foreground">
                         ID:{' '}
                         <button
                           type="button"
                           onClick={() => onInspectRequest?.(playgroundResult.requestId)}
-                          className="font-semibold text-[#111111] hover:underline cursor-pointer"
+                          className="font-semibold text-brand-accent hover:underline cursor-pointer"
                           title="Inspect trace in Requests section"
                         >
                           {playgroundResult.requestId}
@@ -1124,7 +1125,7 @@ console.log(result.content[0].text);`;
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <div className="flex rounded-lg border border-[#EAEAEA] bg-[#FFFFFF] p-0.5">
+                    <div className="flex rounded-lg border border-border bg-card p-0.5">
                       {(['preview', 'json', 'metadata'] as const).map((tab) => (
                         <button
                           key={tab}
@@ -1133,8 +1134,8 @@ console.log(result.content[0].text);`;
                           className={cn(
                             'px-2.5 py-1 text-[11px] font-mono rounded capitalize transition-colors cursor-pointer',
                             resultTab === tab
-                              ? 'bg-[#111111] text-[#FFFFFF]'
-                              : 'text-[#6B7280] hover:text-[#111111]'
+                              ? 'bg-primary text-primary-foreground'
+                              : 'text-muted-foreground hover:text-foreground'
                           )}
                         >
                           {tab}
@@ -1144,18 +1145,18 @@ console.log(result.content[0].text);`;
                   </div>
                 </div>
 
-                <div className="p-4 bg-[#FFFFFF]">
+                <div className="p-4 bg-card">
                   {resultTab === 'preview' && (
                     <div className="space-y-3">
                       {playgroundResult.result?.markdown || playgroundResult.result?.content ? (
-                        <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 max-h-96 overflow-y-auto">
-                          <pre className="font-mono text-xs whitespace-pre-wrap text-[#111111]">
+                        <div className="rounded-xl border border-slate-800 bg-[#0B0F19] p-4 max-h-96 overflow-y-auto">
+                          <pre className="font-mono text-xs whitespace-pre-wrap text-slate-100">
                             {playgroundResult.result.markdown || playgroundResult.result.content}
                           </pre>
                         </div>
                       ) : (
-                        <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 max-h-96 overflow-y-auto">
-                          <pre className="font-mono text-xs whitespace-pre-wrap text-[#111111]">
+                        <div className="rounded-xl border border-slate-800 bg-[#0B0F19] p-4 max-h-96 overflow-y-auto">
+                          <pre className="font-mono text-xs whitespace-pre-wrap text-emerald-300">
                             {JSON.stringify(playgroundResult.result, null, 2)}
                           </pre>
                         </div>
@@ -1164,8 +1165,8 @@ console.log(result.content[0].text);`;
                   )}
 
                   {resultTab === 'json' && (
-                    <div className="rounded-xl border border-[#EAEAEA] bg-[#111111] p-4 max-h-96 overflow-y-auto">
-                      <pre className="font-mono text-xs text-[#E0E0E0]">
+                    <div className="rounded-xl border border-slate-800 bg-[#0B0F19] p-4 max-h-96 overflow-y-auto">
+                      <pre className="font-mono text-xs text-emerald-300">
                         {JSON.stringify(playgroundResult, null, 2)}
                       </pre>
                     </div>
@@ -1173,27 +1174,27 @@ console.log(result.content[0].text);`;
 
                   {resultTab === 'metadata' && (
                     <div className="grid grid-cols-2 gap-3 font-mono text-xs">
-                      <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-3">
-                        <div className="text-[#6B7280]">Selected Layer</div>
-                        <div className="font-bold text-[#111111]">
-                          {playgroundResult.result?.selectedLayer || 'DIRECT / HTTP'}
+                      <div className="rounded-xl border border-border bg-secondary/70 p-3">
+                        <div className="text-muted-foreground">Selected Layer</div>
+                        <div className="mt-1">
+                          <TierBadge label={playgroundResult.result?.selectedLayer || 'DIRECT / HTTP'} />
                         </div>
                       </div>
-                      <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-3">
-                        <div className="text-[#6B7280]">Cache Status</div>
-                        <div className="font-bold text-[#111111]">
+                      <div className="rounded-xl border border-border bg-secondary/70 p-3">
+                        <div className="text-muted-foreground">Cache Status</div>
+                        <div className="mt-1 font-bold text-foreground">
                           {playgroundResult.result?.cacheStatus || 'MISS / EVALUATED'}
                         </div>
                       </div>
-                      <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-3">
-                        <div className="text-[#6B7280]">Quality Score</div>
-                        <div className="font-bold text-[#111111]">
+                      <div className="rounded-xl border border-border bg-secondary/70 p-3">
+                        <div className="text-muted-foreground">Quality Score</div>
+                        <div className="mt-1 font-bold text-brand-accent">
                           {playgroundResult.result?.qualityScore ?? '0.92'}
                         </div>
                       </div>
-                      <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-3">
-                        <div className="text-[#6B7280]">Execution Time</div>
-                        <div className="font-bold text-[#111111]">
+                      <div className="rounded-xl border border-border bg-secondary/70 p-3">
+                        <div className="text-muted-foreground">Execution Time</div>
+                        <div className="mt-1 font-bold text-foreground">
                           {playgroundResult.durationMs}ms
                         </div>
                       </div>
@@ -1211,8 +1212,8 @@ console.log(result.content[0].text);`;
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-sm font-semibold text-[#111111]">Recent Workspace Retrieval Activity</div>
-              <div className="text-xs text-[#6B7280]">
+              <div className="text-sm font-semibold text-foreground">Recent Workspace Retrieval Activity</div>
+              <div className="text-xs text-muted-foreground">
                 All retrievals triggered via MCP or REST API are logged to persistent history with traces.
               </div>
             </div>
@@ -1229,11 +1230,11 @@ console.log(result.content[0].text);`;
             </Button>
           </div>
 
-          <div className="rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] overflow-hidden">
+          <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-subtle">
             <div className="overflow-x-auto">
               <table className="w-full text-left font-mono text-xs">
                 <thead>
-                  <tr className="border-b border-[#EAEAEA] bg-[#F7F7F7] text-[10px] uppercase tracking-wider text-[#6B7280]">
+                  <tr className="border-b border-border bg-secondary/70 text-[10px] uppercase tracking-wider text-muted-foreground">
                     <th className="px-4 py-2.5">Request ID</th>
                     <th className="px-4 py-2.5">Target Host / URL</th>
                     <th className="px-4 py-2.5">Pipeline Layer</th>
@@ -1243,35 +1244,33 @@ console.log(result.content[0].text);`;
                     <th className="px-4 py-2.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EAEAEA]">
+                <tbody className="divide-y divide-border">
                   {recentHistory.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-[#6B7280]">
+                      <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                         {historyLoading ? 'Loading activity...' : 'No retrieval requests recorded yet.'}
                       </td>
                     </tr>
                   ) : (
                     recentHistory.map((req) => (
-                      <tr key={req.requestId} className="hover:bg-[#F7F7F7]/60">
-                        <td className="px-4 py-3 font-semibold text-[#111111]">{req.requestId}</td>
-                        <td className="px-4 py-3 text-[#111111] max-w-[220px] truncate" title={req.url}>
+                      <tr key={req.requestId} className="hover:bg-secondary/50 transition-colors">
+                        <td className="px-4 py-3 font-semibold text-foreground">{req.requestId}</td>
+                        <td className="px-4 py-3 text-foreground max-w-[220px] truncate" title={req.url}>
                           {req.hostname}
                         </td>
                         <td className="px-4 py-3">
-                          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] uppercase font-semibold text-zinc-800">
-                            {req.layer}
-                          </span>
+                          <TierBadge label={req.layer} />
                         </td>
-                        <td className="px-4 py-3 text-[#6B7280]">{req.latencyMs}ms</td>
-                        <td className="px-4 py-3 text-[#111111]">{req.qualityScore.toFixed(2)}</td>
-                        <td className="px-4 py-3 text-[#6B7280]">
+                        <td className="px-4 py-3 text-muted-foreground">{req.latencyMs}ms</td>
+                        <td className="px-4 py-3 text-foreground">{req.qualityScore.toFixed(2)}</td>
+                        <td className="px-4 py-3 text-muted-foreground">
                           {new Date(req.timestamp).toLocaleTimeString()}
                         </td>
                         <td className="px-4 py-3 text-right">
                           <button
                             type="button"
                             onClick={() => onInspectRequest?.(req.requestId)}
-                            className="text-xs font-semibold text-[#111111] hover:underline cursor-pointer"
+                            className="text-xs font-semibold text-brand-accent hover:underline cursor-pointer"
                           >
                             Trace →
                           </button>
@@ -1289,9 +1288,9 @@ console.log(result.content[0].text);`;
       {/* TAB 5: PROTOCOL GUIDES */}
       {activeTab === 'guides' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-4">
-            <h2 className="text-base font-bold text-[#111111]">Model Context Protocol Architecture</h2>
-            <p className="text-xs text-[#6B7280] leading-relaxed">
+          <div className="rounded-2xl border border-border bg-card p-6 space-y-4 shadow-subtle">
+            <h2 className="font-display text-base font-bold text-foreground">Model Context Protocol Architecture</h2>
+            <p className="text-xs text-muted-foreground leading-relaxed">
               OriginZero implements the Model Context Protocol specification (2024-11-05) via Streamable HTTP transports.
               Rather than having agents execute arbitrary headless browser sessions locally, OriginZero acts as an intelligent
               retrieval boundary. It intercepts web requests, consults the GHOST cache, attempts fast LITE HTTP extraction,
@@ -1300,26 +1299,26 @@ console.log(result.content[0].text);`;
             </p>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 pt-2">
-              <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 space-y-1.5">
-                <div className="font-semibold text-xs text-[#111111]">1. Authentication & Security</div>
-                <div className="text-xs text-[#6B7280]">
-                  Every MCP request must provide your OriginZero API key via <code className="font-mono text-[#111111]">Authorization: Bearer oz_live_...</code>.
+              <div className="rounded-xl border border-border bg-secondary/70 p-4 space-y-1.5">
+                <div className="font-semibold text-xs text-foreground">1. Authentication & Security</div>
+                <div className="text-xs text-muted-foreground">
+                  Every MCP request must provide your OriginZero API key via <code className="font-mono text-foreground">Authorization: Bearer oz_live_...</code>.
                   Requests are strictly tenant-isolated and bounded by your project concurrency and rate limits.
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 space-y-1.5">
-                <div className="font-semibold text-xs text-[#111111]">2. Anti-SSRF Defense</div>
-                <div className="text-xs text-[#6B7280]">
+              <div className="rounded-xl border border-border bg-secondary/70 p-4 space-y-1.5">
+                <div className="font-semibold text-xs text-foreground">2. Anti-SSRF Defense</div>
+                <div className="text-xs text-muted-foreground">
                   All destination URLs provided to tools are validated against internal IP ranges (127.0.0.1, 10.0.0.0/8, 169.254.169.254, localhost)
                   and DNS rebinding attacks before any network socket is opened.
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 space-y-1.5">
-                <div className="font-semibold text-xs text-[#111111]">3. Session State Management</div>
-                <div className="text-xs text-[#6B7280]">
-                  Streamable HTTP transports maintain persistent state through the <code className="font-mono text-[#111111]">Mcp-Session-Id</code> header,
+              <div className="rounded-xl border border-border bg-secondary/70 p-4 space-y-1.5">
+                <div className="font-semibold text-xs text-foreground">3. Session State Management</div>
+                <div className="text-xs text-muted-foreground">
+                  Streamable HTTP transports maintain persistent state through the <code className="font-mono text-foreground">Mcp-Session-Id</code> header,
                   enabling multi-turn reasoning and tool chaining across complex retrieval sessions.
                 </div>
               </div>
@@ -1330,26 +1329,26 @@ console.log(result.content[0].text);`;
 
       {/* MODAL: Generate MCP API Key */}
       {showCreateKeyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-float space-y-4">
             <div>
-              <h2 className="text-base font-bold text-[#111111]">Generate MCP API Key</h2>
-              <p className="text-xs text-[#6B7280]">
+              <h2 className="font-display text-base font-bold text-foreground">Generate MCP API Key</h2>
+              <p className="text-xs text-muted-foreground">
                 Create a scoped API key specifically for Claude Desktop or Cursor MCP clients.
               </p>
             </div>
 
             {createdSecret ? (
               <div className="space-y-4">
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/75 p-4 space-y-2">
                   <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800">
                     <Check className="size-4" />
                     Key Generated Successfully
                   </div>
-                  <div className="text-xs text-[#6B7280]">
+                  <div className="text-xs text-emerald-900/80">
                     Copy this key now. For security, it will not be displayed again:
                   </div>
-                  <div className="rounded-lg border border-emerald-300 bg-[#FFFFFF] p-2.5 font-mono text-xs text-[#111111] break-all select-all">
+                  <div className="rounded-lg border border-slate-800 bg-[#0B0F19] p-2.5 font-mono text-xs text-emerald-300 break-all select-all">
                     {createdSecret}
                   </div>
                 </div>
@@ -1359,7 +1358,7 @@ console.log(result.content[0].text);`;
                     setShowCreateKeyModal(false);
                     setCreatedSecret(null);
                   }}
-                  className="w-full rounded-xl bg-[#111111] text-xs font-semibold text-[#FFFFFF]"
+                  className="w-full rounded-xl text-xs font-semibold cursor-pointer"
                 >
                   Done (Key Injected)
                 </Button>
@@ -1367,7 +1366,7 @@ console.log(result.content[0].text);`;
             ) : (
               <div className="space-y-4">
                 <div>
-                  <label className="block font-mono text-xs font-medium text-[#111111] mb-1">
+                  <label className="block font-mono text-xs font-medium text-foreground mb-1">
                     Key Label
                   </label>
                   <input
@@ -1375,18 +1374,18 @@ console.log(result.content[0].text);`;
                     value={newKeyLabel}
                     onChange={(e) => setNewKeyLabel(e.target.value)}
                     placeholder="Claude Desktop"
-                    className="h-10 w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-mono text-xs font-medium text-[#111111] mb-1">
+                  <label className="block font-mono text-xs font-medium text-foreground mb-1">
                     Assign to Project
                   </label>
                   <select
                     value={newKeyProjectId}
                     onChange={(e) => setNewKeyProjectId(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                   >
                     {projects.map((p) => (
                       <option key={p.projectId} value={p.projectId}>
@@ -1397,7 +1396,7 @@ console.log(result.content[0].text);`;
                 </div>
 
                 {createKeyError && (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
                     {createKeyError}
                   </div>
                 )}
@@ -1415,7 +1414,7 @@ console.log(result.content[0].text);`;
                     size="sm"
                     disabled={createKeyBusy}
                     onClick={handleCreateNewMcpKey}
-                    className="rounded-xl bg-[#111111] text-xs font-semibold text-[#FFFFFF] hover:bg-[#111111]/90 cursor-pointer"
+                    className="rounded-xl text-xs font-semibold cursor-pointer"
                   >
                     {createKeyBusy ? 'Creating...' : 'Create Key'}
                   </Button>

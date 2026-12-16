@@ -14,10 +14,10 @@ export function IntelligenceSection() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-semibold tracking-tight text-[#111111]">
+        <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
           SIR Intelligence Center
         </h2>
-        <p className="mt-0.5 text-xs text-[#6B7280]">
+        <p className="mt-0.5 text-xs text-muted-foreground">
           Inspect Source Intelligence Registry domain profiles, verified capabilities, discovery evidence, freshness, and shadow strategy telemetry.
         </p>
       </div>

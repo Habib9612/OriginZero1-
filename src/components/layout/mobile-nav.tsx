@@ -29,7 +29,11 @@ export function MobileNav() {
               <a
                 key={item.href}
                 href={item.href}
-                onClick={() => setOpen(false)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setOpen(false);
+                  navigate(item.href);
+                }}
                 className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 {item.label}
@@ -47,11 +51,15 @@ export function MobileNav() {
               {authenticated ? 'Open Workspace Console' : 'Customer Sign In'}
             </a>
             <a
-              href={siteConfig.cta.primary.href}
-              onClick={() => setOpen(false)}
-              className={cn(buttonVariants({ size: 'lg' }), 'w-full justify-center')}
+              href={authenticated ? '/console' : '/register'}
+              onClick={(e) => {
+                e.preventDefault();
+                setOpen(false);
+                navigate(authenticated ? '/console' : '/register');
+              }}
+              className={cn(buttonVariants({ size: 'lg', variant: 'default' }), 'w-full justify-center')}
             >
-              {siteConfig.cta.primary.label}
+              {authenticated ? 'Open Workspace Console' : siteConfig.cta.primary.label}
             </a>
           </nav>
         </div>

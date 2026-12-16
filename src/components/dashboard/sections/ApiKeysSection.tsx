@@ -204,12 +204,12 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
                   type="text"
                   value={renameValue}
                   onChange={(e) => setRenameValue(e.target.value)}
-                  className="rounded-lg border border-[#111111] px-2 py-1 text-xs"
+                  className="rounded-lg border border-brand-accent px-2 py-1 text-xs text-foreground focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => void handleRename(k.keyId)}
-                  className="font-semibold hover:underline cursor-pointer"
+                  className="font-semibold text-brand-accent hover:underline cursor-pointer"
                 >
                   Save
                 </button>
@@ -218,8 +218,8 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
           }
           return (
             <div className="flex items-center gap-1.5">
-              <Key className="size-3.5 text-[#6B7280]" />
-              <span className="font-medium">{k.label}</span>
+              <Key className="size-3.5 text-muted-foreground" />
+              <span className="font-medium text-foreground">{k.label}</span>
               {!k.isRevoked && !k.isAdmin && (
                 <button
                   type="button"
@@ -228,7 +228,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
                     setRenamingKeyId(k.keyId);
                     setRenameValue(k.label);
                   }}
-                  className="text-[#6B7280] hover:text-[#111111] cursor-pointer"
+                  className="text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   <Edit3 className="size-3" />
                 </button>
@@ -239,7 +239,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
       }),
       columnHelper.accessor('keyPrefix', {
         header: 'Prefix',
-        cell: (info) => <span className="text-[#6B7280]">{info.getValue() || 'oz_***'}</span>,
+        cell: (info) => <span className="text-muted-foreground">{info.getValue() || 'oz_***'}</span>,
       }),
       columnHelper.accessor('environment', {
         header: 'Environment',
@@ -248,10 +248,10 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
           return (
             <span
               className={cn(
-                'rounded-md border px-2 py-0.5 text-[11px] uppercase',
+                'rounded-md border px-2 py-0.5 text-[11px] font-medium uppercase',
                 env === 'production'
-                  ? 'border-[#111111] bg-[#111111] text-[#FFFFFF]'
-                  : 'border-[#EAEAEA] bg-[#F7F7F7] text-[#111111]'
+                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                  : 'border-border bg-secondary text-muted-foreground'
               )}
             >
               {env === 'production' ? 'Live' : 'Test'}
@@ -262,12 +262,12 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
       columnHelper.accessor((row) => (row.projectId ? projectMap.get(row.projectId) || row.projectId : 'Workspace'), {
         id: 'project',
         header: 'Project',
-        cell: (info) => <span className="text-[#6B7280]">{info.getValue()}</span>,
+        cell: (info) => <span className="text-muted-foreground">{info.getValue()}</span>,
       }),
       columnHelper.accessor('createdAt', {
         header: 'Created',
         cell: (info) => (
-          <span className="tabular-nums text-[#6B7280]">
+          <span className="tabular-nums text-muted-foreground">
             {info.getValue() ? new Date(info.getValue()).toLocaleDateString() : '—'}
           </span>
         ),
@@ -275,7 +275,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
       columnHelper.accessor('lastUsedAt', {
         header: 'Last Used',
         cell: (info) => (
-          <span className="tabular-nums text-[#6B7280]">
+          <span className="tabular-nums text-muted-foreground">
             {info.getValue() ? new Date(info.getValue()!).toLocaleString() : 'Never'}
           </span>
         ),
@@ -285,7 +285,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
         cell: (info) => {
           const revoked = info.getValue();
           return (
-            <span className={revoked ? 'text-[#6B7280] line-through' : 'font-semibold text-[#111111]'}>
+            <span className={revoked ? 'text-muted-foreground line-through' : 'font-semibold text-emerald-700'}>
               {revoked ? 'revoked' : 'active'}
             </span>
           );
@@ -298,7 +298,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
           const k = info.row.original;
           if (k.isRevoked || k.isAdmin) {
             return (
-              <div className="text-right text-[#6B7280]">{k.isAdmin ? 'Admin' : 'Revoked'}</div>
+              <div className="text-right text-muted-foreground">{k.isAdmin ? 'Admin' : 'Revoked'}</div>
             );
           }
           if (confirmRevokeId === k.keyId) {
@@ -307,14 +307,14 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
                 <button
                   type="button"
                   onClick={() => void handleRevoke(k.keyId)}
-                  className="font-semibold text-[#111111] hover:underline cursor-pointer"
+                  className="font-semibold text-red-600 hover:underline cursor-pointer"
                 >
                   Confirm Revoke
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmRevokeId(null)}
-                  className="text-[#6B7280] hover:text-[#111111] cursor-pointer"
+                  className="text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -326,7 +326,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
               <button
                 type="button"
                 onClick={() => void handleRotate(k.keyId)}
-                className="inline-flex items-center gap-1 text-[#111111] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-brand-accent hover:underline cursor-pointer"
               >
                 <RotateCw className="size-3" />
                 <span>Rotate</span>
@@ -334,7 +334,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
               <button
                 type="button"
                 onClick={() => setConfirmRevokeId(k.keyId)}
-                className="inline-flex items-center gap-1 text-[#6B7280] hover:text-[#111111] cursor-pointer"
+                className="inline-flex items-center gap-1 text-muted-foreground hover:text-red-600 cursor-pointer"
               >
                 <Trash2 className="size-3" />
                 <span>Revoke</span>
@@ -367,17 +367,17 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold tracking-tight text-[#111111]">
+          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
             API Keys
           </h2>
-          <p className="mt-0.5 text-xs text-[#6B7280]">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Keys are hashed with HMAC-SHA256 at rest and revealed only once on creation or rotation.
           </p>
         </div>
         <button
           type="button"
           onClick={() => void loadKeys()}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] cursor-pointer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
         >
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
           <span>Refresh</span>
@@ -387,21 +387,21 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[#111111]/20 bg-[#F7F7F7] p-4 text-xs text-[#111111]"
+          className="rounded-xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-900"
         >
           {error}
         </div>
       )}
 
       {revealedSecret && (
-        <div className="rounded-xl border border-[#111111] bg-[#F7F7F7] p-5">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/75 p-5 shadow-soft">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-xs font-semibold text-[#111111]">
+              <div className="text-xs font-semibold text-emerald-950">
                 API Key {revealedSecret.action === 'rotated' ? 'Rotated' : 'Issued'}:{' '}
                 {revealedSecret.label} ({revealedSecret.environment})
               </div>
-              <p className="mt-0.5 text-xs text-[#6B7280]">
+              <p className="mt-0.5 text-xs text-emerald-900/80">
                 Copy this secret immediately. For security, OriginZero never stores or reveals raw keys again.
               </p>
             </div>
@@ -409,28 +409,28 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
               <button
                 type="button"
                 onClick={() => void handleCopy()}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#111111] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#111111] cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-emerald-300 bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-emerald-500 cursor-pointer"
               >
-                {copiedSecret ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                {copiedSecret ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
                 <span>{copiedSecret ? 'Copied' : 'Copy Secret'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setRevealedSecret(null)}
-                className="text-xs text-[#6B7280] hover:text-[#111111] cursor-pointer px-2"
+                className="text-xs text-emerald-900/70 hover:text-emerald-950 cursor-pointer px-2"
               >
                 Dismiss
               </button>
             </div>
           </div>
-          <div className="mt-3 select-all break-all rounded-lg border border-[#EAEAEA] bg-[#FFFFFF] p-3 font-mono text-xs text-[#111111]">
+          <div className="mt-3 select-all break-all rounded-lg border border-slate-800 bg-[#0B0F19] p-3 font-mono text-xs text-emerald-300">
             {revealedSecret.apiKey}
           </div>
         </div>
       )}
 
-      <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
-        <h3 className="font-display text-sm font-semibold text-[#111111]">Generate New API Key</h3>
+      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+        <h3 className="font-display text-sm font-semibold text-foreground">Generate New API Key</h3>
         <form onSubmit={handleCreateKey} className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-12">
           <input
             type="text"
@@ -439,13 +439,13 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Key label (e.g. Crawler Worker Prod)"
-            className="min-h-[42px] lg:col-span-5 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+            className="min-h-[42px] lg:col-span-5 rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
           />
           <select
             aria-label="Project"
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
-            className="min-h-[42px] lg:col-span-3 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+            className="min-h-[42px] lg:col-span-3 rounded-xl border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
           >
             <option value="">Workspace-wide (no project)</option>
             {projects.map((p) => (
@@ -458,7 +458,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
             aria-label="Key environment"
             value={environment}
             onChange={(e) => setEnvironment(e.target.value as any)}
-            className="min-h-[42px] lg:col-span-2 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+            className="min-h-[42px] lg:col-span-2 rounded-xl border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
           >
             <option value="development">Test (oz_test_)</option>
             <option value="production">Live (oz_live_)</option>
@@ -470,10 +470,10 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
         </form>
       </div>
 
-      <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
         <div className="overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-[#EAEAEA] text-[#6B7280] uppercase">
+            <thead className="border-b border-border text-muted-foreground uppercase">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
                   {headerGroup.headers.map((header) => {
@@ -484,7 +484,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
                           <button
                             type="button"
                             onClick={header.column.getToggleSortingHandler()}
-                            className="inline-flex items-center gap-1 hover:text-[#111111] cursor-pointer"
+                            className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer"
                           >
                             {flexRender(header.column.columnDef.header, header.getContext())}
                             <ArrowUpDown className="size-3 opacity-60" />
@@ -498,9 +498,9 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
                 </tr>
               ))}
             </thead>
-            <tbody className="divide-y divide-[#EAEAEA] text-[#111111]">
+            <tbody className="divide-y divide-border text-foreground">
               {table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="hover:bg-[#F7F7F7]/60">
+                <tr key={row.id} className="hover:bg-secondary/50 transition-colors">
                   {row.getAllCells().map((cell) => (
                     <td key={cell.id} className="py-3.5 pr-4 last:pr-0">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -510,7 +510,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
               ))}
               {!loading && keys.length === 0 && (
                 <tr>
-                  <td colSpan={columns.length} className="py-8 text-center text-[#6B7280]">
+                  <td colSpan={columns.length} className="py-8 text-center text-muted-foreground">
                     No API keys found. Create your first key above.
                   </td>
                 </tr>

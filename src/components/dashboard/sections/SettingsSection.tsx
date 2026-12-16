@@ -194,10 +194,10 @@ export function SettingsSection() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold tracking-tight text-[#111111]">
+          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
             Workspace Settings
           </h2>
-          <p className="mt-0.5 text-xs text-[#6B7280]">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Manage profile identity, organization workspace role, password security, active browser sessions, and audit history.
           </p>
         </div>
@@ -215,14 +215,14 @@ export function SettingsSection() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[#111111]/25 bg-[#F7F7F7] p-4 text-xs text-[#111111]"
+          className="rounded-xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-900"
         >
           {error}
         </div>
       )}
       {msg && (
-        <div className="flex items-center gap-2 rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 text-xs text-[#111111]">
-          <CheckCircle2 className="size-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950">
+          <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
           <span>{msg}</span>
         </div>
       )}
@@ -231,20 +231,20 @@ export function SettingsSection() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <form
           onSubmit={handleSave}
-          className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-4"
+          className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-subtle"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-semibold text-[#111111]">
+            <h3 className="font-display text-sm font-semibold text-foreground">
               Account &amp; Workspace
             </h3>
             {data?.orgRole && (
-              <span className="rounded-md border border-[#EAEAEA] bg-[#F7F7F7] px-2 py-0.5 font-mono text-[11px] uppercase text-[#111111]">
+              <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-medium uppercase text-indigo-700">
                 Role: {data.orgRole}
               </span>
             )}
           </div>
           <div>
-            <label htmlFor="set-name" className="mb-1.5 block text-xs font-medium text-[#111111]">
+            <label htmlFor="set-name" className="mb-1.5 block text-xs font-medium text-foreground">
               Full Name
             </label>
             <input
@@ -254,11 +254,11 @@ export function SettingsSection() {
               minLength={2}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
             />
           </div>
           <div>
-            <label htmlFor="set-org" className="mb-1.5 block text-xs font-medium text-[#111111]">
+            <label htmlFor="set-org" className="mb-1.5 block text-xs font-medium text-foreground">
               Workspace Name
             </label>
             <input
@@ -268,11 +268,11 @@ export function SettingsSection() {
               minLength={2}
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
-              className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
             />
           </div>
           {data?.organization && (
-            <div className="font-mono text-[11px] text-[#6B7280]">
+            <div className="font-mono text-[11px] text-muted-foreground">
               Tenant / Org ID: {data.organization.orgId}
             </div>
           )}
@@ -284,17 +284,17 @@ export function SettingsSection() {
 
         <form
           onSubmit={handleChangePassword}
-          className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-4"
+          className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-subtle"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-semibold text-[#111111] flex items-center gap-2">
-              <Lock className="size-4" />
+            <h3 className="font-display text-sm font-semibold text-foreground flex items-center gap-2">
+              <Lock className="size-4 text-brand-accent" />
               <span>Change Password</span>
             </h3>
             <button
               type="button"
               onClick={() => setShowPasswords((p) => !p)}
-              className="inline-flex items-center gap-1 text-xs text-[#6B7280] hover:text-[#111111] cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
             >
               {showPasswords ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
               <span>{showPasswords ? 'Hide' : 'Show'}</span>
@@ -303,7 +303,7 @@ export function SettingsSection() {
           <div>
             <label
               htmlFor="set-cur-pwd"
-              className="mb-1.5 block text-xs font-medium text-[#111111]"
+              className="mb-1.5 block text-xs font-medium text-foreground"
             >
               Current Password
             </label>
@@ -313,14 +313,14 @@ export function SettingsSection() {
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
             />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="set-new-pwd"
-                className="mb-1.5 block text-xs font-medium text-[#111111]"
+                className="mb-1.5 block text-xs font-medium text-foreground"
               >
                 New Password (min 8 chars)
               </label>
@@ -331,13 +331,13 @@ export function SettingsSection() {
                 minLength={8}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               />
             </div>
             <div>
               <label
                 htmlFor="set-conf-pwd"
-                className="mb-1.5 block text-xs font-medium text-[#111111]"
+                className="mb-1.5 block text-xs font-medium text-foreground"
               >
                 Confirm New Password
               </label>
@@ -348,7 +348,7 @@ export function SettingsSection() {
                 minLength={8}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               />
             </div>
           </div>
@@ -361,22 +361,22 @@ export function SettingsSection() {
 
       {/* Email Verification & API Security Posture */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-4">
-          <h3 className="font-display text-sm font-semibold text-[#111111]">
+        <div className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-subtle">
+          <h3 className="font-display text-sm font-semibold text-foreground">
             Email Verification &amp; Session Controls
           </h3>
-          <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 font-mono text-xs">
-            <div className="text-[#6B7280]">Primary Email</div>
-            <div className="mt-1 font-medium text-[#111111]">{data?.user?.email || '—'}</div>
+          <div className="rounded-xl border border-border bg-secondary/70 p-4 font-mono text-xs">
+            <div className="text-muted-foreground">Primary Email</div>
+            <div className="mt-1 font-medium text-foreground">{data?.user?.email || '—'}</div>
             <div className="mt-2 flex items-center justify-between gap-2">
-              <span className="text-[#6B7280]">
+              <span className={data?.user?.emailVerified ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
                 Status: {data?.user?.emailVerified ? 'Verified' : 'Pending verification'}
               </span>
               {data?.user && !data.user.emailVerified && (
                 <button
                   type="button"
                   onClick={() => void handleResendVerification()}
-                  className="inline-flex items-center gap-1 font-medium text-[#111111] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 font-medium text-brand-accent hover:underline cursor-pointer"
                 >
                   <Mail className="size-3.5" />
                   <span>Resend Link</span>
@@ -384,10 +384,10 @@ export function SettingsSection() {
               )}
             </div>
           </div>
-          <div className="flex items-center justify-between rounded-xl border border-[#EAEAEA] p-4">
+          <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4">
             <div className="flex items-center gap-2.5 text-xs">
-              <Shield className="size-4 text-[#111111]" />
-              <span className="text-[#6B7280]">Revoke all other active browser sessions</span>
+              <Shield className="size-4 text-brand-accent" />
+              <span className="text-muted-foreground">Revoke all other active browser sessions</span>
             </div>
             <Button
               type="button"
@@ -402,32 +402,38 @@ export function SettingsSection() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-3">
-          <h3 className="font-display text-sm font-semibold text-[#111111]">
+        <div className="rounded-xl border border-border bg-card p-6 space-y-3 shadow-subtle">
+          <h3 className="font-display text-sm font-semibold text-foreground">
             Workspace Security Posture
           </h3>
           <div className="grid grid-cols-1 gap-2.5 font-mono text-xs sm:grid-cols-2">
-            <div className="rounded-lg border border-[#EAEAEA] bg-[#F7F7F7] p-3">
-              <div className="text-[#6B7280]">Password Hashing</div>
-              <div className="mt-0.5 font-semibold text-[#111111]">
+            <div className="rounded-lg border border-border bg-secondary/70 p-3">
+              <div className="text-muted-foreground">Password Hashing</div>
+              <div className="mt-0.5 font-semibold text-foreground">
                 {data?.securitySummary?.passwordHashing || 'scrypt (salt + timingSafeEqual)'}
               </div>
             </div>
-            <div className="rounded-lg border border-[#EAEAEA] bg-[#F7F7F7] p-3">
-              <div className="text-[#6B7280]">Session Transport</div>
-              <div className="mt-0.5 font-semibold text-[#111111]">
+            <div className="rounded-lg border border-border bg-secondary/70 p-3">
+              <div className="text-muted-foreground">Session Transport</div>
+              <div className="mt-0.5 font-semibold text-foreground">
                 {data?.securitySummary?.sessionCookieHttpOnly ? 'HttpOnly Cookie + CSRF' : 'Cookie'}
               </div>
             </div>
-            <div className="rounded-lg border border-[#EAEAEA] bg-[#F7F7F7] p-3">
-              <div className="text-[#6B7280]">API Key Storage</div>
-              <div className="mt-0.5 font-semibold text-[#111111]">
+            <div className="rounded-lg border border-border bg-secondary/70 p-3">
+              <div className="text-muted-foreground">API Key Storage</div>
+              <div className="mt-0.5 font-semibold text-foreground">
                 {data?.securitySummary?.apiKeyHashing || 'HMAC-SHA256'}
               </div>
             </div>
-            <div className="rounded-lg border border-[#EAEAEA] bg-[#F7F7F7] p-3">
-              <div className="text-[#6B7280]">Email Enforcement</div>
-              <div className="mt-0.5 font-semibold text-[#111111]">
+            <div className="rounded-lg border border-border bg-secondary/70 p-3">
+              <div className="text-muted-foreground">Email Enforcement</div>
+              <div
+                className={
+                  data?.securitySummary?.emailVerified
+                    ? 'mt-0.5 font-semibold text-emerald-700'
+                    : 'mt-0.5 font-semibold text-amber-700'
+                }
+              >
                 {data?.securitySummary?.emailVerified ? 'Verified Owner' : 'Verification Required'}
               </div>
             </div>
@@ -436,13 +442,13 @@ export function SettingsSection() {
       </div>
 
       {/* Sanitized Sessions Table */}
-      <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
-        <h3 className="font-display text-sm font-semibold text-[#111111]">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+        <h3 className="font-display text-sm font-semibold text-foreground">
           Active &amp; Recent Sessions
         </h3>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-[#EAEAEA] text-[#6B7280] uppercase">
+            <thead className="border-b border-border text-muted-foreground uppercase">
               <tr>
                 <th className="pb-2.5 pr-4 font-medium">Session ID</th>
                 <th className="pb-2.5 pr-4 font-medium">Device / Client</th>
@@ -451,22 +457,28 @@ export function SettingsSection() {
                 <th className="pb-2.5 font-medium text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EAEAEA] text-[#111111]">
+            <tbody className="divide-y divide-border text-foreground">
               {(data?.sessions || []).map((s) => {
                 const isCurrent = data?.currentSessionId === s.sessionId;
                 return (
                   <tr key={s.sessionId}>
                     <td className="py-2.5 pr-4">
                       {s.sessionId}{' '}
-                      {isCurrent && <span className="ml-1 font-semibold">(current)</span>}
+                      {isCurrent && (
+                        <span className="ml-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-accent">
+                          (current)
+                        </span>
+                      )}
                     </td>
-                    <td className="py-2.5 pr-4 text-[#6B7280] max-w-[220px] truncate">
+                    <td className="py-2.5 pr-4 text-muted-foreground max-w-[220px] truncate">
                       {s.deviceLabel || 'Browser session'}
                     </td>
-                    <td className="py-2.5 pr-4 text-[#6B7280]">
-                      {s.revokedAt ? 'revoked' : 'active'}
+                    <td className="py-2.5 pr-4">
+                      <span className={s.revokedAt ? 'text-muted-foreground' : 'text-emerald-700 font-medium'}>
+                        {s.revokedAt ? 'revoked' : 'active'}
+                      </span>
                     </td>
-                    <td className="py-2.5 pr-4 tabular-nums text-[#6B7280]">
+                    <td className="py-2.5 pr-4 tabular-nums text-muted-foreground">
                       {new Date(s.createdAt).toLocaleString()}
                     </td>
                     <td className="py-2.5 text-right">
@@ -474,13 +486,13 @@ export function SettingsSection() {
                         <button
                           type="button"
                           onClick={() => void handleRevokeSession(s.sessionId)}
-                          className="inline-flex items-center gap-1 text-[#111111] hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-red-600 hover:underline cursor-pointer"
                         >
                           <Trash2 className="size-3" />
                           <span>Revoke</span>
                         </button>
                       ) : (
-                        <span className="text-[#6B7280]">{isCurrent ? 'Active' : '—'}</span>
+                        <span className="text-muted-foreground">{isCurrent ? 'Active' : '—'}</span>
                       )}
                     </td>
                   </tr>
@@ -492,25 +504,25 @@ export function SettingsSection() {
       </div>
 
       {/* Security Audit Log */}
-      <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
-        <h3 className="font-display text-sm font-semibold text-[#111111]">Workspace Audit Log</h3>
+      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+        <h3 className="font-display text-sm font-semibold text-foreground">Workspace Audit Log</h3>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-[#EAEAEA] text-[#6B7280] uppercase">
+            <thead className="border-b border-border text-muted-foreground uppercase">
               <tr>
                 <th className="pb-2.5 pr-4 font-medium">Action</th>
                 <th className="pb-2.5 pr-4 font-medium">Resource</th>
                 <th className="pb-2.5 font-medium text-right">Timestamp</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EAEAEA] text-[#111111]">
+            <tbody className="divide-y divide-border text-foreground">
               {(data?.auditLogs || []).slice(0, 15).map((log) => (
                 <tr key={log.auditId}>
                   <td className="py-2.5 pr-4 font-medium">{log.action}</td>
-                  <td className="py-2.5 pr-4 text-[#6B7280]">
+                  <td className="py-2.5 pr-4 text-muted-foreground">
                     {log.resourceType} {log.resourceId ? `(${log.resourceId})` : ''}
                   </td>
-                  <td className="py-2.5 text-right tabular-nums text-[#6B7280]">
+                  <td className="py-2.5 text-right tabular-nums text-muted-foreground">
                     {new Date(log.createdAt).toLocaleString()}
                   </td>
                 </tr>
@@ -521,19 +533,19 @@ export function SettingsSection() {
       </div>
 
       {/* Beta Feedback Card */}
-      <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 space-y-4">
+      <div className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-subtle">
         <div>
-          <h3 className="font-display text-sm font-semibold text-[#111111]">
+          <h3 className="font-display text-sm font-semibold text-foreground">
             Beta Developer Feedback &amp; Issue Report
           </h3>
-          <p className="mt-0.5 text-xs text-[#6B7280]">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Report extraction challenges, missing features, bugs, or integration difficulties directly to the OriginZero engineering team.
           </p>
         </div>
 
         {fbSuccess && (
-          <div className="flex items-center gap-2 rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 text-xs text-[#111111]">
-            <CheckCircle2 className="size-4 shrink-0 text-[#111111]" />
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950">
+            <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
             <span>{fbSuccess}</span>
           </div>
         )}
@@ -562,14 +574,14 @@ export function SettingsSection() {
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="fb-cat" className="mb-1.5 block text-xs font-medium text-[#111111]">
+              <label htmlFor="fb-cat" className="mb-1.5 block text-xs font-medium text-foreground">
                 Feedback Category
               </label>
               <select
                 id="fb-cat"
                 value={fbCategory}
                 onChange={(e) => setFbCategory(e.target.value as any)}
-                className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               >
                 <option value="extraction">Extraction Quality / Readability Issue</option>
                 <option value="bug">Dashboard / Platform Bug</option>
@@ -578,7 +590,7 @@ export function SettingsSection() {
               </select>
             </div>
             <div>
-              <label htmlFor="fb-url" className="mb-1.5 block text-xs font-medium text-[#111111]">
+              <label htmlFor="fb-url" className="mb-1.5 block text-xs font-medium text-foreground">
                 Target URL (Optional)
               </label>
               <input
@@ -587,12 +599,12 @@ export function SettingsSection() {
                 placeholder="https://example.com/article"
                 value={fbUrl}
                 onChange={(e) => setFbUrl(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2 text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               />
             </div>
           </div>
           <div>
-            <label htmlFor="fb-msg" className="mb-1.5 block text-xs font-medium text-[#111111]">
+            <label htmlFor="fb-msg" className="mb-1.5 block text-xs font-medium text-foreground">
               Details / Description
             </label>
             <textarea
@@ -603,7 +615,7 @@ export function SettingsSection() {
               placeholder="Describe what happened or what you expected..."
               value={fbMessage}
               onChange={(e) => setFbMessage(e.target.value)}
-              className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-3 text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+              className="w-full rounded-xl border border-border bg-card p-3 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
             />
           </div>
           <Button type="submit" disabled={submittingFb} className="min-h-[40px] cursor-pointer">

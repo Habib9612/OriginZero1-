@@ -13,6 +13,7 @@ import {
   tableFeatures,
   useTable,
 } from '@tanstack/react-table';
+import { TierBadge } from '@/src/components/shared/tier-badge';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
 import type {
@@ -111,12 +112,12 @@ export function RequestsSection({
       columnHelper.columns([
         columnHelper.accessor('requestId', {
         header: 'Request ID',
-        cell: (info) => <span className="font-medium text-[#111111]">{info.getValue()}</span>,
+        cell: (info) => <span className="font-medium text-foreground">{info.getValue()}</span>,
       }),
       columnHelper.accessor('url', {
         header: 'Target URL',
         cell: (info) => (
-          <div className="max-w-[200px] truncate text-[#6B7280]" title={info.getValue()}>
+          <div className="max-w-[200px] truncate text-muted-foreground" title={info.getValue()}>
             {info.getValue()}
           </div>
         ),
@@ -126,23 +127,28 @@ export function RequestsSection({
         {
           id: 'project',
           header: 'Project',
-          cell: (info) => <span className="text-[#6B7280]">{info.getValue()}</span>,
+          cell: (info) => <span className="text-muted-foreground">{info.getValue()}</span>,
         }
       ),
       columnHelper.accessor('layer', {
         header: 'Layer',
-        cell: (info) => <span>{info.getValue()}</span>,
+        cell: (info) => <TierBadge label={info.getValue()} />,
       }),
       columnHelper.accessor('cacheStatus', {
         header: 'Cache',
-        cell: (info) => <span className="text-[#6B7280]">{info.getValue()}</span>,
+        cell: (info) => <span className="text-muted-foreground">{info.getValue()}</span>,
       }),
       columnHelper.accessor('resultStatus', {
         header: 'HTTP / Result',
         cell: (info) => {
           const r = info.row.original;
           return (
-            <span className={r.failed ? 'font-semibold text-[#111111]' : 'text-[#6B7280]'}>
+            <span
+              className={cn(
+                'inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium',
+                r.failed ? 'bg-red-50 text-red-700 font-semibold' : 'bg-emerald-50 text-emerald-700'
+              )}
+            >
               {r.httpStatus ?? '—'} · {r.resultStatus}
             </span>
           );
@@ -155,7 +161,10 @@ export function RequestsSection({
           const label = r.errorCode || r.errorMessage;
           return (
             <span
-              className="max-w-[140px] truncate block text-[#6B7280]"
+              className={cn(
+                'max-w-[140px] truncate block',
+                r.errorCode ? 'text-red-700 font-medium' : 'text-muted-foreground'
+              )}
               title={label || undefined}
             >
               {r.errorCode || '—'}
@@ -174,7 +183,7 @@ export function RequestsSection({
       columnHelper.accessor('timestamp', {
         header: () => <div className="text-right">Timestamp</div>,
         cell: (info) => (
-          <div className="text-right tabular-nums text-[#6B7280]">
+          <div className="text-right tabular-nums text-muted-foreground">
             {new Date(info.getValue()).toLocaleString()}
           </div>
         ),
@@ -193,17 +202,17 @@ export function RequestsSection({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold tracking-tight text-[#111111]">
+          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
             Request Explorer
           </h2>
-          <p className="mt-0.5 text-xs text-[#6B7280]">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Inspect every recorded retrieval request, project attribution, layer decision, timing trace, error payload, and extracted output.
           </p>
         </div>
         <button
           type="button"
           onClick={() => void loadRequests()}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#111111] cursor-pointer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
         >
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
           <span>Refresh</span>
@@ -211,22 +220,22 @@ export function RequestsSection({
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-4 shadow-subtle sm:grid-cols-2 lg:grid-cols-5">
         <div className="relative lg:col-span-2">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[#6B7280]" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search URL, hostname, requestId..."
-            className="min-h-[40px] w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] py-2 pr-3 pl-8 text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+            className="min-h-[40px] w-full rounded-xl border border-border bg-card py-2 pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
           />
         </div>
         <select
           aria-label="Filter by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="min-h-[40px] rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+          className="min-h-[40px] rounded-xl border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
         >
           <option value="all">Status: All</option>
           <option value="success">Success</option>
@@ -238,7 +247,7 @@ export function RequestsSection({
           aria-label="Filter by layer"
           value={layerFilter}
           onChange={(e) => setLayerFilter(e.target.value)}
-          className="min-h-[40px] rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+          className="min-h-[40px] rounded-xl border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
         >
           <option value="all">Layer: All</option>
           <option value="ghost_cache">ghost_cache</option>
@@ -252,7 +261,7 @@ export function RequestsSection({
           aria-label="Filter by cache status"
           value={cacheFilter}
           onChange={(e) => setCacheFilter(e.target.value)}
-          className="min-h-[40px] rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+          className="min-h-[40px] rounded-xl border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
         >
           <option value="all">Cache: All</option>
           <option value="HIT">HIT</option>
@@ -263,16 +272,16 @@ export function RequestsSection({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-[#111111]/20 bg-[#F7F7F7] p-4 text-xs text-[#111111]">
+        <div className="rounded-xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">
           {error}
         </div>
       )}
 
       {/* Table */}
-      <div className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
         <div className="overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-[#EAEAEA] text-[#6B7280] uppercase">
+            <thead className="border-b border-border text-muted-foreground uppercase">
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
                   {hg.headers.map((header) => (
@@ -285,7 +294,7 @@ export function RequestsSection({
                 </tr>
               ))}
             </thead>
-            <tbody className="divide-y divide-[#EAEAEA] text-[#111111]">
+            <tbody className="divide-y divide-border text-foreground">
               {table.getRowModel().rows.map((row) => {
                 const r = row.original;
                 return (
@@ -293,8 +302,8 @@ export function RequestsSection({
                     key={r.requestId}
                     onClick={() => onInspectRequest(r.requestId)}
                     className={cn(
-                      'cursor-pointer transition-colors hover:bg-[#F7F7F7]',
-                      inspectedRequestId === r.requestId && 'bg-[#F7F7F7]'
+                      'cursor-pointer transition-colors hover:bg-secondary/60',
+                      inspectedRequestId === r.requestId && 'bg-indigo-50/60'
                     )}
                   >
                     {row.getAllCells().map((cell) => (
@@ -307,7 +316,7 @@ export function RequestsSection({
               })}
               {!loading && items.length === 0 && (
                 <tr>
-                  <td colSpan={columns.length} className="py-10 text-center text-[#6B7280]">
+                  <td colSpan={columns.length} className="py-10 text-center text-muted-foreground">
                     No requests recorded for these filters.
                   </td>
                 </tr>
@@ -317,7 +326,7 @@ export function RequestsSection({
         </div>
 
         {/* Pagination */}
-        <div className="mt-4 flex items-center justify-between border-t border-[#EAEAEA] pt-4 font-mono text-xs text-[#6B7280]">
+        <div className="mt-4 flex items-center justify-between border-t border-border pt-4 font-mono text-xs text-muted-foreground">
           <span>
             Showing {total === 0 ? 0 : offset + 1}–{Math.min(total, offset + items.length)} of{' '}
             {total}
@@ -327,7 +336,7 @@ export function RequestsSection({
               type="button"
               disabled={offset === 0}
               onClick={() => setOffset(Math.max(0, offset - limit))}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#EAEAEA] px-3 py-1 text-[#111111] disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-border bg-card px-3 py-1 text-foreground hover:bg-secondary disabled:opacity-40 cursor-pointer"
             >
               <ChevronLeft className="size-3.5" />
               <span>Prev</span>
@@ -336,7 +345,7 @@ export function RequestsSection({
               type="button"
               disabled={offset + limit >= total}
               onClick={() => setOffset(offset + limit)}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#EAEAEA] px-3 py-1 text-[#111111] disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-border bg-card px-3 py-1 text-foreground hover:bg-secondary disabled:opacity-40 cursor-pointer"
             >
               <span>Next</span>
               <ChevronRight className="size-3.5" />
@@ -347,12 +356,12 @@ export function RequestsSection({
 
       {/* Request Detail Drawer */}
       {inspectedRequestId && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-[#111111]/25 backdrop-blur-[1px]">
-          <div className="h-full w-full max-w-2xl overflow-y-auto border-l border-[#EAEAEA] bg-[#FFFFFF] p-6 sm:p-8">
-            <div className="flex items-start justify-between gap-4 border-b border-[#EAEAEA] pb-4">
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/25 backdrop-blur-[2px]">
+          <div className="h-full w-full max-w-2xl overflow-y-auto border-l border-border bg-card p-6 shadow-float sm:p-8">
+            <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
               <div>
-                <p className="font-mono text-[11px] uppercase text-[#6B7280]">Request Detail</p>
-                <h3 className="mt-1 font-mono text-base font-semibold text-[#111111]">
+                <p className="font-mono text-[11px] uppercase text-brand-accent">Request Detail</p>
+                <h3 className="mt-1 font-mono text-base font-semibold text-foreground">
                   {inspectedRequestId}
                 </h3>
               </div>
@@ -360,22 +369,22 @@ export function RequestsSection({
                 type="button"
                 aria-label="Close request inspector"
                 onClick={() => onInspectRequest(null)}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-[#EAEAEA] p-1.5 text-[#6B7280] hover:text-[#111111] cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
             </div>
 
             {detailLoading ? (
-              <div className="py-12 text-center font-mono text-xs text-[#6B7280]">
+              <div className="py-12 text-center font-mono text-xs text-muted-foreground">
                 Loading recorded trace...
               </div>
             ) : detail ? (
               <div className="mt-6 space-y-6">
-                <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 font-mono text-xs">
-                  <div className="text-[#6B7280]">Target URL</div>
-                  <div className="mt-1 break-all font-medium text-[#111111]">{detail.url}</div>
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#6B7280]">
+                <div className="rounded-xl border border-border bg-secondary/70 p-4 font-mono text-xs">
+                  <div className="text-muted-foreground">Target URL</div>
+                  <div className="mt-1 break-all font-medium text-foreground">{detail.url}</div>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
                     <span>Trace: {detail.traceId}</span>
                     <span>
                       Project:{' '}
@@ -389,44 +398,51 @@ export function RequestsSection({
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 font-mono text-xs sm:grid-cols-4">
-                  <div className="rounded-xl border border-[#EAEAEA] p-3">
-                    <div className="text-[#6B7280]">Status</div>
-                    <div className="mt-1 font-semibold text-[#111111]">
+                  <div className="rounded-xl border border-border bg-card p-3">
+                    <div className="text-muted-foreground">Status</div>
+                    <div
+                      className={cn(
+                        'mt-1 font-semibold',
+                        detail.failed ? 'text-red-700' : 'text-emerald-700'
+                      )}
+                    >
                       {detail.httpStatus ?? '—'} · {detail.resultStatus}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-[#EAEAEA] p-3">
-                    <div className="text-[#6B7280]">Layer</div>
-                    <div className="mt-1 font-semibold text-[#111111]">{detail.layer}</div>
+                  <div className="rounded-xl border border-border bg-card p-3">
+                    <div className="text-muted-foreground">Layer</div>
+                    <div className="mt-1.5">
+                      <TierBadge label={detail.layer} />
+                    </div>
                   </div>
-                  <div className="rounded-xl border border-[#EAEAEA] p-3">
-                    <div className="text-[#6B7280]">Latency</div>
-                    <div className="mt-1 font-semibold tabular-nums text-[#111111]">
+                  <div className="rounded-xl border border-border bg-card p-3">
+                    <div className="text-muted-foreground">Latency</div>
+                    <div className="mt-1 font-semibold tabular-nums text-foreground">
                       {detail.latencyMs} ms
                     </div>
                   </div>
-                  <div className="rounded-xl border border-[#EAEAEA] p-3">
-                    <div className="text-[#6B7280]">Quality / Cost</div>
-                    <div className="mt-1 font-semibold tabular-nums text-[#111111]">
+                  <div className="rounded-xl border border-border bg-card p-3">
+                    <div className="text-muted-foreground">Quality / Cost</div>
+                    <div className="mt-1 font-semibold tabular-nums text-foreground">
                       {detail.qualityScore}/100 · {detail.costUnits}u
                     </div>
                   </div>
                 </div>
 
                 {(detail.errorCode || detail.errorMessage) && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-[#111111]/30 bg-[#F7F7F7] p-4 font-mono text-xs text-[#111111]">
-                    <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/80 p-4 font-mono text-xs text-red-900">
+                    <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
                     <div>
                       <div className="font-semibold">
                         {detail.errorCode || 'RETRIEVAL_ERROR'}
                       </div>
-                      <p className="mt-1 text-[#6B7280]">{detail.errorMessage}</p>
+                      <p className="mt-1 text-red-800/80">{detail.errorMessage}</p>
                     </div>
                   </div>
                 )}
 
                 <div>
-                  <h4 className="font-mono text-xs font-semibold uppercase text-[#6B7280]">
+                  <h4 className="font-mono text-xs font-semibold uppercase text-muted-foreground">
                     Recorded Decision Trace
                   </h4>
                   {detail.steps.length > 0 ? (
@@ -434,45 +450,45 @@ export function RequestsSection({
                       {detail.steps.map((s, idx) => (
                         <div
                           key={idx}
-                          className="rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-3.5 font-mono text-xs"
+                          className="rounded-xl border border-border bg-card p-3.5 font-mono text-xs"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-[#111111]">{s.stage}</span>
-                            <span className="tabular-nums text-[#6B7280]">
+                            <span className="font-semibold text-foreground">{s.stage}</span>
+                            <span className="tabular-nums text-muted-foreground">
                               {s.outcome} · {s.durationMs} ms
                             </span>
                           </div>
-                          <p className="mt-1 text-[#6B7280]">{s.detail}</p>
+                          <p className="mt-1 text-muted-foreground">{s.detail}</p>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="mt-2 font-mono text-xs text-[#6B7280]">
+                    <p className="mt-2 font-mono text-xs text-muted-foreground">
                       Detailed stage breakdown was not captured for this legacy record.
                     </p>
                   )}
                 </div>
 
                 {detail.decision?.reason && (
-                  <div className="rounded-xl border border-[#EAEAEA] bg-[#F7F7F7] p-4 font-mono text-xs">
-                    <div className="font-semibold text-[#111111]">Routing Reason</div>
-                    <p className="mt-1 text-[#6B7280]">{detail.decision.reason}</p>
+                  <div className="rounded-xl border border-border bg-secondary/70 p-4 font-mono text-xs">
+                    <div className="font-semibold text-foreground">Routing Reason</div>
+                    <p className="mt-1 text-muted-foreground">{detail.decision.reason}</p>
                   </div>
                 )}
 
                 {detail.markdownPreview && (
                   <div>
-                    <h4 className="font-mono text-xs font-semibold uppercase text-[#6B7280]">
+                    <h4 className="font-mono text-xs font-semibold uppercase text-muted-foreground">
                       Extracted Output Preview
                     </h4>
-                    <pre className="mt-2 max-h-72 overflow-y-auto rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#111111]">
+                    <pre className="mt-2 max-h-72 overflow-y-auto rounded-xl border border-slate-800 bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
                       {detail.markdownPreview}
                     </pre>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="py-12 text-center font-mono text-xs text-[#6B7280]">
+              <div className="py-12 text-center font-mono text-xs text-muted-foreground">
                 Request details could not be loaded.
               </div>
             )}

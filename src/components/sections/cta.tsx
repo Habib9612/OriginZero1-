@@ -63,39 +63,43 @@ export function Cta({
   };
 
   return (
-    <section id="access" className="scroll-mt-20 border-t border-[#EAEAEA] bg-[#FFFFFF] py-20 sm:py-28">
+    <section id="access" className="scroll-mt-20 border-t border-border bg-background py-20 sm:py-28">
       <div className="container-page">
         <Reveal>
-          <div className="relative overflow-hidden rounded-3xl border border-[#EAEAEA] bg-[#FFFFFF] px-6 py-14 text-[#111111] sm:px-14 sm:py-20">
-            <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+          <div className="relative overflow-hidden rounded-3xl border border-border bg-card px-6 py-14 text-foreground shadow-float sm:px-14 sm:py-20">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-28 -right-28 size-80 rounded-full bg-brand-accent/10 blur-3xl"
+            />
+            <div className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
               <div className="lg:col-span-6">
-                <p className="font-mono text-xs font-medium tracking-[0.14em] text-[#6B7280] uppercase">
+                <p className="font-mono text-xs font-medium tracking-[0.14em] text-brand-accent uppercase">
                   Developer Pilot Access
                 </p>
-                <h2 className="mt-4 font-heading text-3xl leading-[1.06] font-semibold tracking-[-0.035em] text-[#111111] [text-wrap:balance] sm:text-5xl">
+                <h2 className="mt-4 font-heading text-3xl leading-[1.06] font-semibold tracking-[-0.035em] text-foreground [text-wrap:balance] sm:text-5xl">
                   {ctaData.title}
                 </h2>
-                <p className="mt-5 text-base leading-relaxed text-[#6B7280] sm:text-lg">
+                <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
                   {ctaData.description}
                 </p>
-                <p className="mt-6 font-mono text-xs text-[#6B7280]">
+                <p className="mt-6 font-mono text-xs text-muted-foreground">
                   Instant API issuance · 5,000 free monthly credits · Direct engineering support
                 </p>
               </div>
 
               <div className="lg:col-span-6">
-                <div className="rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-6 text-[#111111] sm:p-8">
+                <div className="rounded-2xl border border-border bg-secondary/70 p-6 text-foreground shadow-subtle sm:p-8">
                   {submittedEmail ? (
                     <div className="py-4">
-                      <div className="flex items-center gap-2.5 text-[#111111]">
+                      <div className="flex items-center gap-2.5 text-emerald-600">
                         <CheckCircle2 className="size-5" />
-                        <h3 className="font-display text-lg font-semibold text-[#111111]">
+                        <h3 className="font-display text-lg font-semibold text-foreground">
                           Pilot Application Received
                         </h3>
                       </div>
-                      <p className="mt-2.5 text-sm leading-relaxed text-[#6B7280]">
-                        Queued <span className="font-mono text-[#111111]">{submittedEmail}</span> for{' '}
-                        <span className="font-medium text-[#111111]">{workload}</span> ({volume}).
+                      <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                        Queued <span className="font-mono text-foreground">{submittedEmail}</span> for{' '}
+                        <span className="font-medium text-foreground">{workload}</span> ({volume}).
                       </p>
                       <button
                         type="button"
@@ -117,7 +121,7 @@ export function Cta({
                       className="space-y-4"
                     >
                       <div>
-                        <label htmlFor="access-email" className="mb-1.5 block font-mono text-xs text-[#6B7280]">
+                        <label htmlFor="access-email" className="mb-1.5 block font-mono text-xs text-muted-foreground">
                           Work Email
                         </label>
                         <input
@@ -128,20 +132,20 @@ export function Cta({
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="developer@company.com"
-                          className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-4 py-2.5 text-sm text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                          className="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                         />
                       </div>
 
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                          <label htmlFor="access-workload" className="mb-1.5 block font-mono text-xs text-[#6B7280]">
+                          <label htmlFor="access-workload" className="mb-1.5 block font-mono text-xs text-muted-foreground">
                             Primary Workload
                           </label>
                           <select
                             id="access-workload"
                             value={workload}
                             onChange={(e) => setWorkload(e.target.value)}
-                            className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                            className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                           >
                             <option>Research & Autonomous RAG</option>
                             <option>Market & Competitive Monitoring</option>
@@ -151,14 +155,14 @@ export function Cta({
                         </div>
 
                         <div>
-                          <label htmlFor="access-volume" className="mb-1.5 block font-mono text-xs text-[#6B7280]">
+                          <label htmlFor="access-volume" className="mb-1.5 block font-mono text-xs text-muted-foreground">
                             Monthly Volume
                           </label>
                           <select
                             id="access-volume"
                             value={volume}
                             onChange={(e) => setVolume(e.target.value)}
-                            className="w-full rounded-xl border border-[#EAEAEA] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                            className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                           >
                             <option>Under 100k requests / mo</option>
                             <option>100k – 1M requests / mo</option>
@@ -169,7 +173,7 @@ export function Cta({
                       </div>
 
                       {formError && (
-                        <p role="alert" className="font-mono text-xs text-[#111111]">
+                        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 font-mono text-xs text-red-800">
                           {formError}
                         </p>
                       )}
