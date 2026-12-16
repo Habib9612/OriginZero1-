@@ -46,6 +46,7 @@ export function checkDatabaseHealth(): {
 
 export async function checkDatabaseHealthAsync(): Promise<{
   status: string;
+  healthy: boolean;
   driver: string;
   dbPath: string;
   sizeBytes: number;
@@ -57,6 +58,7 @@ export async function checkDatabaseHealthAsync(): Promise<{
   if (activeDb.driver === 'postgres') {
     return {
       status: health.healthy ? 'healthy' : 'unhealthy',
+      healthy: health.healthy,
       driver: 'postgres',
       dbPath: 'postgres',
       sizeBytes: 0,
@@ -70,6 +72,7 @@ export async function checkDatabaseHealthAsync(): Promise<{
   } catch {}
   return {
     status: health.healthy ? 'healthy' : 'unhealthy',
+    healthy: health.healthy,
     driver: 'sqlite',
     dbPath: path.basename(DB_PATH),
     sizeBytes,

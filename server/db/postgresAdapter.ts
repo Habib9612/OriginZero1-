@@ -219,7 +219,13 @@ export class PostgresDatabaseAdapter implements IDatabase {
   async checkHealth(): Promise<{healthy: boolean; driver: string; details?: Record<string, unknown>}> {
     try {
       const start = Date.now();
-      const res = await this.pool.query('SELECT 1 AS alive');
+      let res: PostgresQueryResult<{alive: number}>;
+      try {
+        res = await this.pool.query('SELECT 1 AS alive');
+      } catch {
+        // A pooled connection may have been terminated server-side; pg evicts it on error, so retry once on a fresh one.
+        res = await this.pool.query('SELECT 1 AS alive');
+      }
       const latencyMs = Date.now() - start;
       const isAlive = res.rows.length > 0 && Number(res.rows[0].alive) === 1;
       return {

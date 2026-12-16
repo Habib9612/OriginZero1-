@@ -484,7 +484,7 @@ test(
         assert.equal(healthJson.databaseDriver, 'postgres');
 
         const dbHealthRes = await fetch(`${baseUrl}/api/db/health`, {
-          headers: {'x-admin-key': adminKey},
+          headers: {Authorization: `Bearer ${adminKey}`},
         });
         assert.equal(dbHealthRes.status, 200);
         const dbHealthJson = (await dbHealthRes.json()) as {healthy: boolean; driver: string};
@@ -746,7 +746,7 @@ test(
               body: JSON.stringify({email: 'lead@pg.test', workload: 'agents', volume: '1m'}),
             })
           ).status,
-          200
+          201
         );
         const listReqsRes = await fetch(`${baseUrl}/api/requests?projectId=${projA}`, {
           headers: {Cookie: cookieA},
@@ -847,7 +847,7 @@ test(
             jsonrpc: '2.0',
             id: 'pg-mcp-trace',
             method: 'tools/call',
-            params: {name: 'get_retrieval_trace', arguments: {requestId: retJson.requestId}},
+            params: {name: 'get_retrieval_trace', arguments: {request_id: retJson.requestId}},
           }),
         });
         assert.equal(mcpTraceRes.status, 200);
