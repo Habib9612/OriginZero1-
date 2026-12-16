@@ -38,8 +38,15 @@ export interface LiveRenderResult {
   error?: string;
 }
 
+export type LiveDisabledReasonCode =
+  | 'disabled_by_config'
+  | 'insufficient_memory'
+  | 'chromium_not_found'
+  | 'unavailable';
+
 export interface BrowserRenderer {
   readonly mode: 'local_playwright' | 'remote_service' | 'disabled';
+  readonly disabledReasonCode?: LiveDisabledReasonCode;
   render(url: string, options?: LiveRenderOptions): Promise<LiveRenderResult>;
   close(): Promise<void>;
 }
@@ -126,12 +133,15 @@ export function findChromiumExecutable(customPath?: string | null): string | und
 
 export class DisabledBrowserRenderer implements BrowserRenderer {
   readonly mode = 'disabled' as const;
+  readonly disabledReasonCode: LiveDisabledReasonCode;
   private readonly reason: string;
 
   constructor(
-    reason = 'LIVE browser layer is disabled or unavailable in this environment; GHOST and LITE remain operational.'
+    reason = 'LIVE browser layer is disabled or unavailable in this environment; GHOST and LITE remain operational.',
+    reasonCode: LiveDisabledReasonCode = 'unavailable'
   ) {
     this.reason = reason;
+    this.disabledReasonCode = reasonCode;
   }
 
   async render(rawUrl: string): Promise<LiveRenderResult> {
@@ -929,7 +939,8 @@ export function createBrowserRenderer(
   const cfg = browserConfig ?? loadOriginZeroConfig().browserService;
   if (!cfg.enabled) {
     return new DisabledBrowserRenderer(
-      'LIVE browser layer disabled via environment configuration; GHOST and LITE remain operational.'
+      'LIVE browser layer disabled via environment configuration; GHOST and LITE remain operational.',
+      'disabled_by_config'
     );
   }
   if (cfg.url) {
@@ -940,7 +951,8 @@ export function createBrowserRenderer(
     const containerMemMb = getMemoryMb();
     if (cfg.minMemoryMb > 0 && containerMemMb < cfg.minMemoryMb) {
       return new DisabledBrowserRenderer(
-        `LIVE local Chromium disabled because container RAM (${containerMemMb} MB) is below ORIGINZERO_LIVE_MIN_MEMORY_MB (${cfg.minMemoryMb} MB); increase container memory or set BROWSER_SERVICE_URL.`
+        `LIVE local Chromium disabled because container RAM (${containerMemMb} MB) is below ORIGINZERO_LIVE_MIN_MEMORY_MB (${cfg.minMemoryMb} MB); increase container memory or set BROWSER_SERVICE_URL.`,
+        'insufficient_memory'
       );
     }
     return new LocalPlaywrightRenderer(cfg.maxConcurrentBrowsers, executablePath, cfg.timeoutMs, {
@@ -949,6 +961,7 @@ export function createBrowserRenderer(
     });
   }
   return new DisabledBrowserRenderer(
-    'No remote BROWSER_SERVICE_URL or local Chromium binary found; LIVE disabled gracefully while GHOST and LITE remain operational.'
+    'No remote BROWSER_SERVICE_URL or local Chromium binary found; LIVE disabled gracefully while GHOST and LITE remain operational.',
+    'chromium_not_found'
   );
 }
