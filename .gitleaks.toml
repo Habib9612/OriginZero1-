@@ -16,6 +16,7 @@ paths = [
 regexes = [
   '''gitleaks:allow''',
   '''oz_live_your_api_key''',
+  '''oz_live_your_key''',
   '''oz_live_your_actual_api_key''',
   '''oz_live_\.\.\.''',
   '''Bearer oz_live_\.\.\.''',
