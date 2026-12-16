@@ -7,6 +7,11 @@ BASE_URL="${BASE_URL:?Set BASE_URL, e.g. https://originzero.ai.studio}"
 BASE_URL="${BASE_URL%/}"
 FAILS=0
 
+if [[ -n "${OZ_API_KEY:-}" && ! "$BASE_URL" =~ ^https:// && ! "$BASE_URL" =~ ^http://(localhost|127\.0\.0\.1)(:[0-9]+)?$ ]]; then
+  echo "Refusing to send OZ_API_KEY over non-HTTPS BASE_URL ($BASE_URL)"
+  exit 1
+fi
+
 check() {
   local name="$1" expected="$2" actual="$3"
   if [[ "$actual" == "$expected" ]]; then
@@ -39,9 +44,12 @@ check "HSTS header" "true" "$(grep -q '^strict-transport-security:' <<<"$headers
 check "nosniff header" "true" "$(grep -q '^x-content-type-options: nosniff' <<<"$headers" && echo true || echo false)"
 
 if [[ -n "${OZ_API_KEY:-}" ]]; then
-  check "POST /api/retrieve example.com with API key" "200" \
-    "$(status -X POST -H 'content-type: application/json' -H "Authorization: Bearer $OZ_API_KEY" \
-      -d '{"url":"https://example.com","policy":"balanced"}' "$BASE_URL/api/retrieve")"
+  retrieve_body="$(curl -sS -m 60 -w '\n%{http_code}' -X POST -H 'content-type: application/json' \
+    -H "Authorization: Bearer $OZ_API_KEY" \
+    -d '{"url":"https://example.com","policy":"balanced"}' "$BASE_URL/api/retrieve")"
+  check "POST /api/retrieve example.com with API key" "200" "$(tail -n1 <<<"$retrieve_body")"
+  check "retrieve result httpStatus 200 with content" "true" \
+    "$(grep -q '"httpStatus":200' <<<"$retrieve_body" && grep -q 'Example Domain' <<<"$retrieve_body" && echo true || echo false)"
   check "POST /mcp tools/list with API key" "200" \
     "$(status -X POST -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
       -H "Authorization: Bearer $OZ_API_KEY" \
