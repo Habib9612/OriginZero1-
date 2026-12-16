@@ -43,7 +43,11 @@ export function SiteHeader() {
             const isActive =
               item.href === '/'
                 ? routePath === '/'
-                : routePath.startsWith(item.href);
+                : item.href === '/docs'
+                  ? routePath === '/docs' || routePath === '/documentation'
+                  : item.href === '/api'
+                    ? routePath === '/api' || routePath === '/api-docs'
+                    : routePath.startsWith(item.href);
             return (
               <a
                 key={item.href}

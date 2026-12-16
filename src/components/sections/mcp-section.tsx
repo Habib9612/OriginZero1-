@@ -140,9 +140,10 @@ export function McpSection() {
       <div className="container-page space-y-16">
         {/* Section Heading */}
         <div className="mx-auto max-w-3xl text-center">
-          <p className="mb-4 font-mono text-xs font-semibold tracking-[0.14em] text-brand-accent uppercase">
-            MODEL CONTEXT PROTOCOL (MCP) · Streamable HTTP
-          </p>
+          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-mono text-muted-foreground mb-6 shadow-subtle">
+            <Bot className="h-3.5 w-3.5 text-brand-accent" />
+            <span>MODEL CONTEXT PROTOCOL (MCP) · Streamable HTTP</span>
+          </div>
 
           <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground [text-wrap:balance] sm:text-5xl lg:text-6xl">
             Your AI agents. Connected to the web.
