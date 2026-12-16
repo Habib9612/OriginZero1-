@@ -214,3 +214,23 @@ test('Phase 5 research: hard time budget, model failure, and no-usable-source er
   assert.ok((capture.calls[0].prompt.match(/a+/g) || []).every((run) => run.length <= 1000));
   assert.equal(capture.calls[0].maxOutputTokens, LIMITS.maxOutputTokens);
 });
+
+test('GET /mcp browser navigation falls through to the SPA while MCP transport stays authenticated', async () => {
+  const app = await startApp({});
+  try {
+    const nav = await fetch(`${app.base}/mcp`, {headers: {Accept: 'text/html,application/xhtml+xml'}});
+    assert.notEqual(nav.status, 401, 'browser navigation must not hit MCP auth');
+    const sse = await fetch(`${app.base}/mcp`, {headers: {Accept: 'text/event-stream'}});
+    assert.equal(sse.status, 401);
+    const post = await fetch(`${app.base}/mcp`, {
+      method: 'POST',
+      headers: {Accept: 'application/json, text/event-stream', 'content-type': 'application/json'},
+      body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'initialize', params: {}}),
+    });
+    assert.equal(post.status, 401);
+    const htmlWithKey = await fetch(`${app.base}/mcp`, {headers: {Accept: 'text/html', Authorization: 'Bearer invalid'}});
+    assert.equal(htmlWithKey.status, 401);
+  } finally {
+    await app.close();
+  }
+});

@@ -19775,7 +19775,8 @@ async function createOriginZeroApp(options = {}) {
     appPublicUrl: config.billing.appPublicUrl ?? void 0,
     allowLoopbackForTests: options.allowLoopbackForTests
   });
-  app.use("/mcp", mcpServer.router);
+  const isBrowserNavigation = (req) => req.method === "GET" && !req.headers.authorization && !req.headers["x-api-key"] && !req.headers["mcp-session-id"] && /text\/html/i.test(req.headers.accept ?? "") && !/text\/event-stream/i.test(req.headers.accept ?? "");
+  app.use("/mcp", (req, res, next) => isBrowserNavigation(req) ? next() : mcpServer.router(req, res, next));
   if (!options.skipVite) {
     if (!config.isProduction) {
       app.get("/@vite/client", (_req, res) => {

@@ -1133,7 +1133,15 @@ export async function createOriginZeroApp(options: {
     appPublicUrl: config.billing.appPublicUrl ?? undefined,
     allowLoopbackForTests: options.allowLoopbackForTests,
   });
-  app.use('/mcp', mcpServer.router);
+  // Browser navigations to /mcp (the public MCP docs page) fall through to the SPA; MCP clients keep transport auth.
+  const isBrowserNavigation = (req: Request) =>
+    req.method === 'GET' &&
+    !req.headers.authorization &&
+    !req.headers['x-api-key'] &&
+    !req.headers['mcp-session-id'] &&
+    /text\/html/i.test(req.headers.accept ?? '') &&
+    !/text\/event-stream/i.test(req.headers.accept ?? '');
+  app.use('/mcp', (req, res, next) => (isBrowserNavigation(req) ? next() : mcpServer.router(req, res, next)));
 
   if (!options.skipVite) {
     if (!config.isProduction) {

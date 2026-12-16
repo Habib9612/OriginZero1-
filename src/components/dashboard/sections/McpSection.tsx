@@ -254,8 +254,8 @@ export function McpSection({
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
     try {
-      const res = await apiRequest<{ requests: RequestListItem[] }>('/api/history?limit=15');
-      setRecentHistory(res.requests || []);
+      const res = await apiRequest<{ items: RequestListItem[] }>('/api/requests?limit=15');
+      setRecentHistory(res.items || []);
     } catch {
       setRecentHistory([]);
     } finally {
@@ -278,7 +278,7 @@ export function McpSection({
   const keyDisplay = customKeyText.trim()
     ? customKeyText.trim()
     : activeKeySummary
-    ? `oz_live_${activeKeySummary.keyPrefix || 'key'}••••••••••••••••`
+    ? `${(activeKeySummary.keyPrefix || 'oz_live_').replace(/\.+$/, '')}••••••••••••••••`
     : 'YOUR_ORIGINZERO_API_KEY';
 
   // Config JSON strings
@@ -578,7 +578,7 @@ console.log(result.content[0].text);`;
               <div>
                 <div className="text-xs font-semibold text-foreground">Active API Key Selection</div>
                 <div className="font-mono text-[11px] text-muted-foreground">
-                  Select an existing API key to automatically inject into config snippets below.
+                  Select an existing key to show its prefix in the snippets below. Stored keys are never revealed, so paste the full plaintext key (shown once when minted) to get copy-ready configs.
                 </div>
               </div>
 
