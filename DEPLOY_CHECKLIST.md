@@ -4,50 +4,94 @@ Never commit `.env`, `data/*.db`, or raw secret values to GitHub.
 
 ## 1. Required Runtime Secrets (Cloud Run / AI Studio Environment Variables or Infisical)
 
+The server **refuses to start** in `NODE_ENV=production` without `ORIGINZERO_SESSION_SECRET`.
+It never generates ephemeral secrets: a per-process random secret would invalidate every API key,
+customer session, and verification/reset link on each restart or new instance.
+
 Generate fresh values locally via `npm run secrets:generate` (writes only to gitignored `.env`) or inject them in your Cloud Run / Infisical dashboard:
 
 - `NODE_ENV=production`
-- `ORIGINZERO_REQUIRE_API_KEY=true`
-- `ORIGINZERO_SESSION_SECRET` (minimum 32-byte random hex)
-- `ORIGINZERO_API_SECRET` (minimum 32-byte random hex — used for HMAC-SHA256 API key hashing)
+- `ORIGINZERO_SESSION_SECRET` (**required**, minimum 32-byte random hex — signs customer sessions and auth tokens)
+- `ORIGINZERO_API_SECRET` (**strongly recommended**, minimum 32-byte random hex — HMAC-SHA256 API key hashing; falls back to `ORIGINZERO_SESSION_SECRET` with a startup warning if unset)
 - `ORIGINZERO_API_SECRET_PREVIOUS` (optional comma-separated previous secrets during zero-downtime rotation)
-- `ORIGINZERO_ADMIN_KEY` (minimum 32-byte random token, e.g. `oz_admin_...` — required for `/api/health` -> `adminConfigured: true` and `POST /api/keys`)
+- `ORIGINZERO_ADMIN_KEY` (optional, >= 16 chars, e.g. `oz_admin_...`). Admin-only routes (`POST /api/db/backup`, raw admin key minting) stay fail-closed (403) when unset; `/api/health` reports `adminConfigured`.
+- `ORIGINZERO_APP_PUBLIC_URL` (public origin used in verification / password-reset links and the CORS allowlist, e.g. `https://originzero.ai.studio`)
+- `ORIGINZERO_CORS_ORIGINS` (optional comma-separated explicit dashboard origins; `*` is rejected)
+- `ORIGINZERO_TRUST_PROXY` (default `1`, correct for a single Google Frontend / reverse-proxy hop)
 - `ORIGINZERO_TENANT_RATE_LIMIT_PER_MIN` (optional, default `120`)
 - `PYTHON_SERVICE_TOKEN` (32-byte shared token if Python sidecar is enabled)
 - `BROWSER_SERVICE_TOKEN` (32-byte shared token if remote browser worker is enabled)
 
-## 2. Optional Hosted Infisical Universal Auth
+`ORIGINZERO_REQUIRE_API_KEY` is forced to `true` in production; preview sessions and unverified-dev bypasses are forced off.
 
-If using Hosted Infisical Cloud (`https://app.infisical.com`) instead of platform-native secrets:
+## 2. Transactional Email (Resend) — required for self-serve customers
 
-- `INFISICAL_CLIENT_ID`
-- `INFISICAL_CLIENT_SECRET`
-- `INFISICAL_PROJECT_ID`
-- `INFISICAL_ENV` (`prod`, `staging`, or `dev`; defaults automatically from `NODE_ENV`)
-- `INFISICAL_SECRET_PATH` (default `/`)
-- `INFISICAL_SITE_URL` (default `https://app.infisical.com`)
+New accounts cannot mint API keys or retrieve until their email is verified (`EMAIL_NOT_VERIFIED`).
+Without Resend, verification and password-reset emails are **not sent** (the API fails closed and reports `verificationEmailSent: false`).
 
-Push locally provisioned secrets into Infisical:
+- Verify your sending domain in the Resend dashboard
+- `RESEND_API_KEY` (re-issue/rotate if previously pasted in chat)
+- `RESEND_FROM_EMAIL` (for example `OriginZero <noreply@yourdomain.com>`)
+- Optional: `RESEND_REPLY_TO`
+- Set `ORIGINZERO_APP_PUBLIC_URL` so links point at the public host
+
+Token properties: verification links expire after 24 h, reset links after 30 min, both are single-use and stored as HMAC hashes. `forgot-password` responds identically for known and unknown emails. A password reset revokes all sessions.
+
+## 3. Database & Cache Posture
+
+| Setting | Topology | Notes |
+|---|---|---|
+| `ORIGINZERO_DATABASE_DRIVER=sqlite` (default) + memory cache | **Single instance only** | Data lives in `./data/originzero.db` on the container filesystem. Set Cloud Run `max-instances=1` and mount persistent storage, otherwise data is lost on redeploy. Rate limits and GHOST cache are per-process. |
+| `ORIGINZERO_DATABASE_DRIVER=postgres` + `VALKEY_URL` | Horizontal scale | `DATABASE_URL` or `SQL_HOST`/`SQL_USER`/`SQL_PASSWORD`/`SQL_DB_NAME`; `PGSSLMODE=verify-full` for remote DBs. Migrations are additive and run at startup. Valkey/Redis shares cache and rate limits across instances. |
+
+Do not run more than one instance on SQLite + memory cache.
+
+## 4. LIVE Browser Layer
+
+`/api/health` reports `browserMode`, `layers.live`, and — when disabled — `liveDisabledReason`:
+
+| `liveDisabledReason` | Meaning | Fix |
+|---|---|---|
+| `disabled_by_config` | `ORIGINZERO_LIVE_ENABLED=false` or `BROWSER_SERVICE_ENABLED=false` | Re-enable the flag |
+| `chromium_not_found` | No `BROWSER_SERVICE_URL` and no Chromium binary in the image | Deploy the repo `Dockerfile` (installs `chromium-headless-shell`) or set `BROWSER_SERVICE_URL` |
+| `insufficient_memory` | Container RAM < `ORIGINZERO_LIVE_MIN_MEMORY_MB` (default 512) | Raise memory to >= 1 GiB or use a remote browser service |
+
+LIVE runs behind the pinned egress proxy (DNS pinning, private/link-local/metadata IP and port blocking). The `LocalPlaywrightRenderer` SSRF regression tests must pass in CI before enabling LIVE on a host. GHOST/LITE/EDGE keep working when LIVE is disabled.
+
+## 5. First Admin / First Customer Key
+
+1. Set `ORIGINZERO_ADMIN_KEY` in the host secret store (never in the repo) and redeploy.
+2. Self-serve path (preferred): register at `/register`, click the verification link, then mint a key from `/console` → API Keys. Keys are shown once and stored only as HMAC hashes.
+3. Admin path: `curl -X POST $BASE_URL/api/keys -H "Authorization: Bearer $ORIGINZERO_ADMIN_KEY" -H 'content-type: application/json' -d '{"label":"bootstrap"}'`.
+4. Rotate `ORIGINZERO_API_SECRET` by moving the old value into `ORIGINZERO_API_SECRET_PREVIOUS` first.
+
+## 6. Backup / Restore
+
+- **SQLite:** `POST /api/db/backup` with the admin key copies `data/originzero.db` to `data/backups/`. Copy backups off the container. For a consistent snapshot, stop traffic or run `sqlite3 data/originzero.db ".backup backup.db"`. Restore by stopping the service, replacing `data/originzero.db`, and restarting.
+- **PostgreSQL:** use Cloud SQL automated backups / PITR or `pg_dump`. Restore with `pg_restore` into an empty database; startup migrations are idempotent.
+
+## 7. Graceful Shutdown
+
+`SIGTERM`/`SIGINT` stop accepting connections, stop the registry scheduler, close MCP sessions, the retrieval engine (browser contexts, cache), customer-auth and rate-limiter clients, then the database. A 5 s hard timeout forces exit.
+
+## 8. Optional Hosted Infisical Universal Auth
+
+If using Hosted Infisical Cloud instead of platform-native secrets: `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `INFISICAL_PROJECT_ID`, optional `INFISICAL_ENV` (`prod`/`staging`/`dev`), `INFISICAL_SECRET_PATH` (default `/`), `INFISICAL_SITE_URL`.
+Platform env vars take precedence over Infisical values. In production an Infisical failure aborts startup.
 
 ```bash
 npm run secrets:generate -- --push-infisical
 ```
 
-## 3. Optional Transactional Waitlist Email (Resend)
-
-Waitlist submissions persist fail-safe without Resend (`emailQueued: false`). To enable welcome emails:
-
-- Verify your sending domain in the Resend dashboard
-- Configure `RESEND_API_KEY` (re-issue/rotate if previously pasted in chat)
-- Configure `RESEND_FROM_EMAIL` (for example `OriginZero <noreply@yourdomain.com>`)
-- Optional: `RESEND_REPLY_TO`
-
-## 4. Verification After Deploy
+## 9. Verification After Deploy
 
 ```bash
-curl -sS https://originzero.ai.studio/api/health
+BASE_URL=https://originzero.ai.studio scripts/smoke-production.sh
+# With a verified customer's key, also checks retrieve + MCP:
+BASE_URL=https://originzero.ai.studio OZ_API_KEY=oz_live_... scripts/smoke-production.sh
 ```
 
 Expected production posture:
-- `"environment": "production"`
-- `"auth": { "requireApiKey": true, "adminConfigured": true }`
+- `"status": "ok"`, `"environment": "production"`
+- `"auth": { "requireApiKey": true }` (`adminConfigured: true` once `ORIGINZERO_ADMIN_KEY` is set)
+- Unauthenticated `/api/retrieve` and `/mcp` → 401; `/api/auth/session` → 403

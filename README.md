@@ -77,9 +77,14 @@ curl -X POST http://localhost:3000/api/retrieve \
 See `security_spec.md` and `walkthrough.md` for the threat model, fixed issues, and Firestore rules design.
 
 In production (`NODE_ENV=production`):
+- Startup fails without `ORIGINZERO_SESSION_SECRET` (no ephemeral secrets)
 - API key authentication is forced on
 - Admin key length is enforced
 - Anonymous preview sessions are disabled
+- Email verification is required before minting API keys or retrieving
+
+SQLite + in-memory cache is single-instance only; use PostgreSQL + Valkey for multiple instances.
+When LIVE is unavailable, `/api/health` reports `liveDisabledReason`. See `DEPLOY_CHECKLIST.md` and run `scripts/smoke-production.sh` after each deploy.
 
 ## License
 
