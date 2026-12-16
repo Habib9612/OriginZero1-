@@ -41,7 +41,6 @@ var secretsManager_exports = {};
 __export(secretsManager_exports, {
   bootstrapRuntimeSecrets: () => bootstrapRuntimeSecrets
 });
-import crypto17 from "node:crypto";
 function mapInfisicalEnv(nodeEnv) {
   const override = process.env.INFISICAL_ENV?.trim();
   if (override) return override;
@@ -60,17 +59,6 @@ async function bootstrapRuntimeSecrets() {
   const clientId = process.env.INFISICAL_CLIENT_ID?.trim();
   const clientSecret = process.env.INFISICAL_CLIENT_SECRET?.trim();
   const projectId = process.env.INFISICAL_PROJECT_ID?.trim();
-  if (process.env.NODE_ENV === "production") {
-    if (!process.env.ORIGINZERO_SESSION_SECRET || process.env.ORIGINZERO_SESSION_SECRET.trim().length < 16) {
-      console.warn(
-        "WARNING: ORIGINZERO_SESSION_SECRET was not provided in production runtime. Generating ephemeral session secret for this instance."
-      );
-      process.env.ORIGINZERO_SESSION_SECRET = crypto17.randomBytes(32).toString("hex");
-    }
-    if (!process.env.ORIGINZERO_API_SECRET || process.env.ORIGINZERO_API_SECRET.trim().length < 16) {
-      process.env.ORIGINZERO_API_SECRET = crypto17.randomBytes(32).toString("hex");
-    }
-  }
   if (!clientId || !clientSecret || !projectId) {
     validateProductionSessionSecret();
     return { source: "env", injected: 0 };
@@ -143,7 +131,7 @@ var init_secretsManager = __esm({
 });
 
 // server.ts
-import crypto18 from "node:crypto";
+import crypto17 from "node:crypto";
 import fs5 from "node:fs";
 import http3 from "node:http";
 import path5 from "node:path";
@@ -3132,7 +3120,12 @@ var PostgresDatabaseAdapter = class {
   async checkHealth() {
     try {
       const start = Date.now();
-      const res = await this.pool.query("SELECT 1 AS alive");
+      let res;
+      try {
+        res = await this.pool.query("SELECT 1 AS alive");
+      } catch {
+        res = await this.pool.query("SELECT 1 AS alive");
+      }
       const latencyMs = Date.now() - start;
       const isAlive = res.rows.length > 0 && Number(res.rows[0].alive) === 1;
       return {
@@ -8325,9 +8318,10 @@ function findChromiumExecutable(customPath) {
   return SYSTEM_CHROMIUM_PATHS.find((candidate) => fs3.existsSync(candidate));
 }
 var DisabledBrowserRenderer = class {
-  constructor(reason = "LIVE browser layer is disabled or unavailable in this environment; GHOST and LITE remain operational.") {
+  constructor(reason = "LIVE browser layer is disabled or unavailable in this environment; GHOST and LITE remain operational.", reasonCode = "unavailable") {
     this.mode = "disabled";
     this.reason = reason;
+    this.disabledReasonCode = reasonCode;
   }
   async render(rawUrl) {
     return {
@@ -8973,7 +8967,8 @@ function createBrowserRenderer(browserConfig, getMemoryMb = getContainerMemoryMb
   const cfg = browserConfig ?? loadOriginZeroConfig().browserService;
   if (!cfg.enabled) {
     return new DisabledBrowserRenderer(
-      "LIVE browser layer disabled via environment configuration; GHOST and LITE remain operational."
+      "LIVE browser layer disabled via environment configuration; GHOST and LITE remain operational.",
+      "disabled_by_config"
     );
   }
   if (cfg.url) {
@@ -8984,7 +8979,8 @@ function createBrowserRenderer(browserConfig, getMemoryMb = getContainerMemoryMb
     const containerMemMb = getMemoryMb();
     if (cfg.minMemoryMb > 0 && containerMemMb < cfg.minMemoryMb) {
       return new DisabledBrowserRenderer(
-        `LIVE local Chromium disabled because container RAM (${containerMemMb} MB) is below ORIGINZERO_LIVE_MIN_MEMORY_MB (${cfg.minMemoryMb} MB); increase container memory or set BROWSER_SERVICE_URL.`
+        `LIVE local Chromium disabled because container RAM (${containerMemMb} MB) is below ORIGINZERO_LIVE_MIN_MEMORY_MB (${cfg.minMemoryMb} MB); increase container memory or set BROWSER_SERVICE_URL.`,
+        "insufficient_memory"
       );
     }
     return new LocalPlaywrightRenderer(cfg.maxConcurrentBrowsers, executablePath, cfg.timeoutMs, {
@@ -8993,7 +8989,8 @@ function createBrowserRenderer(browserConfig, getMemoryMb = getContainerMemoryMb
     });
   }
   return new DisabledBrowserRenderer(
-    "No remote BROWSER_SERVICE_URL or local Chromium binary found; LIVE disabled gracefully while GHOST and LITE remain operational."
+    "No remote BROWSER_SERVICE_URL or local Chromium binary found; LIVE disabled gracefully while GHOST and LITE remain operational.",
+    "chromium_not_found"
   );
 }
 
@@ -13158,6 +13155,7 @@ async function checkDatabaseHealthAsync() {
   if (activeDb.driver === "postgres") {
     return {
       status: health.healthy ? "healthy" : "unhealthy",
+      healthy: health.healthy,
       driver: "postgres",
       dbPath: "postgres",
       sizeBytes: 0,
@@ -13172,6 +13170,7 @@ async function checkDatabaseHealthAsync() {
   }
   return {
     status: health.healthy ? "healthy" : "unhealthy",
+    healthy: health.healthy,
     driver: "sqlite",
     dbPath: path4.basename(DB_PATH2),
     sizeBytes,
@@ -18784,6 +18783,7 @@ async function createOriginZeroApp(options = {}) {
         edge: "operational",
         live: browserMode === "disabled" ? "disabled" : "operational"
       },
+      ...browserMode === "disabled" ? { liveDisabledReason: engine.browserRenderer.disabledReasonCode } : {},
       auth: {
         requireApiKey: config.auth.requireApiKey,
         adminConfigured: authRegistry.hasAdminConfigured()
@@ -18890,7 +18890,7 @@ async function createOriginZeroApp(options = {}) {
       });
       if (orgId) {
         await db.recordAuditLog({
-          auditId: `aud_${crypto18.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId,
           userId: tenant?.userId ?? null,
           action: "api_key.created",
@@ -18965,7 +18965,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (outcome.ok && tenant.orgId) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto18.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
           action: "api_key.renamed",
@@ -19014,7 +19014,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (tenant.orgId || outcome.issued.orgId) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto18.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
           userId: tenant.userId ?? null,
           action: "api_key.rotated",
@@ -19269,7 +19269,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (tenant.orgId && outcome2.revoked) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto18.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto17.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
           action: "api_key.revoked",
@@ -19671,9 +19671,9 @@ if (isEntryPoint) {
           note: "ORIGINZERO_ADMIN_KEY unset in production; API key minting and DB backups remain disabled fail-closed."
         });
       }
-      if (config.isProduction && config.auth.sessionSecretSource === "generated_ephemeral") {
-        logStructured("warn", "originzero_production_ephemeral_secret", {
-          note: "ORIGINZERO_SESSION_SECRET unset in production; using ephemeral per-process CSPRNG secret."
+      if (config.isProduction && !process.env.ORIGINZERO_API_SECRET?.trim()) {
+        logStructured("warn", "originzero_production_api_secret_fallback", {
+          note: "ORIGINZERO_API_SECRET unset in production; API key HMAC falls back to ORIGINZERO_SESSION_SECRET. Set a dedicated ORIGINZERO_API_SECRET."
         });
       }
     }).catch(async (err) => {
