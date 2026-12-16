@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {getActiveDatabaseDriver, getDatabase} from './index.ts';
 import {TOPOLOGICAL_TABLE_ORDER} from './migrationUtility.ts';
+import {persistentDb} from './persistentDb.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'originzero.db');
@@ -102,7 +103,7 @@ export function createDatabaseBackup(): {
   const fileName = `originzero-backup-${timestamp}.db`;
   const backupPath = path.join(BACKUP_DIR, fileName);
   try {
-    fs.copyFileSync(DB_PATH, backupPath);
+    persistentDb.backupTo(backupPath);
     const stats = fs.statSync(backupPath);
     return {
       success: true,

@@ -168,3 +168,28 @@ test('production API surface: Bearer and X-API-Key auth, preview auth forced off
     await Promise.allSettled([mcpServer.close(), engine.close(), customerAuth.close(), tenantRateLimiter.close()]);
   }
 });
+
+test('SQLite backup is a consistent snapshot that includes WAL-resident rows', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const {DatabaseSync} = await import('node:sqlite');
+  const {createDatabaseBackup} = await import('../server/db/maintenance.ts');
+  const {persistentDb} = await import('../server/db/persistentDb.ts');
+  const email = `backup-wal-${Date.now()}@originzero.test`;
+  persistentDb.saveWaitlist({email, workload: 'backup-test', volume: '1', submittedAt: new Date().toISOString()});
+  const result = createDatabaseBackup();
+  assert.equal(result.success, true);
+  const fullPath = path.join(process.cwd(), 'data', 'backups', result.backupPath);
+  try {
+    const copy = new DatabaseSync(fullPath, {readOnly: true});
+    try {
+      assert.equal((copy.prepare('PRAGMA integrity_check').get() as {integrity_check: string}).integrity_check, 'ok');
+      const row = copy.prepare('SELECT email FROM waitlist_submissions WHERE email = ?').get(email) as {email: string} | undefined;
+      assert.equal(row?.email, email);
+    } finally {
+      copy.close();
+    }
+  } finally {
+    fs.rmSync(fullPath, {force: true});
+  }
+});

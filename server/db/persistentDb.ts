@@ -3498,6 +3498,11 @@ export class PersistentDatabase implements IDatabase {
     }
   }
 
+  backupTo(destinationPath: string): void {
+    // VACUUM INTO produces a transactionally consistent copy that includes un-checkpointed WAL pages.
+    this.db.prepare('VACUUM INTO ?').run(destinationPath);
+  }
+
   close(): void {
     try {
       this.db.close();

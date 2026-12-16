@@ -67,7 +67,7 @@ LIVE runs behind the pinned egress proxy (DNS pinning, private/link-local/metada
 
 ## 6. Backup / Restore
 
-- **SQLite:** `POST /api/db/backup` with the admin key copies `data/originzero.db` to `data/backups/`. Copy backups off the container. For a consistent snapshot, stop traffic or run `sqlite3 data/originzero.db ".backup backup.db"`. Restore by stopping the service, replacing `data/originzero.db`, and restarting.
+- **SQLite:** `POST /api/db/backup` with the admin key writes a consistent online snapshot (`VACUUM INTO`, includes WAL contents) to `data/backups/`. Copy backups off the container. Restore by stopping the service, replacing `data/originzero.db` (and deleting any `originzero.db-wal`/`-shm`), and restarting.
 - **PostgreSQL:** use Cloud SQL automated backups / PITR or `pg_dump`. Restore with `pg_restore` into an empty database; startup migrations are idempotent.
 
 ## 7. Graceful Shutdown

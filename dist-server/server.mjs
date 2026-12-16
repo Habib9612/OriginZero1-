@@ -2868,6 +2868,9 @@ var PersistentDatabase = class {
       };
     }
   }
+  backupTo(destinationPath) {
+    this.db.prepare("VACUUM INTO ?").run(destinationPath);
+  }
   close() {
     try {
       this.db.close();
@@ -13194,7 +13197,7 @@ function createDatabaseBackup() {
   const fileName = `originzero-backup-${timestamp}.db`;
   const backupPath = path4.join(BACKUP_DIR, fileName);
   try {
-    fs4.copyFileSync(DB_PATH2, backupPath);
+    persistentDb.backupTo(backupPath);
     const stats = fs4.statSync(backupPath);
     return {
       success: true,
