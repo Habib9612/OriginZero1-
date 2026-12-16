@@ -57,7 +57,15 @@ curl -X POST http://localhost:3000/api/retrieve \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <your-api-key>" \
   -d '{"url": "https://example.com", "policy": "balanced"}'
+
+# Research (only when ORIGINZERO_RESEARCH_ENABLED=true; otherwise 404 RESEARCH_DISABLED)
+curl -X POST http://localhost:3000/api/research \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <your-api-key>" \
+  -d '{"question": "What is this page about?", "urls": ["https://example.com"]}'
 ```
+
+`/api/research` is a thin answer layer: every source is fetched through the normal retrieval engine (same SSRF rules, quota, and usage accounting), page text is passed to Gemini as fenced untrusted data, and the response returns `answer`, `citations` (`[n]` → URL + retrieval `requestId`), and per-source status. Limits: `ORIGINZERO_RESEARCH_MAX_SOURCES`, `_MAX_SOURCE_CHARS`, `_TIMEOUT_MS`, `_MAX_OUTPUT_TOKENS`. There is no web search; callers supply URLs.
 
 ### Response highlights
 

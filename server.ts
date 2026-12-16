@@ -51,6 +51,13 @@ import {createRegistryRouter} from './server/registry/routes.ts';
 import {createBenchmarkRouter} from './server/benchmark/routes.ts';
 import {SourceIntelligenceRegistry} from './server/registry/service.ts';
 import {createOriginZeroMcpServer} from './server/mcp/mcpServer.ts';
+import {GeminiAnswerModel} from './server/research/geminiAnswerModel.ts';
+import {
+  type AnswerModel,
+  ResearchError,
+  ResearchRequestSchema,
+  runResearch,
+} from './server/research/researchService.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = fs.existsSync(path.resolve(__dirname, 'dist'))
@@ -65,8 +72,15 @@ export async function createOriginZeroApp(options: {
   skipVite?: boolean;
   enableRegistryScheduler?: boolean;
   onDispatchAuthToken?: (payload: DispatchTokenHookPayload) => void;
+  researchAnswerModel?: AnswerModel;
 } = {}) {
   const config = options.config ?? loadOriginZeroConfig();
+  if (config.research.enabled && !config.research.geminiApiKey && !options.researchAnswerModel) {
+    throw new ConfigurationError('ORIGINZERO_RESEARCH_ENABLED=true requires GEMINI_API_KEY.');
+  }
+  const researchModel: AnswerModel | null = config.research.enabled
+    ? (options.researchAnswerModel ?? new GeminiAnswerModel(config.research.geminiApiKey!, config.research.model))
+    : null;
   if (config.isProduction && config.auth.adminKey && config.auth.adminKey.trim().length < 16) {
     throw new ConfigurationError(
       'Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode.'
@@ -280,6 +294,7 @@ export async function createOriginZeroApp(options: {
         live: browserMode === 'disabled' ? 'disabled' : 'operational',
       },
       ...(browserMode === 'disabled' ? {liveDisabledReason: engine.browserRenderer.disabledReasonCode} : {}),
+      research: researchModel ? 'enabled' : 'disabled',
       auth: {
         requireApiKey: config.auth.requireApiKey,
         adminConfigured: authRegistry.hasAdminConfigured(),
@@ -717,6 +732,86 @@ export async function createOriginZeroApp(options: {
       cache: engine.ghost.getStats(tenant.tenantId),
       telemetry: summary,
     });
+  });
+
+  const requireResearchEnabled: express.RequestHandler = (_req, res, next) => {
+    if (!researchModel) {
+      return res.status(404).json({
+        error: 'Research is not enabled on this deployment.',
+        code: 'RESEARCH_DISABLED',
+        retryable: false,
+      });
+    }
+    return next();
+  };
+
+  app.post('/api/research', requireResearchEnabled, requireTenantAuth, enforceVerifiedRetrievalAndQuota, async (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    const parsed = ResearchRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid research payload.',
+        code: 'VALIDATION_ERROR',
+        retryable: false,
+      });
+    }
+
+    const abortController = new AbortController();
+    const onClose = () => {
+      if (!res.writableFinished) abortController.abort();
+    };
+    res.on('close', onClose);
+
+    try {
+      const result = await runResearch(parsed.data, {
+        model: researchModel!,
+        signal: abortController.signal,
+        limits: {
+          maxSources: config.research.maxSources,
+          maxSourceChars: config.research.maxSourceChars,
+          timeoutMs: config.research.timeoutMs,
+          maxOutputTokens: config.research.maxOutputTokens,
+          retrievalConcurrency: Math.min(2, Math.max(1, tenant.concurrencyLimit)),
+        },
+        adapter: {
+          retrieve: (url, signal) =>
+            engine.retrieve({
+              tenantId: tenant.tenantId,
+              tenantConcurrencyLimit: tenant.concurrencyLimit,
+              projectId: tenant.projectId ?? null,
+              apiKeyId: tenant.apiKeyId ?? null,
+              url,
+              policy: 'balanced',
+              signal,
+              ssrfOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+            }),
+        },
+      });
+      logStructured('info', 'research_completed', {
+        tenantId: tenant.tenantId,
+        sourcesRequested: result.usage.sourcesRequested,
+        sourcesUsed: result.usage.sourcesUsed,
+        latencyMs: result.latencyMs,
+      });
+      return res.status(200).json(result);
+    } catch (err) {
+      if (abortController.signal.aborted) return;
+      if (err instanceof ResearchError) {
+        return res.status(err.status).json({
+          error: err.message,
+          code: err.code,
+          retryable: err.retryable,
+          ...(err.sources ? {sources: err.sources} : {}),
+        });
+      }
+      logStructured('error', 'research_error', {
+        tenantId: tenant.tenantId,
+        error: err instanceof Error ? err.message : 'unknown',
+      });
+      return res.status(500).json({error: 'Research failed.', code: 'RESEARCH_FAILED', retryable: true});
+    } finally {
+      res.off('close', onClose);
+    }
   });
 
   app.get('/api/history', requireTenantAuth, async (req, res) => {

@@ -74,6 +74,13 @@ LIVE runs behind the pinned egress proxy (DNS pinning, private/link-local/metada
 
 `SIGTERM`/`SIGINT` stop accepting connections, stop the registry scheduler, close MCP sessions, the retrieval engine (browser contexts, cache), customer-auth and rate-limiter clients, then the database. A 5 s hard timeout forces exit.
 
+## 7a. Optional Research Layer (`/api/research`)
+
+- Off by default (`ORIGINZERO_RESEARCH_ENABLED=false` → `404 RESEARCH_DISABLED`; `/api/health.research` = `disabled`).
+- To enable: set `ORIGINZERO_RESEARCH_ENABLED=true` **and** `GEMINI_API_KEY`. Startup fails closed if the key is missing.
+- Each source URL is one normal retrieval (quota, rate limit, SSRF, usage ledger); Gemini token cost is not yet metered into billing credits.
+- Hard caps: max sources (default 5, max 10), chars per source (12000), total timeout (45 s), output tokens (1024).
+
 ## 8. Optional Hosted Infisical Universal Auth
 
 If using Hosted Infisical Cloud instead of platform-native secrets: `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `INFISICAL_PROJECT_ID`, optional `INFISICAL_ENV` (`prod`/`staging`/`dev`), `INFISICAL_SECRET_PATH` (default `/`), `INFISICAL_SITE_URL`.

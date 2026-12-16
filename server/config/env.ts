@@ -81,6 +81,15 @@ export interface OriginZeroConfig {
     stripeWebhookSecret: string | null;
     appPublicUrl: string | null;
   };
+  research: {
+    enabled: boolean;
+    geminiApiKey: string | null;
+    model: string;
+    maxSources: number;
+    maxSourceChars: number;
+    timeoutMs: number;
+    maxOutputTokens: number;
+  };
 }
 
 function clampInt(
@@ -362,6 +371,15 @@ export function loadOriginZeroConfig(
         env.ORIGINZERO_PUBLIC_URL || env.ORIGINZERO_APP_PUBLIC_URL || env.APP_URL
       ),
     },
+    research: {
+      enabled: parseBooleanFlag(env.ORIGINZERO_RESEARCH_ENABLED, false),
+      geminiApiKey: env.GEMINI_API_KEY?.trim() || null,
+      model: env.ORIGINZERO_RESEARCH_MODEL?.trim() || 'gemini-2.5-flash',
+      maxSources: clampInt(env.ORIGINZERO_RESEARCH_MAX_SOURCES, 5, 1, 10),
+      maxSourceChars: clampInt(env.ORIGINZERO_RESEARCH_MAX_SOURCE_CHARS, 12000, 1000, 50000),
+      timeoutMs: clampInt(env.ORIGINZERO_RESEARCH_TIMEOUT_MS, 45000, 5000, 120000),
+      maxOutputTokens: clampInt(env.ORIGINZERO_RESEARCH_MAX_OUTPUT_TOKENS, 1024, 128, 4096),
+    },
   };
 }
 
@@ -389,5 +407,6 @@ export function getSanitizedConfigSummary(
     requestMaxBytes: config.request.maxBytes,
     requestMaxRedirects: config.request.maxRedirects,
     requestMaxConcurrency: config.request.maxConcurrency,
+    researchEnabled: config.research.enabled,
   };
 }
