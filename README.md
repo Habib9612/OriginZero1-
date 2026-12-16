@@ -36,6 +36,8 @@ npm run dev
 
 ```bash
 export PYTHON_SERVICE_TOKEN=$(openssl rand -hex 32)
+export ORIGINZERO_SESSION_SECRET=$(openssl rand -hex 32)
+export ORIGINZERO_API_SECRET=$(openssl rand -hex 32)
 docker compose up --build
 ```
 

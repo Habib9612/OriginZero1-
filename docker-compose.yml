@@ -1,5 +1,5 @@
 # Note: root Dockerfile for the Node.js `app` service is not yet bundled in this repo.
-# Set PYTHON_SERVICE_TOKEN in your environment or .env before running compose.
+# Set PYTHON_SERVICE_TOKEN and ORIGINZERO_SESSION_SECRET in your environment or .env before running compose.
 
 services:
   app:
@@ -15,6 +15,12 @@ services:
       - PYTHON_SERVICE_URL=http://python-engine:8000
       - PYTHON_SERVICE_TOKEN=${PYTHON_SERVICE_TOKEN:?PYTHON_SERVICE_TOKEN must be set}
       - VALKEY_URL=redis://valkey:6379
+      - ORIGINZERO_SESSION_SECRET=${ORIGINZERO_SESSION_SECRET:?ORIGINZERO_SESSION_SECRET must be set}
+      - ORIGINZERO_API_SECRET=${ORIGINZERO_API_SECRET:-}
+      - ORIGINZERO_ADMIN_KEY=${ORIGINZERO_ADMIN_KEY:-}
+      - ORIGINZERO_APP_PUBLIC_URL=${ORIGINZERO_APP_PUBLIC_URL:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-}
     networks:
       - originzero_egress
       - originzero_internal
