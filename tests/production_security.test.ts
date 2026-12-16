@@ -25,3 +25,146 @@ test('cost units remain deterministic for billing ledger', () => {
   assert.equal(estimateRetrievalCost('lite_http', false).costUnits, 1);
   assert.equal(estimateRetrievalCost('live_browser', true).costUnits, 0);
 });
+
+test('production runtime secret bootstrap fails closed and never generates ephemeral secrets', async () => {
+  const {bootstrapRuntimeSecrets} = await import('../server/config/secretsManager.ts');
+  const {ConfigurationError} = await import('../server/config/errors.ts');
+  const keys = [
+    'NODE_ENV',
+    'ORIGINZERO_SESSION_SECRET',
+    'ORIGINZERO_API_SECRET',
+    'INFISICAL_CLIENT_ID',
+    'INFISICAL_CLIENT_SECRET',
+    'INFISICAL_PROJECT_ID',
+  ] as const;
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  try {
+    for (const k of keys) delete process.env[k];
+    process.env.NODE_ENV = 'production';
+    await assert.rejects(() => bootstrapRuntimeSecrets(), ConfigurationError);
+    assert.equal(process.env.ORIGINZERO_SESSION_SECRET, undefined);
+    assert.equal(process.env.ORIGINZERO_API_SECRET, undefined);
+
+    process.env.ORIGINZERO_SESSION_SECRET = 'prod-boot-session-secret-0123456789abcdef';
+    const ok = await bootstrapRuntimeSecrets();
+    assert.equal(ok.source, 'env');
+    assert.equal(process.env.ORIGINZERO_API_SECRET, undefined);
+  } finally {
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  }
+});
+
+test('LIVE disabled renderers expose a machine-readable reason code', async () => {
+  const {loadOriginZeroConfig} = await import('../server/config/env.ts');
+  const {createBrowserRenderer} = await import('../server/layers/live.ts');
+  const off = loadOriginZeroConfig({NODE_ENV: 'test', ORIGINZERO_LIVE_ENABLED: 'false'}, ['node', 'server.ts']);
+  const offRenderer = createBrowserRenderer(off.browserService);
+  assert.equal(offRenderer.mode, 'disabled');
+  assert.equal(offRenderer.disabledReasonCode, 'disabled_by_config');
+
+  const lowMem = loadOriginZeroConfig(
+    {NODE_ENV: 'test', ORIGINZERO_LIVE_MIN_MEMORY_MB: '512', PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: process.execPath},
+    ['node', 'server.ts']
+  );
+  const lowMemRenderer = createBrowserRenderer(lowMem.browserService, () => 256);
+  assert.equal(lowMemRenderer.mode, 'disabled');
+  assert.equal(lowMemRenderer.disabledReasonCode, 'insufficient_memory');
+});
+
+test('/api/health reports liveDisabledReason only when LIVE is disabled', async () => {
+  const http = await import('node:http');
+  const {loadOriginZeroConfig} = await import('../server/config/env.ts');
+  const {createOriginZeroApp} = await import('../server.ts');
+  const cfg = loadOriginZeroConfig(
+    {
+      NODE_ENV: 'production',
+      ORIGINZERO_LIVE_ENABLED: 'false',
+      ORIGINZERO_SESSION_SECRET: 'health-test-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'health-test-api-secret-0123456789abcdef',
+    },
+    ['node', 'server.ts']
+  );
+  const {app, engine, mcpServer, customerAuth, tenantRateLimiter} = await createOriginZeroApp({
+    config: cfg,
+    skipVite: true,
+    enableRegistryScheduler: false,
+  });
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const port = (server.address() as import('node:net').AddressInfo).port;
+    const res = await fetch(`http://127.0.0.1:${port}/api/health`);
+    assert.equal(res.status, 200);
+    const json = (await res.json()) as {status: string; browserMode: string; liveDisabledReason?: string; layers: {live: string}};
+    assert.equal(json.status, 'ok');
+    assert.equal(json.browserMode, 'disabled');
+    assert.equal(json.layers.live, 'disabled');
+    assert.equal(json.liveDisabledReason, 'disabled_by_config');
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await Promise.allSettled([mcpServer.close(), engine.close(), customerAuth.close(), tenantRateLimiter.close()]);
+  }
+});
+
+test('production API surface: Bearer and X-API-Key auth, preview auth forced off, admin routes fail closed', async () => {
+  const http = await import('node:http');
+  const {loadOriginZeroConfig} = await import('../server/config/env.ts');
+  const {createOriginZeroApp} = await import('../server.ts');
+  const cfg = loadOriginZeroConfig(
+    {
+      NODE_ENV: 'production',
+      ORIGINZERO_ALLOW_PREVIEW_AUTH: 'true',
+      ORIGINZERO_REQUIRE_API_KEY: 'false',
+      ORIGINZERO_LIVE_ENABLED: 'false',
+      ORIGINZERO_SESSION_SECRET: 'surface-test-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'surface-test-api-secret-0123456789abcdef',
+    },
+    ['node', 'server.ts']
+  );
+  assert.equal(cfg.auth.allowPreviewAuth, false);
+  assert.equal(cfg.auth.requireApiKey, true);
+
+  const {app, engine, mcpServer, customerAuth, tenantRateLimiter, authRegistry} = await createOriginZeroApp({
+    config: cfg,
+    skipVite: true,
+    enableRegistryScheduler: false,
+  });
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const port = (server.address() as import('node:net').AddressInfo).port;
+    const base = `http://127.0.0.1:${port}`;
+    const issued = authRegistry.issueTenantApiKey('Surface Test Tenant');
+
+    assert.equal((await fetch(`${base}/api/history`)).status, 401);
+    assert.equal(
+      (await fetch(`${base}/api/history`, {headers: {Authorization: 'Bearer oz_live_invalid_key_value'}})).status,
+      401
+    );
+    assert.equal((await fetch(`${base}/api/history`, {headers: {Authorization: `Bearer ${issued.apiKey}`}})).status, 200);
+    assert.equal((await fetch(`${base}/api/history`, {headers: {'X-API-Key': issued.apiKey}})).status, 200);
+
+    const preview = await fetch(`${base}/api/auth/session`, {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: '{}',
+    });
+    assert.equal(preview.status, 403);
+    assert.equal(((await preview.json()) as {code: string}).code, 'PREVIEW_AUTH_DISABLED');
+
+    const backup = await fetch(`${base}/api/db/backup`, {
+      method: 'POST',
+      headers: {Authorization: `Bearer ${issued.apiKey}`},
+    });
+    assert.equal(backup.status, 403);
+
+    const health = (await (await fetch(`${base}/api/health`)).json()) as {auth: {adminConfigured: boolean}};
+    assert.equal(health.auth.adminConfigured, false);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await Promise.allSettled([mcpServer.close(), engine.close(), customerAuth.close(), tenantRateLimiter.close()]);
+  }
+});
