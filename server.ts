@@ -279,6 +279,7 @@ export async function createOriginZeroApp(options: {
         edge: 'operational',
         live: browserMode === 'disabled' ? 'disabled' : 'operational',
       },
+      ...(browserMode === 'disabled' ? {liveDisabledReason: engine.browserRenderer.disabledReasonCode} : {}),
       auth: {
         requireApiKey: config.auth.requireApiKey,
         adminConfigured: authRegistry.hasAdminConfigured(),
@@ -1256,9 +1257,9 @@ if (isEntryPoint) {
             note: 'ORIGINZERO_ADMIN_KEY unset in production; API key minting and DB backups remain disabled fail-closed.',
           });
         }
-        if (config.isProduction && config.auth.sessionSecretSource === 'generated_ephemeral') {
-          logStructured('warn', 'originzero_production_ephemeral_secret', {
-            note: 'ORIGINZERO_SESSION_SECRET unset in production; using ephemeral per-process CSPRNG secret.',
+        if (config.isProduction && !process.env.ORIGINZERO_API_SECRET?.trim()) {
+          logStructured('warn', 'originzero_production_api_secret_fallback', {
+            note: 'ORIGINZERO_API_SECRET unset in production; API key HMAC falls back to ORIGINZERO_SESSION_SECRET. Set a dedicated ORIGINZERO_API_SECRET.',
           });
         }
       })

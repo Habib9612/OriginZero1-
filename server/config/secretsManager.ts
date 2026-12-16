@@ -3,7 +3,6 @@
  * Falls back to process.env / platform Secret Manager when unset.
  * Never logs secret values. Blocks VITE_* injection into server runtime.
  */
-import crypto from 'node:crypto';
 import {assertProductionSessionSecret} from './productionGuard.ts';
 
 const ALLOWLIST = new Set([
@@ -51,20 +50,6 @@ export async function bootstrapRuntimeSecrets(): Promise<{source: 'infisical' | 
   const clientId = process.env.INFISICAL_CLIENT_ID?.trim();
   const clientSecret = process.env.INFISICAL_CLIENT_SECRET?.trim();
   const projectId = process.env.INFISICAL_PROJECT_ID?.trim();
-
-  // If running in production and ORIGINZERO_SESSION_SECRET is not provided,
-  // generate an ephemeral secret for this instance so Cloud Run boots reliably.
-  if (process.env.NODE_ENV === 'production') {
-    if (!process.env.ORIGINZERO_SESSION_SECRET || process.env.ORIGINZERO_SESSION_SECRET.trim().length < 16) {
-      console.warn(
-        'WARNING: ORIGINZERO_SESSION_SECRET was not provided in production runtime. Generating ephemeral session secret for this instance.'
-      );
-      process.env.ORIGINZERO_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
-    }
-    if (!process.env.ORIGINZERO_API_SECRET || process.env.ORIGINZERO_API_SECRET.trim().length < 16) {
-      process.env.ORIGINZERO_API_SECRET = crypto.randomBytes(32).toString('hex');
-    }
-  }
 
   if (!clientId || !clientSecret || !projectId) {
     validateProductionSessionSecret();

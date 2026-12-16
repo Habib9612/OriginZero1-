@@ -1,7 +1,6 @@
 /**
  * Production must never boot with missing session secrets.
  */
-import crypto from 'node:crypto';
 import {ConfigurationError} from './errors.ts';
 
 export function assertProductionSessionSecret(isProduction: boolean, hasValidSessionSecret: boolean): void {
