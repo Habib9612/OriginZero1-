@@ -631,6 +631,7 @@ export function requireVerifiedEmail(config: OriginZeroConfig): RequestHandler {
     if (tenant.emailVerified) return next();
     if (!config.isProduction && config.auth.allowUnverifiedDev) return next();
 
+
     return res.status(403).json({
       error: 'Email verification required to perform this action. Please verify your email address.',
       code: 'EMAIL_NOT_VERIFIED',

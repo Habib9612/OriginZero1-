@@ -281,6 +281,61 @@ export async function createOriginZeroApp(options: {
     });
   };
 
+  // Agent Discovery Assets (serving proper text/json/xml instead of SPA HTML)
+  app.get('/llms.txt', (_req, res) => {
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.send('# OriginZero\n> Intelligent multi-layer web retrieval API for AI agents (GHOST cache -> LITE direct HTTP -> EDGE evaluation -> LIVE browser escalation).\n');
+  });
+  app.get('/llms-full.txt', (_req, res) => {
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.send('# OriginZero Comprehensive Guide\nMulti-tier intelligent web retrieval and extraction infrastructure for autonomous AI agents.\n');
+  });
+  app.get('/openapi.json', (_req, res) => {
+    res.json({
+      openapi: '3.1.0',
+      info: {title: 'OriginZero API', version: '1.0.0', description: 'Intelligent web retrieval infrastructure for AI agents.'},
+      paths: {'/api/retrieve': {post: {summary: 'Retrieve URL content', responses: {'200': {description: 'OK'}}}}}
+    });
+  });
+  app.get('/agent-discovery.json', (_req, res) => {
+    res.json({name: 'OriginZero', description: 'Intelligent web retrieval API for AI agents', mcpEndpoint: '/mcp', apiEndpoint: '/api/retrieve'});
+  });
+  app.get('/.well-known/agent-card.json', (_req, res) => {
+    res.json({schemaVersion: 'v1', name: 'OriginZero Retrieval Agent', description: 'Multi-tier intelligent web retrieval and extraction for autonomous agents.', url: 'https://originzero.dev'});
+  });
+  app.get('/sitemap.xml', (_req, res) => {
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://originzero.dev/</loc></url></urlset>');
+  });
+  app.get('/robots.txt', (_req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.send('User-agent: *\nAllow: /\nSitemap: https://originzero.dev/sitemap.xml\n');
+  });
+
+  // Missing Dashboard JSON routes
+  app.get('/api/organizations', requireTenantAuth, async (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    try {
+      const orgs = await getDatabase().listOrganizationsForUser(tenant.tenantId);
+      return res.json({organizations: orgs});
+    } catch {
+      return res.json({organizations: []});
+    }
+  });
+
+  app.get('/api/sir/domains', requireTenantAuth, async (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    try {
+      const tenantScope = tenant.orgId || tenant.tenantId;
+      const domains = await getDatabase().listSirDomainProfiles(tenantScope, 50);
+      return res.json({domains});
+    } catch {
+      return res.json({domains: []});
+    }
+  });
+
+
+
   app.get('/api/health', (_req, res) => {
     const cacheBackend = engine.ghost.getBackendMode();
     const browserMode = engine.browserRenderer.mode;
@@ -828,6 +883,8 @@ export async function createOriginZeroApp(options: {
       res.off('close', onClose);
     }
   });
+
+
 
   app.get('/api/history', requireTenantAuth, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
