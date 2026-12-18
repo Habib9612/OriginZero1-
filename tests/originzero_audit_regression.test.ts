@@ -6,7 +6,8 @@ import {createOriginZeroApp} from '../server.ts';
 import {ConfigurationError, loadOriginZeroConfig} from '../server/config/env.ts';
 import {checkDatabaseHealth} from '../server/db/maintenance.ts';
 import {persistentDb} from '../server/db/persistentDb.ts';
-import {extractFromHtml} from '../server/layers/lite.ts';
+import {processVerifiedBillingWebhookEvent} from '../server/billing/billingService.ts';
+import {extractFromHtml, executeLiteHttp} from '../server/layers/lite.ts';
 import {PythonServiceClient} from '../server/python/pythonClient.ts';
 import {classifyRetryableError} from '../server/reliability/resilience.ts';
 import {
@@ -16,8 +17,15 @@ import {
 } from '../server/security/ssrf.ts';
 
 test('Production config starts safely without ORIGINZERO_ADMIN_KEY while staying fail-closed', async () => {
+  const ephemeralProd = loadOriginZeroConfig({NODE_ENV: 'production'}, ['node', 'server.ts']);
+  assert.equal(ephemeralProd.auth.sessionSecretSource, 'generated_ephemeral');
+  assert.ok(ephemeralProd.auth.sessionSecret.length >= 64);
   assert.throws(
-    () => loadOriginZeroConfig({NODE_ENV: 'production'}, ['node', 'server.ts']),
+    () =>
+      loadOriginZeroConfig(
+        {NODE_ENV: 'production', ORIGINZERO_REQUIRE_SESSION_SECRET: 'true'},
+        ['node', 'server.ts']
+      ),
     ConfigurationError
   );
 
@@ -348,6 +356,179 @@ test('CORS rejects X-Forwarded-Host spoofing, waitlist persists to SQLite, histo
     await engine.close();
     await customerAuth.close();
     await tenantRateLimiter.close();
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('LITE HTTP blocks cross-port and malformed Location redirects', async () => {
+  const targetServer = http.createServer((_req, res) => {
+    res.writeHead(200, {'Content-Type': 'text/html'});
+    res.end('<html><body><p>Target reached</p></body></html>');
+  });
+  await new Promise<void>((resolve) => targetServer.listen(0, '127.0.0.1', resolve));
+  const targetPort = (targetServer.address() as AddressInfo).port;
+
+  const redirectServer = http.createServer((req, res) => {
+    if (req.url === '/cross-port') {
+      res.writeHead(302, {Location: `http://127.0.0.1:${targetPort}/final`});
+      res.end();
+      return;
+    }
+    res.writeHead(302, {Location: 'http://[::invalid'});
+    res.end();
+  });
+  await new Promise<void>((resolve) => redirectServer.listen(0, '127.0.0.1', resolve));
+  const redirectPort = (redirectServer.address() as AddressInfo).port;
+
+  try {
+    await assert.rejects(
+      () =>
+        executeLiteHttp(`http://127.0.0.1:${redirectPort}/cross-port`, {
+          ssrfOptions: {allowLoopbackForTests: true},
+        }),
+      SsrfBlockedError
+    );
+
+    await assert.rejects(
+      () =>
+        executeLiteHttp(`http://127.0.0.1:${redirectPort}/bad-location`, {
+          ssrfOptions: {allowLoopbackForTests: true},
+        }),
+      SsrfBlockedError
+    );
+  } finally {
+    targetServer.closeAllConnections?.();
+    redirectServer.closeAllConnections?.();
+    await new Promise<void>((resolve) => targetServer.close(() => resolve()));
+    await new Promise<void>((resolve) => redirectServer.close(() => resolve()));
+  }
+});
+
+test('Billing webhook ignores unknown organizations cleanly and enforces waitlist/auth rate limits', async () => {
+  const prodConfig = loadOriginZeroConfig(
+    {
+      NODE_ENV: 'production',
+      ORIGINZERO_SESSION_SECRET: 'audit-regression-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'audit-regression-api-secret-0123456789abcdef',
+    },
+    ['node', 'server.ts']
+  );
+
+  const {app, engine, customerAuth, tenantRateLimiter, waitlistRateLimiter} = await createOriginZeroApp({
+    config: prodConfig,
+    skipVite: true,
+    enableRegistryScheduler: false,
+  });
+
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  try {
+    // 1. Unknown orgId in verified webhook returns {processed: false} without FK exception
+    const missingOrgId = `org_missing_${Date.now()}`;
+    const eventId = `evt_missing_org_${Date.now()}`;
+    const first = await processVerifiedBillingWebhookEvent({
+      id: eventId,
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          metadata: {orgId: missingOrgId, planCode: 'PRO'},
+          status: 'active',
+        },
+      },
+    });
+    assert.deepEqual(first, {processed: false, orgId: missingOrgId});
+
+    const replay = await processVerifiedBillingWebhookEvent({
+      id: eventId,
+      type: 'checkout.session.completed',
+      data: {object: {metadata: {orgId: missingOrgId, planCode: 'PRO'}}},
+    });
+    assert.deepEqual(replay, {processed: false, duplicate: true});
+
+    // 2. /api/waitlist enforces per-IP rate limit (10/min)
+    for (let i = 0; i < 10; i++) {
+      const r = await fetch(`${baseUrl}/api/waitlist`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          email: `wl-limit-${i}-${Date.now()}@originzero.test`,
+          workload: 'crawler',
+          volume: '10k/mo',
+        }),
+      });
+      assert.equal(r.status, 201);
+    }
+    const wlBlocked = await fetch(`${baseUrl}/api/waitlist`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        email: `wl-blocked-${Date.now()}@originzero.test`,
+        workload: 'crawler',
+        volume: '10k/mo',
+      }),
+    });
+    assert.equal(wlBlocked.status, 429);
+
+    // 3. /api/auth/verify-email and /api/auth/reset-password enforce per-IP rate limits (20/min)
+    for (let i = 0; i < 20; i++) {
+      const v = await fetch(`${baseUrl}/api/auth/verify-email`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({token: `invalid_token_${i}`}),
+      });
+      assert.equal(v.status, 400);
+    }
+    const verifyBlocked = await fetch(`${baseUrl}/api/auth/verify-email`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({token: 'invalid_token_over_limit'}),
+    });
+    assert.equal(verifyBlocked.status, 429);
+
+    for (let i = 0; i < 20; i++) {
+      const rp = await fetch(`${baseUrl}/api/auth/reset-password`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({token: `invalid_reset_${i}`, newPassword: 'NewPassword123!'}),
+      });
+      assert.equal(rp.status, 400);
+    }
+    const resetBlocked = await fetch(`${baseUrl}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({token: 'invalid_reset_over', newPassword: 'NewPassword123!'}),
+    });
+    assert.equal(resetBlocked.status, 429);
+
+    // 4. /api/auth/login stops per-IP password spraying across distinct emails
+    for (let i = 0; i < 20; i++) {
+      const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          email: `spray-${i}-${Date.now()}@originzero.test`,
+          password: 'WrongPassword123!',
+        }),
+      });
+      assert.equal(loginRes.status, 401);
+    }
+    const sprayBlocked = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        email: `spray-blocked-${Date.now()}@originzero.test`,
+        password: 'WrongPassword123!',
+      }),
+    });
+    assert.equal(sprayBlocked.status, 429);
+  } finally {
+    await engine.close();
+    await customerAuth.close();
+    await tenantRateLimiter.close();
+    await waitlistRateLimiter.close();
     server.closeAllConnections?.();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

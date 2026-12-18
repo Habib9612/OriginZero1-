@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Reveal } from '@/src/components/shared/reveal';
+import { Eyebrow } from '@/src/components/shared/section-heading';
 import { buttonVariants } from '@/src/components/ui/button';
 import { siteConfig } from '@/src/config/site';
 import { ctaData } from '@/src/data/home';
@@ -63,32 +64,26 @@ export function Cta({
   };
 
   return (
-    <section id="access" className="scroll-mt-20 border-t border-border bg-background py-20 sm:py-28">
+    <section id="access" className="scroll-mt-20 border-t border-border bg-white py-20 sm:py-28">
       <div className="container-page">
         <Reveal>
-          <div className="relative overflow-hidden rounded-3xl border border-border bg-card px-6 py-14 text-foreground shadow-float sm:px-14 sm:py-20">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-28 -right-28 size-80 rounded-full bg-brand-accent/10 blur-3xl"
-            />
+          <div className="relative overflow-hidden rounded-2xl border border-border bg-[#F8FAFC] px-6 py-14 text-foreground shadow-subtle sm:px-14 sm:py-20">
             <div className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
               <div className="lg:col-span-6">
-                <p className="font-mono text-xs font-medium tracking-[0.14em] text-brand-accent uppercase">
-                  Developer Pilot Access
-                </p>
+                <Eyebrow>Developer Pilot Access</Eyebrow>
                 <h2 className="mt-4 font-heading text-3xl leading-[1.06] font-semibold tracking-[-0.035em] text-foreground [text-wrap:balance] sm:text-5xl">
                   {ctaData.title}
                 </h2>
                 <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
                   {ctaData.description}
                 </p>
-                <p className="mt-6 font-mono text-xs text-muted-foreground">
+                <p className="mt-6 font-mono text-xs text-brand-accent font-medium">
                   Instant API issuance · 5,000 free monthly credits · Direct engineering support
                 </p>
               </div>
 
               <div className="lg:col-span-6">
-                <div className="rounded-2xl border border-border bg-secondary/70 p-6 text-foreground shadow-subtle sm:p-8">
+                <div className="rounded-xl border border-border bg-white p-6 text-foreground shadow-card sm:p-8">
                   {submittedEmail ? (
                     <div className="py-4">
                       <div className="flex items-center gap-2.5 text-emerald-600">
@@ -132,7 +127,7 @@ export function Cta({
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="developer@company.com"
-                          className="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                          className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                         />
                       </div>
 
@@ -145,7 +140,7 @@ export function Cta({
                             id="access-workload"
                             value={workload}
                             onChange={(e) => setWorkload(e.target.value)}
-                            className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                            className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                           >
                             <option>Research & Autonomous RAG</option>
                             <option>Market & Competitive Monitoring</option>
@@ -162,7 +157,7 @@ export function Cta({
                             id="access-volume"
                             value={volume}
                             onChange={(e) => setVolume(e.target.value)}
-                            className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                            className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                           >
                             <option>Under 100k requests / mo</option>
                             <option>100k – 1M requests / mo</option>
@@ -181,7 +176,7 @@ export function Cta({
                       <button
                         type="submit"
                         disabled={submitting}
-                        className={cn(buttonVariants({ size: 'xl' }), 'w-full cursor-pointer')}
+                        className={cn(buttonVariants({ variant: 'accent', size: 'xl' }), 'w-full cursor-pointer')}
                       >
                         <span>{submitting ? 'Submitting...' : 'Join Waitlist'}</span>
                         <ArrowRight className="size-4" aria-hidden="true" />

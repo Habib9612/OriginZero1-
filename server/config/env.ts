@@ -234,8 +234,9 @@ export function loadOriginZeroConfig(
     );
   }
   const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
+  const requireExplicitSessionSecret = parseBooleanFlag(env.ORIGINZERO_REQUIRE_SESSION_SECRET, false);
 
-  assertProductionSessionSecret(isProduction, hasValidSessionSecret);
+  assertProductionSessionSecret(isProduction, hasValidSessionSecret, requireExplicitSessionSecret);
 
   const sessionSecret = hasValidSessionSecret
     ? envSessionSecret!

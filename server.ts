@@ -220,6 +220,10 @@ export async function createOriginZeroApp(options: {
     60_000,
     {valkeyUrl: config.valkey.url}
   );
+  const waitlistRateLimiter = new TenantRateLimiter(10, 60_000, {
+    valkeyUrl: config.valkey.url,
+    keyPrefix: 'oz:waitlistlimit:',
+  });
   const registry = new SourceIntelligenceRegistry({
     enabled: process.env.ORIGINZERO_REGISTRY_ENABLED !== 'false',
     schedulerEnabled: Boolean(options.enableRegistryScheduler),
@@ -303,21 +307,32 @@ export async function createOriginZeroApp(options: {
   });
 
   // Issues an isolated, short-lived preview session token for interactive browser users.
-  app.post('/api/auth/session', (_req, res) => {
-    if (!config.auth.allowPreviewAuth) {
-      return res.status(403).json({
-        error: 'Interactive preview sessions are disabled in this environment.',
-        code: 'PREVIEW_AUTH_DISABLED',
-      });
+  app.post('/api/auth/session', async (req, res, next) => {
+    try {
+      const rate = await customerAuth.checkAuthRateLimit(`preview:${req.ip || 'local'}`);
+      if (!rate.allowed) {
+        return res.status(429).json({
+          error: 'Too many preview session requests. Retry after 60 seconds.',
+          code: 'RATE_LIMITED',
+        });
+      }
+      if (!config.auth.allowPreviewAuth) {
+        return res.status(403).json({
+          error: 'Interactive preview sessions are disabled in this environment.',
+          code: 'PREVIEW_AUTH_DISABLED',
+        });
+      }
+      if (config.auth.requireApiKey) {
+        return res.status(403).json({
+          error: 'Preview sessions are disabled when ORIGINZERO_REQUIRE_API_KEY=true.',
+          code: 'FORBIDDEN',
+        });
+      }
+      const session = authRegistry.issuePreviewSessionToken();
+      return res.status(201).json(session);
+    } catch (err) {
+      return next(err);
     }
-    if (config.auth.requireApiKey) {
-      return res.status(403).json({
-        error: 'Preview sessions are disabled when ORIGINZERO_REQUIRE_API_KEY=true.',
-        code: 'FORBIDDEN',
-      });
-    }
-    const session = authRegistry.issuePreviewSessionToken();
-    return res.status(201).json(session);
   });
 
   // Issues a scoped tenant API key.
@@ -1009,14 +1024,22 @@ export async function createOriginZeroApp(options: {
     }
   });
 
-  app.post('/api/waitlist', async (req, res) => {
-    const parsed = WaitlistRequestSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: parsed.error.issues[0]?.message || 'Invalid submission fields.',
-        code: 'VALIDATION_ERROR',
-      });
-    }
+  app.post('/api/waitlist', async (req, res, next) => {
+    try {
+      const rate = await waitlistRateLimiter.checkAsync(`waitlist:${req.ip || 'local'}`);
+      if (!rate.allowed) {
+        return res.status(429).json({
+          error: 'Too many waitlist submissions. Please wait a minute and retry.',
+          code: 'RATE_LIMITED',
+        });
+      }
+      const parsed = WaitlistRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Invalid submission fields.',
+          code: 'VALIDATION_ERROR',
+        });
+      }
 
     const record = {
       email: parsed.data.email,
@@ -1057,7 +1080,10 @@ export async function createOriginZeroApp(options: {
       }
     }
 
-    return res.status(201).json({ok: true, submission: record, emailQueued});
+      return res.status(201).json({ok: true, submission: record, emailQueued});
+    } catch (err) {
+      return next(err);
+    }
   });
 
   app.get('/api/email/status', requireTenantAuth, (_req, res) => {
@@ -1115,6 +1141,14 @@ export async function createOriginZeroApp(options: {
     })
   );
 
+  const mcpServer = createOriginZeroMcpServer({
+    engine,
+    authRegistry,
+    rateLimiter: tenantRateLimiter,
+    appPublicUrl: config.billing.appPublicUrl ?? undefined,
+    allowLoopbackForTests: options.allowLoopbackForTests,
+  });
+
   app.use(
     createSaasRouter({
       config,
@@ -1123,16 +1157,9 @@ export async function createOriginZeroApp(options: {
       engine,
       tenantRateLimiter,
       allowLoopbackForTests: options.allowLoopbackForTests,
+      getActiveSessionsCount: () => mcpServer.activeSessions.size,
     })
   );
-
-  const mcpServer = createOriginZeroMcpServer({
-    engine,
-    authRegistry,
-    rateLimiter: tenantRateLimiter,
-    appPublicUrl: config.billing.appPublicUrl ?? undefined,
-    allowLoopbackForTests: options.allowLoopbackForTests,
-  });
   // Browser navigations to /mcp (the public MCP docs page) fall through to the SPA; MCP clients keep transport auth.
   const isBrowserNavigation = (req: Request) =>
     req.method === 'GET' &&
@@ -1142,6 +1169,31 @@ export async function createOriginZeroApp(options: {
     /text\/html/i.test(req.headers.accept ?? '') &&
     !/text\/event-stream/i.test(req.headers.accept ?? '');
   app.use('/mcp', (req, res, next) => (isBrowserNavigation(req) ? next() : mcpServer.router(req, res, next)));
+
+  // Sanitized JSON error boundary for all /api routes (never leak stack traces or HTML)
+  app.use(
+    '/api',
+    (
+      err: unknown,
+      req: Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      const msg = err instanceof Error ? err.message : 'Unexpected server error';
+      logStructured('error', 'api_unhandled_error', {
+        path: req.path,
+        method: req.method,
+        error: msg,
+      });
+      if (res.headersSent) {
+        return;
+      }
+      return res.status(500).json({
+        error: 'Internal server error.',
+        code: 'INTERNAL_ERROR',
+      });
+    }
+  );
 
   if (!options.skipVite) {
     if (!config.isProduction) {
@@ -1225,6 +1277,17 @@ export class ErrorOverlay {}
       });
 
       app.use(async (req, res, next) => {
+        if (!req.path.startsWith('/node_modules/')) {
+          const origWriteHead = res.writeHead.bind(res);
+          res.writeHead = ((...args: Parameters<typeof res.writeHead>) => {
+            if (!res.headersSent) {
+              res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+              res.setHeader('Pragma', 'no-cache');
+              res.setHeader('Expires', '0');
+            }
+            return origWriteHead(...args);
+          }) as typeof res.writeHead;
+        }
         try {
           const middlewares = await getViteMiddlewares();
           middlewares(req, res, next);
@@ -1246,7 +1309,7 @@ export class ErrorOverlay {}
     }
   }
 
-  return {app, engine, authRegistry, customerAuth, tenantRateLimiter, registry, config, mcpServer};
+  return {app, engine, authRegistry, customerAuth, tenantRateLimiter, waitlistRateLimiter, registry, config, mcpServer};
 }
 
 const isEntryPoint =
@@ -1323,6 +1386,7 @@ if (isEntryPoint) {
           initialized.engine.close(),
           initialized.customerAuth.close(),
           initialized.tenantRateLimiter.close(),
+          initialized.waitlistRateLimiter.close(),
         ]);
       }
       await closeDatabase().catch(() => {});
@@ -1360,9 +1424,14 @@ if (isEntryPoint) {
             note: 'ORIGINZERO_ADMIN_KEY unset in production; API key minting and DB backups remain disabled fail-closed.',
           });
         }
+        if (config.isProduction && config.auth.sessionSecretSource === 'generated_ephemeral') {
+          logStructured('warn', 'originzero_production_ephemeral_session_secret', {
+            note: 'ORIGINZERO_SESSION_SECRET unset in production; using ephemeral in-memory CSPRNG secret. Set ORIGINZERO_SESSION_SECRET in Cloud Run/host secrets to persist sessions across restarts and instances.',
+          });
+        }
         if (config.isProduction && !process.env.ORIGINZERO_API_SECRET?.trim()) {
           logStructured('warn', 'originzero_production_api_secret_fallback', {
-            note: 'ORIGINZERO_API_SECRET unset in production; API key HMAC falls back to ORIGINZERO_SESSION_SECRET. Set a dedicated ORIGINZERO_API_SECRET.',
+            note: 'ORIGINZERO_API_SECRET unset in production; API key HMAC falls back to session/ephemeral secret. Set a dedicated ORIGINZERO_API_SECRET for persistent API keys.',
           });
         }
       })

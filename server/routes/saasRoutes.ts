@@ -85,6 +85,32 @@ const CheckoutIntentSchema = z.object({
   planCode: z.enum(['FREE', 'PRO', 'SCALE', 'ENTERPRISE']),
 });
 
+function wrapAsyncHandler(fn: RequestHandler): RequestHandler {
+  if (fn.length >= 4) return fn;
+  return (req, res, next) => {
+    try {
+      const maybePromise = (fn as (...args: any[]) => unknown)(req, res, next);
+      if (maybePromise && typeof (maybePromise as Promise<unknown>).catch === 'function') {
+        (maybePromise as Promise<unknown>).catch(next);
+      }
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+function withAsyncSafety(router: express.Router): express.Router {
+  for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
+    const orig = router[method].bind(router);
+    router[method] = ((path: any, ...handlers: any[]) =>
+      orig(
+        path,
+        ...handlers.map((h) => (typeof h === 'function' ? wrapAsyncHandler(h) : h))
+      )) as typeof router[typeof method];
+  }
+  return router;
+}
+
 export function createSaasRouter(deps: {
   config: OriginZeroConfig;
   customerAuth: CustomerAuthService;
@@ -92,9 +118,18 @@ export function createSaasRouter(deps: {
   engine: IntelligenceEngine;
   tenantRateLimiter?: TenantRateLimiter;
   allowLoopbackForTests?: boolean;
+  getActiveSessionsCount?: () => number;
 }) {
-  const router = express.Router();
-  const {config, customerAuth, requireTenantAuth, engine, tenantRateLimiter, allowLoopbackForTests} = deps;
+  const router = withAsyncSafety(express.Router());
+  const {
+    config,
+    customerAuth,
+    requireTenantAuth,
+    engine,
+    tenantRateLimiter,
+    allowLoopbackForTests,
+    getActiveSessionsCount,
+  } = deps;
 
   // =========================================================================
   // Phase B: Customer Authentication
@@ -148,6 +183,14 @@ export function createSaasRouter(deps: {
   });
 
   router.post('/api/auth/login', async (req, res) => {
+    const ipRate = await customerAuth.checkAuthRateLimit(`login:ip:${req.ip || 'local'}`);
+    if (!ipRate.allowed) {
+      return res.status(429).json({
+        error: 'Too many login attempts. Retry after 60 seconds.',
+        code: 'RATE_LIMITED',
+      });
+    }
+
     const parsed = LoginSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({
@@ -156,9 +199,10 @@ export function createSaasRouter(deps: {
       });
     }
 
-    const ipEmailKey = `login:${req.ip || 'local'}:${parsed.data.email.toLowerCase()}`;
-    const rate = await customerAuth.checkAuthRateLimit(ipEmailKey);
-    if (!rate.allowed) {
+    const emailNormalized = parsed.data.email.toLowerCase();
+    const acctRate = await customerAuth.checkAuthRateLimit(`login:acct:${emailNormalized}`);
+    const ipEmailRate = await customerAuth.checkAuthRateLimit(`login:${req.ip || 'local'}:${emailNormalized}`);
+    if (!acctRate.allowed || !ipEmailRate.allowed) {
       return res.status(429).json({
         error: 'Too many login attempts. Retry after 60 seconds.',
         code: 'RATE_LIMITED',
@@ -216,6 +260,13 @@ export function createSaasRouter(deps: {
   );
 
   router.post('/api/auth/verify-email', async (req, res) => {
+    const rate = await customerAuth.checkAuthRateLimit(`verify:${req.ip || 'local'}`);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: 'Too many verification attempts. Please wait a minute and retry.',
+        code: 'RATE_LIMITED',
+      });
+    }
     const parsed = VerifyEmailSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({
@@ -287,6 +338,13 @@ export function createSaasRouter(deps: {
   });
 
   router.post('/api/auth/reset-password', async (req, res) => {
+    const rate = await customerAuth.checkAuthRateLimit(`reset:${req.ip || 'local'}`);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: 'Too many password reset attempts. Please wait a minute and retry.',
+        code: 'RATE_LIMITED',
+      });
+    }
     const parsed = ResetPasswordSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({
@@ -970,6 +1028,7 @@ export function createSaasRouter(deps: {
       protocolVersion: '2024-11-05',
       transport: 'streamable_http',
       transportsSupported: ['streamable_http', 'http_jsonrpc'],
+      activeSessions: getActiveSessionsCount ? getActiveSessionsCount() : 0,
       toolsCount: 6,
       tools: [
         {
@@ -1063,6 +1122,9 @@ export function createSaasRouter(deps: {
       }
 
       const validateHttpUrlInput = (raw: string, allowImplicitHttps = false): URL => {
+        if (raw.length > 2048) {
+          throw new Error('Invalid URL format. Maximum length is 2048 characters.');
+        }
         const candidate =
           allowImplicitHttps && !raw.includes('://') ? `https://${raw}` : raw;
         let parsed: URL;
@@ -1090,7 +1152,7 @@ export function createSaasRouter(deps: {
           return false;
         }
         if (tenantRateLimiter) {
-          const rate = await tenantRateLimiter.checkAsync(tenantId);
+          const rate = await tenantRateLimiter.checkAsync(tenantScope);
           res.setHeader('X-RateLimit-Limit', String(rate.limit));
           res.setHeader('X-RateLimit-Remaining', String(rate.remaining));
           res.setHeader('X-RateLimit-Reset', String(Math.ceil(rate.resetAt / 1000)));
@@ -1114,13 +1176,24 @@ export function createSaasRouter(deps: {
           const parsedUrl = validateHttpUrlInput(url, false);
           if (!(await checkQuotaAndRateLimit())) return;
 
+          const freshness = typeof args.freshness === 'string' ? args.freshness : 'auto';
+          const maxAgeSeconds =
+            freshness === '1h'
+              ? 3600
+              : freshness === '1d'
+                ? 86400
+                : freshness === '7d'
+                  ? 604800
+                  : undefined;
+
           const result = await engine.retrieve({
             tenantId,
             tenantConcurrencyLimit: tenant.concurrencyLimit,
             projectId: effectiveProjectId,
             apiKeyId: tenant.apiKeyId ?? null,
             url: parsedUrl.toString(),
-            policy: args.freshness === '1h' ? 'max_freshness' : 'balanced',
+            policy: freshness === '1h' ? 'max_freshness' : 'balanced',
+            maxAgeSeconds,
             allowBrowser: args.mode !== 'lite',
             ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
           });
@@ -1200,16 +1273,50 @@ export function createSaasRouter(deps: {
             policy: 'balanced',
             ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
           });
+          const requestedFormat =
+            args.format === 'jsonld' || args.format === 'metadata' ? args.format : 'auto';
+          const structuredRecord =
+            result.structuredJson && typeof result.structuredJson === 'object'
+              ? (result.structuredJson as Record<string, unknown>)
+              : {};
+          const formattedResult =
+            requestedFormat === 'jsonld'
+              ? {
+                  url: result.url,
+                  format: 'jsonld',
+                  jsonLdDetected: Boolean(structuredRecord.jsonLdDetected),
+                  jsonLdType: structuredRecord.jsonLdType ?? null,
+                  jsonLd: Array.isArray(structuredRecord.jsonLd) ? structuredRecord.jsonLd : [],
+                }
+              : requestedFormat === 'metadata'
+                ? {
+                    url: result.url,
+                    format: 'metadata',
+                    metadata: {
+                      title: structuredRecord.title ?? null,
+                      description: structuredRecord.description ?? null,
+                      author: structuredRecord.author ?? null,
+                      canonicalUrl: structuredRecord.canonicalUrl ?? null,
+                      language: structuredRecord.language ?? null,
+                      rssFeedDetected: Boolean(structuredRecord.rssFeedDetected),
+                      alternateFeedUrl: structuredRecord.alternateFeedUrl ?? null,
+                      ...((structuredRecord.metadata && typeof structuredRecord.metadata === 'object'
+                        ? structuredRecord.metadata
+                        : {}) as Record<string, unknown>),
+                    },
+                  }
+                : {
+                    url: result.url,
+                    format: 'auto',
+                    structuredData: structuredRecord,
+                  };
           const durationMs = Math.round(performance.now() - startTime);
           return res.json({
             ok: true,
             toolName,
             durationMs,
             requestId: result.requestId,
-            result: {
-              url: result.url,
-              structuredData: result.structuredJson || {},
-            },
+            result: formattedResult,
           });
         }
 

@@ -33,7 +33,7 @@ export function Faq() {
             <details key={item.question} name="oz-faq" className="group" open={i === 0}>
               <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-left font-medium text-foreground transition-colors hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-offset-4 [&::-webkit-details-marker]:hidden">
                 <span>{item.question}</span>
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border transition-transform duration-300 group-open:rotate-45 group-open:border-brand-accent/40 group-open:text-brand-accent">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card transition-transform duration-300 group-open:rotate-45 group-open:border-brand-accent/40 group-open:text-brand-accent">
                   <Plus className="size-3.5" aria-hidden="true" />
                 </span>
               </summary>

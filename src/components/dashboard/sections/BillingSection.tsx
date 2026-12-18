@@ -100,7 +100,7 @@ export function BillingSection() {
             type="button"
             disabled={portalBusy}
             onClick={() => void handlePortalIntent()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-brand-accent/40 hover:bg-secondary disabled:opacity-60 transition-colors cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-brand-accent/40 hover:bg-secondary disabled:opacity-60 transition-colors cursor-pointer"
           >
             <ExternalLink className="size-3.5 text-brand-accent" />
             <span>{portalBusy ? 'Opening Portal...' : 'Billing Portal'}</span>
@@ -108,7 +108,7 @@ export function BillingSection() {
           <button
             type="button"
             onClick={() => void loadBilling()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
           >
             <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
             <span>Refresh</span>
@@ -141,7 +141,7 @@ export function BillingSection() {
       {/* Current Subscription & Usage Meters */}
       {data && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+          <div className="rounded-xl border border-border bg-card p-6 shadow-card">
             <div className="font-mono text-[11px] uppercase text-muted-foreground">Current Plan</div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="font-display text-2xl font-semibold text-foreground">
@@ -163,12 +163,12 @@ export function BillingSection() {
                 {data.subscription.retentionDays} days
               </span>
             </div>
-            <div className="mt-3 border-t border-border pt-3 font-mono text-[11px] text-muted-foreground">
+            <div className="mt-3 border-t border-border pt-3 font-mono text-[11px] tabular-nums text-muted-foreground">
               Period ends: {new Date(data.subscription.currentPeriodEnd).toLocaleDateString()}
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-6 lg:col-span-2 space-y-5 shadow-subtle">
+          <div className="rounded-xl border border-border bg-card p-6 lg:col-span-2 space-y-5 shadow-card">
             <div>
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-foreground">Monthly Requests</span>
@@ -195,20 +195,20 @@ export function BillingSection() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-1 font-mono text-xs sm:grid-cols-3">
-              <div className="rounded-lg border border-border bg-secondary/70 p-3">
+            <div className="grid grid-cols-2 divide-y sm:grid-cols-3 sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-lg bg-secondary/65 font-mono text-xs">
+              <div className="p-3">
                 <div className="text-muted-foreground">Projects</div>
                 <div className="mt-0.5 font-semibold tabular-nums text-foreground">
                   {data.usage.activeProjects} / {data.usage.maxProjects}
                 </div>
               </div>
-              <div className="rounded-lg border border-border bg-secondary/70 p-3">
+              <div className="p-3">
                 <div className="text-muted-foreground">Active Keys</div>
                 <div className="mt-0.5 font-semibold tabular-nums text-foreground">
                   {data.usage.activeApiKeys} / {data.usage.maxApiKeys}
                 </div>
               </div>
-              <div className="rounded-lg border border-border bg-secondary/70 p-3">
+              <div className="col-span-2 p-3 sm:col-span-1">
                 <div className="text-muted-foreground">Cache Hits</div>
                 <div className="mt-0.5 font-semibold tabular-nums text-foreground">
                   {data.usage.cacheHits.toLocaleString()}
@@ -245,8 +245,8 @@ export function BillingSection() {
                   className={cn(
                     'flex flex-col justify-between rounded-xl border p-5 transition-all',
                     isCurrent
-                      ? 'border-brand-accent ring-1 ring-brand-accent/20 bg-indigo-50/30 shadow-soft'
-                      : 'border-border bg-card shadow-subtle'
+                      ? 'border-brand-accent ring-1 ring-brand-accent/20 bg-indigo-50/30 shadow-card'
+                      : 'border-border bg-card shadow-card'
                   )}
                 >
                   <div>
@@ -278,7 +278,7 @@ export function BillingSection() {
 
                   <div className="mt-5 pt-4 border-t border-border">
                     {isCurrent ? (
-                      <Button variant="outline" disabled className="w-full min-h-[40px]">
+                      <Button variant="outline" disabled className="w-full min-h-[40px] rounded-lg">
                         Current Plan
                       </Button>
                     ) : (
@@ -286,7 +286,7 @@ export function BillingSection() {
                         type="button"
                         variant={isDowngrade ? 'outline' : 'default'}
                         onClick={() => void handleCheckoutIntent(plan.code)}
-                        className="w-full min-h-[40px] cursor-pointer"
+                        className="w-full min-h-[40px] rounded-lg cursor-pointer"
                       >
                         {plan.code === 'ENTERPRISE'
                           ? 'Request Contract'
@@ -302,7 +302,7 @@ export function BillingSection() {
           </div>
 
           {/* Plan Comparison Matrix */}
-          <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+          <div className="rounded-xl border border-border bg-card p-6 shadow-card">
             <h4 className="font-display text-sm font-semibold text-foreground mb-4">
               Plan Quota &amp; Concurrency Matrix
             </h4>
@@ -367,7 +367,7 @@ export function BillingSection() {
       )}
 
       {/* Invoices */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-card">
         <h3 className="font-display text-sm font-semibold text-foreground">
           Invoices &amp; Receipts
         </h3>

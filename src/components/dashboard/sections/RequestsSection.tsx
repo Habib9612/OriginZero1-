@@ -107,6 +107,17 @@ export function RequestsSection({
       .finally(() => setDetailLoading(false));
   }, [inspectedRequestId]);
 
+  useEffect(() => {
+    if (!inspectedRequestId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onInspectRequest(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inspectedRequestId, onInspectRequest]);
+
   const columns = useMemo(
     () =>
       columnHelper.columns([
@@ -212,7 +223,7 @@ export function RequestsSection({
         <button
           type="button"
           onClick={() => void loadRequests()}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer whitespace-nowrap"
         >
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
           <span>Refresh</span>
@@ -220,7 +231,7 @@ export function RequestsSection({
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-4 shadow-subtle sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="relative lg:col-span-2">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -228,14 +239,14 @@ export function RequestsSection({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search URL, hostname, requestId..."
-            className="min-h-[40px] w-full rounded-xl border border-border bg-card py-2 pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+            className="min-h-[40px] w-full rounded-lg border border-border bg-card py-2 pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
           />
         </div>
         <select
           aria-label="Filter by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="min-h-[40px] rounded-xl border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+          className="min-h-[40px] rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
         >
           <option value="all">Status: All</option>
           <option value="success">Success</option>
@@ -247,7 +258,7 @@ export function RequestsSection({
           aria-label="Filter by layer"
           value={layerFilter}
           onChange={(e) => setLayerFilter(e.target.value)}
-          className="min-h-[40px] rounded-xl border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+          className="min-h-[40px] rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
         >
           <option value="all">Layer: All</option>
           <option value="ghost_cache">ghost_cache</option>
@@ -261,7 +272,7 @@ export function RequestsSection({
           aria-label="Filter by cache status"
           value={cacheFilter}
           onChange={(e) => setCacheFilter(e.target.value)}
-          className="min-h-[40px] rounded-xl border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+          className="min-h-[40px] rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
         >
           <option value="all">Cache: All</option>
           <option value="HIT">HIT</option>
@@ -278,7 +289,7 @@ export function RequestsSection({
       )}
 
       {/* Table */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+      <div className="rounded-xl border border-border bg-card p-6">
         <div className="overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
             <thead className="border-b border-border text-muted-foreground uppercase">
@@ -356,12 +367,22 @@ export function RequestsSection({
 
       {/* Request Detail Drawer */}
       {inspectedRequestId && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/25 backdrop-blur-[2px]">
-          <div className="h-full w-full max-w-2xl overflow-y-auto border-l border-border bg-card p-6 shadow-float sm:p-8">
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-[#060913]/45 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="request-detail-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              onInspectRequest(null);
+            }
+          }}
+        >
+          <div className="h-full w-full max-w-2xl overflow-y-auto border-l border-border bg-card p-6 shadow-obsidian sm:p-8">
             <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
               <div>
                 <p className="font-mono text-[11px] uppercase text-brand-accent">Request Detail</p>
-                <h3 className="mt-1 font-mono text-base font-semibold text-foreground">
+                <h3 id="request-detail-title" className="mt-1 font-mono text-base font-semibold text-foreground">
                   {inspectedRequestId}
                 </h3>
               </div>
@@ -381,7 +402,7 @@ export function RequestsSection({
               </div>
             ) : detail ? (
               <div className="mt-6 space-y-6">
-                <div className="rounded-xl border border-border bg-secondary/70 p-4 font-mono text-xs">
+                <div className="rounded-lg bg-secondary/75 p-4 font-mono text-xs">
                   <div className="text-muted-foreground">Target URL</div>
                   <div className="mt-1 break-all font-medium text-foreground">{detail.url}</div>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
@@ -397,8 +418,8 @@ export function RequestsSection({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 font-mono text-xs sm:grid-cols-4">
-                  <div className="rounded-xl border border-border bg-card p-3">
+                <div className="grid grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border rounded-lg border border-border bg-card font-mono text-xs sm:grid-cols-4">
+                  <div className="p-3">
                     <div className="text-muted-foreground">Status</div>
                     <div
                       className={cn(
@@ -409,19 +430,19 @@ export function RequestsSection({
                       {detail.httpStatus ?? '—'} · {detail.resultStatus}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-border bg-card p-3">
+                  <div className="p-3">
                     <div className="text-muted-foreground">Layer</div>
                     <div className="mt-1.5">
                       <TierBadge label={detail.layer} />
                     </div>
                   </div>
-                  <div className="rounded-xl border border-border bg-card p-3">
+                  <div className="p-3">
                     <div className="text-muted-foreground">Latency</div>
                     <div className="mt-1 font-semibold tabular-nums text-foreground">
                       {detail.latencyMs} ms
                     </div>
                   </div>
-                  <div className="rounded-xl border border-border bg-card p-3">
+                  <div className="p-3">
                     <div className="text-muted-foreground">Quality / Cost</div>
                     <div className="mt-1 font-semibold tabular-nums text-foreground">
                       {detail.qualityScore}/100 · {detail.costUnits}u
@@ -430,7 +451,7 @@ export function RequestsSection({
                 </div>
 
                 {(detail.errorCode || detail.errorMessage) && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/80 p-4 font-mono text-xs text-red-900">
+                  <div className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50/80 p-4 font-mono text-xs text-red-900">
                     <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
                     <div>
                       <div className="font-semibold">
@@ -446,12 +467,9 @@ export function RequestsSection({
                     Recorded Decision Trace
                   </h4>
                   {detail.steps.length > 0 ? (
-                    <div className="mt-2.5 space-y-2">
+                    <div className="mt-2.5 divide-y divide-border rounded-lg border border-border bg-card">
                       {detail.steps.map((s, idx) => (
-                        <div
-                          key={idx}
-                          className="rounded-xl border border-border bg-card p-3.5 font-mono text-xs"
-                        >
+                        <div key={idx} className="p-3.5 font-mono text-xs">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-foreground">{s.stage}</span>
                             <span className="tabular-nums text-muted-foreground">
@@ -470,7 +488,7 @@ export function RequestsSection({
                 </div>
 
                 {detail.decision?.reason && (
-                  <div className="rounded-xl border border-border bg-secondary/70 p-4 font-mono text-xs">
+                  <div className="rounded-lg bg-secondary/75 p-4 font-mono text-xs">
                     <div className="font-semibold text-foreground">Routing Reason</div>
                     <p className="mt-1 text-muted-foreground">{detail.decision.reason}</p>
                   </div>
@@ -481,7 +499,7 @@ export function RequestsSection({
                     <h4 className="font-mono text-xs font-semibold uppercase text-muted-foreground">
                       Extracted Output Preview
                     </h4>
-                    <pre className="mt-2 max-h-72 overflow-y-auto rounded-xl border border-slate-800 bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
+                    <pre className="mt-2 max-h-72 overflow-y-auto rounded-lg border border-[#1B2438] bg-[#060913] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
                       {detail.markdownPreview}
                     </pre>
                   </div>

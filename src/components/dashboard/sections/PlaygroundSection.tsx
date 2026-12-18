@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCircle, BookOpen, Check, ChevronDown, ChevronUp, Copy, Play, RefreshCw } from 'lucide-react';
 import { TierBadge } from '@/src/components/shared/tier-badge';
 import { Button } from '@/src/components/ui/button';
@@ -23,6 +23,10 @@ export function PlaygroundSection({
   const [allowBrowser, setAllowBrowser] = useState(true);
   const [maxAgeSeconds, setMaxAgeSeconds] = useState('300');
   const [projectId, setProjectId] = useState(selectedProjectId || '');
+
+  useEffect(() => {
+    setProjectId(selectedProjectId || '');
+  }, [selectedProjectId]);
 
   const [loading, setLoading] = useState(false);
   const [errorDetail, setErrorDetail] = useState<{
@@ -145,7 +149,7 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
         <button
           type="button"
           onClick={() => setShowDocs((prev) => !prev)}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-brand-accent/40 hover:bg-secondary transition-colors cursor-pointer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-brand-accent/40 hover:bg-secondary transition-colors cursor-pointer whitespace-nowrap"
         >
           <BookOpen className="size-3.5 text-brand-accent" />
           <span>{showDocs ? 'Hide API Reference' : 'API Reference & Error Codes'}</span>
@@ -153,7 +157,7 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
         </button>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+      <div className="rounded-xl border border-border bg-card p-6">
         <form onSubmit={handleExecute} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <div className="lg:col-span-5">
@@ -167,7 +171,7 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://example.com"
-                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               />
             </div>
 
@@ -179,7 +183,7 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
                 id="dash-pg-policy"
                 value={policy}
                 onChange={(e) => setPolicy(e.target.value as any)}
-                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               >
                 <option value="balanced">balanced</option>
                 <option value="lowest_cost">lowest_cost</option>
@@ -199,7 +203,7 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
                 max={86400}
                 value={maxAgeSeconds}
                 onChange={(e) => setMaxAgeSeconds(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               />
             </div>
 
@@ -211,7 +215,7 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
                 id="dash-pg-project"
                 value={projectId}
                 onChange={(e) => setProjectId(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               >
                 <option value="">Workspace default</option>
                 {projects.map((p) => (
@@ -254,8 +258,8 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
       </div>
 
       {/* Multi-language Live Request Snippet */}
-      <div className="rounded-xl border border-border bg-card p-6 space-y-3 shadow-subtle">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="overflow-hidden rounded-xl border border-[#1B2438] bg-[#060913] shadow-obsidian">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1B2438] bg-[#0C1222] px-4 py-2.5">
           <div className="flex items-center gap-1.5">
             {(['curl', 'typescript', 'python'] as const).map((lang) => (
               <button
@@ -263,10 +267,10 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
                 type="button"
                 onClick={() => setSnippetLang(lang)}
                 className={cn(
-                  'rounded-lg px-3 py-1 font-mono text-xs font-medium transition-colors cursor-pointer',
+                  'rounded-md px-3 py-1 font-mono text-xs font-medium transition-colors cursor-pointer',
                   snippetLang === lang
-                    ? 'bg-primary text-primary-foreground shadow-subtle'
-                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                    ? 'bg-brand-accent text-white'
+                    : 'text-slate-400 hover:bg-[#141D33] hover:text-slate-100'
                 )}
               >
                 {lang}
@@ -276,13 +280,13 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
           <button
             type="button"
             onClick={() => void handleCopySnippet()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1 text-xs font-medium text-foreground hover:border-foreground/40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#243049] bg-[#060913] px-3 py-1 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white cursor-pointer whitespace-nowrap"
           >
-            {copiedSnippet ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+            {copiedSnippet ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
             <span>{copiedSnippet ? 'Copied' : `Copy ${snippetLang}`}</span>
           </button>
         </div>
-        <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed text-slate-100">
+        <pre className="overflow-x-auto p-5 font-mono text-xs leading-relaxed text-slate-100">
           {snippets[snippetLang]}
         </pre>
       </div>
@@ -305,36 +309,36 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
 
       {result && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 font-mono text-xs sm:grid-cols-6">
-            <div className="rounded-xl border border-border bg-card p-3.5 shadow-subtle">
+          <div className="grid grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-xl border border-border bg-card font-mono text-xs sm:grid-cols-6">
+            <div className="p-3.5">
               <div className="text-muted-foreground">HTTP Status</div>
               <div className="mt-1 font-semibold tabular-nums text-emerald-700">
                 {result.httpStatus}
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-card p-3.5 shadow-subtle">
+            <div className="p-3.5">
               <div className="text-muted-foreground">Outcome</div>
               <div className="mt-1 font-semibold text-foreground">
                 {result.resultStatus || 'success'}
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-card p-3.5 shadow-subtle">
+            <div className="p-3.5">
               <div className="text-muted-foreground">Selected Layer</div>
               <div className="mt-1.5">
                 <TierBadge label={result.selectedLayer} />
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-card p-3.5 shadow-subtle">
+            <div className="p-3.5">
               <div className="text-muted-foreground">Cache Status</div>
               <div className="mt-1 font-semibold text-foreground">{result.cacheStatus}</div>
             </div>
-            <div className="rounded-xl border border-border bg-card p-3.5 shadow-subtle">
+            <div className="p-3.5">
               <div className="text-muted-foreground">Latency</div>
               <div className="mt-1 font-semibold tabular-nums text-foreground">
                 {result.latencyMs} ms
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-card p-3.5 shadow-subtle">
+            <div className="p-3.5">
               <div className="text-muted-foreground">Quality Score</div>
               <div className="mt-1 font-semibold tabular-nums text-brand-accent">
                 {result.qualityScore}/100
@@ -342,8 +346,8 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-card overflow-hidden shadow-subtle">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/40 px-5 py-3">
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/50 px-5 py-3">
               <div className="flex items-center gap-2">
                 {(['markdown', 'json', 'trace'] as const).map((tab) => (
                   <button
@@ -370,31 +374,33 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
 
             <div className="p-5">
               {outputTab === 'markdown' && (
-                <pre className="max-h-[420px] overflow-y-auto rounded-xl border border-slate-800 bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
+                <pre className="max-h-[420px] overflow-y-auto rounded-lg border border-[#1B2438] bg-[#060913] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
                   {result.markdown || '(Empty response)'}
                 </pre>
               )}
               {outputTab === 'json' && (
-                <pre className="max-h-[420px] overflow-y-auto rounded-xl border border-slate-800 bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-emerald-300">
+                <pre className="max-h-[420px] overflow-y-auto rounded-lg border border-[#1B2438] bg-[#060913] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-emerald-300">
                   {JSON.stringify(result.structuredJson, null, 2)}
                 </pre>
               )}
               {outputTab === 'trace' && (
-                <div className="space-y-2.5 font-mono text-xs">
-                  <div className="rounded-lg border border-border bg-secondary/70 p-3 text-foreground">
+                <div className="space-y-3 font-mono text-xs">
+                  <div className="rounded-lg bg-secondary/75 p-3 text-foreground">
                     {result.reason}
                   </div>
-                  {(result.steps || []).map((s: any, idx: number) => (
-                    <div key={idx} className="rounded-lg border border-border bg-card p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-foreground">{s.stage}</span>
-                        <span className="tabular-nums text-muted-foreground">
-                          {s.outcome} · {s.durationMs} ms
-                        </span>
+                  <div className="divide-y divide-border rounded-lg border border-border bg-card">
+                    {(result.steps || []).map((s: any, idx: number) => (
+                      <div key={idx} className="p-3.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-foreground">{s.stage}</span>
+                          <span className="tabular-nums text-muted-foreground">
+                            {s.outcome} · {s.durationMs} ms
+                          </span>
+                        </div>
+                        <p className="mt-1 text-muted-foreground">{s.detail}</p>
                       </div>
-                      <p className="mt-1 text-muted-foreground">{s.detail}</p>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -406,12 +412,12 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
       {showDocs && (
         <div className="space-y-5 border-t border-border pt-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-border bg-card p-6 space-y-3 shadow-subtle">
+            <div className="rounded-xl border border-border bg-card p-6 space-y-3">
               <h3 className="font-display text-sm font-semibold text-foreground">Authentication</h3>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 Pass a workspace API key (<code className="font-mono text-foreground">oz_live_...</code> for production or <code className="font-mono text-foreground">oz_test_...</code> for development) using either header:
               </p>
-              <pre className="rounded-xl border border-slate-800 bg-[#0B0F19] p-3 font-mono text-xs text-slate-100">
+              <pre className="rounded-lg border border-[#1B2438] bg-[#060913] p-3 font-mono text-xs text-slate-100">
                 {`Authorization: Bearer oz_live_...\n# or\nX-API-Key: oz_live_...`}
               </pre>
               <p className="text-xs leading-relaxed text-muted-foreground">
@@ -419,7 +425,7 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
               </p>
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-6 space-y-3 shadow-subtle">
+            <div className="rounded-xl border border-border bg-card p-6 space-y-3">
               <h3 className="font-display text-sm font-semibold text-foreground">
                 Rate Limits &amp; Response Headers
               </h3>
@@ -436,7 +442,7 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-subtle">
+          <div className="rounded-xl border border-border bg-card p-6 space-y-4">
             <h3 className="font-display text-sm font-semibold text-foreground">
               Request Parameters (POST /api/retrieve)
             </h3>
@@ -492,30 +498,30 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-6 space-y-3 shadow-subtle">
+          <div className="rounded-xl border border-border bg-card p-6 space-y-3">
             <h3 className="font-display text-sm font-semibold text-foreground">
               Structured Error Codes
             </h3>
             <div className="grid grid-cols-1 gap-2 font-mono text-xs sm:grid-cols-2">
-              <div className="rounded-lg border border-border bg-secondary/50 p-3">
+              <div className="rounded-lg bg-secondary/65 p-3">
                 <span className="font-semibold text-foreground">400 VALIDATION_ERROR / SSRF_BLOCKED</span>
                 <p className="mt-1 text-muted-foreground">
                   Invalid payload or private/metadata IP range blocked.
                 </p>
               </div>
-              <div className="rounded-lg border border-border bg-secondary/50 p-3">
+              <div className="rounded-lg bg-secondary/65 p-3">
                 <span className="font-semibold text-foreground">401 UNAUTHORIZED</span>
                 <p className="mt-1 text-muted-foreground">
                   Missing, expired, or revoked API key or workspace session.
                 </p>
               </div>
-              <div className="rounded-lg border border-border bg-secondary/50 p-3">
+              <div className="rounded-lg bg-secondary/65 p-3">
                 <span className="font-semibold text-foreground">402 QUOTA_EXCEEDED</span>
                 <p className="mt-1 text-muted-foreground">
                   Monthly workspace request or retrieval credit allowance exhausted.
                 </p>
               </div>
-              <div className="rounded-lg border border-border bg-secondary/50 p-3">
+              <div className="rounded-lg bg-secondary/65 p-3">
                 <span className="font-semibold text-foreground">429 RATE_LIMITED / 503 CIRCUIT_OPEN</span>
                 <p className="mt-1 text-muted-foreground">
                   Tenant rate budget exceeded or target origin circuit breaker tripped.

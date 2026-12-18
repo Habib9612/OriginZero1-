@@ -23,10 +23,10 @@ var init_errors = __esm({
 });
 
 // server/config/productionGuard.ts
-function assertProductionSessionSecret(isProduction, hasValidSessionSecret) {
-  if (isProduction && !hasValidSessionSecret) {
+function assertProductionSessionSecret(isProduction, hasValidSessionSecret, requireExplicit = false) {
+  if (isProduction && requireExplicit && !hasValidSessionSecret) {
     throw new ConfigurationError(
-      "Production startup failed: ORIGINZERO_SESSION_SECRET must be set and at least 16 characters."
+      "Production startup failed: ORIGINZERO_SESSION_SECRET must be set and at least 16 characters when ORIGINZERO_REQUIRE_SESSION_SECRET=true."
     );
   }
 }
@@ -48,11 +48,19 @@ function mapInfisicalEnv(nodeEnv) {
   if (nodeEnv === "test") return "dev";
   return "dev";
 }
+function isStrictSessionSecretRequired() {
+  const raw = process.env.ORIGINZERO_REQUIRE_SESSION_SECRET?.trim().toLowerCase();
+  return raw === "true" || raw === "1" || raw === "yes";
+}
 function validateProductionSessionSecret() {
   const secret = process.env.ORIGINZERO_SESSION_SECRET?.trim();
+  if (secret && secret.length < 16) {
+    throw new ConfigurationError("ORIGINZERO_SESSION_SECRET must be at least 16 characters when set.");
+  }
   assertProductionSessionSecret(
     process.env.NODE_ENV === "production",
-    Boolean(secret && secret.length >= 16)
+    Boolean(secret && secret.length >= 16),
+    isStrictSessionSecretRequired()
   );
 }
 async function bootstrapRuntimeSecrets() {
@@ -102,6 +110,7 @@ async function bootstrapRuntimeSecrets() {
 var ALLOWLIST;
 var init_secretsManager = __esm({
   "server/config/secretsManager.ts"() {
+    init_errors();
     init_productionGuard();
     ALLOWLIST = /* @__PURE__ */ new Set([
       "ORIGINZERO_SESSION_SECRET",
@@ -5549,7 +5558,8 @@ function loadOriginZeroConfig(env = process.env, argv = process.argv) {
     );
   }
   const hasValidSessionSecret = Boolean(envSessionSecret && envSessionSecret.length >= 16);
-  assertProductionSessionSecret(isProduction, hasValidSessionSecret);
+  const requireExplicitSessionSecret = parseBooleanFlag(env.ORIGINZERO_REQUIRE_SESSION_SECRET, false);
+  assertProductionSessionSecret(isProduction, hasValidSessionSecret, requireExplicitSessionSecret);
   const sessionSecret = hasValidSessionSecret ? envSessionSecret : crypto4.randomBytes(32).toString("hex");
   const envApiSecret = env.ORIGINZERO_API_SECRET?.trim();
   if (envApiSecret && envApiSecret.length < 16) {
@@ -7022,7 +7032,9 @@ async function executeLiteHttp(rawUrl, options = {}) {
   const maxBytes = options.maxBytes ?? requestDefaults.maxBytes;
   const maxRedirects = options.maxRedirects ?? requestDefaults.maxRedirects;
   const userAgent = options.userAgent ?? requestDefaults.userAgent;
-  let currentUrl = rawUrl;
+  const initialValidated = normalizeAndValidateUrlSyntax(rawUrl, options.ssrfOptions);
+  const initialEffectivePort = getEffectivePort(initialValidated);
+  let currentUrl = initialValidated.toString();
   const redirectChain = [];
   for (let hop = 0; hop <= maxRedirects; hop++) {
     if (options.signal?.aborted) {
@@ -7078,10 +7090,14 @@ async function executeLiteHttp(rawUrl, options = {}) {
         if (!location) {
           throw new Error(`HTTP ${status} redirect missing Location header.`);
         }
-        const nextUrl = new URL(location, pinned.url);
-        if (nextUrl.protocol !== "http:" && nextUrl.protocol !== "https:") {
-          throw new SsrfBlockedError(`Redirect to unsupported protocol ${nextUrl.protocol} blocked.`);
+        let nextUrl;
+        try {
+          nextUrl = new URL(location, pinned.url);
+        } catch {
+          throw new SsrfBlockedError("Redirect Location header is not a valid URL.");
         }
+        normalizeAndValidateUrlSyntax(nextUrl.toString(), options.ssrfOptions);
+        assertSafeRedirectTarget(pinned.url, nextUrl, initialEffectivePort);
         redirectChain.push(pinned.url.toString());
         currentUrl = nextUrl.toString();
         continue;
@@ -8466,6 +8482,16 @@ var PinnedBrowserEgressProxy = class {
       res.end(msg);
       return;
     }
+    if (pinned.url.protocol !== "http:") {
+      const msg = "Plaintext proxy requests only permit http:// targets; use CONNECT for https://.";
+      session.onBlocked?.(msg);
+      res.writeHead(403, {
+        "Content-Type": "text/plain",
+        "X-OriginZero-SSRF-Blocked": "1"
+      });
+      res.end(msg);
+      return;
+    }
     const cleanHeaders = {};
     for (const [k, v] of Object.entries(req.headers)) {
       const lower = k.toLowerCase();
@@ -8482,6 +8508,7 @@ var PinnedBrowserEgressProxy = class {
         method: req.method || "GET",
         path: `${pinned.url.pathname}${pinned.url.search}` || "/",
         headers: cleanHeaders,
+        timeout: 1e4,
         lookup: createStaticPinnedLookup(pinned)
       },
       async (upstreamRes) => {
@@ -8509,11 +8536,30 @@ var PinnedBrowserEgressProxy = class {
         upstreamRes.pipe(res);
       }
     );
+    upstreamReq.on("timeout", () => {
+      upstreamReq.destroy(new Error("Upstream request timeout"));
+      if (!res.headersSent) {
+        res.writeHead(504, { "Content-Type": "text/plain" });
+      }
+      if (!res.writableEnded) {
+        res.end("Upstream connection timed out.");
+      }
+    });
     upstreamReq.on("error", () => {
       if (!res.headersSent) {
         res.writeHead(502, { "Content-Type": "text/plain" });
       }
-      res.end("Upstream connection failed.");
+      if (!res.writableEnded) {
+        res.end("Upstream connection failed.");
+      }
+    });
+    req.on("error", () => {
+      upstreamReq.destroy();
+    });
+    res.on("close", () => {
+      if (!res.writableFinished) {
+        upstreamReq.destroy();
+      }
     });
     req.pipe(upstreamReq);
   }
@@ -8546,6 +8592,7 @@ var PinnedBrowserEgressProxy = class {
       family: pinned.family,
       lookup: createStaticPinnedLookup(pinned)
     });
+    upstreamSocket.setTimeout(15e3);
     upstreamSocket.once("connect", () => {
       clientSocket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
       if (head && head.length > 0) {
@@ -8554,14 +8601,30 @@ var PinnedBrowserEgressProxy = class {
       upstreamSocket.pipe(clientSocket);
       clientSocket.pipe(upstreamSocket);
     });
+    upstreamSocket.on("timeout", () => {
+      upstreamSocket.destroy();
+      if (!clientSocket.destroyed) {
+        clientSocket.destroy();
+      }
+    });
     upstreamSocket.on("error", () => {
       if (!clientSocket.destroyed) {
         clientSocket.write("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n");
         clientSocket.destroy();
       }
     });
+    upstreamSocket.on("close", () => {
+      if (!clientSocket.destroyed) {
+        clientSocket.destroy();
+      }
+    });
     clientSocket.on("error", () => {
       upstreamSocket.destroy();
+    });
+    clientSocket.on("close", () => {
+      if (!upstreamSocket.destroyed) {
+        upstreamSocket.destroy();
+      }
     });
   }
   async close() {
@@ -8946,12 +9009,15 @@ var RemoteBrowserServiceRenderer = class {
       if (options.signal?.aborted) {
         throw new RequestCancelledError();
       }
+      logStructured("warn", "remote_browser_unreachable", {
+        error: err instanceof Error ? err.message : "Remote browser service unreachable"
+      });
       return {
         executed: false,
         finalUrl: url,
         httpStatus: 503,
         durationMs: Math.max(1, Math.round(performance.now() - startTime)),
-        error: err instanceof Error ? `Remote browser service unreachable (${err.message}); LIVE skipped cleanly.` : "Remote browser service unreachable; LIVE skipped cleanly."
+        error: "Remote browser service unreachable; LIVE skipped cleanly."
       };
     }
   }
@@ -11875,6 +11941,10 @@ async function processVerifiedBillingWebhookEvent(event) {
   if (!orgId) {
     return { processed: true };
   }
+  const org = await db.getOrganization(orgId);
+  if (!org) {
+    return { processed: false, orgId };
+  }
   const rawPlan = (obj?.metadata?.planCode || "").toUpperCase();
   const planCode = rawPlan in PLAN_CATALOG ? rawPlan : "PRO";
   const plan = PLAN_CATALOG[planCode];
@@ -11983,8 +12053,31 @@ var ChangePasswordSchema = z3.object({
 var CheckoutIntentSchema = z3.object({
   planCode: z3.enum(["FREE", "PRO", "SCALE", "ENTERPRISE"])
 });
+function wrapAsyncHandler(fn) {
+  if (fn.length >= 4) return fn;
+  return (req, res, next) => {
+    try {
+      const maybePromise = fn(req, res, next);
+      if (maybePromise && typeof maybePromise.catch === "function") {
+        maybePromise.catch(next);
+      }
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+function withAsyncSafety(router) {
+  for (const method of ["get", "post", "put", "patch", "delete"]) {
+    const orig = router[method].bind(router);
+    router[method] = ((path6, ...handlers) => orig(
+      path6,
+      ...handlers.map((h) => typeof h === "function" ? wrapAsyncHandler(h) : h)
+    ));
+  }
+  return router;
+}
 function createSaasRouter(deps) {
-  const router = express.Router();
+  const router = withAsyncSafety(express.Router());
   const { config, customerAuth, requireTenantAuth, engine, tenantRateLimiter, allowLoopbackForTests } = deps;
   router.post("/api/auth/register", async (req, res) => {
     const ipKey = `reg:${req.ip || "local"}`;
@@ -12029,6 +12122,13 @@ function createSaasRouter(deps) {
     });
   });
   router.post("/api/auth/login", async (req, res) => {
+    const ipRate = await customerAuth.checkAuthRateLimit(`login:ip:${req.ip || "local"}`);
+    if (!ipRate.allowed) {
+      return res.status(429).json({
+        error: "Too many login attempts. Retry after 60 seconds.",
+        code: "RATE_LIMITED"
+      });
+    }
     const parsed = LoginSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({
@@ -12036,9 +12136,10 @@ function createSaasRouter(deps) {
         code: "VALIDATION_ERROR"
       });
     }
-    const ipEmailKey = `login:${req.ip || "local"}:${parsed.data.email.toLowerCase()}`;
-    const rate = await customerAuth.checkAuthRateLimit(ipEmailKey);
-    if (!rate.allowed) {
+    const emailNormalized = parsed.data.email.toLowerCase();
+    const acctRate = await customerAuth.checkAuthRateLimit(`login:acct:${emailNormalized}`);
+    const ipEmailRate = await customerAuth.checkAuthRateLimit(`login:${req.ip || "local"}:${emailNormalized}`);
+    if (!acctRate.allowed || !ipEmailRate.allowed) {
       return res.status(429).json({
         error: "Too many login attempts. Retry after 60 seconds.",
         code: "RATE_LIMITED"
@@ -12091,6 +12192,13 @@ function createSaasRouter(deps) {
     }
   );
   router.post("/api/auth/verify-email", async (req, res) => {
+    const rate = await customerAuth.checkAuthRateLimit(`verify:${req.ip || "local"}`);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: "Too many verification attempts. Please wait a minute and retry.",
+        code: "RATE_LIMITED"
+      });
+    }
     const parsed = VerifyEmailSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({
@@ -12159,6 +12267,13 @@ function createSaasRouter(deps) {
     });
   });
   router.post("/api/auth/reset-password", async (req, res) => {
+    const rate = await customerAuth.checkAuthRateLimit(`reset:${req.ip || "local"}`);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: "Too many password reset attempts. Please wait a minute and retry.",
+        code: "RATE_LIMITED"
+      });
+    }
     const parsed = ResetPasswordSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({
@@ -12847,6 +12962,9 @@ function createSaasRouter(deps) {
         effectiveProjectId = proj.projectId;
       }
       const validateHttpUrlInput = (raw, allowImplicitHttps = false) => {
+        if (raw.length > 2048) {
+          throw new Error("Invalid URL format. Maximum length is 2048 characters.");
+        }
         const candidate = allowImplicitHttps && !raw.includes("://") ? `https://${raw}` : raw;
         let parsed;
         try {
@@ -12872,7 +12990,7 @@ function createSaasRouter(deps) {
           return false;
         }
         if (tenantRateLimiter) {
-          const rate = await tenantRateLimiter.checkAsync(tenantId);
+          const rate = await tenantRateLimiter.checkAsync(tenantScope);
           res.setHeader("X-RateLimit-Limit", String(rate.limit));
           res.setHeader("X-RateLimit-Remaining", String(rate.remaining));
           res.setHeader("X-RateLimit-Reset", String(Math.ceil(rate.resetAt / 1e3)));
@@ -18465,7 +18583,8 @@ Authentication is header-only (\`Authorization: Bearer <API_KEY>\` or \`X-API-Ke
   }
   const router = express2.Router();
   router.use(async (req, res, next) => {
-    if (req.method === "GET" && req.accepts("html") && !req.accepts("text/event-stream") && !req.header("mcp-session-id") && !req.header("authorization") && !req.header("x-api-key")) {
+    const acceptHeader = (req.header("accept") || "").toLowerCase();
+    if (req.method === "GET" && acceptHeader.includes("text/html") && !acceptHeader.includes("text/event-stream") && !req.header("mcp-session-id") && !req.header("authorization") && !req.header("x-api-key")) {
       return next("router");
     }
     const rawHost = (req.header("host") || "").split(",")[0].trim().toLowerCase();
@@ -18941,6 +19060,10 @@ async function createOriginZeroApp(options = {}) {
     6e4,
     { valkeyUrl: config.valkey.url }
   );
+  const waitlistRateLimiter = new TenantRateLimiter(10, 6e4, {
+    valkeyUrl: config.valkey.url,
+    keyPrefix: "oz:waitlistlimit:"
+  });
   const registry = new SourceIntelligenceRegistry({
     enabled: process.env.ORIGINZERO_REGISTRY_ENABLED !== "false",
     schedulerEnabled: Boolean(options.enableRegistryScheduler),
@@ -19017,21 +19140,32 @@ async function createOriginZeroApp(options = {}) {
       }
     });
   });
-  app.post("/api/auth/session", (_req, res) => {
-    if (!config.auth.allowPreviewAuth) {
-      return res.status(403).json({
-        error: "Interactive preview sessions are disabled in this environment.",
-        code: "PREVIEW_AUTH_DISABLED"
-      });
+  app.post("/api/auth/session", async (req, res, next) => {
+    try {
+      const rate = await customerAuth.checkAuthRateLimit(`preview:${req.ip || "local"}`);
+      if (!rate.allowed) {
+        return res.status(429).json({
+          error: "Too many preview session requests. Retry after 60 seconds.",
+          code: "RATE_LIMITED"
+        });
+      }
+      if (!config.auth.allowPreviewAuth) {
+        return res.status(403).json({
+          error: "Interactive preview sessions are disabled in this environment.",
+          code: "PREVIEW_AUTH_DISABLED"
+        });
+      }
+      if (config.auth.requireApiKey) {
+        return res.status(403).json({
+          error: "Preview sessions are disabled when ORIGINZERO_REQUIRE_API_KEY=true.",
+          code: "FORBIDDEN"
+        });
+      }
+      const session = authRegistry.issuePreviewSessionToken();
+      return res.status(201).json(session);
+    } catch (err) {
+      return next(err);
     }
-    if (config.auth.requireApiKey) {
-      return res.status(403).json({
-        error: "Preview sessions are disabled when ORIGINZERO_REQUIRE_API_KEY=true.",
-        code: "FORBIDDEN"
-      });
-    }
-    const session = authRegistry.issuePreviewSessionToken();
-    return res.status(201).json(session);
   });
   app.post(
     "/api/keys",
@@ -19663,52 +19797,63 @@ async function createOriginZeroApp(options = {}) {
       });
     }
   });
-  app.post("/api/waitlist", async (req, res) => {
-    const parsed = WaitlistRequestSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: parsed.error.issues[0]?.message || "Invalid submission fields.",
-        code: "VALIDATION_ERROR"
-      });
-    }
-    const record = {
-      email: parsed.data.email,
-      workload: parsed.data.workload,
-      volume: parsed.data.volume,
-      submittedAt: (/* @__PURE__ */ new Date()).toISOString()
-    };
+  app.post("/api/waitlist", async (req, res, next) => {
     try {
-      await getDatabase().saveWaitlist(record);
-    } catch (dbErr) {
-      logStructured("error", "waitlist_db_persist_failed", {
-        error: dbErr instanceof Error ? dbErr.message : "Unknown DB error"
-      });
-      return res.status(503).json({
-        ok: false,
-        error: "Waitlist storage is temporarily unavailable. Please retry shortly.",
-        code: "SERVICE_UNAVAILABLE"
-      });
-    }
-    let emailQueued = false;
-    if (emailService.isConfigured()) {
-      try {
-        const mail = await emailService.sendWaitlistWelcomeEmail({
-          email: record.email,
-          workload: record.workload,
-          volume: record.volume,
-          submittedAt: record.submittedAt
-        });
-        emailQueued = mail.sent;
-        if (!mail.sent) {
-          logStructured("warn", "waitlist_email_not_sent", { reason: mail.reason || "unknown" });
-        }
-      } catch (mailErr) {
-        logStructured("warn", "waitlist_email_failed", {
-          error: mailErr instanceof Error ? mailErr.message : "Unknown mail error"
+      const rate = await waitlistRateLimiter.checkAsync(`waitlist:${req.ip || "local"}`);
+      if (!rate.allowed) {
+        return res.status(429).json({
+          error: "Too many waitlist submissions. Please wait a minute and retry.",
+          code: "RATE_LIMITED"
         });
       }
+      const parsed = WaitlistRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || "Invalid submission fields.",
+          code: "VALIDATION_ERROR"
+        });
+      }
+      const record = {
+        email: parsed.data.email,
+        workload: parsed.data.workload,
+        volume: parsed.data.volume,
+        submittedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      try {
+        await getDatabase().saveWaitlist(record);
+      } catch (dbErr) {
+        logStructured("error", "waitlist_db_persist_failed", {
+          error: dbErr instanceof Error ? dbErr.message : "Unknown DB error"
+        });
+        return res.status(503).json({
+          ok: false,
+          error: "Waitlist storage is temporarily unavailable. Please retry shortly.",
+          code: "SERVICE_UNAVAILABLE"
+        });
+      }
+      let emailQueued = false;
+      if (emailService.isConfigured()) {
+        try {
+          const mail = await emailService.sendWaitlistWelcomeEmail({
+            email: record.email,
+            workload: record.workload,
+            volume: record.volume,
+            submittedAt: record.submittedAt
+          });
+          emailQueued = mail.sent;
+          if (!mail.sent) {
+            logStructured("warn", "waitlist_email_not_sent", { reason: mail.reason || "unknown" });
+          }
+        } catch (mailErr) {
+          logStructured("warn", "waitlist_email_failed", {
+            error: mailErr instanceof Error ? mailErr.message : "Unknown mail error"
+          });
+        }
+      }
+      return res.status(201).json({ ok: true, submission: record, emailQueued });
+    } catch (err) {
+      return next(err);
     }
-    return res.status(201).json({ ok: true, submission: record, emailQueued });
   });
   app.get("/api/email/status", requireTenantAuth, (_req, res) => {
     return res.json(emailService.getStatus());
@@ -19777,6 +19922,24 @@ async function createOriginZeroApp(options = {}) {
   });
   const isBrowserNavigation = (req) => req.method === "GET" && !req.headers.authorization && !req.headers["x-api-key"] && !req.headers["mcp-session-id"] && /text\/html/i.test(req.headers.accept ?? "") && !/text\/event-stream/i.test(req.headers.accept ?? "");
   app.use("/mcp", (req, res, next) => isBrowserNavigation(req) ? next() : mcpServer.router(req, res, next));
+  app.use(
+    "/api",
+    (err, req, res, _next) => {
+      const msg = err instanceof Error ? err.message : "Unexpected server error";
+      logStructured("error", "api_unhandled_error", {
+        path: req.path,
+        method: req.method,
+        error: msg
+      });
+      if (res.headersSent) {
+        return;
+      }
+      return res.status(500).json({
+        error: "Internal server error.",
+        code: "INTERNAL_ERROR"
+      });
+    }
+  );
   if (!options.skipVite) {
     if (!config.isProduction) {
       app.get("/@vite/client", (_req, res) => {
@@ -19854,6 +20017,17 @@ export class ErrorOverlay {}
         console.error("Failed to initialize Vite middleware:", err);
       });
       app.use(async (req, res, next) => {
+        if (!req.path.startsWith("/node_modules/")) {
+          const origWriteHead = res.writeHead.bind(res);
+          res.writeHead = ((...args) => {
+            if (!res.headersSent) {
+              res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+              res.setHeader("Pragma", "no-cache");
+              res.setHeader("Expires", "0");
+            }
+            return origWriteHead(...args);
+          });
+        }
         try {
           const middlewares = await getViteMiddlewares();
           middlewares(req, res, next);
@@ -19874,7 +20048,7 @@ export class ErrorOverlay {}
       });
     }
   }
-  return { app, engine, authRegistry, customerAuth, tenantRateLimiter, registry, config, mcpServer };
+  return { app, engine, authRegistry, customerAuth, tenantRateLimiter, waitlistRateLimiter, registry, config, mcpServer };
 }
 var isEntryPoint = process.argv[1] && path5.resolve(process.argv[1]) === fileURLToPath2(import.meta.url);
 if (isEntryPoint) {
@@ -19938,7 +20112,8 @@ if (isEntryPoint) {
           initialized.mcpServer.close(),
           initialized.engine.close(),
           initialized.customerAuth.close(),
-          initialized.tenantRateLimiter.close()
+          initialized.tenantRateLimiter.close(),
+          initialized.waitlistRateLimiter.close()
         ]);
       }
       await closeDatabase().catch(() => {
@@ -19974,9 +20149,14 @@ if (isEntryPoint) {
           note: "ORIGINZERO_ADMIN_KEY unset in production; API key minting and DB backups remain disabled fail-closed."
         });
       }
+      if (config.isProduction && config.auth.sessionSecretSource === "generated_ephemeral") {
+        logStructured("warn", "originzero_production_ephemeral_session_secret", {
+          note: "ORIGINZERO_SESSION_SECRET unset in production; using ephemeral in-memory CSPRNG secret. Set ORIGINZERO_SESSION_SECRET in Cloud Run/host secrets to persist sessions across restarts and instances."
+        });
+      }
       if (config.isProduction && !process.env.ORIGINZERO_API_SECRET?.trim()) {
         logStructured("warn", "originzero_production_api_secret_fallback", {
-          note: "ORIGINZERO_API_SECRET unset in production; API key HMAC falls back to ORIGINZERO_SESSION_SECRET. Set a dedicated ORIGINZERO_API_SECRET."
+          note: "ORIGINZERO_API_SECRET unset in production; API key HMAC falls back to session/ephemeral secret. Set a dedicated ORIGINZERO_API_SECRET for persistent API keys."
         });
       }
     }).catch(async (err) => {

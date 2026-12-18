@@ -8,9 +8,8 @@ import { SiteFooter } from '@/src/components/layout/site-footer';
 import { Hero } from '@/src/components/sections/hero';
 import { LogoCloud } from '@/src/components/sections/logo-cloud';
 import { Features } from '@/src/components/sections/features';
-import { ArchitectureSection } from '@/src/components/sections/architecture';
+import { PlatformPathways } from '@/src/components/sections/platform-pathways';
 import { SdkSection } from '@/src/components/sections/sdk-section';
-import { PortalSection } from '@/src/components/sections/portal-section';
 import { Testimonials } from '@/src/components/sections/testimonials';
 import { Cta } from '@/src/components/sections/cta';
 
@@ -26,13 +25,12 @@ function LandingPage() {
   return (
     <div id="top" className="min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <main>
+      <main id="main-content" tabIndex={-1} className="outline-none">
         <Hero />
         <LogoCloud />
         <Features />
-        <ArchitectureSection />
+        <PlatformPathways />
         <SdkSection />
-        <PortalSection />
         <Testimonials />
         <Cta volume={volume} setVolume={setVolume} />
       </main>

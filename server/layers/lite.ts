@@ -10,7 +10,10 @@ import {
   isRetryableHttpStatus,
 } from '../reliability/resilience.ts';
 import {
+  assertSafeRedirectTarget,
   createPinnedDispatcher,
+  getEffectivePort,
+  normalizeAndValidateUrlSyntax,
   resolveAndPinPublicUrl,
   SsrfBlockedError,
   type SsrfValidationOptions,
@@ -571,12 +574,35 @@ export function extractFromHtml(html: string, finalUrl: string): LiteExtraction 
 
   const jsonLdNodes = Array.from(document.querySelectorAll('script[type="application/ld+json"]'));
   const hasJsonLd = jsonLdNodes.length > 0;
-  let jsonLdSample: unknown = null;
-  if (jsonLdNodes[0]?.textContent) {
+  const jsonLdItems: unknown[] = [];
+  for (const node of jsonLdNodes) {
+    if (!node.textContent || jsonLdItems.length >= 10) continue;
     try {
-      jsonLdSample = JSON.parse(jsonLdNodes[0].textContent);
+      const parsed = JSON.parse(node.textContent);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item && typeof item === 'object' && jsonLdItems.length < 10) {
+            jsonLdItems.push(item);
+          }
+        }
+      } else if (parsed && typeof parsed === 'object') {
+        jsonLdItems.push(parsed);
+      }
     } catch {
-      jsonLdSample = null;
+      // Ignore malformed JSON-LD script blocks
+    }
+  }
+  const jsonLdSample: unknown = jsonLdItems[0] ?? null;
+
+  const metaTags: Record<string, string> = {};
+  for (const meta of Array.from(document.querySelectorAll('meta'))) {
+    const key = (meta.getAttribute('property') || meta.getAttribute('name') || '').trim();
+    const val = (meta.getAttribute('content') || '').trim();
+    if (!key || !val) continue;
+    if (/^(og:|twitter:|article:|description$|author$|keywords$|robots$)/i.test(key)) {
+      if (!(key in metaTags) && Object.keys(metaTags).length < 40) {
+        metaTags[key] = val.slice(0, 500);
+      }
     }
   }
 
@@ -617,11 +643,32 @@ export function extractFromHtml(html: string, finalUrl: string): LiteExtraction 
   const hasChallengeMarkers =
     hasChallengeTitle || hasChallengeDom || hasChallengeCopy || hasIsolatedCaptchaWidget;
 
-  // Capture raw <pre> text before SVG removal/Readability mutation for bodyless RFC/pre documents
+  // Capture raw <pre> text and hyperlinks before SVG removal/Readability mutation
   const preTextRaw =
     !htmlTitle && document.querySelector('pre')
       ? (document.querySelector('pre')?.textContent || '').trim()
       : '';
+
+  const discoveredLinks: Array<{text: string; href: string}> = [];
+  const seenHrefs = new Set<string>();
+  for (const anchor of Array.from(document.querySelectorAll('a[href]'))) {
+    if (discoveredLinks.length >= 50) break;
+    const rawHref = (anchor.getAttribute('href') || '').trim();
+    if (!rawHref || rawHref.startsWith('#') || /^(javascript|mailto|tel|data):/i.test(rawHref)) {
+      continue;
+    }
+    try {
+      const resolved = new URL(rawHref, finalUrl);
+      if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') continue;
+      const href = resolved.toString();
+      if (seenHrefs.has(href)) continue;
+      seenHrefs.add(href);
+      const anchorText = (anchor.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+      discoveredLinks.push({text: anchorText || resolved.hostname, href});
+    } catch {
+      // Ignore malformed hrefs
+    }
+  }
 
   document.querySelectorAll('svg').forEach((el) => el.remove());
 
@@ -709,6 +756,9 @@ export function extractFromHtml(html: string, finalUrl: string): LiteExtraction 
       textToHtmlRatio,
       jsonLdDetected: hasJsonLd,
       ...(jsonLdSample ? {jsonLdType: (jsonLdSample as Record<string, unknown>)['@type'] ?? null} : {}),
+      ...(jsonLdItems.length > 0 ? {jsonLd: jsonLdItems} : {}),
+      ...(Object.keys(metaTags).length > 0 ? {metadata: metaTags} : {}),
+      links: discoveredLinks,
       rssFeedDetected: Boolean(alternateFeedUrl),
       alternateFeedUrl,
       ...(emptyResponse ? {emptyResponse: true} : {}),
@@ -739,7 +789,9 @@ export async function executeLiteHttp(
   const maxRedirects = options.maxRedirects ?? requestDefaults.maxRedirects;
   const userAgent = options.userAgent ?? requestDefaults.userAgent;
 
-  let currentUrl = rawUrl;
+  const initialValidated = normalizeAndValidateUrlSyntax(rawUrl, options.ssrfOptions);
+  const initialEffectivePort = getEffectivePort(initialValidated);
+  let currentUrl = initialValidated.toString();
   const redirectChain: string[] = [];
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
@@ -804,10 +856,14 @@ export async function executeLiteHttp(
         if (!location) {
           throw new Error(`HTTP ${status} redirect missing Location header.`);
         }
-        const nextUrl = new URL(location, pinned.url);
-        if (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') {
-          throw new SsrfBlockedError(`Redirect to unsupported protocol ${nextUrl.protocol} blocked.`);
+        let nextUrl: URL;
+        try {
+          nextUrl = new URL(location, pinned.url);
+        } catch {
+          throw new SsrfBlockedError('Redirect Location header is not a valid URL.');
         }
+        normalizeAndValidateUrlSyntax(nextUrl.toString(), options.ssrfOptions);
+        assertSafeRedirectTarget(pinned.url, nextUrl, initialEffectivePort);
         redirectChain.push(pinned.url.toString());
         currentUrl = nextUrl.toString();
         continue;

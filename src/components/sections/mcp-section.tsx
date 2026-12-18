@@ -3,21 +3,15 @@ import {
   ArrowRight,
   Bot,
   Check,
-  Code2,
-  Compass,
   Copy,
   Cpu,
-  Globe,
   Layers,
-  Search,
   Server,
   ShieldCheck,
   Sparkles,
-  Terminal,
-  Zap,
 } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
-import { SectionHeading } from '@/src/components/shared/section-heading';
+import { Eyebrow } from '@/src/components/shared/section-heading';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { cn } from '@/src/lib/utils';
 
@@ -136,127 +130,105 @@ export function McpSection() {
   };
 
   return (
-    <section id="mcp" className="scroll-mt-20 py-20 sm:py-28 bg-background">
-      <div className="container-page space-y-16">
-        {/* Section Heading */}
-        <div className="mx-auto max-w-3xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-mono text-muted-foreground mb-6 shadow-subtle">
-            <Bot className="h-3.5 w-3.5 text-brand-accent" />
-            <span>MODEL CONTEXT PROTOCOL (MCP) · Streamable HTTP</span>
+    <div id="mcp" className="scroll-mt-20 bg-white">
+      {/* Clean White MCP Hero Stage */}
+      <section className="relative overflow-hidden border-b border-border bg-grid-architecture text-foreground py-20 sm:py-24">
+        <div className="container-page relative space-y-12">
+          <div className="mx-auto max-w-3xl text-center">
+            <Eyebrow>MODEL CONTEXT PROTOCOL (MCP) · Streamable HTTP</Eyebrow>
+
+            <h1 className="mt-5 font-display text-3xl font-bold tracking-tight text-foreground [text-wrap:balance] sm:text-5xl lg:text-6xl">
+              Your AI agents. Connected to the web.
+            </h1>
+
+            <p className="mt-5 text-base text-muted-foreground sm:text-lg leading-relaxed">
+              Stop forcing agents to manage fragile local browser scrapers. OriginZero provides an
+              authoritative Model Context Protocol server, giving Claude Desktop, Cursor, and autonomous
+              runtimes direct access to a managed multi-tier retrieval pipeline.
+            </p>
           </div>
 
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground [text-wrap:balance] sm:text-5xl lg:text-6xl">
-            Your AI agents. Connected to the web.
-          </h1>
-
-          <p className="mt-4 text-base text-muted-foreground sm:text-lg leading-relaxed">
-            Stop forcing agents to manage fragile local browser scrapers. OriginZero provides an
-            authoritative Model Context Protocol server, giving Claude Desktop, Cursor, and autonomous
-            runtimes direct access to a managed multi-tier retrieval pipeline.
-          </p>
-        </div>
-
-        {/* Compatibility Badges */}
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          {COMPATIBILITY_BADGES.map((badge) => (
-            <div
-              key={badge.name}
-              className="flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground shadow-subtle"
-            >
-              <Bot className="size-3.5 text-brand-accent" />
-              <span className="font-semibold">{badge.name}</span>
-              <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                {badge.highlight}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        {/* Architecture Flow Banner */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-soft sm:p-8">
-          <div className="text-center mb-6">
-            <div className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-accent">
-              Intelligent Pipeline Architecture
-            </div>
-            <div className="text-sm font-semibold text-foreground mt-1">
-              From MCP JSON-RPC Request to Grounded Intelligence
-            </div>
+          {/* Compatibility Strip (Flat Architectural Cells) */}
+          <div className="mx-auto max-w-5xl grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-white shadow-subtle sm:grid-cols-3 lg:grid-cols-5 lg:divide-y-0">
+            {COMPATIBILITY_BADGES.map((badge) => (
+              <div key={badge.name} className="flex flex-col gap-1 p-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                  <Bot className="size-3.5 text-brand-accent shrink-0" />
+                  <span className="truncate">{badge.name}</span>
+                </div>
+                <span className="font-mono text-[11px] text-muted-foreground">{badge.highlight}</span>
+              </div>
+            ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5 items-center">
-            {/* Step 1: Agent */}
-            <div className="rounded-xl border border-border bg-secondary p-4 text-center space-y-1.5">
-              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Bot className="size-4" />
+          {/* Architecture Flow Banner */}
+          <div className="rounded-xl border border-border bg-white p-6 shadow-subtle sm:p-8">
+            <div className="text-center mb-6">
+              <div className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-accent">
+                Intelligent Pipeline Architecture
               </div>
-              <div className="font-semibold text-xs text-foreground">AI Agent Client</div>
-              <div className="font-mono text-[11px] text-muted-foreground">
-                Claude Desktop / Cursor
-              </div>
-              <div className="text-[10px] text-muted-foreground">JSON-RPC 2.0 / POST /mcp</div>
+              <h2 className="text-sm font-semibold text-foreground mt-1">
+                From MCP JSON-RPC Request to Grounded Intelligence
+              </h2>
             </div>
 
-            {/* Step 2: Protocol Transport */}
-            <div className="rounded-xl border border-border bg-secondary p-4 text-center space-y-1.5">
-              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Server className="size-4" />
+            <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-xl border border-border bg-[#F8FAFC] lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+              <div className="p-5 text-center space-y-1.5">
+                <Bot className="mx-auto size-4.5 text-foreground" aria-hidden="true" />
+                <div className="font-semibold text-xs text-foreground pt-1">AI Agent Client</div>
+                <div className="font-mono text-[11px] text-muted-foreground">Claude Desktop / Cursor</div>
+                <div className="text-[10px] text-muted-foreground">JSON-RPC 2.0 / POST /mcp</div>
               </div>
-              <div className="font-semibold text-xs text-foreground">MCP Server Boundary</div>
-              <div className="font-mono text-[11px] text-muted-foreground">Streamable HTTP</div>
-              <div className="text-[10px] text-muted-foreground">Auth, Quotas & Anti-SSRF</div>
-            </div>
 
-            {/* Step 3: OriginZero Router */}
-            <div className="rounded-xl border border-brand-accent/40 bg-brand-accent/[0.04] p-4 text-center space-y-1.5 ring-1 ring-brand-accent/15">
-              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-brand-accent text-white">
-                <Cpu className="size-4" />
+              <div className="p-5 text-center space-y-1.5">
+                <Server className="mx-auto size-4.5 text-foreground" aria-hidden="true" />
+                <div className="font-semibold text-xs text-foreground pt-1">MCP Server Boundary</div>
+                <div className="font-mono text-[11px] text-muted-foreground">Streamable HTTP</div>
+                <div className="text-[10px] text-muted-foreground">Auth, Quotas &amp; Anti-SSRF</div>
               </div>
-              <div className="font-semibold text-xs text-foreground">Intelligent Routing</div>
-              <div className="font-mono text-[11px] text-brand-accent font-semibold">GHOST → LIVE</div>
-              <div className="text-[10px] text-muted-foreground">Fastest & lowest cost layer</div>
-            </div>
 
-            {/* Step 4: Pipeline Execution */}
-            <div className="rounded-xl border border-border bg-secondary p-4 text-center space-y-1.5">
-              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Layers className="size-4" />
+              <div className="border-t-2 border-t-brand-accent bg-white p-5 text-center space-y-1.5">
+                <Cpu className="mx-auto size-4.5 text-brand-accent" aria-hidden="true" />
+                <div className="font-semibold text-xs text-foreground pt-1">Intelligent Routing</div>
+                <div className="font-mono text-[11px] text-brand-accent font-semibold">GHOST → LIVE</div>
+                <div className="text-[10px] text-muted-foreground">Fastest &amp; lowest cost layer</div>
               </div>
-              <div className="font-semibold text-xs text-foreground">Tier Resolution</div>
-              <div className="font-mono text-[11px] text-muted-foreground">Cache · HTTP · Browser</div>
-              <div className="text-[10px] text-muted-foreground">SIR Domain Intelligence</div>
-            </div>
 
-            {/* Step 5: Clean Output */}
-            <div className="rounded-xl border border-border bg-secondary p-4 text-center space-y-1.5">
-              <div className="mx-auto flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Sparkles className="size-4" />
+              <div className="p-5 text-center space-y-1.5">
+                <Layers className="mx-auto size-4.5 text-foreground" aria-hidden="true" />
+                <div className="font-semibold text-xs text-foreground pt-1">Tier Resolution</div>
+                <div className="font-mono text-[11px] text-muted-foreground">Cache · HTTP · Browser</div>
+                <div className="text-[10px] text-muted-foreground">SIR Domain Intelligence</div>
               </div>
-              <div className="font-semibold text-xs text-foreground">Agent Ready Payload</div>
-              <div className="font-mono text-[11px] text-muted-foreground">Clean Markdown</div>
-              <div className="text-[10px] text-muted-foreground">Quality Score & Traces</div>
+
+              <div className="p-5 text-center space-y-1.5">
+                <Sparkles className="mx-auto size-4.5 text-foreground" aria-hidden="true" />
+                <div className="font-semibold text-xs text-foreground pt-1">Agent Ready Payload</div>
+                <div className="font-mono text-[11px] text-muted-foreground">Clean Markdown</div>
+                <div className="text-[10px] text-muted-foreground">Quality Score &amp; Traces</div>
+              </div>
             </div>
           </div>
         </div>
+      </section>
 
-        {/* 2-Column Section: Tools Catalog & One-Click Config */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+      {/* 2-Column Section: Tools Catalog & One-Click Config */}
+      <section className="container-page py-16 sm:py-24">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 items-start">
           {/* Left Column: 6 Tools */}
           <div className="lg:col-span-6 space-y-4">
             <div>
               <div className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-accent">
                 Registered Tools
               </div>
-              <h3 className="mt-1 font-display text-xl font-bold text-foreground">
+              <h2 className="mt-1 font-display text-2xl font-bold text-foreground">
                 6 Standardized Tools. Zero Configuration.
-              </h3>
+              </h2>
             </div>
 
-            <div className="grid grid-cols-1 gap-3">
+            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-subtle">
               {MCP_FEATURE_TOOLS.map((tool) => (
-                <div
-                  key={tool.name}
-                  className="rounded-xl border border-border bg-card p-4 space-y-2 shadow-subtle hover:border-slate-300 transition-colors"
-                >
+                <div key={tool.name} className="p-5 space-y-2 hover:bg-secondary/40 transition-colors">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-foreground">{tool.name}</span>
                     <span className="rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
@@ -264,7 +236,7 @@ export function McpSection() {
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">{tool.description}</p>
-                  <div className="rounded-lg border border-border/70 bg-muted/60 px-2.5 py-1.5 font-mono text-[11px] text-foreground/85 truncate">
+                  <div className="font-mono text-[11px] text-brand-accent truncate pt-1">
                     <code>{tool.example}</code>
                   </div>
                 </div>
@@ -273,19 +245,19 @@ export function McpSection() {
           </div>
 
           {/* Right Column: Pre-configured Config Snippets */}
-          <div className="lg:col-span-6 space-y-4">
+          <div className="lg:col-span-6 space-y-5 lg:sticky lg:top-24">
             <div>
               <div className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-accent">
                 Instant Integration
               </div>
-              <h3 className="mt-1 font-display text-xl font-bold text-foreground">
+              <h2 className="mt-1 font-display text-2xl font-bold text-foreground">
                 Copy. Paste. Converse.
-              </h3>
+              </h2>
             </div>
 
-            <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-soft">
-              <div className="flex items-center justify-between border-b border-border bg-muted/40 px-4">
-                <div className="flex">
+            <div className="rounded-xl border border-[#1B2438] bg-[#060913] overflow-hidden shadow-obsidian">
+              <div className="flex items-center justify-between border-b border-[#1B2438] bg-[#0B101E] px-4">
+                <div className="flex" role="tablist" aria-label="MCP client configuration examples">
                   {[
                     { id: 'claude', label: 'Claude Desktop' },
                     { id: 'cursor', label: 'Cursor' },
@@ -294,12 +266,14 @@ export function McpSection() {
                     <button
                       key={tab.id}
                       type="button"
+                      role="tab"
+                      aria-selected={activeSnippetTab === tab.id}
                       onClick={() => setActiveSnippetTab(tab.id as any)}
                       className={cn(
                         'border-b-2 px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer',
                         activeSnippetTab === tab.id
-                          ? 'border-brand-accent text-foreground font-semibold bg-card'
-                          : 'border-transparent text-muted-foreground hover:text-foreground'
+                          ? 'border-indigo-400 text-white font-semibold bg-[#060913]'
+                          : 'border-transparent text-slate-400 hover:text-slate-200'
                       )}
                     >
                       {tab.label}
@@ -311,11 +285,11 @@ export function McpSection() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleCopy(snippets[activeSnippetTab])}
-                  className="h-8 text-xs font-mono cursor-pointer"
+                  className="h-8 text-xs font-mono text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
                   {copied ? (
                     <>
-                      <Check className="mr-1.5 size-3 text-emerald-600" />
+                      <Check className="mr-1.5 size-3 text-emerald-400" />
                       Copied!
                     </>
                   ) : (
@@ -327,33 +301,33 @@ export function McpSection() {
                 </Button>
               </div>
 
-              <div className="p-4 bg-[#0B0F19] text-slate-100">
+              <div className="p-5 bg-[#060913] text-slate-100">
                 <pre className="font-mono text-xs overflow-x-auto text-slate-200 leading-relaxed">
                   {snippets[activeSnippetTab]}
                 </pre>
               </div>
 
-              <div className="border-t border-border p-4 bg-secondary text-xs text-muted-foreground space-y-1 font-mono">
+              <div className="border-t border-[#1B2438] p-4 bg-[#0B101E] text-xs text-slate-400 space-y-1 font-mono">
                 {activeSnippetTab === 'claude' && (
                   <div>
-                    File path: <code className="text-foreground">~/Library/Application Support/Claude/claude_desktop_config.json</code>
+                    File path: <code className="text-slate-200">~/Library/Application Support/Claude/claude_desktop_config.json</code>
                   </div>
                 )}
                 {activeSnippetTab === 'cursor' && (
                   <div>
-                    File path: <code className="text-foreground">.cursor/mcp.json</code> in your project workspace
+                    File path: <code className="text-slate-200">.cursor/mcp.json</code> in your project workspace
                   </div>
                 )}
                 {activeSnippetTab === 'curl' && (
                   <div>
-                    Transport: <code className="text-foreground">Streamable HTTP (POST /mcp)</code> with SSE support
+                    Transport: <code className="text-slate-200">Streamable HTTP (POST /mcp)</code> with SSE support
                   </div>
                 )}
               </div>
             </div>
 
             {/* Quick CTA Box */}
-            <div className="rounded-2xl border border-border bg-card p-5 space-y-3 shadow-subtle">
+            <div className="rounded-xl border border-border bg-card p-6 space-y-3 shadow-subtle">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-4 text-emerald-600" />
                 <span className="font-semibold text-xs text-foreground">
@@ -364,8 +338,9 @@ export function McpSection() {
                 Get your workspace API key, configure rate limits, test tools in the interactive playground,
                 and trace retrieval requests in real time.
               </p>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <Button
+                  variant="accent"
                   onClick={handleCta}
                   className="text-xs font-semibold cursor-pointer"
                 >
@@ -377,13 +352,13 @@ export function McpSection() {
                   onClick={() => navigate('/pricing')}
                   className="text-xs font-medium cursor-pointer"
                 >
-                  View Pricing & Access
+                  View Pricing &amp; Access
                 </Button>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

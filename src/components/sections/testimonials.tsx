@@ -16,14 +16,19 @@ export function Testimonials() {
   const [featured, ...rest] = testimonialsData.items;
 
   return (
-    <section id="customers" className="scroll-mt-20 border-t border-border bg-card/50 py-20 sm:py-28">
+    <section id="customers" className="scroll-mt-20 border-t border-border bg-white py-20 sm:py-28">
       <div className="container-page">
-        {/* 4-Column Stats Band */}
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border shadow-soft lg:grid-cols-4">
-          {benchmarkStats.map((s) => (
-            <div key={s.label} className="flex flex-col-reverse gap-1.5 bg-card p-6 sm:p-8">
+        {/* 4-Column Telemetry Stats Strip */}
+        <dl className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-white shadow-subtle lg:grid-cols-4 lg:divide-y-0">
+          {benchmarkStats.map((s, idx) => (
+            <div key={s.label} className="flex flex-col-reverse gap-1.5 p-6 sm:p-8">
               <dt className="text-sm text-muted-foreground">{s.label}</dt>
-              <dd className="font-display text-3xl font-semibold tracking-[-0.03em] tabular-nums text-foreground sm:text-4xl">
+              <dd
+                className={cn(
+                  'font-display text-3xl font-semibold tracking-[-0.03em] tabular-nums sm:text-4xl',
+                  idx === 0 ? 'text-brand-accent' : 'text-foreground'
+                )}
+              >
                 {s.value}
               </dd>
             </div>
@@ -36,9 +41,9 @@ export function Testimonials() {
           title={testimonialsData.title}
         />
 
-        <div className="mt-14 grid gap-4 lg:grid-cols-3">
+        <div className="mt-14 grid gap-5 lg:grid-cols-3">
           <Reveal className="lg:row-span-2">
-            <figure className="relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card p-8 text-foreground shadow-soft sm:p-10">
+            <figure className="relative flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border bg-[#F8FAFC] p-8 text-foreground shadow-subtle card-interactive sm:p-10">
               <Quote className="size-7 text-brand-accent" aria-hidden="true" />
               <blockquote className="mt-6 text-xl leading-snug font-medium text-foreground sm:text-2xl">
                 “{featured.quote}”
@@ -57,7 +62,7 @@ export function Testimonials() {
 
           {rest.map((t, i) => (
             <Reveal key={t.name} delay={0.05 * (i + 1)}>
-              <figure className="flex h-full flex-col justify-between rounded-2xl border border-border bg-card p-7 shadow-subtle">
+              <figure className="flex h-full flex-col justify-between rounded-xl border border-border bg-white p-7 shadow-subtle card-interactive">
                 <blockquote className="text-[0.95rem] leading-relaxed text-foreground">
                   “{t.quote}”
                 </blockquote>
@@ -91,10 +96,10 @@ function Avatar({
   return (
     <div
       className={cn(
-        'flex size-10 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-semibold shadow-subtle',
+        'flex size-10 shrink-0 items-center justify-center rounded-lg border font-mono text-xs font-semibold',
         highlight
-          ? 'border-brand-accent/30 bg-brand-accent/10 text-brand-accent'
-          : 'border-border bg-muted text-foreground',
+          ? 'border-primary bg-primary text-primary-foreground'
+          : 'border-border bg-secondary text-foreground',
         className
       )}
     >

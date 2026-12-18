@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Cpu, Database, Globe, Layers, ShieldCheck, Terminal, Check } from 'lucide-react';
+import { Check, Cpu, Database, Globe, Layers, ShieldCheck, Terminal } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 
 export type TierKey = 'ghost' | 'lite' | 'edge' | 'live';
@@ -112,8 +112,6 @@ const PIPELINE_TIERS: {
   role: string;
   icon: typeof Database;
   metric: string;
-  colorClass: string;
-  activeClass: string;
 }[] = [
   {
     key: 'ghost',
@@ -121,8 +119,6 @@ const PIPELINE_TIERS: {
     role: 'Edge Cache & 304',
     icon: Database,
     metric: '1 ms',
-    colorClass: 'text-emerald-600',
-    activeClass: 'border-emerald-500/50 bg-emerald-50/60 ring-1 ring-emerald-500/20 text-emerald-950',
   },
   {
     key: 'lite',
@@ -130,8 +126,6 @@ const PIPELINE_TIERS: {
     role: 'Direct HTTP & RSS',
     icon: Layers,
     metric: '42 ms',
-    colorClass: 'text-sky-600',
-    activeClass: 'border-sky-500/50 bg-sky-50/60 ring-1 ring-sky-500/20 text-sky-950',
   },
   {
     key: 'edge',
@@ -139,8 +133,6 @@ const PIPELINE_TIERS: {
     role: 'Semantic Quality',
     icon: Cpu,
     metric: '115 ms',
-    colorClass: 'text-violet-600',
-    activeClass: 'border-violet-500/50 bg-violet-50/60 ring-1 ring-violet-500/20 text-violet-950',
   },
   {
     key: 'live',
@@ -148,8 +140,6 @@ const PIPELINE_TIERS: {
     role: 'Playwright Sandbox',
     icon: Globe,
     metric: '890 ms',
-    colorClass: 'text-amber-600',
-    activeClass: 'border-amber-500/50 bg-amber-50/60 ring-1 ring-amber-500/20 text-amber-950',
   },
 ];
 
@@ -171,65 +161,70 @@ export function InfrastructurePreview() {
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card text-left shadow-soft">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/60 px-4 py-2.5">
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            <span className="size-2.5 rounded-full bg-slate-300" />
-            <span className="size-2.5 rounded-full bg-slate-300" />
-            <span className="size-2.5 rounded-full bg-slate-300" />
-          </div>
+    <div className="overflow-hidden rounded-xl border border-border bg-white text-left text-foreground">
+      {/* Top Architectural Chrome Bar */}
+      <div className="flex items-center justify-between gap-4 border-b border-border bg-[#F8FAFC] px-4 py-2.5">
+        <div className="hidden sm:flex items-center gap-2 font-mono text-[11px] font-medium text-muted-foreground shrink-0">
+          <Terminal className="size-3.5 text-brand-accent" aria-hidden="true" />
+          <span>Pipeline Inspector</span>
         </div>
 
         <div className="flex min-w-0 flex-1 items-center justify-center">
-          <div className="flex max-w-md items-center gap-2 rounded-md border border-border bg-background px-3 py-1 font-mono text-[11px] text-foreground shadow-subtle">
+          <div className="flex w-full max-w-md items-center gap-2 rounded-md border border-border bg-white px-3 py-1 font-mono text-[11px] text-foreground shadow-subtle">
             <ShieldCheck className="size-3.5 text-brand-accent shrink-0" aria-hidden="true" />
             <span className="truncate">{active.url}</span>
           </div>
         </div>
 
-        <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline text-right shrink-0">
+        <span className="font-mono text-[11px] font-semibold text-foreground shrink-0">
           POST /api/retrieve
         </span>
       </div>
 
-      {/* Main Console Grid */}
-      <div className="grid lg:grid-cols-[220px_1fr]">
+      {/* Main White Console Split Grid */}
+      <div className="grid lg:grid-cols-[232px_1fr]">
         {/* Left Target Selector Rail */}
-        <aside className="border-b border-border bg-muted/30 p-3 lg:border-r lg:border-b-0">
-          <p className="px-2 text-[10px] font-mono uppercase tracking-wider text-muted-foreground font-semibold">
-            Sample Targets
-          </p>
-          <div className="mt-2 flex flex-row gap-1.5 overflow-x-auto lg:flex-col">
-            {ROUTE_PRESETS.map((preset) => {
-              const isSelected = preset.id === active.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => setSelectedId(preset.id)}
-                  className={cn(
-                    'flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                    isSelected
-                      ? 'bg-card font-medium text-foreground shadow-subtle ring-1 ring-border border-l-2 border-l-brand-accent'
-                      : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-                  )}
-                >
-                  <span className="truncate">{preset.label}</span>
-                  <span className="font-mono text-[10px] text-brand-accent font-semibold tabular-nums shrink-0">
-                    {preset.latency}
-                  </span>
-                </button>
-              );
-            })}
+        <aside className="border-b border-border bg-[#F8FAFC]/70 p-3.5 lg:border-r lg:border-b-0 flex flex-col justify-between gap-4">
+          <div>
+            <p className="px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Sample Targets
+            </p>
+            <div className="mt-2 flex flex-row gap-1 overflow-x-auto lg:flex-col">
+              {ROUTE_PRESETS.map((preset) => {
+                const isSelected = preset.id === active.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedId(preset.id)}
+                    className={cn(
+                      'flex items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                      isSelected
+                        ? 'bg-primary text-primary-foreground font-medium shadow-subtle'
+                        : 'text-muted-foreground hover:bg-white hover:text-foreground'
+                    )}
+                  >
+                    <span className="truncate">{preset.label}</span>
+                    <span
+                      className={cn(
+                        'font-mono text-[10px] font-semibold tabular-nums shrink-0',
+                        isSelected ? 'text-indigo-300' : 'text-brand-accent'
+                      )}
+                    >
+                      {preset.latency}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="mt-4 hidden rounded-lg border border-border bg-card p-3 lg:block shadow-subtle">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+          <div className="hidden border-t border-border pt-3.5 px-2 lg:block">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Active Route Policy
             </p>
-            <p className="mt-1 text-xs font-semibold text-foreground">{active.savings}</p>
+            <p className="mt-1 text-xs font-semibold text-brand-accent">{active.savings}</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
               Automatic layer selection without manual scraping rules.
             </p>
@@ -237,9 +232,9 @@ export function InfrastructurePreview() {
         </aside>
 
         {/* Right Execution & Output Canvas */}
-        <div className="min-w-0 p-4 sm:p-5">
-          {/* 4-Tier Pipeline Strip */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="min-w-0 bg-white p-4 sm:p-5">
+          {/* 4-Tier Pipeline Selector Strip */}
+          <div className="grid grid-cols-2 divide-y divide-border overflow-hidden rounded-lg border border-border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
             {PIPELINE_TIERS.map((tier) => {
               const Icon = tier.icon;
               const isActive = active.tier === tier.key;
@@ -247,18 +242,23 @@ export function InfrastructurePreview() {
                 <div
                   key={tier.key}
                   className={cn(
-                    'rounded-xl border p-2.5 transition-all duration-150',
+                    'p-3 transition-colors duration-150',
                     isActive
-                      ? tier.activeClass
-                      : 'border-border bg-background/50 opacity-60'
+                      ? 'bg-[#F8FAFC] border-t-2 border-t-brand-accent text-foreground'
+                      : 'bg-white text-muted-foreground'
                   )}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold">
-                      <Icon className={cn('size-3.5', isActive ? tier.colorClass : 'text-muted-foreground')} />
-                      <span>{tier.name}</span>
+                      <Icon
+                        className={cn('size-3.5', isActive ? 'text-brand-accent' : 'text-muted-foreground')}
+                        aria-hidden="true"
+                      />
+                      <span className={isActive ? 'text-foreground' : 'text-muted-foreground'}>
+                        {tier.name}
+                      </span>
                     </span>
-                    {isActive && <Check className="size-3.5 text-current shrink-0" aria-hidden="true" />}
+                    {isActive && <Check className="size-3.5 shrink-0 text-brand-accent" aria-hidden="true" />}
                   </div>
                   <p className="mt-0.5 text-[10px] text-muted-foreground truncate">{tier.role}</p>
                 </div>
@@ -267,77 +267,81 @@ export function InfrastructurePreview() {
           </div>
 
           {/* Metrics Row (Tabular Numerals) */}
-          <div className="mt-3.5 grid grid-cols-2 gap-3 rounded-xl border border-border bg-muted/30 p-3 sm:grid-cols-4">
-            <div>
-              <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider">Layer Selected</p>
+          <div className="mt-3.5 grid grid-cols-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-[#F8FAFC] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            <div className="p-3">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Layer Selected</p>
               <p className="mt-0.5 font-mono text-xs font-semibold text-foreground">{active.tierLabel}</p>
             </div>
-            <div>
-              <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider">Execution Latency</p>
+            <div className="p-3">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Execution Latency</p>
               <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-brand-accent">{active.latency}</p>
             </div>
-            <div>
-              <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider">Extraction Score</p>
+            <div className="p-3">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Extraction Score</p>
               <p className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-foreground">{active.quality} / 100</p>
             </div>
-            <div>
-              <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider">Source Freshness</p>
+            <div className="p-3">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Source Freshness</p>
               <p className="mt-0.5 font-mono text-xs font-semibold text-foreground truncate">{active.freshness}</p>
             </div>
           </div>
 
           {/* Routing Trace Explanation */}
-          <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
             <span className="font-mono font-semibold text-foreground">Routing trace: </span>
             {active.reason}
           </p>
 
-          {/* Output Format Switcher + Clean Payload Frame */}
-          <div className="mt-3.5 overflow-hidden rounded-xl border border-border bg-background">
-            <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-1.5">
-              <div className="flex items-center gap-1">
+          {/* Output Format Switcher + Clean Obsidian Payload Frame */}
+          <div className="mt-3.5 overflow-hidden rounded-lg border border-[#1B2438] bg-[#060913]">
+            <div className="flex items-center justify-between border-b border-[#1B2438] bg-[#0B101E] px-3 py-1.5">
+              <div role="tablist" aria-label="Preview response format" className="flex items-center gap-1">
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'markdown'}
                   onClick={() => setViewMode('markdown')}
                   className={cn(
                     'rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                     viewMode === 'markdown'
-                      ? 'bg-card text-foreground shadow-subtle ring-1 ring-border'
-                      : 'text-muted-foreground hover:text-foreground'
+                      ? 'bg-brand-accent text-white'
+                      : 'text-slate-400 hover:text-slate-200'
                   )}
                 >
                   Markdown
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'json'}
                   onClick={() => setViewMode('json')}
                   className={cn(
                     'rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                     viewMode === 'json'
-                      ? 'bg-card text-foreground shadow-subtle ring-1 ring-border'
-                      : 'text-muted-foreground hover:text-foreground'
+                      ? 'bg-brand-accent text-white'
+                      : 'text-slate-400 hover:text-slate-200'
                   )}
                 >
                   JSON Response
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
+                  aria-live="polite"
                   onClick={handleCopy}
-                  className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 rounded border border-slate-700/80 bg-slate-900 px-2.5 py-0.5 font-mono text-[10px] text-slate-200 hover:border-slate-500 hover:text-white cursor-pointer transition-colors"
                 >
                   {copied ? 'Copied!' : 'Copy Payload'}
                 </button>
-                <span className="hidden items-center gap-1.5 font-mono text-[10px] text-muted-foreground sm:inline-flex">
-                  <Terminal className="size-3 text-brand-accent" aria-hidden="true" />
+                <span className="hidden items-center gap-1.5 font-mono text-[10px] text-slate-400 sm:inline-flex">
                   Zero boilerplate
                 </span>
               </div>
             </div>
 
-            <pre className="max-h-40 overflow-y-auto p-3.5 font-mono text-[11px] leading-relaxed text-foreground/90 whitespace-pre-wrap select-all">
+            <pre className="max-h-40 overflow-y-auto p-3.5 font-mono text-[11px] leading-relaxed text-slate-200 whitespace-pre-wrap select-all">
               {viewMode === 'markdown'
                 ? active.markdown
                 : JSON.stringify(active.json, null, 2)}

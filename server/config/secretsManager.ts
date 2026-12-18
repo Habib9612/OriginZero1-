@@ -3,6 +3,7 @@
  * Falls back to process.env / platform Secret Manager when unset.
  * Never logs secret values. Blocks VITE_* injection into server runtime.
  */
+import {ConfigurationError} from './errors.ts';
 import {assertProductionSessionSecret} from './productionGuard.ts';
 
 const ALLOWLIST = new Set([
@@ -39,11 +40,20 @@ function mapInfisicalEnv(nodeEnv: string | undefined): string {
   return 'dev';
 }
 
+function isStrictSessionSecretRequired(): boolean {
+  const raw = process.env.ORIGINZERO_REQUIRE_SESSION_SECRET?.trim().toLowerCase();
+  return raw === 'true' || raw === '1' || raw === 'yes';
+}
+
 function validateProductionSessionSecret(): void {
   const secret = process.env.ORIGINZERO_SESSION_SECRET?.trim();
+  if (secret && secret.length < 16) {
+    throw new ConfigurationError('ORIGINZERO_SESSION_SECRET must be at least 16 characters when set.');
+  }
   assertProductionSessionSecret(
     process.env.NODE_ENV === 'production',
-    Boolean(secret && secret.length >= 16)
+    Boolean(secret && secret.length >= 16),
+    isStrictSessionSecretRequired()
   );
 }
 

@@ -26,13 +26,14 @@ test('cost units remain deterministic for billing ledger', () => {
   assert.equal(estimateRetrievalCost('live_browser', true).costUnits, 0);
 });
 
-test('production runtime secret bootstrap fails closed and never generates ephemeral secrets', async () => {
+test('production runtime secret bootstrap allows CSPRNG fallback when unset and fails closed on strict or weak secrets', async () => {
   const {bootstrapRuntimeSecrets} = await import('../server/config/secretsManager.ts');
-  const {ConfigurationError} = await import('../server/config/errors.ts');
+  const {loadOriginZeroConfig, ConfigurationError} = await import('../server/config/env.ts');
   const keys = [
     'NODE_ENV',
     'ORIGINZERO_SESSION_SECRET',
     'ORIGINZERO_API_SECRET',
+    'ORIGINZERO_REQUIRE_SESSION_SECRET',
     'INFISICAL_CLIENT_ID',
     'INFISICAL_CLIENT_SECRET',
     'INFISICAL_PROJECT_ID',
@@ -41,9 +42,27 @@ test('production runtime secret bootstrap fails closed and never generates ephem
   try {
     for (const k of keys) delete process.env[k];
     process.env.NODE_ENV = 'production';
-    await assert.rejects(() => bootstrapRuntimeSecrets(), ConfigurationError);
+
+    // Default Cloud Run boot without env secrets succeeds via in-memory CSPRNG fallback
+    const fallbackBoot = await bootstrapRuntimeSecrets();
+    assert.equal(fallbackBoot.source, 'env');
     assert.equal(process.env.ORIGINZERO_SESSION_SECRET, undefined);
-    assert.equal(process.env.ORIGINZERO_API_SECRET, undefined);
+    const fallbackCfg = loadOriginZeroConfig({NODE_ENV: 'production'}, ['node', 'server.ts']);
+    assert.equal(fallbackCfg.auth.sessionSecretSource, 'generated_ephemeral');
+    assert.ok(fallbackCfg.auth.sessionSecret.length >= 64);
+
+    // Explicit strict mode fails closed when ORIGINZERO_SESSION_SECRET is missing
+    process.env.ORIGINZERO_REQUIRE_SESSION_SECRET = 'true';
+    await assert.rejects(() => bootstrapRuntimeSecrets(), ConfigurationError);
+    assert.throws(
+      () => loadOriginZeroConfig({NODE_ENV: 'production', ORIGINZERO_REQUIRE_SESSION_SECRET: 'true'}, ['node', 'server.ts']),
+      ConfigurationError
+    );
+
+    // Short secret fails closed even when strict flag is off
+    delete process.env.ORIGINZERO_REQUIRE_SESSION_SECRET;
+    process.env.ORIGINZERO_SESSION_SECRET = 'too-short';
+    await assert.rejects(() => bootstrapRuntimeSecrets(), ConfigurationError);
 
     process.env.ORIGINZERO_SESSION_SECRET = 'prod-boot-session-secret-0123456789abcdef';
     const ok = await bootstrapRuntimeSecrets();

@@ -94,6 +94,18 @@ export function ConsoleShell() {
   }, [routePath]);
 
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [inspectedRequestId, setInspectedRequestId] = useState<string | null>(null);
@@ -165,10 +177,16 @@ export function ConsoleShell() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-white text-foreground flex flex-col lg:flex-row">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground focus:shadow-card"
+      >
+        Skip to workspace content
+      </a>
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-card">
-        <div className="flex h-14 items-center justify-between border-b border-border px-5">
+      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-[#F8FAFC] lg:text-foreground">
+        <div className="flex h-14 items-center justify-between border-b border-border bg-white px-5">
           <Logo
             href="/"
             onClick={(e) => {
@@ -179,11 +197,11 @@ export function ConsoleShell() {
         </div>
 
         <div className="border-b border-border px-4 py-3">
-          <div className="rounded-xl border border-border/80 bg-secondary/70 px-3 py-2.5">
+          <div className="rounded-lg border border-border bg-white px-3 py-2.5 shadow-subtle">
             <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               <span>Workspace</span>
               {activeOrg?.role && (
-                <span className="rounded bg-card px-1.5 py-0.5 text-[10px] font-semibold text-foreground border border-border">
+                <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-accent">
                   {activeOrg.role}
                 </span>
               )}
@@ -202,25 +220,26 @@ export function ConsoleShell() {
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   setOnboardingDismissed(true);
                   handleSelectSection(item.id);
                 }}
                 className={cn(
-                  'flex w-full min-h-[40px] items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-medium transition-all cursor-pointer',
+                  'flex w-full min-h-[40px] items-center gap-3 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer',
                   active
                     ? 'bg-primary text-primary-foreground shadow-subtle'
-                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                    : 'text-muted-foreground hover:bg-white hover:text-foreground'
                 )}
               >
-                <Icon className={cn('size-4 shrink-0', active ? 'text-indigo-300' : '')} />
+                <Icon className={cn('size-4 shrink-0', active ? 'text-white' : 'text-muted-foreground')} aria-hidden="true" />
                 <span>{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="border-t border-border p-4 space-y-3 bg-secondary/30">
+        <div className="border-t border-border p-4 space-y-3 bg-white">
           <div className="min-w-0">
             <div className="truncate text-xs font-semibold text-foreground">
               {user?.name || 'Developer'}
@@ -230,7 +249,7 @@ export function ConsoleShell() {
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex w-full min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-border bg-card py-2 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
+            className="flex w-full min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-border bg-white py-2 text-xs font-medium text-foreground hover:bg-secondary transition-colors cursor-pointer"
           >
             <LogOut className="size-3.5" />
             <span>Sign Out</span>
@@ -240,9 +259,14 @@ export function ConsoleShell() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden bg-slate-950/30 backdrop-blur-[1px]">
-          <div className="flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-card shadow-float">
-            <div className="flex h-14 items-center justify-between border-b border-border px-5">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Console Navigation Drawer"
+          className="fixed inset-0 z-50 flex lg:hidden bg-[#090D16]/45 backdrop-blur-xs"
+        >
+          <div className="flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-[#F8FAFC] text-foreground shadow-float">
+            <div className="flex h-14 items-center justify-between border-b border-border bg-white px-5">
               <Logo
                 href="/"
                 onClick={(e) => {
@@ -255,9 +279,9 @@ export function ConsoleShell() {
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setMobileOpen(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
               >
-                <X className="size-5" />
+                <X className="size-5" aria-hidden="true" />
               </button>
             </div>
             <nav aria-label="Mobile Console Navigation" className="flex-1 space-y-1 p-3 overflow-y-auto">
@@ -268,28 +292,29 @@ export function ConsoleShell() {
                   <button
                     key={item.id}
                     type="button"
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => {
                       setOnboardingDismissed(true);
                       handleSelectSection(item.id);
                     }}
                     className={cn(
-                      'flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer',
+                      'flex w-full min-h-[44px] items-center gap-3 rounded-lg px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer',
                       active
                         ? 'bg-primary text-primary-foreground shadow-subtle'
-                        : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                        : 'text-muted-foreground hover:bg-white hover:text-foreground'
                     )}
                   >
-                    <Icon className={cn('size-4 shrink-0', active ? 'text-indigo-300' : '')} />
+                    <Icon className={cn('size-4 shrink-0', active ? 'text-white' : 'text-muted-foreground')} aria-hidden="true" />
                     <span>{item.label}</span>
                   </button>
                 );
               })}
             </nav>
-            <div className="border-t border-border p-4 bg-secondary/30">
+            <div className="border-t border-border p-4 bg-white">
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="flex w-full min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-card py-2 text-xs font-medium text-foreground cursor-pointer"
+                className="flex w-full min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-white py-2 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
               >
                 <LogOut className="size-3.5" />
                 <span>Sign Out</span>
@@ -303,7 +328,7 @@ export function ConsoleShell() {
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col min-w-0">
         {/* Compact Sticky Top Bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/90 px-4 sm:px-8 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/92 px-4 sm:px-8 backdrop-blur-xl">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -328,7 +353,7 @@ export function ConsoleShell() {
               aria-label="Project Scope Filter"
               value={selectedProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="h-9 max-w-[150px] sm:max-w-[220px] truncate rounded-xl border border-border bg-card px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+              className="h-9 max-w-[150px] sm:max-w-[220px] truncate rounded-lg border border-border bg-card px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
             >
               <option value="">All Projects</option>
               {projects.map((p) => (
@@ -341,7 +366,7 @@ export function ConsoleShell() {
               <button
                 type="button"
                 onClick={() => setOnboardingDismissed(false)}
-                className="hidden sm:inline-flex min-h-[36px] items-center rounded-full border border-brand-accent/40 bg-indigo-50/70 px-3 py-1 text-xs font-medium text-brand-accent hover:bg-brand-accent hover:text-white transition-colors cursor-pointer"
+                className="hidden sm:inline-flex min-h-[36px] items-center rounded-lg border border-brand-accent/40 bg-indigo-50/70 px-3 py-1 text-xs font-medium text-brand-accent hover:bg-brand-accent hover:text-white transition-colors cursor-pointer whitespace-nowrap"
               >
                 Resume Setup
               </button>
@@ -349,11 +374,11 @@ export function ConsoleShell() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-8">
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-8 outline-none">
           {user && !user.emailVerified && (
             <div
               role="status"
-              className="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-5 py-3.5 text-xs text-amber-950 shadow-subtle"
+              className="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/85 px-5 py-3.5 text-xs text-amber-950"
             >
               <div className="flex items-start gap-2.5">
                 <Mail className="mt-0.5 size-4 shrink-0 text-amber-700" />
@@ -372,7 +397,7 @@ export function ConsoleShell() {
                   type="button"
                   disabled={verifyBusy}
                   onClick={() => void handleResendVerification()}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   {verifyBusy ? <RefreshCw className="size-3.5 animate-spin" /> : null}
                   <span>Resend Verification Email</span>
@@ -380,7 +405,7 @@ export function ConsoleShell() {
                 <button
                   type="button"
                   onClick={() => void refreshAuth()}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-amber-300 bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-amber-500 cursor-pointer"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-amber-300 bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-amber-500 cursor-pointer whitespace-nowrap"
                 >
                   <span>Refresh Status</span>
                 </button>

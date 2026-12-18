@@ -2,16 +2,15 @@
 
 Never commit `.env`, `data/*.db`, or raw secret values to GitHub.
 
-## 1. Required Runtime Secrets (Cloud Run / AI Studio Environment Variables or Infisical)
+## 1. Runtime Secrets (Cloud Run / AI Studio Environment Variables or Infisical)
 
-The server **refuses to start** in `NODE_ENV=production` without `ORIGINZERO_SESSION_SECRET`.
-It never generates ephemeral secrets: a per-process random secret would invalidate every API key,
-customer session, and verification/reset link on each restart or new instance.
+When `ORIGINZERO_SESSION_SECRET` is omitted, the server boots with an in-memory CSPRNG secret (`crypto.randomBytes(32)`) and logs a startup warning so single-instance Cloud Run / AI Studio deployments start cleanly. For session, verification-link, and API-key persistence across restarts or multiple instances, set `ORIGINZERO_SESSION_SECRET` and `ORIGINZERO_API_SECRET` (and optionally set `ORIGINZERO_REQUIRE_SESSION_SECRET=true` to fail closed if unset).
 
 Generate fresh values locally via `npm run secrets:generate` (writes only to gitignored `.env`) or inject them in your Cloud Run / Infisical dashboard:
 
 - `NODE_ENV=production`
-- `ORIGINZERO_SESSION_SECRET` (**required**, minimum 32-byte random hex — signs customer sessions and auth tokens)
+- `ORIGINZERO_SESSION_SECRET` (**recommended**, minimum 32-byte random hex — signs customer sessions and auth tokens)
+- `ORIGINZERO_REQUIRE_SESSION_SECRET` (optional, set `true` to refuse production startup without `ORIGINZERO_SESSION_SECRET`)
 - `ORIGINZERO_API_SECRET` (**strongly recommended**, minimum 32-byte random hex — HMAC-SHA256 API key hashing; falls back to `ORIGINZERO_SESSION_SECRET` with a startup warning if unset)
 - `ORIGINZERO_API_SECRET_PREVIOUS` (optional comma-separated previous secrets during zero-downtime rotation)
 - `ORIGINZERO_ADMIN_KEY` (optional, >= 16 chars, e.g. `oz_admin_...`). Admin-only routes (`POST /api/db/backup`, raw admin key minting) stay fail-closed (403) when unset; `/api/health` reports `adminConfigured`.

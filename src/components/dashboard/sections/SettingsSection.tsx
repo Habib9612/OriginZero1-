@@ -205,7 +205,7 @@ export function SettingsSection() {
           type="button"
           variant="outline"
           onClick={() => void logout()}
-          className="min-h-[38px] cursor-pointer"
+          className="min-h-[38px] rounded-lg cursor-pointer"
         >
           <LogOut className="size-3.5" />
           <span>Sign Out</span>
@@ -215,13 +215,13 @@ export function SettingsSection() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-900"
+          className="rounded-lg border border-red-200 bg-red-50/80 p-4 text-xs text-red-900"
         >
           {error}
         </div>
       )}
       {msg && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950">
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950">
           <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
           <span>{msg}</span>
         </div>
@@ -231,7 +231,7 @@ export function SettingsSection() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <form
           onSubmit={handleSave}
-          className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-subtle"
+          className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-card"
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-display text-sm font-semibold text-foreground">
@@ -254,7 +254,7 @@ export function SettingsSection() {
               minLength={2}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+              className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
             />
           </div>
           <div>
@@ -268,7 +268,7 @@ export function SettingsSection() {
               minLength={2}
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
-              className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+              className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
             />
           </div>
           {data?.organization && (
@@ -276,7 +276,7 @@ export function SettingsSection() {
               Tenant / Org ID: {data.organization.orgId}
             </div>
           )}
-          <Button type="submit" disabled={saving} className="min-h-[40px] cursor-pointer">
+          <Button type="submit" disabled={saving} className="min-h-[40px] rounded-lg cursor-pointer">
             {saving ? <RefreshCw className="size-4 animate-spin" /> : null}
             <span>Save Changes</span>
           </Button>
@@ -284,7 +284,7 @@ export function SettingsSection() {
 
         <form
           onSubmit={handleChangePassword}
-          className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-subtle"
+          className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-card"
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-display text-sm font-semibold text-foreground flex items-center gap-2">
@@ -313,7 +313,7 @@ export function SettingsSection() {
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+              className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
             />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -331,7 +331,7 @@ export function SettingsSection() {
                 minLength={8}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               />
             </div>
             <div>
@@ -348,11 +348,11 @@ export function SettingsSection() {
                 minLength={8}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               />
             </div>
           </div>
-          <Button type="submit" disabled={changingPwd} className="min-h-[40px] cursor-pointer">
+          <Button type="submit" disabled={changingPwd} className="min-h-[40px] rounded-lg cursor-pointer">
             {changingPwd ? <RefreshCw className="size-4 animate-spin" /> : null}
             <span>Update Password</span>
           </Button>
@@ -361,11 +361,11 @@ export function SettingsSection() {
 
       {/* Email Verification & API Security Posture */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-subtle">
+        <div className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-card">
           <h3 className="font-display text-sm font-semibold text-foreground">
             Email Verification &amp; Session Controls
           </h3>
-          <div className="rounded-xl border border-border bg-secondary/70 p-4 font-mono text-xs">
+          <div className="rounded-lg bg-secondary/65 p-4 font-mono text-xs">
             <div className="text-muted-foreground">Primary Email</div>
             <div className="mt-1 font-medium text-foreground">{data?.user?.email || '—'}</div>
             <div className="mt-2 flex items-center justify-between gap-2">
@@ -384,7 +384,7 @@ export function SettingsSection() {
               )}
             </div>
           </div>
-          <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-secondary/45 p-4">
             <div className="flex items-center gap-2.5 text-xs">
               <Shield className="size-4 text-brand-accent" />
               <span className="text-muted-foreground">Revoke all other active browser sessions</span>
@@ -394,7 +394,7 @@ export function SettingsSection() {
               variant="outline"
               size="sm"
               onClick={() => void handleRevokeOthers()}
-              className="min-h-[36px] cursor-pointer"
+              className="min-h-[36px] rounded-lg cursor-pointer"
             >
               <LogOut className="size-3.5" />
               <span>Revoke Others</span>
@@ -402,30 +402,30 @@ export function SettingsSection() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-6 space-y-3 shadow-subtle">
+        <div className="rounded-xl border border-border bg-card p-6 space-y-3 shadow-card">
           <h3 className="font-display text-sm font-semibold text-foreground">
             Workspace Security Posture
           </h3>
-          <div className="grid grid-cols-1 gap-2.5 font-mono text-xs sm:grid-cols-2">
-            <div className="rounded-lg border border-border bg-secondary/70 p-3">
+          <div className="grid grid-cols-1 gap-3 font-mono text-xs sm:grid-cols-2">
+            <div className="rounded-lg bg-secondary/65 p-3.5">
               <div className="text-muted-foreground">Password Hashing</div>
               <div className="mt-0.5 font-semibold text-foreground">
                 {data?.securitySummary?.passwordHashing || 'scrypt (salt + timingSafeEqual)'}
               </div>
             </div>
-            <div className="rounded-lg border border-border bg-secondary/70 p-3">
+            <div className="rounded-lg bg-secondary/65 p-3.5">
               <div className="text-muted-foreground">Session Transport</div>
               <div className="mt-0.5 font-semibold text-foreground">
                 {data?.securitySummary?.sessionCookieHttpOnly ? 'HttpOnly Cookie + CSRF' : 'Cookie'}
               </div>
             </div>
-            <div className="rounded-lg border border-border bg-secondary/70 p-3">
+            <div className="rounded-lg bg-secondary/65 p-3.5">
               <div className="text-muted-foreground">API Key Storage</div>
               <div className="mt-0.5 font-semibold text-foreground">
                 {data?.securitySummary?.apiKeyHashing || 'HMAC-SHA256'}
               </div>
             </div>
-            <div className="rounded-lg border border-border bg-secondary/70 p-3">
+            <div className="rounded-lg bg-secondary/65 p-3.5">
               <div className="text-muted-foreground">Email Enforcement</div>
               <div
                 className={
@@ -442,7 +442,7 @@ export function SettingsSection() {
       </div>
 
       {/* Sanitized Sessions Table */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-card">
         <h3 className="font-display text-sm font-semibold text-foreground">
           Active &amp; Recent Sessions
         </h3>
@@ -504,7 +504,7 @@ export function SettingsSection() {
       </div>
 
       {/* Security Audit Log */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-card">
         <h3 className="font-display text-sm font-semibold text-foreground">Workspace Audit Log</h3>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
@@ -533,7 +533,7 @@ export function SettingsSection() {
       </div>
 
       {/* Beta Feedback Card */}
-      <div className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-subtle">
+      <div className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-card">
         <div>
           <h3 className="font-display text-sm font-semibold text-foreground">
             Beta Developer Feedback &amp; Issue Report
@@ -544,7 +544,7 @@ export function SettingsSection() {
         </div>
 
         {fbSuccess && (
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950">
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950">
             <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
             <span>{fbSuccess}</span>
           </div>
@@ -581,7 +581,7 @@ export function SettingsSection() {
                 id="fb-cat"
                 value={fbCategory}
                 onChange={(e) => setFbCategory(e.target.value as any)}
-                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               >
                 <option value="extraction">Extraction Quality / Readability Issue</option>
                 <option value="bug">Dashboard / Platform Bug</option>
@@ -599,7 +599,7 @@ export function SettingsSection() {
                 placeholder="https://example.com/article"
                 value={fbUrl}
                 onChange={(e) => setFbUrl(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3.5 py-2 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               />
             </div>
           </div>
@@ -615,10 +615,10 @@ export function SettingsSection() {
               placeholder="Describe what happened or what you expected..."
               value={fbMessage}
               onChange={(e) => setFbMessage(e.target.value)}
-              className="w-full rounded-xl border border-border bg-card p-3 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+              className="w-full rounded-lg border border-border bg-card p-3 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
             />
           </div>
-          <Button type="submit" disabled={submittingFb} className="min-h-[40px] cursor-pointer">
+          <Button type="submit" disabled={submittingFb} className="min-h-[40px] rounded-lg cursor-pointer">
             {submittingFb ? <RefreshCw className="size-4 animate-spin" /> : null}
             <span>Submit Feedback</span>
           </Button>

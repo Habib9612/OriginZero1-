@@ -615,9 +615,14 @@ test('MCP Server: Protocol, Authentication, Session Binding, Project Isolation, 
     const statusText = await resStatus.text();
     assert.equal(statusText.includes('oz_live_'), false);
     assert.equal(statusText.includes('sessionSecret'), false);
-    const statusJson = JSON.parse(statusText) as {status: string; toolsCount: number};
+    const statusJson = JSON.parse(statusText) as {
+      status: string;
+      toolsCount: number;
+      activeSessions: number;
+    };
     assert.equal(statusJson.status, 'operational');
     assert.equal(statusJson.toolsCount, 6);
+    assert.equal(statusJson.activeSessions, 0);
 
     // /api/mcp/test rejects unauthenticated requests
     const resUnauthTest = await fetch(`${baseUrl}/api/mcp/test`, {
@@ -793,3 +798,173 @@ test('MCP Server: Protocol, Authentication, Session Binding, Project Isolation, 
     assert.equal(resFeedback.status, 403);
   });
 });
+
+test('MCP Extraction: Links, JSON-LD, Metadata Formats & Freshness End-to-End', async (t) => {
+  const http = await import('node:http');
+  const fixtureHtml = `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>OriginZero Fixture Document</title>
+    <meta name="description" content="Structured fixture description" />
+    <meta property="og:title" content="OriginZero OG Title" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://example.org/fixture" />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"Article","headline":"OriginZero Fixture Article"}
+    </script>
+  </head>
+  <body>
+    <main>
+      <article>
+        <h1>OriginZero Fixture Document</h1>
+        <p>This is a deterministic article used to validate MCP extraction links, JSON-LD, and metadata formats.</p>
+        <p>Read the <a href="/docs/guide">Developer Guide</a> or visit <a href="https://docs.originzero.test/reference">API Reference</a>.</p>
+      </article>
+    </main>
+  </body>
+</html>`;
+
+  const fixtureServer = http.createServer((_req, res) => {
+    res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
+    res.end(fixtureHtml);
+  });
+  await new Promise<void>((resolve) => fixtureServer.listen(0, '127.0.0.1', () => resolve()));
+  const fixtureAddr = fixtureServer.address() as {port: number};
+  const fixtureUrl = `http://127.0.0.1:${fixtureAddr.port}/article`;
+
+  const {app, authRegistry} = await createOriginZeroApp({
+    allowLoopbackForTests: true,
+    skipVite: true,
+  });
+  const server = app.listen(0);
+  const address = server.address() as {port: number};
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  t.after(() => {
+    server.close();
+    fixtureServer.close();
+  });
+
+  const key = authRegistry.issueTenantApiKey('MCP Extraction Test Key');
+
+  // 1. extract_content with include_links: true via MCP Streamable HTTP
+  const resLinks = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${key.apiKey}`,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 'ext-links-1',
+      method: 'tools/call',
+      params: {
+        name: 'extract_content',
+        arguments: {url: fixtureUrl, include_links: true, include_metadata: true},
+      },
+    }),
+  });
+  assert.equal(resLinks.status, 200);
+  const linksRpc = (await resLinks.json()) as {
+    result: {isError?: boolean; content: Array<{text: string}>};
+  };
+  assert.ok(!linksRpc.result.isError);
+  const linksPayload = JSON.parse(linksRpc.result.content[0].text) as {
+    title: string;
+    links?: Array<{text: string; href: string}>;
+    metadata?: Record<string, unknown>;
+  };
+  assert.ok(Array.isArray(linksPayload.links) && linksPayload.links.length >= 2);
+  assert.ok(linksPayload.links.some((l) => l.href.endsWith('/docs/guide')));
+  assert.ok(linksPayload.links.some((l) => l.href === 'https://docs.originzero.test/reference'));
+
+  // 2. extract_structured_data with format: 'jsonld' and 'metadata' via /api/mcp/test
+  const resJsonLd = await fetch(`${baseUrl}/api/mcp/test`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${key.apiKey}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      toolName: 'extract_structured_data',
+      arguments: {url: fixtureUrl, format: 'jsonld'},
+    }),
+  });
+  assert.equal(resJsonLd.status, 200);
+  const jsonLdBody = (await resJsonLd.json()) as {
+    ok: boolean;
+    result: {format: string; jsonLdDetected: boolean; jsonLdType: string; jsonLd: Array<Record<string, unknown>>};
+  };
+  assert.equal(jsonLdBody.ok, true);
+  assert.equal(jsonLdBody.result.format, 'jsonld');
+  assert.equal(jsonLdBody.result.jsonLdDetected, true);
+  assert.equal(jsonLdBody.result.jsonLdType, 'Article');
+  assert.equal(jsonLdBody.result.jsonLd.length, 1);
+
+  const resMeta = await fetch(`${baseUrl}/api/mcp/test`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${key.apiKey}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      toolName: 'extract_structured_data',
+      arguments: {url: fixtureUrl, format: 'metadata'},
+    }),
+  });
+  assert.equal(resMeta.status, 200);
+  const metaBody = (await resMeta.json()) as {
+    ok: boolean;
+    result: {format: string; metadata: Record<string, unknown>};
+  };
+  assert.equal(metaBody.ok, true);
+  assert.equal(metaBody.result.format, 'metadata');
+  assert.equal(metaBody.result.metadata['og:title'], 'OriginZero OG Title');
+  assert.equal(metaBody.result.metadata['twitter:card'], 'summary_large_image');
+  assert.equal(metaBody.result.metadata.canonicalUrl, 'https://example.org/fixture');
+
+  // 3. /api/mcp/status activeSessions increments when stateful session opens and decrements on close
+  const resInitSession = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${key.apiKey}`,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 'init-status',
+      method: 'initialize',
+      params: {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: {name: 'status-check', version: '1.0.0'},
+      },
+    }),
+  });
+  assert.equal(resInitSession.status, 200);
+  const sid = resInitSession.headers.get('mcp-session-id');
+  assert.ok(sid);
+
+  const statusActive = (await (await fetch(`${baseUrl}/api/mcp/status`)).json()) as {
+    activeSessions: number;
+  };
+  assert.equal(statusActive.activeSessions, 1);
+
+  const resCloseSession = await fetch(`${baseUrl}/mcp`, {
+    method: 'DELETE',
+    headers: {
+      authorization: `Bearer ${key.apiKey}`,
+      'mcp-session-id': sid,
+    },
+  });
+  assert.equal(resCloseSession.status, 200);
+
+  const statusClosed = (await (await fetch(`${baseUrl}/api/mcp/status`)).json()) as {
+    activeSessions: number;
+  };
+  assert.equal(statusClosed.activeSessions, 0);
+});
+

@@ -237,7 +237,7 @@ export function SourceIntelligencePanel({
       )}
 
       {/* SIR Shadow Mode Evaluation Card */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
             <h4 className="font-display text-base font-semibold text-foreground">
@@ -250,51 +250,51 @@ export function SourceIntelligencePanel({
           <button
             type="button"
             onClick={() => void loadShadowMetrics()}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
           >
             <RefreshCw className="size-3" />
             <span>Refresh Metrics</span>
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 font-mono text-xs sm:grid-cols-4">
-          <div className="rounded-xl border border-border bg-secondary/40 p-3.5">
+        <div className="mt-4 grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-lg bg-secondary/65 font-mono text-xs">
+          <div className="p-3.5">
             <div className="text-muted-foreground">Consultations</div>
             <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
               {shadowMetrics?.totalShadowConsultations ?? 0}
             </div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">
+            <div className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
               Insufficient evidence: {shadowMetrics?.insufficientEvidenceCount ?? 0}
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-secondary/40 p-3.5">
+          <div className="p-3.5">
             <div className="text-muted-foreground">Match Rate</div>
             <div className="mt-1 text-sm font-semibold tabular-nums text-emerald-700">
               {shadowMetrics?.matchRatePct ?? 0}%
             </div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">
+            <div className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
               Matches: {shadowMetrics?.matchCount ?? 0} / Mismatches:{' '}
               {shadowMetrics?.mismatchCount ?? 0}
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-secondary/40 p-3.5">
+          <div className="p-3.5">
             <div className="text-muted-foreground">Avg Confidence</div>
             <div className="mt-1 text-sm font-semibold tabular-nums text-brand-accent">
               {shadowMetrics?.avgConfidence ?? 0}
             </div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">
+            <div className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
               Generated: {shadowMetrics?.recommendationsGenerated ?? 0}
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-secondary/40 p-3.5">
+          <div className="p-3.5">
             <div className="text-muted-foreground">Consultation Latency</div>
             <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
               p50: {shadowMetrics?.consultationLatency?.p50Ms ?? 0}ms
             </div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">
+            <div className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
               p95: {shadowMetrics?.consultationLatency?.p95Ms ?? 0}ms (max{' '}
               {shadowMetrics?.consultationLatency?.maxMs ?? 0}ms)
             </div>
@@ -303,7 +303,7 @@ export function SourceIntelligencePanel({
       </div>
 
       {/* Discovery Runner */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h4 className="font-display text-base font-semibold text-foreground">
@@ -325,7 +325,7 @@ export function SourceIntelligencePanel({
             value={discoverUrl}
             onChange={(e) => setDiscoverUrl(e.target.value)}
             placeholder="https://docs.stripe.com"
-            className="min-h-[42px] flex-1 rounded-xl border border-border bg-card px-4 py-2.5 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+            className="min-h-[42px] flex-1 rounded-lg border border-border bg-card px-3.5 py-2.5 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
           />
           <label className="inline-flex items-center gap-2 text-xs text-muted-foreground whitespace-nowrap cursor-pointer">
             <input
@@ -339,7 +339,7 @@ export function SourceIntelligencePanel({
           <button
             type="submit"
             disabled={discovering}
-            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {discovering ? (
               <RefreshCw className="size-4 animate-spin" />
@@ -363,7 +363,7 @@ export function SourceIntelligencePanel({
       </div>
 
       {/* Observed Domains Table */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h4 className="font-display text-base font-semibold text-foreground">
@@ -384,13 +384,13 @@ export function SourceIntelligencePanel({
                   void loadDomains(e.target.value);
                 }}
                 placeholder="Filter hostname..."
-                className="min-h-[36px] rounded-xl border border-border bg-card py-1.5 pl-8 pr-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[36px] rounded-lg border border-border bg-card py-1.5 pl-8 pr-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               />
             </div>
             <button
               type="button"
               onClick={() => void loadDomains(searchTerm)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
             >
               <RefreshCw className={cn('size-3', loadingDomains && 'animate-spin')} />
               <span>Refresh</span>
@@ -455,7 +455,7 @@ export function SourceIntelligencePanel({
 
       {/* Domain Detail Inspector */}
       {selectedHost && domainDetail && (
-        <div className="space-y-6 rounded-xl border border-border bg-card p-6 shadow-subtle">
+        <div className="space-y-6 rounded-xl border border-border bg-card p-6 shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
             <div>
               <h4 className="font-display text-base font-semibold text-foreground">
@@ -471,8 +471,8 @@ export function SourceIntelligencePanel({
           </div>
 
           {/* KPI Strip */}
-          <div className="grid grid-cols-2 gap-3 font-mono text-xs sm:grid-cols-4">
-            <div className="rounded-xl border border-border bg-secondary/40 p-3.5">
+          <div className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-lg bg-secondary/65 font-mono text-xs">
+            <div className="p-3.5">
               <div className="flex items-center gap-1.5 text-muted-foreground">
                 <Activity className="size-3.5 text-emerald-600" />
                 <span>Reliability</span>
@@ -484,7 +484,7 @@ export function SourceIntelligencePanel({
               </div>
             </div>
 
-            <div className="rounded-xl border border-border bg-secondary/40 p-3.5">
+            <div className="p-3.5">
               <div className="flex items-center gap-1.5 text-muted-foreground">
                 <ShieldCheck className="size-3.5 text-brand-accent" />
                 <span>Confidence</span>
@@ -495,7 +495,7 @@ export function SourceIntelligencePanel({
               </div>
             </div>
 
-            <div className="rounded-xl border border-border bg-secondary/40 p-3.5">
+            <div className="p-3.5">
               <div className="flex items-center gap-1.5 text-muted-foreground">
                 <Clock className="size-3.5 text-amber-600" />
                 <span>Freshness Cadence</span>
@@ -503,13 +503,13 @@ export function SourceIntelligencePanel({
               <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
                 {formatDuration(domainDetail.freshness.estimatedUpdateIntervalSec)}
               </div>
-              <div className="mt-0.5 text-[11px] text-muted-foreground">
+              <div className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
                 {domainDetail.freshness.freshnessStatus} · 304 hits:{' '}
                 {domainDetail.freshness.revalidation304Count}
               </div>
             </div>
 
-            <div className="rounded-xl border border-border bg-secondary/40 p-3.5">
+            <div className="p-3.5">
               <div className="flex items-center gap-1.5 text-muted-foreground">
                 <Sparkles className="size-3.5 text-brand-accent" />
                 <span>Recommended Layer</span>
@@ -528,7 +528,7 @@ export function SourceIntelligencePanel({
             <h5 className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
               Discovered Capabilities &amp; Evidence
             </h5>
-            <div className="mt-3 overflow-x-auto rounded-xl border border-border">
+            <div className="mt-3 overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left font-mono text-xs">
                 <thead className="border-b border-border bg-secondary/70 text-muted-foreground uppercase">
                   <tr>
@@ -575,7 +575,7 @@ export function SourceIntelligencePanel({
             <h5 className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
               Path-Pattern Intelligence
             </h5>
-            <div className="mt-3 overflow-x-auto rounded-xl border border-border">
+            <div className="mt-3 overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left font-mono text-xs">
                 <thead className="border-b border-border bg-secondary/70 text-muted-foreground uppercase">
                   <tr>
@@ -615,7 +615,7 @@ export function SourceIntelligencePanel({
           </div>
 
           {/* Recommendation-Only Strategy Tester */}
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="rounded-lg bg-secondary/45 p-5">
             <h5 className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
               Advisory Strategy Inspector (Does Not Alter Routing)
             </h5>
@@ -626,12 +626,12 @@ export function SourceIntelligencePanel({
                 value={recUrl}
                 onChange={(e) => setRecUrl(e.target.value)}
                 placeholder={`https://${domainDetail.hostname}/docs/quickstart`}
-                className="min-h-[40px] flex-1 rounded-xl border border-border bg-card px-3.5 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[40px] flex-1 rounded-lg border border-border bg-card px-3.5 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               />
               <select
                 value={recPolicy}
                 onChange={(e) => setRecPolicy(e.target.value)}
-                className="min-h-[40px] rounded-xl border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[40px] rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               >
                 <option value="balanced">balanced</option>
                 <option value="lowest_cost">lowest_cost</option>
@@ -641,7 +641,7 @@ export function SourceIntelligencePanel({
               <button
                 type="submit"
                 disabled={recLoading}
-                className="min-h-[40px] rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[40px] rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {recLoading ? 'Evaluating...' : 'Evaluate URL'}
               </button>
@@ -651,23 +651,23 @@ export function SourceIntelligencePanel({
               const activeRec = recResult?.recommendation || domainDetail.recommendation;
               const elig = activeRec?.eligibility;
               return (
-                <div className="mt-4 space-y-3 rounded-xl border border-border bg-secondary/70 p-4 font-mono text-xs">
+                <div className="mt-4 space-y-3 rounded-lg border border-border bg-card p-4 font-mono text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-foreground">
                       Suggested: {activeRec.recommendedLayer} ({activeRec.recommendedTier})
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="rounded-md border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground">
+                      <span className="rounded-md border border-border bg-secondary/70 px-2 py-0.5 text-[11px] font-medium text-foreground">
                         Maturity: {elig?.maturityState ?? 'insufficient'}
                       </span>
-                      <span className="text-muted-foreground">
+                      <span className="tabular-nums text-muted-foreground">
                         Confidence: {activeRec.confidence.toFixed(2)}
                       </span>
                     </span>
                   </div>
 
                   {elig && (
-                    <div className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-muted-foreground sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 border-t border-border pt-2 tabular-nums text-muted-foreground sm:grid-cols-4">
                       <div>
                         Samples: <span className="text-foreground">{elig.sampleCount}</span>
                       </div>

@@ -41,6 +41,7 @@ interface McpToolSpec {
     type: string;
     required: boolean;
     default?: string;
+    options?: string[];
     description: string;
   }>;
   sampleArgs: Record<string, unknown>;
@@ -59,6 +60,7 @@ const MCP_TOOLS: McpToolSpec[] = [
         type: 'string',
         required: false,
         default: 'auto',
+        options: ['auto', 'lite', 'live'],
         description: 'Retrieval mode: auto (pipeline managed), lite (HTTP only), or live (browser fallback enabled)',
       },
       {
@@ -66,6 +68,7 @@ const MCP_TOOLS: McpToolSpec[] = [
         type: 'string',
         required: false,
         default: 'auto',
+        options: ['auto', '1h', '1d', '7d'],
         description: 'Freshness policy: auto, 1h (forces max_freshness), 1d, or 7d',
       },
       {
@@ -123,6 +126,7 @@ const MCP_TOOLS: McpToolSpec[] = [
         type: 'string',
         required: false,
         default: 'auto',
+        options: ['auto', 'jsonld', 'metadata'],
         description: 'Desired structured data format: auto, jsonld, or metadata',
       },
     ],
@@ -200,13 +204,13 @@ export function McpSection({
 
   // Playground state
   const [selectedTool, setSelectedTool] = useState<string>('retrieve_url');
-  const [playgroundArgs, setPlaygroundArgs] = useState<Record<string, any>>({
-    url: 'https://news.ycombinator.com',
-    mode: 'auto',
-    freshness: 'auto',
-    include_metadata: true,
-  });
-  const [rawArgsJson, setRawArgsJson] = useState<string>('');
+  const [playgroundArgs, setPlaygroundArgs] = useState<Record<string, any>>(
+    MCP_TOOLS[0].sampleArgs
+  );
+  const [playgroundProjectId, setPlaygroundProjectId] = useState<string>(selectedProjectId || '');
+  const [rawArgsJson, setRawArgsJson] = useState<string>(() =>
+    JSON.stringify(MCP_TOOLS[0].sampleArgs, null, 2)
+  );
   const [useRawJson, setUseRawJson] = useState(false);
   const [executing, setExecuting] = useState(false);
   const [playgroundError, setPlaygroundError] = useState<string | null>(null);
@@ -220,13 +224,48 @@ export function McpSection({
   // New Key creation modal state
   const [showCreateKeyModal, setShowCreateKeyModal] = useState(false);
   const [newKeyLabel, setNewKeyLabel] = useState('MCP Desktop Client');
-  const [newKeyProjectId, setNewKeyProjectId] = useState<string>(selectedProjectId || projects[0]?.projectId || '');
+  const [newKeyProjectId, setNewKeyProjectId] = useState<string>(
+    selectedProjectId || projects[0]?.projectId || ''
+  );
+  const [newKeyEnvironment, setNewKeyEnvironment] = useState<'development' | 'production'>('production');
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
   const [createKeyBusy, setCreateKeyBusy] = useState(false);
   const [createKeyError, setCreateKeyError] = useState<string | null>(null);
 
   const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://originzero.dev';
   const mcpEndpointUrl = `${originUrl}/mcp`;
+
+  useEffect(() => {
+    setPlaygroundProjectId(selectedProjectId || '');
+  }, [selectedProjectId]);
+
+  useEffect(() => {
+    const preferred = selectedProjectId || projects[0]?.projectId || '';
+    setNewKeyProjectId((prev) => {
+      if (prev && projects.some((p) => p.projectId === prev)) return prev;
+      return preferred;
+    });
+  }, [selectedProjectId, projects]);
+
+  useEffect(() => {
+    const matched = projects.find((p) => p.projectId === newKeyProjectId);
+    if (matched) {
+      setNewKeyEnvironment(matched.environment);
+    }
+  }, [newKeyProjectId, projects]);
+
+  useEffect(() => {
+    if (!showCreateKeyModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowCreateKeyModal(false);
+        setCreatedSecret(null);
+        setCreateKeyError(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showCreateKeyModal]);
 
   // Load server status & active keys
   const loadKeysAndStatus = useCallback(async () => {
@@ -235,33 +274,42 @@ export function McpSection({
         apiRequest<{ keys: ApiKeySummary[] }>('/api/keys').catch(() => ({ keys: [] })),
         apiRequest<any>('/api/mcp/status').catch(() => null),
       ]);
-      setKeys(keysRes.keys || []);
-      if (keysRes.keys?.length && !selectedKeyId) {
-        setSelectedKeyId(keysRes.keys[0].keyId);
-      }
+      const activeKeys = (keysRes.keys || []).filter((k) => !k.revokedAt);
+      setKeys(activeKeys);
+      setSelectedKeyId((prev) => {
+        if (prev && activeKeys.some((k) => k.keyId === prev)) return prev;
+        return activeKeys[0]?.keyId || '';
+      });
       if (statusRes) {
+        const transportLabel =
+          statusRes.transport === 'streamable_http'
+            ? 'Streamable HTTP'
+            : statusRes.transport || 'Streamable HTTP';
         setServerStatus({
           status: statusRes.status || 'operational',
           protocolVersion: statusRes.protocolVersion || '2024-11-05',
-          transport: statusRes.transport || 'Streamable HTTP',
-          toolsCount: statusRes.tools?.length || 6,
+          transport: transportLabel,
+          toolsCount: statusRes.tools?.length || statusRes.toolsCount || 6,
           activeSessions: statusRes.activeSessions ?? 0,
         });
       }
     } catch {}
-  }, [selectedKeyId]);
+  }, []);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
     try {
-      const res = await apiRequest<{ items: RequestListItem[] }>('/api/requests?limit=15');
+      const qs = selectedProjectId
+        ? `?limit=15&projectId=${encodeURIComponent(selectedProjectId)}`
+        : '?limit=15';
+      const res = await apiRequest<{ items: RequestListItem[] }>(`/api/requests${qs}`);
       setRecentHistory(res.items || []);
     } catch {
       setRecentHistory([]);
     } finally {
       setHistoryLoading(false);
     }
-  }, []);
+  }, [selectedProjectId]);
 
   useEffect(() => {
     void loadKeysAndStatus();
@@ -382,21 +430,47 @@ const result = await client.callTool({
 });
 console.log(result.content[0].text);`;
 
-  const copyToClipboard = (text: string, setter: (val: boolean) => void) => {
-    void navigator.clipboard.writeText(text);
-    setter(true);
-    setTimeout(() => setter(false), 2000);
+  const copyToClipboard = async (text: string, setter: (val: boolean) => void) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setter(true);
+      setTimeout(() => setter(false), 2000);
+    } catch {
+      setter(false);
+    }
+  };
+
+  const handleToggleRawJson = (checked: boolean) => {
+    setPlaygroundError(null);
+    if (checked) {
+      setRawArgsJson(JSON.stringify(playgroundArgs, null, 2));
+      setUseRawJson(true);
+      return;
+    }
+    try {
+      const parsed = JSON.parse(rawArgsJson || '{}');
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        setPlaygroundArgs(parsed as Record<string, unknown>);
+      }
+      setUseRawJson(false);
+    } catch {
+      setPlaygroundError('Fix invalid JSON syntax before switching back to form fields.');
+    }
   };
 
   const handleSelectToolForPlayground = (toolSpec: McpToolSpec) => {
     setSelectedTool(toolSpec.name);
     setPlaygroundArgs(toolSpec.sampleArgs);
     setRawArgsJson(JSON.stringify(toolSpec.sampleArgs, null, 2));
+    setPlaygroundError(null);
+    setPlaygroundResult(null);
     setActiveTab('playground');
   };
 
   const handleToolChange = (toolName: string) => {
     setSelectedTool(toolName);
+    setPlaygroundError(null);
+    setPlaygroundResult(null);
     const spec = MCP_TOOLS.find((t) => t.name === toolName);
     if (spec) {
       setPlaygroundArgs(spec.sampleArgs);
@@ -414,7 +488,7 @@ console.log(result.content[0].text);`;
     if (useRawJson) {
       try {
         parsedArgs = JSON.parse(rawArgsJson || '{}');
-      } catch (err) {
+      } catch {
         setPlaygroundError('Invalid JSON arguments in raw editor.');
         setExecuting(false);
         return;
@@ -427,7 +501,7 @@ console.log(result.content[0].text);`;
         body: {
           toolName: selectedTool,
           arguments: parsedArgs,
-          projectId: selectedProjectId || undefined,
+          projectId: playgroundProjectId || undefined,
         },
       });
       setPlaygroundResult(res);
@@ -443,14 +517,22 @@ console.log(result.content[0].text);`;
     setCreateKeyBusy(true);
     setCreateKeyError(null);
     try {
-      const res = await apiRequest<{ apiKey: string; key: ApiKeySummary }>('/api/keys', {
+      const res = await apiRequest<{
+        apiKey: string;
+        keyId: string;
+        keyPrefix: string;
+        environment: 'development' | 'production';
+      }>('/api/keys', {
         method: 'POST',
         body: {
-          label: newKeyLabel || 'MCP Desktop Client',
+          label: newKeyLabel.trim() || 'MCP Desktop Client',
           projectId: newKeyProjectId || undefined,
-          environment: 'production',
+          environment: newKeyEnvironment,
         },
       });
+      if (res.keyId) {
+        setSelectedKeyId(res.keyId);
+      }
       setCreatedSecret(res.apiKey);
       setCustomKeyText(res.apiKey);
       await loadKeysAndStatus();
@@ -469,11 +551,11 @@ console.log(result.content[0].text);`;
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-indigo-300 shadow-subtle">
+            <div className="flex size-10 items-center justify-center rounded-lg border border-[#1B2438] bg-[#060913] text-indigo-400">
               <Bot className="size-5" />
             </div>
             <div>
-              <h1 className="font-display text-xl font-bold tracking-tight text-foreground">
+              <h1 className="font-display text-xl font-semibold tracking-tight text-foreground">
                 Model Context Protocol (MCP)
               </h1>
               <p className="font-mono text-xs text-muted-foreground">
@@ -483,9 +565,9 @@ console.log(result.content[0].text);`;
           </div>
         </div>
 
-        {/* Quick Endpoint Copy Pill */}
+        {/* Quick Endpoint Copy */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5 font-mono text-xs text-foreground shadow-subtle">
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 font-mono text-xs text-foreground shadow-subtle">
             <span className="size-2 rounded-full bg-emerald-500" />
             <span className="font-semibold text-emerald-700">POST</span>
             <span className="truncate max-w-[200px] text-muted-foreground">{mcpEndpointUrl}</span>
@@ -501,9 +583,9 @@ console.log(result.content[0].text);`;
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle">
+      {/* Stats Strip */}
+      <div className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-xl border border-border bg-card shadow-card">
+        <div className="p-4">
           <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Status</div>
           <div className="mt-1 flex items-center gap-2">
             <span className="size-2 rounded-full bg-emerald-500" />
@@ -511,28 +593,30 @@ console.log(result.content[0].text);`;
               {serverStatus.status}
             </span>
           </div>
-          <div className="mt-1 font-mono text-[11px] text-muted-foreground">Ready for client connections</div>
+          <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+            Ready · {serverStatus.activeSessions} active sessions
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle">
+        <div className="p-4">
           <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Protocol Spec</div>
-          <div className="mt-1 font-mono text-sm font-semibold text-foreground">
+          <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground">
             {serverStatus.protocolVersion}
           </div>
           <div className="mt-1 font-mono text-[11px] text-muted-foreground">{serverStatus.transport}</div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle">
+        <div className="p-4">
           <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Registered Tools</div>
-          <div className="mt-1 font-mono text-sm font-semibold text-foreground">
+          <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground">
             {serverStatus.toolsCount} Active Tools
           </div>
           <div className="mt-1 font-mono text-[11px] text-muted-foreground">GHOST, LITE, EDGE, LIVE, SIR</div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle">
+        <div className="p-4">
           <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Resources & Prompts</div>
-          <div className="mt-1 font-mono text-sm font-semibold text-foreground">
+          <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground">
             2 Resources / 1 Prompt
           </div>
           <div className="mt-1 font-mono text-[11px] text-muted-foreground">originzero:// capabilities</div>
@@ -573,7 +657,7 @@ console.log(result.content[0].text);`;
       {activeTab === 'setup' && (
         <div className="space-y-6">
           {/* Key Injector Selector */}
-          <div className="rounded-2xl border border-border bg-secondary/60 p-4 shadow-subtle">
+          <div className="rounded-xl border border-border bg-card p-4 shadow-card">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="text-xs font-semibold text-foreground">Active API Key Selection</div>
@@ -591,11 +675,11 @@ console.log(result.content[0].text);`;
                       setSelectedKeyId(e.target.value);
                       setCustomKeyText('');
                     }}
-                    className="h-9 rounded-xl border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="h-9 rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   >
                     {keys.map((k) => (
                       <option key={k.keyId} value={k.keyId}>
-                        {k.label} ({k.keyPrefix ? `oz_...${k.keyPrefix}` : 'key'})
+                        {k.label} ({k.keyPrefix || 'key'})
                       </option>
                     ))}
                   </select>
@@ -606,8 +690,13 @@ console.log(result.content[0].text);`;
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setShowCreateKeyModal(true)}
-                  className="rounded-xl border-brand-accent/40 text-xs font-medium text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
+                  onClick={() => {
+                    setCreatedSecret(null);
+                    setCreateKeyError(null);
+                    setNewKeyLabel('MCP Desktop Client');
+                    setShowCreateKeyModal(true);
+                  }}
+                  className="rounded-lg border-brand-accent/40 text-xs font-medium text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
                 >
                   <Plus className="mr-1 size-3.5" />
                   Generate MCP Key
@@ -616,14 +705,14 @@ console.log(result.content[0].text);`;
             </div>
 
             {/* Custom Key Paste Option */}
-            <div className="mt-3 flex items-center gap-2 border-t border-border pt-3">
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
               <span className="font-mono text-[11px] text-muted-foreground">Or paste plaintext key:</span>
               <input
                 type="text"
                 placeholder="oz_live_..."
                 value={customKeyText}
                 onChange={(e) => setCustomKeyText(e.target.value)}
-                className="h-7 w-64 rounded-lg border border-border bg-card px-2 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                className="h-8 w-64 rounded-lg border border-border bg-secondary/40 px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:bg-card focus:outline-none"
               />
               {customKeyText && (
                 <button
@@ -638,8 +727,8 @@ console.log(result.content[0].text);`;
           </div>
 
           {/* Client Selection Sub-Tabs */}
-          <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-subtle">
-            <div className="flex border-b border-border bg-secondary/70 px-4">
+          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+            <div className="flex overflow-x-auto border-b border-border bg-secondary/60 px-4">
               {[
                 { id: 'claude', label: 'Claude Desktop' },
                 { id: 'cursor', label: 'Cursor IDE' },
@@ -678,7 +767,7 @@ console.log(result.content[0].text);`;
                       variant="outline"
                       size="sm"
                       onClick={() => copyToClipboard(claudeDesktopConfig, setCopiedConfig)}
-                      className="rounded-xl border-border text-xs font-mono cursor-pointer"
+                      className="rounded-lg border-border text-xs font-mono cursor-pointer"
                     >
                       {copiedConfig ? (
                         <>
@@ -695,25 +784,25 @@ console.log(result.content[0].text);`;
                   </div>
 
                   {/* Code block */}
-                  <div className="relative rounded-xl border border-slate-800 bg-[#0B0F19] p-4 text-slate-100">
+                  <div className="relative rounded-lg border border-[#1B2438] bg-[#060913] p-4 text-slate-100">
                     <pre className="font-mono text-xs overflow-x-auto text-slate-100">{claudeDesktopConfig}</pre>
                   </div>
 
                   {/* File paths card */}
-                  <div className="rounded-xl border border-border bg-secondary/70 p-4 space-y-2">
+                  <div className="rounded-lg bg-secondary/65 p-4 space-y-2">
                     <div className="font-mono text-[11px] font-semibold text-foreground uppercase tracking-wider">
                       Configuration File Locations
                     </div>
-                    <div className="space-y-1 font-mono text-xs text-muted-foreground">
+                    <div className="space-y-1.5 font-mono text-xs text-muted-foreground">
                       <div className="flex items-start gap-2">
                         <span className="font-semibold text-foreground min-w-[70px]">macOS:</span>
-                        <code className="bg-card px-2 py-0.5 rounded border border-border text-foreground break-all select-all">
+                        <code className="bg-card px-2 py-0.5 rounded-md text-foreground break-all select-all">
                           ~/Library/Application Support/Claude/claude_desktop_config.json
                         </code>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="font-semibold text-foreground min-w-[70px]">Windows:</span>
-                        <code className="bg-card px-2 py-0.5 rounded border border-border text-foreground break-all select-all">
+                        <code className="bg-card px-2 py-0.5 rounded-md text-foreground break-all select-all">
                           %APPDATA%\Claude\claude_desktop_config.json
                         </code>
                       </div>
@@ -738,7 +827,7 @@ console.log(result.content[0].text);`;
                       variant="outline"
                       size="sm"
                       onClick={() => copyToClipboard(cursorConfig, setCopiedConfig)}
-                      className="rounded-xl border-border text-xs font-mono cursor-pointer"
+                      className="rounded-lg border-border text-xs font-mono cursor-pointer"
                     >
                       {copiedConfig ? (
                         <>
@@ -754,11 +843,11 @@ console.log(result.content[0].text);`;
                     </Button>
                   </div>
 
-                  <div className="relative rounded-xl border border-slate-800 bg-[#0B0F19] p-4 text-slate-100">
+                  <div className="relative rounded-lg border border-[#1B2438] bg-[#060913] p-4 text-slate-100">
                     <pre className="font-mono text-xs overflow-x-auto text-slate-100">{cursorConfig}</pre>
                   </div>
 
-                  <div className="rounded-xl border border-border bg-secondary/70 p-4 space-y-2">
+                  <div className="rounded-lg bg-secondary/65 p-4 space-y-2">
                     <div className="font-mono text-[11px] font-semibold text-foreground uppercase tracking-wider">
                       Quick Setup Steps
                     </div>
@@ -783,19 +872,19 @@ console.log(result.content[0].text);`;
                   </div>
 
                   <div>
-                    <div className="font-mono text-xs font-semibold text-foreground mb-1">
+                    <div className="font-mono text-xs font-semibold text-foreground mb-1.5">
                       1. Session Initialization Request
                     </div>
-                    <div className="relative rounded-xl border border-slate-800 bg-[#0B0F19] p-4 text-slate-100">
+                    <div className="relative rounded-lg border border-[#1B2438] bg-[#060913] p-4 text-slate-100">
                       <pre className="font-mono text-xs overflow-x-auto text-slate-100">{curlInitialize}</pre>
                     </div>
                   </div>
 
                   <div>
-                    <div className="font-mono text-xs font-semibold text-foreground mb-1">
+                    <div className="font-mono text-xs font-semibold text-foreground mb-1.5">
                       2. Tool Invocation Request (tools/call)
                     </div>
-                    <div className="relative rounded-xl border border-slate-800 bg-[#0B0F19] p-4 text-slate-100">
+                    <div className="relative rounded-lg border border-[#1B2438] bg-[#060913] p-4 text-slate-100">
                       <pre className="font-mono text-xs overflow-x-auto text-slate-100">{curlToolCall}</pre>
                     </div>
                   </div>
@@ -811,7 +900,7 @@ console.log(result.content[0].text);`;
                     </div>
                   </div>
 
-                  <div className="relative rounded-xl border border-slate-800 bg-[#0B0F19] p-4 text-slate-100">
+                  <div className="relative rounded-lg border border-[#1B2438] bg-[#060913] p-4 text-slate-100">
                     <pre className="font-mono text-xs overflow-x-auto text-slate-100">{typescriptSnippet}</pre>
                   </div>
                 </div>
@@ -837,7 +926,7 @@ console.log(result.content[0].text);`;
             {MCP_TOOLS.map((tool) => (
               <div
                 key={tool.name}
-                className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-subtle"
+                className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-card"
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
@@ -845,7 +934,7 @@ console.log(result.content[0].text);`;
                       <span className="font-mono text-sm font-bold text-foreground">{tool.name}</span>
                       <span
                         className={cn(
-                          'rounded-full px-2 py-0.5 font-mono text-[10px] uppercase font-semibold',
+                          'rounded-md px-2 py-0.5 font-mono text-[10px] uppercase font-semibold',
                           tool.category === 'retrieval' && 'bg-indigo-50 text-indigo-700 border border-indigo-200',
                           tool.category === 'extraction' && 'bg-violet-50 text-violet-700 border border-violet-200',
                           tool.category === 'intelligence' && 'bg-amber-50 text-amber-700 border border-amber-200',
@@ -862,7 +951,7 @@ console.log(result.content[0].text);`;
                     size="sm"
                     variant="outline"
                     onClick={() => handleSelectToolForPlayground(tool)}
-                    className="shrink-0 rounded-xl border-brand-accent/40 text-xs text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
+                    className="shrink-0 rounded-lg border-brand-accent/40 text-xs text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
                   >
                     <Play className="mr-1.5 size-3" />
                     Try in Playground
@@ -881,7 +970,7 @@ console.log(result.content[0].text);`;
                         <th className="py-1.5">Description</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border/70">
+                    <tbody className="divide-y divide-border/70 tabular-nums">
                       {tool.parameters.map((param) => (
                         <tr key={param.name}>
                           <td className="py-2 pr-4 font-semibold text-foreground">{param.name}</td>
@@ -905,24 +994,24 @@ console.log(result.content[0].text);`;
           </div>
 
           {/* Resources & Prompts Card */}
-          <div className="rounded-2xl border border-border bg-secondary/60 p-5 space-y-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-foreground">
+          <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-card">
+            <div className="font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               MCP Resources & Prompts
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-border bg-card p-3.5 space-y-1 shadow-subtle">
+              <div className="rounded-lg bg-secondary/65 p-3.5 space-y-1">
                 <div className="font-mono text-xs font-bold text-foreground">originzero://capabilities</div>
                 <div className="text-xs text-muted-foreground">
                   Dynamic resource detailing active pipeline engines, GHOST cache status, browser modes, and supported features.
                 </div>
               </div>
-              <div className="rounded-xl border border-border bg-card p-3.5 space-y-1 shadow-subtle">
+              <div className="rounded-lg bg-secondary/65 p-3.5 space-y-1">
                 <div className="font-mono text-xs font-bold text-foreground">originzero://documentation</div>
                 <div className="text-xs text-muted-foreground">
                   Comprehensive guide on tool parameters, policies, cache headers, and error codes.
                 </div>
               </div>
-              <div className="rounded-xl border border-border bg-card p-3.5 space-y-1 shadow-subtle sm:col-span-2">
+              <div className="rounded-lg bg-secondary/65 p-3.5 space-y-1 sm:col-span-2">
                 <div className="font-mono text-xs font-bold text-foreground">Prompt: research_url</div>
                 <div className="text-xs text-muted-foreground">
                   Pre-configured agent prompt template that chains <code className="font-mono text-foreground">inspect_source</code>, <code className="font-mono text-foreground">retrieve_url</code>, and <code className="font-mono text-foreground">extract_structured_data</code> to produce a synthesized research dossier.
@@ -936,7 +1025,7 @@ console.log(result.content[0].text);`;
       {/* TAB 3: MCP PLAYGROUND */}
       {activeTab === 'playground' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-6 space-y-5 shadow-subtle">
+          <div className="rounded-xl border border-border bg-card p-6 space-y-5 shadow-card">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="text-sm font-semibold text-foreground">Interactive Tool Tester</div>
@@ -950,7 +1039,7 @@ console.log(result.content[0].text);`;
                   <input
                     type="checkbox"
                     checked={useRawJson}
-                    onChange={(e) => setUseRawJson(e.target.checked)}
+                    onChange={(e) => handleToggleRawJson(e.target.checked)}
                     className="size-3.5 rounded border-border accent-brand-accent"
                   />
                   <span>Edit Raw JSON</span>
@@ -961,13 +1050,14 @@ console.log(result.content[0].text);`;
             <form onSubmit={handleExecutePlayground} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block font-mono text-xs font-medium text-foreground mb-1">
+                  <label htmlFor="mcp-tool-select" className="block font-mono text-xs font-medium text-foreground mb-1">
                     Select MCP Tool
                   </label>
                   <select
+                    id="mcp-tool-select"
                     value={selectedTool}
                     onChange={(e) => handleToolChange(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="h-10 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   >
                     {MCP_TOOLS.map((t) => (
                       <option key={t.name} value={t.name}>
@@ -978,18 +1068,19 @@ console.log(result.content[0].text);`;
                 </div>
 
                 <div>
-                  <label className="block font-mono text-xs font-medium text-foreground mb-1">
+                  <label htmlFor="mcp-project-scope" className="block font-mono text-xs font-medium text-foreground mb-1">
                     Project Scope
                   </label>
                   <select
-                    value={selectedProjectId}
-                    disabled
-                    className="h-10 w-full rounded-xl border border-border bg-secondary/70 px-3 font-mono text-xs text-muted-foreground"
+                    id="mcp-project-scope"
+                    value={playgroundProjectId}
+                    onChange={(e) => setPlaygroundProjectId(e.target.value)}
+                    className="h-10 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   >
                     <option value="">Default Workspace Scope</option>
                     {projects.map((p) => (
                       <option key={p.projectId} value={p.projectId}>
-                        {p.name}
+                        {p.name} ({p.environment})
                       </option>
                     ))}
                   </select>
@@ -999,66 +1090,90 @@ console.log(result.content[0].text);`;
               {/* Form Input fields or Raw JSON */}
               {useRawJson ? (
                 <div>
-                  <label className="block font-mono text-xs font-medium text-foreground mb-1">
+                  <label htmlFor="mcp-raw-args" className="block font-mono text-xs font-medium text-foreground mb-1">
                     Tool Arguments (JSON)
                   </label>
                   <textarea
+                    id="mcp-raw-args"
                     rows={6}
                     value={rawArgsJson}
                     onChange={(e) => setRawArgsJson(e.target.value)}
-                    className="w-full rounded-xl border border-slate-800 bg-[#0B0F19] p-3 font-mono text-xs text-slate-100 focus:border-brand-accent focus:outline-none"
+                    className="w-full rounded-lg border border-[#1B2438] bg-[#060913] p-3 font-mono text-xs text-slate-100 focus:border-brand-accent focus:outline-none"
                   />
                 </div>
               ) : (
-                <div className="rounded-xl border border-border bg-secondary/60 p-4 space-y-3">
+                <div className="rounded-lg bg-secondary/65 p-4 space-y-3">
                   <div className="font-mono text-[11px] font-semibold text-foreground uppercase tracking-wider">
                     Parameters for {selectedTool}
                   </div>
 
-                  {currentToolSpec.parameters.map((param) => (
-                    <div key={param.name} className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <label className="font-mono text-xs text-foreground">
-                          {param.name}{' '}
-                          {param.required ? (
-                            <span className="text-red-600">*</span>
-                          ) : (
-                            <span className="text-muted-foreground">(optional)</span>
-                          )}
-                        </label>
-                        <span className="text-[11px] text-muted-foreground">{param.description}</span>
-                      </div>
+                  {currentToolSpec.parameters.map((param) => {
+                    const inputId = `mcp-param-${selectedTool}-${param.name}`;
+                    return (
+                      <div key={param.name} className="space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label htmlFor={inputId} className="font-mono text-xs text-foreground">
+                            {param.name}{' '}
+                            {param.required ? (
+                              <span className="text-red-600">*</span>
+                            ) : (
+                              <span className="text-muted-foreground">(optional)</span>
+                            )}
+                          </label>
+                          <span className="text-[11px] text-muted-foreground">{param.description}</span>
+                        </div>
 
-                      {param.type === 'boolean' ? (
-                        <select
-                          value={playgroundArgs[param.name] ? 'true' : 'false'}
-                          onChange={(e) =>
-                            setPlaygroundArgs({
-                              ...playgroundArgs,
-                              [param.name]: e.target.value === 'true',
-                            })
-                          }
-                          className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
-                        >
-                          <option value="true">true</option>
-                          <option value="false">false</option>
-                        </select>
-                      ) : (
-                        <input
-                          type="text"
-                          value={playgroundArgs[param.name] ?? ''}
-                          onChange={(e) =>
-                            setPlaygroundArgs({
-                              ...playgroundArgs,
-                              [param.name]: e.target.value,
-                            })
-                          }
-                          placeholder={param.default || param.name}
-                          className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
-                        />
-                      )}
-                    </div>
-                  ))}
+                        {param.type === 'boolean' ? (
+                          <select
+                            id={inputId}
+                            value={playgroundArgs[param.name] ? 'true' : 'false'}
+                            onChange={(e) =>
+                              setPlaygroundArgs({
+                                ...playgroundArgs,
+                                [param.name]: e.target.value === 'true',
+                              })
+                            }
+                            className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                          >
+                            <option value="true">true</option>
+                            <option value="false">false</option>
+                          </select>
+                        ) : param.options ? (
+                          <select
+                            id={inputId}
+                            value={String(playgroundArgs[param.name] ?? param.default ?? param.options[0])}
+                            onChange={(e) =>
+                              setPlaygroundArgs({
+                                ...playgroundArgs,
+                                [param.name]: e.target.value,
+                              })
+                            }
+                            className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                          >
+                            {param.options.map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            id={inputId}
+                            type="text"
+                            value={playgroundArgs[param.name] ?? ''}
+                            onChange={(e) =>
+                              setPlaygroundArgs({
+                                ...playgroundArgs,
+                                [param.name]: e.target.value,
+                              })
+                            }
+                            placeholder={param.default || param.name}
+                            className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -1066,7 +1181,7 @@ console.log(result.content[0].text);`;
                 <Button
                   type="submit"
                   disabled={executing}
-                  className="rounded-xl px-5 py-2.5 text-xs font-semibold cursor-pointer"
+                  className="rounded-lg px-5 py-2.5 text-xs font-semibold cursor-pointer"
                 >
                   {executing ? (
                     <>
@@ -1081,8 +1196,8 @@ console.log(result.content[0].text);`;
                   )}
                 </Button>
 
-                {playgroundResult?.durationMs && (
-                  <span className="font-mono text-xs text-muted-foreground">
+                {typeof playgroundResult?.durationMs === 'number' && (
+                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
                     Execution latency: <span className="font-semibold text-foreground">{playgroundResult.durationMs}ms</span>
                   </span>
                 )}
@@ -1102,7 +1217,7 @@ console.log(result.content[0].text);`;
 
             {/* Result view */}
             {playgroundResult && (
-              <div className="rounded-2xl border border-border bg-card overflow-hidden space-y-0 shadow-subtle">
+              <div className="rounded-xl border border-border bg-card overflow-hidden space-y-0">
                 <div className="flex items-center justify-between border-b border-border bg-secondary/60 px-4 py-2.5">
                   <div className="flex items-center gap-3">
                     <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-emerald-700">
@@ -1149,13 +1264,13 @@ console.log(result.content[0].text);`;
                   {resultTab === 'preview' && (
                     <div className="space-y-3">
                       {playgroundResult.result?.markdown || playgroundResult.result?.content ? (
-                        <div className="rounded-xl border border-slate-800 bg-[#0B0F19] p-4 max-h-96 overflow-y-auto">
+                        <div className="rounded-lg border border-[#1B2438] bg-[#060913] p-4 max-h-96 overflow-y-auto">
                           <pre className="font-mono text-xs whitespace-pre-wrap text-slate-100">
                             {playgroundResult.result.markdown || playgroundResult.result.content}
                           </pre>
                         </div>
                       ) : (
-                        <div className="rounded-xl border border-slate-800 bg-[#0B0F19] p-4 max-h-96 overflow-y-auto">
+                        <div className="rounded-lg border border-[#1B2438] bg-[#060913] p-4 max-h-96 overflow-y-auto">
                           <pre className="font-mono text-xs whitespace-pre-wrap text-emerald-300">
                             {JSON.stringify(playgroundResult.result, null, 2)}
                           </pre>
@@ -1165,41 +1280,66 @@ console.log(result.content[0].text);`;
                   )}
 
                   {resultTab === 'json' && (
-                    <div className="rounded-xl border border-slate-800 bg-[#0B0F19] p-4 max-h-96 overflow-y-auto">
+                    <div className="rounded-lg border border-[#1B2438] bg-[#060913] p-4 max-h-96 overflow-y-auto">
                       <pre className="font-mono text-xs text-emerald-300">
                         {JSON.stringify(playgroundResult, null, 2)}
                       </pre>
                     </div>
                   )}
 
-                  {resultTab === 'metadata' && (
-                    <div className="grid grid-cols-2 gap-3 font-mono text-xs">
-                      <div className="rounded-xl border border-border bg-secondary/70 p-3">
-                        <div className="text-muted-foreground">Selected Layer</div>
-                        <div className="mt-1">
-                          <TierBadge label={playgroundResult.result?.selectedLayer || 'DIRECT / HTTP'} />
+                  {resultTab === 'metadata' && (() => {
+                    const r = playgroundResult.result || {};
+                    const pipelineLayer = r.selectedLayer || r.layer || null;
+                    const tierOrFormat = r.recommendedTier || r.profile?.recommendedTier || r.format || null;
+                    const statusLabel =
+                      r.cacheStatus ||
+                      r.confidence ||
+                      r.mode ||
+                      r.format ||
+                      (typeof r.failed === 'boolean' ? (r.failed ? 'FAILED' : 'SUCCESS') : 'COMPLETED');
+                    const score =
+                      typeof r.qualityScore === 'number'
+                        ? r.qualityScore
+                        : typeof r.avgQualityScore === 'number'
+                          ? r.avgQualityScore
+                          : typeof r.profile?.avgQualityScore === 'number'
+                            ? r.profile.avgQualityScore
+                            : null;
+                    const latency = playgroundResult.durationMs ?? r.latencyMs ?? 0;
+
+                    return (
+                      <div className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-lg bg-secondary/65 font-mono text-xs">
+                        <div className="p-3">
+                          <div className="text-muted-foreground">
+                            {pipelineLayer ? 'Selected Layer' : tierOrFormat ? 'Recommended Tier' : 'Tool'}
+                          </div>
+                          <div className="mt-1">
+                            {pipelineLayer ? (
+                              <TierBadge label={pipelineLayer} />
+                            ) : (
+                              <span className="font-bold text-foreground">
+                                {tierOrFormat || playgroundResult.toolName || 'N/A'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="p-3">
+                          <div className="text-muted-foreground">Status / Mode</div>
+                          <div className="mt-1 font-bold text-foreground">{statusLabel}</div>
+                        </div>
+                        <div className="p-3">
+                          <div className="text-muted-foreground">Quality Score</div>
+                          <div className="mt-1 font-bold tabular-nums text-brand-accent">
+                            {score !== null ? `${score}/100` : '—'}
+                          </div>
+                        </div>
+                        <div className="p-3">
+                          <div className="text-muted-foreground">Execution Time</div>
+                          <div className="mt-1 font-bold tabular-nums text-foreground">{latency}ms</div>
                         </div>
                       </div>
-                      <div className="rounded-xl border border-border bg-secondary/70 p-3">
-                        <div className="text-muted-foreground">Cache Status</div>
-                        <div className="mt-1 font-bold text-foreground">
-                          {playgroundResult.result?.cacheStatus || 'MISS / EVALUATED'}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-border bg-secondary/70 p-3">
-                        <div className="text-muted-foreground">Quality Score</div>
-                        <div className="mt-1 font-bold text-brand-accent">
-                          {playgroundResult.result?.qualityScore ?? '0.92'}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-border bg-secondary/70 p-3">
-                        <div className="text-muted-foreground">Execution Time</div>
-                        <div className="mt-1 font-bold text-foreground">
-                          {playgroundResult.durationMs}ms
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               </div>
             )}
@@ -1223,14 +1363,14 @@ console.log(result.content[0].text);`;
               size="sm"
               onClick={() => void loadHistory()}
               disabled={historyLoading}
-              className="rounded-xl text-xs cursor-pointer"
+              className="rounded-lg text-xs cursor-pointer"
             >
               <RefreshCw className={cn('mr-1.5 size-3', historyLoading && 'animate-spin')} />
               Refresh
             </Button>
           </div>
 
-          <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-subtle">
+          <div className="rounded-xl border border-border bg-card overflow-hidden shadow-card">
             <div className="overflow-x-auto">
               <table className="w-full text-left font-mono text-xs">
                 <thead>
@@ -1244,7 +1384,7 @@ console.log(result.content[0].text);`;
                     <th className="px-4 py-2.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-border tabular-nums">
                   {recentHistory.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
@@ -1262,7 +1402,9 @@ console.log(result.content[0].text);`;
                           <TierBadge label={req.layer} />
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">{req.latencyMs}ms</td>
-                        <td className="px-4 py-3 text-foreground">{req.qualityScore.toFixed(2)}</td>
+                        <td className="px-4 py-3 text-foreground">
+                          {typeof req.qualityScore === 'number' ? `${req.qualityScore}/100` : '—'}
+                        </td>
                         <td className="px-4 py-3 text-muted-foreground">
                           {new Date(req.timestamp).toLocaleTimeString()}
                         </td>
@@ -1288,8 +1430,8 @@ console.log(result.content[0].text);`;
       {/* TAB 5: PROTOCOL GUIDES */}
       {activeTab === 'guides' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-6 space-y-4 shadow-subtle">
-            <h2 className="font-display text-base font-bold text-foreground">Model Context Protocol Architecture</h2>
+          <div className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-card">
+            <h2 className="font-display text-base font-semibold text-foreground">Model Context Protocol Architecture</h2>
             <p className="text-xs text-muted-foreground leading-relaxed">
               OriginZero implements the Model Context Protocol specification (2024-11-05) via Streamable HTTP transports.
               Rather than having agents execute arbitrary headless browser sessions locally, OriginZero acts as an intelligent
@@ -1299,7 +1441,7 @@ console.log(result.content[0].text);`;
             </p>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 pt-2">
-              <div className="rounded-xl border border-border bg-secondary/70 p-4 space-y-1.5">
+              <div className="rounded-lg bg-secondary/65 p-4 space-y-1.5">
                 <div className="font-semibold text-xs text-foreground">1. Authentication & Security</div>
                 <div className="text-xs text-muted-foreground">
                   Every MCP request must provide your OriginZero API key via <code className="font-mono text-foreground">Authorization: Bearer oz_live_...</code>.
@@ -1307,7 +1449,7 @@ console.log(result.content[0].text);`;
                 </div>
               </div>
 
-              <div className="rounded-xl border border-border bg-secondary/70 p-4 space-y-1.5">
+              <div className="rounded-lg bg-secondary/65 p-4 space-y-1.5">
                 <div className="font-semibold text-xs text-foreground">2. Anti-SSRF Defense</div>
                 <div className="text-xs text-muted-foreground">
                   All destination URLs provided to tools are validated against internal IP ranges (127.0.0.1, 10.0.0.0/8, 169.254.169.254, localhost)
@@ -1315,7 +1457,7 @@ console.log(result.content[0].text);`;
                 </div>
               </div>
 
-              <div className="rounded-xl border border-border bg-secondary/70 p-4 space-y-1.5">
+              <div className="rounded-lg bg-secondary/65 p-4 space-y-1.5">
                 <div className="font-semibold text-xs text-foreground">3. Session State Management</div>
                 <div className="text-xs text-muted-foreground">
                   Streamable HTTP transports maintain persistent state through the <code className="font-mono text-foreground">Mcp-Session-Id</code> header,
@@ -1329,10 +1471,24 @@ console.log(result.content[0].text);`;
 
       {/* MODAL: Generate MCP API Key */}
       {showCreateKeyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-float space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060913]/55 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mcp-create-key-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowCreateKeyModal(false);
+              setCreatedSecret(null);
+              setCreateKeyError(null);
+            }
+          }}
+        >
+          <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-float space-y-4">
             <div>
-              <h2 className="font-display text-base font-bold text-foreground">Generate MCP API Key</h2>
+              <h2 id="mcp-create-key-title" className="font-display text-base font-semibold text-foreground">
+                Generate MCP API Key
+              </h2>
               <p className="text-xs text-muted-foreground">
                 Create a scoped API key specifically for Claude Desktop or Cursor MCP clients.
               </p>
@@ -1340,7 +1496,7 @@ console.log(result.content[0].text);`;
 
             {createdSecret ? (
               <div className="space-y-4">
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/75 p-4 space-y-2">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/75 p-4 space-y-2">
                   <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800">
                     <Check className="size-4" />
                     Key Generated Successfully
@@ -1348,7 +1504,7 @@ console.log(result.content[0].text);`;
                   <div className="text-xs text-emerald-900/80">
                     Copy this key now. For security, it will not be displayed again:
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-[#0B0F19] p-2.5 font-mono text-xs text-emerald-300 break-all select-all">
+                  <div className="rounded-lg border border-[#1B2438] bg-[#060913] p-2.5 font-mono text-xs text-emerald-300 break-all select-all">
                     {createdSecret}
                   </div>
                 </div>
@@ -1358,7 +1514,7 @@ console.log(result.content[0].text);`;
                     setShowCreateKeyModal(false);
                     setCreatedSecret(null);
                   }}
-                  className="w-full rounded-xl text-xs font-semibold cursor-pointer"
+                  className="w-full rounded-lg text-xs font-semibold cursor-pointer"
                 >
                   Done (Key Injected)
                 </Button>
@@ -1366,27 +1522,30 @@ console.log(result.content[0].text);`;
             ) : (
               <div className="space-y-4">
                 <div>
-                  <label className="block font-mono text-xs font-medium text-foreground mb-1">
+                  <label htmlFor="mcp-key-label" className="block font-mono text-xs font-medium text-foreground mb-1">
                     Key Label
                   </label>
                   <input
+                    id="mcp-key-label"
                     type="text"
                     value={newKeyLabel}
                     onChange={(e) => setNewKeyLabel(e.target.value)}
                     placeholder="Claude Desktop"
-                    className="h-10 w-full rounded-xl border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-mono text-xs font-medium text-foreground mb-1">
+                  <label htmlFor="mcp-key-project" className="block font-mono text-xs font-medium text-foreground mb-1">
                     Assign to Project
                   </label>
                   <select
+                    id="mcp-key-project"
                     value={newKeyProjectId}
                     onChange={(e) => setNewKeyProjectId(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                   >
+                    <option value="">Workspace-wide (no project scope)</option>
                     {projects.map((p) => (
                       <option key={p.projectId} value={p.projectId}>
                         {p.name} ({p.environment})
@@ -1395,8 +1554,23 @@ console.log(result.content[0].text);`;
                   </select>
                 </div>
 
+                <div>
+                  <label htmlFor="mcp-key-env" className="block font-mono text-xs font-medium text-foreground mb-1">
+                    Environment
+                  </label>
+                  <select
+                    id="mcp-key-env"
+                    value={newKeyEnvironment}
+                    onChange={(e) => setNewKeyEnvironment(e.target.value as 'development' | 'production')}
+                    className="h-10 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                  >
+                    <option value="production">Production (oz_live_)</option>
+                    <option value="development">Development (oz_test_)</option>
+                  </select>
+                </div>
+
                 {createKeyError && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
                     {createKeyError}
                   </div>
                 )}
@@ -1405,8 +1579,11 @@ console.log(result.content[0].text);`;
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setShowCreateKeyModal(false)}
-                    className="rounded-xl text-xs cursor-pointer"
+                    onClick={() => {
+                      setShowCreateKeyModal(false);
+                      setCreateKeyError(null);
+                    }}
+                    className="rounded-lg text-xs cursor-pointer"
                   >
                     Cancel
                   </Button>
@@ -1414,7 +1591,7 @@ console.log(result.content[0].text);`;
                     size="sm"
                     disabled={createKeyBusy}
                     onClick={handleCreateNewMcpKey}
-                    className="rounded-xl text-xs font-semibold cursor-pointer"
+                    className="rounded-lg text-xs font-semibold cursor-pointer"
                   >
                     {createKeyBusy ? 'Creating...' : 'Create Key'}
                   </Button>

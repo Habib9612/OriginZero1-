@@ -91,11 +91,31 @@ const TIERS: TierDetail[] = [
   },
 ];
 
-const TIER_COLORS: Record<string, { badge: string; text: string; ring: string }> = {
-  ghost: { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', text: 'text-emerald-600', ring: 'border-emerald-500/60 ring-emerald-500/20' },
-  lite: { badge: 'bg-sky-50 text-sky-700 border-sky-200', text: 'text-sky-600', ring: 'border-sky-500/60 ring-sky-500/20' },
-  edge: { badge: 'bg-violet-50 text-violet-700 border-violet-200', text: 'text-violet-600', ring: 'border-violet-500/60 ring-violet-500/20' },
-  live: { badge: 'bg-amber-50 text-amber-700 border-amber-200', text: 'text-amber-600', ring: 'border-amber-500/60 ring-amber-500/20' },
+const TIER_COLORS: Record<string, { badge: string; text: string; topBar: string; activeBorder: string }> = {
+  ghost: {
+    badge: 'bg-indigo-50 text-brand-accent border-brand-accent/25',
+    text: 'text-brand-accent',
+    topBar: 'border-t-brand-accent',
+    activeBorder: 'border-brand-accent/50 shadow-soft',
+  },
+  lite: {
+    badge: 'bg-indigo-50 text-brand-accent border-brand-accent/25',
+    text: 'text-brand-accent',
+    topBar: 'border-t-brand-accent',
+    activeBorder: 'border-brand-accent/50 shadow-soft',
+  },
+  edge: {
+    badge: 'bg-indigo-50 text-brand-accent border-brand-accent/25',
+    text: 'text-brand-accent',
+    topBar: 'border-t-brand-accent',
+    activeBorder: 'border-brand-accent/50 shadow-soft',
+  },
+  live: {
+    badge: 'bg-indigo-50 text-brand-accent border-brand-accent/25',
+    text: 'text-brand-accent',
+    topBar: 'border-t-brand-accent',
+    activeBorder: 'border-brand-accent/50 shadow-soft',
+  },
 };
 
 export function ArchitectureSection() {
@@ -106,7 +126,7 @@ export function ArchitectureSection() {
   const activeColor = TIER_COLORS[activeTier.id] || TIER_COLORS.ghost;
 
   return (
-    <section id="architecture" className="scroll-mt-20 border-t border-border py-20 sm:py-28 bg-card/40">
+    <section id="architecture" className="scroll-mt-20 border-t border-border py-20 sm:py-24 bg-white">
       <div className="container-page">
         <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
           <SectionHeading
@@ -120,7 +140,7 @@ export function ArchitectureSection() {
           <div
             role="tablist"
             aria-label="Architecture view"
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-card p-1 shrink-0 shadow-subtle"
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-secondary p-1 shrink-0"
           >
             <button
               type="button"
@@ -128,9 +148,9 @@ export function ArchitectureSection() {
               aria-selected={mode === 'pipeline'}
               onClick={() => setMode('pipeline')}
               className={cn(
-                'rounded-full px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                'rounded-md px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                 mode === 'pipeline'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  ? 'bg-primary text-primary-foreground shadow-subtle'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -142,9 +162,9 @@ export function ArchitectureSection() {
               aria-selected={mode === 'savings'}
               onClick={() => setMode('savings')}
               className={cn(
-                'rounded-full px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                'rounded-md px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                 mode === 'savings'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  ? 'bg-primary text-primary-foreground shadow-subtle'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -155,7 +175,7 @@ export function ArchitectureSection() {
 
         {mode === 'pipeline' ? (
           <div className="mt-12 space-y-5">
-            {/* Tier Selector Grid */}
+            {/* Tier Selector Rail */}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {TIERS.map((tier) => {
                 const isSelected = tier.id === activeTier.id;
@@ -166,10 +186,10 @@ export function ArchitectureSection() {
                     type="button"
                     onClick={() => setSelectedTierId(tier.id)}
                     className={cn(
-                      'rounded-2xl border p-4 sm:p-5 text-left transition-all duration-150 cursor-pointer',
+                      'rounded-xl border border-t-2 p-4 sm:p-5 text-left transition-all duration-150 cursor-pointer',
                       isSelected
-                        ? cn('bg-card shadow-card ring-2', colors.ring)
-                        : 'border-border bg-card/70 hover:bg-card hover:border-slate-300'
+                        ? cn('bg-white', colors.topBar, colors.activeBorder)
+                        : 'border-border border-t-border bg-secondary/50 hover:bg-white hover:border-slate-300'
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -187,12 +207,17 @@ export function ArchitectureSection() {
             </div>
 
             {/* Tier Spotlight Panel */}
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-soft sm:p-8 lg:p-10">
+            <div className="rounded-xl border border-border bg-white p-6 shadow-subtle sm:p-8 lg:p-10">
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
                 <div className="space-y-4 lg:col-span-7">
-                  <p className="font-mono text-xs text-primary">
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-md border px-2.5 py-0.5 font-mono text-xs font-semibold',
+                      activeColor.badge
+                    )}
+                  >
                     {activeTier.name} · {activeTier.role}
-                  </p>
+                  </span>
                   <h3 className="font-display text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                     {activeTier.headline}
                   </h3>
@@ -204,12 +229,9 @@ export function ArchitectureSection() {
                     <h4 className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
                       Ideal Workloads
                     </h4>
-                    <ul className="mt-3 grid grid-cols-1 gap-2 text-xs text-foreground sm:grid-cols-2">
+                    <ul className="mt-3 grid grid-cols-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-[#F8FAFC] text-xs text-foreground sm:grid-cols-2 sm:divide-x">
                       {activeTier.idealFor.map((item) => (
-                        <li
-                          key={item}
-                          className="rounded-lg border border-border bg-muted/40 px-3 py-2"
-                        >
+                        <li key={item} className="px-3.5 py-2.5">
                           {item}
                         </li>
                       ))}
@@ -217,26 +239,26 @@ export function ArchitectureSection() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-border bg-muted/35 p-6 lg:col-span-5">
+                <div className="rounded-xl border border-border bg-[#F8FAFC] p-6 text-foreground lg:col-span-5">
                   <p className="border-b border-border pb-3 font-mono text-xs uppercase tracking-wider text-muted-foreground">
                     Execution Specifications
                   </p>
                   <dl className="mt-4 space-y-3 font-mono text-xs">
-                    <div className="flex justify-between border-b border-border/70 pb-2.5">
+                    <div className="flex justify-between border-b border-border pb-2.5">
                       <dt className="text-muted-foreground">Latency Profile</dt>
                       <dd className="font-semibold tabular-nums text-foreground">{activeTier.latencyRange}</dd>
                     </div>
-                    <div className="flex justify-between border-b border-border/70 pb-2.5">
+                    <div className="flex justify-between border-b border-border pb-2.5">
                       <dt className="text-muted-foreground">Unit Cost</dt>
-                      <dd className="font-semibold tabular-nums text-primary">{activeTier.unitCost}</dd>
+                      <dd className="font-semibold tabular-nums text-brand-accent">{activeTier.unitCost}</dd>
                     </div>
-                    <div className="flex justify-between border-b border-border/70 pb-2.5">
+                    <div className="flex justify-between border-b border-border pb-2.5">
                       <dt className="text-muted-foreground">Traffic Share</dt>
                       <dd className="font-semibold text-foreground">{activeTier.typicalShare}</dd>
                     </div>
                     <div className="pt-1">
                       <dt className="text-muted-foreground">Runtime Stack</dt>
-                      <dd className="mt-1.5 rounded-lg border border-border bg-card p-2.5 text-[11px] leading-relaxed text-foreground">
+                      <dd className="mt-2 rounded-lg border border-border bg-white px-3 py-2.5 text-[11px] leading-relaxed text-foreground">
                         {activeTier.techStack}
                       </dd>
                     </div>

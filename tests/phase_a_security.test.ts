@@ -363,9 +363,16 @@ test('Task 5: Waitlist secret removal, fail-closed production secrets, security 
   const srcSiteContent = fs.readFileSync(path.join(process.cwd(), 'src', 'config', 'site.ts'), 'utf8');
   assert.equal(srcSiteContent.includes('Ak5eQKy08vijAU8UEsmh'), false);
 
-  // 2. Production config without signing secrets must throw ConfigurationError
+  // 2. Production config uses CSPRNG fallback by default and fails closed when strict secrets are enabled
+  const ephemeralCfg = loadOriginZeroConfig({NODE_ENV: 'production'}, ['node', 'server.ts']);
+  assert.equal(ephemeralCfg.auth.sessionSecretSource, 'generated_ephemeral');
+  assert.ok(ephemeralCfg.auth.sessionSecret.length >= 64);
   assert.throws(
-    () => loadOriginZeroConfig({NODE_ENV: 'production'}, ['node', 'server.ts']),
+    () =>
+      loadOriginZeroConfig(
+        {NODE_ENV: 'production', ORIGINZERO_REQUIRE_SESSION_SECRET: 'true'},
+        ['node', 'server.ts']
+      ),
     ConfigurationError
   );
 

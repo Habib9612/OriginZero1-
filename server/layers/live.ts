@@ -7,6 +7,7 @@ import path from 'node:path';
 import type {Duplex} from 'node:stream';
 import type {Browser, BrowserContext} from 'playwright-core';
 import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
+import {logStructured} from '../observability/telemetry.ts';
 import {
   ConcurrencyLimitError,
   ConcurrencySemaphore,
@@ -319,6 +320,17 @@ class PinnedBrowserEgressProxy {
       return;
     }
 
+    if (pinned.url.protocol !== 'http:') {
+      const msg = 'Plaintext proxy requests only permit http:// targets; use CONNECT for https://.';
+      session.onBlocked?.(msg);
+      res.writeHead(403, {
+        'Content-Type': 'text/plain',
+        'X-OriginZero-SSRF-Blocked': '1',
+      });
+      res.end(msg);
+      return;
+    }
+
     const cleanHeaders: http.OutgoingHttpHeaders = {};
     for (const [k, v] of Object.entries(req.headers)) {
       const lower = k.toLowerCase();
@@ -336,6 +348,7 @@ class PinnedBrowserEgressProxy {
         method: req.method || 'GET',
         path: `${pinned.url.pathname}${pinned.url.search}` || '/',
         headers: cleanHeaders,
+        timeout: 10_000,
         lookup: createStaticPinnedLookup(pinned) as unknown as typeof import('node:dns').lookup,
       },
       async (upstreamRes) => {
@@ -365,11 +378,32 @@ class PinnedBrowserEgressProxy {
       }
     );
 
+    upstreamReq.on('timeout', () => {
+      upstreamReq.destroy(new Error('Upstream request timeout'));
+      if (!res.headersSent) {
+        res.writeHead(504, {'Content-Type': 'text/plain'});
+      }
+      if (!res.writableEnded) {
+        res.end('Upstream connection timed out.');
+      }
+    });
+
     upstreamReq.on('error', () => {
       if (!res.headersSent) {
         res.writeHead(502, {'Content-Type': 'text/plain'});
       }
-      res.end('Upstream connection failed.');
+      if (!res.writableEnded) {
+        res.end('Upstream connection failed.');
+      }
+    });
+
+    req.on('error', () => {
+      upstreamReq.destroy();
+    });
+    res.on('close', () => {
+      if (!res.writableFinished) {
+        upstreamReq.destroy();
+      }
     });
 
     req.pipe(upstreamReq);
@@ -410,6 +444,7 @@ class PinnedBrowserEgressProxy {
       family: pinned.family,
       lookup: createStaticPinnedLookup(pinned) as unknown as typeof import('node:dns').lookup,
     });
+    upstreamSocket.setTimeout(15_000);
 
     upstreamSocket.once('connect', () => {
       clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
@@ -420,6 +455,13 @@ class PinnedBrowserEgressProxy {
       clientSocket.pipe(upstreamSocket);
     });
 
+    upstreamSocket.on('timeout', () => {
+      upstreamSocket.destroy();
+      if (!clientSocket.destroyed) {
+        clientSocket.destroy();
+      }
+    });
+
     upstreamSocket.on('error', () => {
       if (!clientSocket.destroyed) {
         clientSocket.write('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n');
@@ -427,8 +469,19 @@ class PinnedBrowserEgressProxy {
       }
     });
 
+    upstreamSocket.on('close', () => {
+      if (!clientSocket.destroyed) {
+        clientSocket.destroy();
+      }
+    });
+
     clientSocket.on('error', () => {
       upstreamSocket.destroy();
+    });
+    clientSocket.on('close', () => {
+      if (!upstreamSocket.destroyed) {
+        upstreamSocket.destroy();
+      }
     });
   }
 
@@ -893,15 +946,15 @@ export class RemoteBrowserServiceRenderer implements BrowserRenderer {
       if (options.signal?.aborted) {
         throw new RequestCancelledError();
       }
+      logStructured('warn', 'remote_browser_unreachable', {
+        error: err instanceof Error ? err.message : 'Remote browser service unreachable',
+      });
       return {
         executed: false,
         finalUrl: url,
         httpStatus: 503,
         durationMs: Math.max(1, Math.round(performance.now() - startTime)),
-        error:
-          err instanceof Error
-            ? `Remote browser service unreachable (${err.message}); LIVE skipped cleanly.`
-            : 'Remote browser service unreachable; LIVE skipped cleanly.',
+        error: 'Remote browser service unreachable; LIVE skipped cleanly.',
       };
     }
   }

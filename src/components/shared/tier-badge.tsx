@@ -9,7 +9,7 @@ export function getTierColorClasses(layerOrTier: string): {
   const v = layerOrTier.toLowerCase();
   if (v.includes('ghost')) {
     return {
-      badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+      badge: 'border-emerald-200/90 bg-emerald-50 text-emerald-800',
       bar: 'bg-emerald-500',
       dot: 'bg-emerald-500',
       text: 'text-emerald-700',
@@ -17,7 +17,7 @@ export function getTierColorClasses(layerOrTier: string): {
   }
   if (v.includes('lite')) {
     return {
-      badge: 'border-sky-200 bg-sky-50 text-sky-700',
+      badge: 'border-sky-200/90 bg-sky-50 text-sky-800',
       bar: 'bg-sky-500',
       dot: 'bg-sky-500',
       text: 'text-sky-700',
@@ -25,7 +25,7 @@ export function getTierColorClasses(layerOrTier: string): {
   }
   if (v.includes('edge')) {
     return {
-      badge: 'border-violet-200 bg-violet-50 text-violet-700',
+      badge: 'border-violet-200/90 bg-violet-50 text-violet-800',
       bar: 'bg-violet-500',
       dot: 'bg-violet-500',
       text: 'text-violet-700',
@@ -33,14 +33,14 @@ export function getTierColorClasses(layerOrTier: string): {
   }
   if (v.includes('live') || v.includes('browser')) {
     return {
-      badge: 'border-amber-200 bg-amber-50 text-amber-700',
+      badge: 'border-amber-200/90 bg-amber-50 text-amber-800',
       bar: 'bg-amber-500',
       dot: 'bg-amber-500',
       text: 'text-amber-700',
     };
   }
   return {
-    badge: 'border-border bg-muted text-foreground',
+    badge: 'border-border bg-secondary text-foreground',
     bar: 'bg-brand-accent',
     dot: 'bg-slate-400',
     text: 'text-foreground',

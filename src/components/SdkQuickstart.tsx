@@ -80,8 +80,8 @@ export function SdkQuickstart() {
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-800 bg-[#0B0F19] shadow-float">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/70 px-4 py-3">
+    <div className="overflow-hidden rounded-xl border border-[#1B2438] bg-[#060913] shadow-obsidian">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1B2438] bg-[#0B101E] px-4 py-2.5">
         <div className="flex items-center gap-2.5">
           <div className="flex items-center gap-1.5" aria-hidden="true">
             <span className="size-2.5 rounded-full bg-slate-700" />
@@ -91,16 +91,22 @@ export function SdkQuickstart() {
           <span className="font-mono text-xs text-slate-400">{current.filename}</span>
         </div>
 
-        <div className="flex items-center gap-1 rounded-full border border-slate-800 bg-slate-950/70 p-0.5">
+        <div
+          role="tablist"
+          aria-label="SDK language examples"
+          className="flex items-center gap-1 rounded-lg border border-[#1B2438] bg-[#060913] p-0.5"
+        >
           {SNIPPETS.map((tab) => (
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'rounded-full px-3 py-1 font-mono text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                'rounded-md px-2.5 py-1 font-mono text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                 activeTab === tab.id
-                  ? 'bg-brand-accent text-white font-medium shadow-xs'
+                  ? 'bg-brand-accent text-white font-medium'
                   : 'text-slate-400 hover:text-slate-100'
               )}
             >
@@ -112,23 +118,24 @@ export function SdkQuickstart() {
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+          aria-live="polite"
+          className="inline-flex items-center gap-1.5 rounded-md border border-slate-700/80 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
         >
           {copied ? (
             <>
-              <Check className="size-3.5 text-emerald-400" />
+              <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
               <span>Copied</span>
             </>
           ) : (
             <>
-              <Copy className="size-3.5 text-slate-400" />
+              <Copy className="size-3.5 text-slate-400" aria-hidden="true" />
               <span>Copy</span>
             </>
           )}
         </button>
       </div>
 
-      <pre className="overflow-x-auto bg-[#0B0F19] p-5 font-mono text-xs leading-relaxed text-slate-100 sm:text-sm">
+      <pre className="overflow-x-auto bg-[#060913] p-5 font-mono text-xs leading-relaxed text-slate-100 sm:text-[13px]">
         <code>{current.code}</code>
       </pre>
     </div>

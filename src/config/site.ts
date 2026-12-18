@@ -19,11 +19,11 @@ export const siteConfig = {
     },
     secondary: {
       label: 'Open Console',
-      href: '#portal',
+      href: '/console',
     },
   },
   links: {
     github: '#sdk',
-    docs: '#portal',
+    docs: '/docs',
   },
 } as const;

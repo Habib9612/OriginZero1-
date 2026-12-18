@@ -92,7 +92,7 @@ export function ComputeSavingsCalculator() {
   );
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
+    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* Controls */}
         <div className="border-b border-border p-6 sm:p-8 lg:col-span-6 lg:border-r lg:border-b-0">
@@ -106,7 +106,7 @@ export function ComputeSavingsCalculator() {
             Adjust monthly retrieval volume and workload mix to estimate headless Chromium compute avoided.
           </p>
 
-          <div className="mt-7 rounded-xl border border-border bg-muted/40 p-4">
+          <div className="mt-7 rounded-lg bg-secondary/80 p-4">
             <div className="flex items-baseline justify-between gap-4">
               <label htmlFor="volume-slider" className="text-xs font-medium text-foreground">
                 Monthly Agent Requests
@@ -144,10 +144,10 @@ export function ComputeSavingsCalculator() {
                     type="button"
                     onClick={() => setProfileId(item.id)}
                     className={cn(
-                      'rounded-xl border p-3.5 text-left transition-all duration-150 cursor-pointer',
+                      'rounded-lg border p-3.5 text-left transition-all duration-150 cursor-pointer',
                       active
-                        ? 'border-brand-accent/60 bg-brand-accent/[0.04] ring-1 ring-brand-accent/25'
-                        : 'border-border bg-background hover:bg-muted/50'
+                        ? 'border-brand-accent/60 bg-brand-accent/[0.05] ring-1 ring-brand-accent/25'
+                        : 'border-border bg-card hover:bg-secondary/60'
                     )}
                   >
                     <div className="text-xs font-semibold text-foreground">{item.label}</div>
@@ -163,7 +163,7 @@ export function ComputeSavingsCalculator() {
         </div>
 
         {/* Results */}
-        <div className="flex flex-col justify-between bg-muted/25 p-6 sm:p-8 lg:col-span-6">
+        <div className="flex flex-col justify-between bg-secondary/50 p-6 sm:p-8 lg:col-span-6">
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-border pb-6">
               <div>
@@ -187,27 +187,27 @@ export function ComputeSavingsCalculator() {
               </div>
             </div>
 
-            <div className="mt-6 space-y-3.5">
-              <div className="rounded-xl border border-border bg-card p-4">
+            <div className="mt-6 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+              <div className="p-4">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-muted-foreground">Browser-Only Fleet (100% Chromium)</span>
                   <span className="font-mono font-semibold tabular-nums text-foreground">
                     {formatCurrency(browserOnlyCost)} / mo · ~1,650 ms
                   </span>
                 </div>
-                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                   <div className="h-full w-full rounded-full bg-slate-400" />
                 </div>
               </div>
 
-              <div className="rounded-xl border border-brand-accent/40 bg-card p-4 shadow-subtle">
+              <div className="bg-indigo-50/40 p-4">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-foreground">OriginZero Adaptive Routing</span>
                   <span className="font-mono font-semibold tabular-nums text-brand-accent">
                     {formatCurrency(originZeroCost)} / mo · {avgOriginZeroLatencyMs} ms
                   </span>
                 </div>
-                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                   <div
                     className="h-full rounded-full bg-brand-accent transition-all duration-300"
                     style={{ width: `${Math.max(8, Math.round((originZeroCost / browserOnlyCost) * 100))}%` }}

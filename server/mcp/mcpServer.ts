@@ -239,6 +239,14 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
           }
 
           const policy = freshness === '1h' ? 'max_freshness' : 'balanced';
+          const maxAgeSeconds =
+            freshness === '1h'
+              ? 3600
+              : freshness === '1d'
+                ? 86400
+                : freshness === '7d'
+                  ? 604800
+                  : undefined;
           const allowBrowser = mode !== 'lite';
 
           const result = await engine.retrieve({
@@ -248,6 +256,7 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
             apiKeyId,
             url: parsedUrl.toString(),
             policy,
+            maxAgeSeconds,
             allowBrowser,
             ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
           });
@@ -355,7 +364,7 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
           .optional()
           .describe('Desired structured data format.'),
       },
-      async ({url}) => {
+      async ({url, format}) => {
         try {
           const parsedUrl = parseHttpUrl(url, false);
           const tenantScope = authContext.orgId || tenantId;
@@ -374,18 +383,48 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
             ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
           });
 
+          const requestedFormat = format || 'auto';
+          const structuredRecord =
+            result.structuredJson && typeof result.structuredJson === 'object'
+              ? (result.structuredJson as Record<string, unknown>)
+              : {};
+          const payload =
+            requestedFormat === 'jsonld'
+              ? {
+                  url: result.url,
+                  format: 'jsonld',
+                  jsonLdDetected: Boolean(structuredRecord.jsonLdDetected),
+                  jsonLdType: structuredRecord.jsonLdType ?? null,
+                  jsonLd: Array.isArray(structuredRecord.jsonLd) ? structuredRecord.jsonLd : [],
+                }
+              : requestedFormat === 'metadata'
+                ? {
+                    url: result.url,
+                    format: 'metadata',
+                    metadata: {
+                      title: structuredRecord.title ?? null,
+                      description: structuredRecord.description ?? null,
+                      author: structuredRecord.author ?? null,
+                      canonicalUrl: structuredRecord.canonicalUrl ?? null,
+                      language: structuredRecord.language ?? null,
+                      rssFeedDetected: Boolean(structuredRecord.rssFeedDetected),
+                      alternateFeedUrl: structuredRecord.alternateFeedUrl ?? null,
+                      ...((structuredRecord.metadata && typeof structuredRecord.metadata === 'object'
+                        ? structuredRecord.metadata
+                        : {}) as Record<string, unknown>),
+                    },
+                  }
+                : {
+                    url: result.url,
+                    format: 'auto',
+                    structuredData: structuredRecord,
+                  };
+
           return {
             content: [
               {
                 type: 'text',
-                text: JSON.stringify(
-                  {
-                    url: result.url,
-                    structuredData: result.structuredJson || {},
-                  },
-                  null,
-                  2
-                ),
+                text: JSON.stringify(payload, null, 2),
               },
             ],
           };
@@ -481,43 +520,47 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
         request_id: z.string().trim().min(1).max(128).describe('OriginZero request ID (e.g., oz_...).'),
       },
       async ({request_id}) => {
-        const trace = await getDatabase().getRetrievalTrace(request_id, {
-          tenantId,
-          orgId: authContext.orgId,
-          projectId,
-        });
+        try {
+          const trace = await getDatabase().getRetrievalTrace(request_id, {
+            tenantId,
+            orgId: authContext.orgId,
+            projectId,
+          });
 
-        if (!trace) {
-          throw new Error('Retrieval request not found or access denied for this workspace.');
+          if (!trace) {
+            throw new Error('Retrieval request not found or access denied for this workspace.');
+          }
+
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(
+                  {
+                    requestId: trace.requestId,
+                    traceId: trace.traceId,
+                    projectId: trace.projectId,
+                    hostname: trace.hostname,
+                    url: trace.url,
+                    layer: trace.layer,
+                    cacheStatus: trace.cacheStatus,
+                    latencyMs: trace.latencyMs,
+                    qualityScore: trace.qualityScore,
+                    retryCount: trace.retryCount,
+                    failed: trace.failed,
+                    timestamp: trace.timestamp,
+                    steps: trace.steps,
+                    decision: trace.decision,
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
         }
-
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(
-                {
-                  requestId: trace.requestId,
-                  traceId: trace.traceId,
-                  projectId: trace.projectId,
-                  hostname: trace.hostname,
-                  url: trace.url,
-                  layer: trace.layer,
-                  cacheStatus: trace.cacheStatus,
-                  latencyMs: trace.latencyMs,
-                  qualityScore: trace.qualityScore,
-                  retryCount: trace.retryCount,
-                  failed: trace.failed,
-                  timestamp: trace.timestamp,
-                  steps: trace.steps,
-                  decision: trace.decision,
-                },
-                null,
-                2
-              ),
-            },
-          ],
-        };
       }
     );
 
@@ -611,10 +654,11 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
   router.use(async (req: Request, res: Response, next) => {
     // If request is a browser navigating to the /mcp page (GET with Accept: text/html and no MCP auth headers),
     // skip MCP API handler and pass down to the SPA frontend handler.
+    const acceptHeader = (req.header('accept') || '').toLowerCase();
     if (
       req.method === 'GET' &&
-      req.accepts('html') &&
-      !req.accepts('text/event-stream') &&
+      acceptHeader.includes('text/html') &&
+      !acceptHeader.includes('text/event-stream') &&
       !req.header('mcp-session-id') &&
       !req.header('authorization') &&
       !req.header('x-api-key')

@@ -321,6 +321,10 @@ export async function processVerifiedBillingWebhookEvent(event: {
   if (!orgId) {
     return {processed: true};
   }
+  const org = await db.getOrganization(orgId);
+  if (!org) {
+    return {processed: false, orgId};
+  }
 
   const rawPlan = (obj?.metadata?.planCode || '').toUpperCase();
   const planCode: PlanCode =

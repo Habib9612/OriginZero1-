@@ -8,7 +8,7 @@ export function SiteFooter() {
   const { navigate } = useCustomerAuth();
 
   return (
-    <footer className="border-t border-border bg-card">
+    <footer className="border-t border-border bg-white text-foreground">
       <div className="container-page grid gap-12 py-16 lg:grid-cols-[1.2fr_2fr] lg:gap-16">
         <div className="flex max-w-xs flex-col items-start gap-5">
           <Logo
@@ -26,7 +26,9 @@ export function SiteFooter() {
         <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           {footerNav.map((group) => (
             <div key={group.title}>
-              <h2 className="text-sm font-semibold text-foreground">{group.title}</h2>
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
+                {group.title}
+              </h2>
               <ul className="mt-4 flex flex-col gap-3">
                 {group.items.map((item) => {
                   const isInternal = item.href.startsWith('/');
@@ -55,12 +57,12 @@ export function SiteFooter() {
         </nav>
       </div>
 
-      <div className="border-t border-border">
+      <div className="border-t border-border bg-secondary/50">
         <div className="container-page flex flex-col items-start justify-between gap-3 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
           <p>
             © <CurrentYear /> {siteConfig.name} Inc. All rights reserved.
           </p>
-          <p className="font-mono">
+          <p className="font-mono text-muted-foreground">
             One platform · Every way to access the web
           </p>
         </div>

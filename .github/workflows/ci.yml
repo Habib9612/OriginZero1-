@@ -176,15 +176,15 @@ jobs:
 
       - name: Verify fail-closed production startup guards and healthy SQLite boot
         run: |
-          if NODE_ENV=production node dist-server/server.mjs >/tmp/oz-fail-secret.log 2>&1; then
-            echo "Expected production startup without ORIGINZERO_SESSION_SECRET to fail"
+          if NODE_ENV=production ORIGINZERO_REQUIRE_SESSION_SECRET=true node dist-server/server.mjs >/tmp/oz-fail-secret.log 2>&1; then
+            echo "Expected production startup with ORIGINZERO_REQUIRE_SESSION_SECRET=true and no ORIGINZERO_SESSION_SECRET to fail"
             exit 1
           fi
-          if NODE_ENV=production ORIGINZERO_SESSION_SECRET="ci-smoke-session-secret-0123456789abcdef" ORIGINZERO_DATABASE_DRIVER=postgres node dist-server/server.mjs >/tmp/oz-fail-pg.log 2>&1; then
+          if NODE_ENV=production ORIGINZERO_DATABASE_DRIVER=postgres node dist-server/server.mjs >/tmp/oz-fail-pg.log 2>&1; then
             echo "Expected production startup with ORIGINZERO_DATABASE_DRIVER=postgres and no DB config to fail closed"
             exit 1
           fi
-          PORT=3911 NODE_ENV=production ORIGINZERO_SESSION_SECRET="ci-smoke-session-secret-0123456789abcdef" node dist-server/server.mjs >/tmp/oz-boot.log 2>&1 &
+          PORT=3911 NODE_ENV=production node dist-server/server.mjs >/tmp/oz-boot.log 2>&1 &
           PID=$!
           trap "kill $PID 2>/dev/null || true" EXIT
           for i in $(seq 1 20); do

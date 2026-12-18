@@ -139,7 +139,7 @@ export function OverviewSection({
             aria-label="Date window"
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="min-h-[38px] rounded-xl border border-border bg-card px-3 py-1.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+            className="min-h-[38px] rounded-lg border border-border bg-card px-3 py-1.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
           >
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>
@@ -148,7 +148,7 @@ export function OverviewSection({
           <button
             type="button"
             onClick={() => void loadOverview()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer whitespace-nowrap"
           >
             <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
             <span>Refresh</span>
@@ -157,7 +157,7 @@ export function OverviewSection({
       </div>
 
       {showOnboardingChecklist && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-brand-accent/25 bg-indigo-50/50 p-4 shadow-subtle">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-brand-accent/25 bg-indigo-50/55 p-4">
           <div className="space-y-1.5">
             <div className="text-xs font-semibold text-foreground">
               Workspace Setup Checklist
@@ -196,7 +196,7 @@ export function OverviewSection({
             <button
               type="button"
               onClick={onResumeOnboarding}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer whitespace-nowrap"
             >
               <span>Resume Setup</span>
               <ArrowRight className="size-3.5" />
@@ -213,10 +213,10 @@ export function OverviewSection({
 
       {/* KPI Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-border bg-card p-5 shadow-subtle">
+        <div className="card-interactive rounded-xl border border-border bg-card p-5">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Total Requests ({days}d)</span>
-            <span className="flex size-7 items-center justify-center rounded-lg bg-indigo-50 text-brand-accent">
+            <span className="flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-brand-accent">
               <Activity className="size-4" />
             </span>
           </div>
@@ -228,10 +228,10 @@ export function OverviewSection({
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-5 shadow-subtle">
+        <div className="card-interactive rounded-xl border border-border bg-card p-5">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>GHOST Cache Hit Rate</span>
-            <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+            <span className="flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-brand-accent">
               <Zap className="size-4" />
             </span>
           </div>
@@ -243,10 +243,10 @@ export function OverviewSection({
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-5 shadow-subtle">
+        <div className="card-interactive rounded-xl border border-border bg-card p-5">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Latency (Avg / P95)</span>
-            <span className="flex size-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+            <span className="flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-brand-accent">
               <Clock className="size-4" />
             </span>
           </div>
@@ -258,10 +258,10 @@ export function OverviewSection({
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-5 shadow-subtle">
+        <div className="card-interactive rounded-xl border border-border bg-card p-5">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Credits Consumed</span>
-            <span className="flex size-7 items-center justify-center rounded-lg bg-secondary text-foreground">
+            <span className="flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-brand-accent">
               <Layers className="size-4" />
             </span>
           </div>
@@ -276,13 +276,13 @@ export function OverviewSection({
 
       {/* Subscription & Monthly Quota Strip */}
       {sub && usage && (
-        <div className="rounded-xl border border-border bg-card p-5 shadow-subtle">
+        <div className="rounded-xl border border-border bg-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-display text-sm font-semibold text-foreground">
                 {sub.planName} Plan ({sub.planCode})
               </span>
-              <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium uppercase text-emerald-700">
+              <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium uppercase text-emerald-700">
                 {sub.status}
               </span>
             </div>
@@ -327,14 +327,14 @@ export function OverviewSection({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-lg border border-border bg-secondary/70 p-3">
+            <div className="grid grid-cols-2 divide-x divide-border rounded-lg bg-secondary/75">
+              <div className="p-3">
                 <div className="text-[11px] text-muted-foreground">Projects</div>
                 <div className="mt-1 font-semibold tabular-nums text-foreground">
                   {usage.activeProjects} / {usage.maxProjects}
                 </div>
               </div>
-              <div className="rounded-lg border border-border bg-secondary/70 p-3">
+              <div className="p-3">
                 <div className="text-[11px] text-muted-foreground">API Keys</div>
                 <div className="mt-1 font-semibold tabular-nums text-foreground">
                   {usage.activeApiKeys} / {usage.maxApiKeys}
@@ -347,7 +347,7 @@ export function OverviewSection({
 
       {/* Recharts Daily Volume & Layer/Domain Breakdown */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7 rounded-xl border border-border bg-card p-6 shadow-subtle">
+        <div className="lg:col-span-7 rounded-xl border border-border bg-card p-6">
           <div className="flex items-center justify-between pb-4">
             <div>
               <h3 className="font-display text-base font-semibold text-foreground">
@@ -390,9 +390,9 @@ export function OverviewSection({
                   <Tooltip
                     contentStyle={{
                       backgroundColor: '#FFFFFF',
-                      borderColor: '#e2e8f0',
-                      borderRadius: '10px',
-                      boxShadow: '0 8px 24px -4px rgba(15, 23, 42, 0.08)',
+                      borderColor: '#dfe4ee',
+                      borderRadius: '8px',
+                      boxShadow: '0 8px 24px -4px rgba(6, 9, 19, 0.12)',
                       fontSize: '12px',
                       fontFamily: 'JetBrains Mono',
                       color: '#090d16',
@@ -416,13 +416,13 @@ export function OverviewSection({
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="flex h-48 items-center justify-center rounded-xl border border-border bg-secondary/60 px-4 text-center font-mono text-xs text-muted-foreground">
+            <div className="flex h-48 items-center justify-center rounded-lg bg-secondary/65 px-4 text-center font-mono text-xs text-muted-foreground">
               Execute retrievals in the Playground or API to populate daily volume telemetry.
             </div>
           )}
         </div>
 
-        <div className="lg:col-span-5 rounded-xl border border-border bg-card p-6 space-y-5 shadow-subtle">
+        <div className="lg:col-span-5 rounded-xl border border-border bg-card p-6 space-y-5">
           <div>
             <h3 className="font-display text-base font-semibold text-foreground">
               Layer Routing Distribution
@@ -455,7 +455,7 @@ export function OverviewSection({
               })}
             </div>
           ) : (
-            <div className="rounded-xl border border-border bg-secondary/60 p-4 font-mono text-xs text-muted-foreground">
+            <div className="rounded-lg bg-secondary/65 p-4 font-mono text-xs text-muted-foreground">
               No layer routing distribution recorded yet.
             </div>
           )}
@@ -484,7 +484,7 @@ export function OverviewSection({
       </div>
 
       {/* Latest Recorded Pipeline Decision Trace */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+      <div className="rounded-xl border border-border bg-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
           <div>
             <h3 className="font-display text-base font-semibold text-foreground">
@@ -510,7 +510,7 @@ export function OverviewSection({
 
         {latestDetail && latestDetail.steps.length > 0 ? (
           <div className="mt-4 space-y-3">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 divide-y md:divide-y-0 md:divide-x divide-border rounded-lg border border-border bg-secondary/35 md:grid-cols-2 xl:grid-cols-4">
               {latestDetail.steps.map((step, i) => {
                 const isHit = step.outcome === 'hit';
                 const isError = step.outcome === 'error';
@@ -518,12 +518,12 @@ export function OverviewSection({
                   <div
                     key={`${step.stage}-${i}`}
                     className={cn(
-                      'rounded-xl border p-4 transition-colors',
+                      'p-4 transition-colors',
                       isHit
-                        ? 'border-emerald-200 bg-emerald-50/50'
+                        ? 'bg-emerald-50/60'
                         : isError
-                          ? 'border-red-200 bg-red-50/50'
-                          : 'border-border bg-secondary/40'
+                          ? 'bg-red-50/60'
+                          : ''
                     )}
                   >
                     <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
@@ -534,7 +534,7 @@ export function OverviewSection({
                             ? 'bg-emerald-100 text-emerald-800'
                             : isError
                               ? 'bg-red-100 text-red-800'
-                              : 'bg-card text-muted-foreground border border-border'
+                              : 'bg-card text-muted-foreground'
                         )}
                       >
                         {step.outcome}
@@ -548,21 +548,21 @@ export function OverviewSection({
               })}
             </div>
             {latestDetail.decision?.reason && (
-              <div className="rounded-xl border border-border bg-secondary/70 px-4 py-3 font-mono text-xs text-foreground">
+              <div className="rounded-lg bg-secondary/75 px-4 py-3 font-mono text-xs text-foreground">
                 <span className="font-semibold">Decision: </span>
                 <span className="text-muted-foreground">{latestDetail.decision.reason}</span>
               </div>
             )}
           </div>
         ) : (
-          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-border bg-secondary/60 p-5 sm:flex-row sm:items-center">
+          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-lg bg-secondary/65 p-5 sm:flex-row sm:items-center">
             <span className="text-xs text-muted-foreground">
               No request traces recorded yet in this workspace scope.
             </span>
             <button
               type="button"
               onClick={() => onNavigateSection('playground')}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer whitespace-nowrap"
             >
               <span>Open Playground</span>
               <ArrowRight className="size-3.5" />
@@ -572,7 +572,7 @@ export function OverviewSection({
       </div>
 
       {/* Recent Requests Table */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+      <div className="rounded-xl border border-border bg-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
           <h3 className="font-display text-base font-semibold text-foreground">
             Recent Requests
@@ -585,13 +585,13 @@ export function OverviewSection({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter host, URL, ID..."
-                className="rounded-xl border border-border bg-card py-1.5 pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="rounded-lg border border-border bg-card py-1.5 pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
               />
             </div>
             <button
               type="button"
               onClick={() => onNavigateSection('requests')}
-              className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer whitespace-nowrap"
             >
               <span>View All</span>
               <ArrowRight className="size-3.5" />
