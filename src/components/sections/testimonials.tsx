@@ -1,109 +1,100 @@
-import { Quote } from 'lucide-react';
-import { Reveal } from '@/src/components/shared/reveal';
-import { SectionHeading } from '@/src/components/shared/section-heading';
-import { benchmarkStats, testimonialsData } from '@/src/data/home';
-import { cn } from '@/src/lib/utils';
+import { ArrowRight, Check } from 'lucide-react';
+import { architectureSpecs, capabilityStatus } from '@/src/data/home';
+import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 
-function initials(name: string) {
-  return name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .slice(0, 2);
-}
+const DOC_LINKS = [
+  { title: 'Unified API', href: '/api', note: 'Routing policies, layers, and traces' },
+  { title: 'MCP Server', href: '/mcp', note: '6 Streamable HTTP tools & client config' },
+  { title: 'Pricing', href: '/pricing', note: 'Usage metering & plan breakdown' },
+  { title: 'Documentation', href: '/docs', note: 'Guides, auth, and deployment notes' },
+];
 
 export function Testimonials() {
-  const [featured, ...rest] = testimonialsData.items;
+  const { navigate } = useCustomerAuth();
 
   return (
-    <section id="customers" className="scroll-mt-20 border-t border-border bg-white py-20 sm:py-28">
-      <div className="container-page">
-        {/* 4-Column Telemetry Stats Strip */}
-        <dl className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-white shadow-subtle lg:grid-cols-4 lg:divide-y-0">
-          {benchmarkStats.map((s, idx) => (
-            <div key={s.label} className="flex flex-col-reverse gap-1.5 p-6 sm:p-8">
-              <dt className="text-sm text-muted-foreground">{s.label}</dt>
-              <dd
-                className={cn(
-                  'font-display text-3xl font-semibold tracking-[-0.03em] tabular-nums sm:text-4xl',
-                  idx === 0 ? 'text-brand-accent' : 'text-foreground'
-                )}
-              >
-                {s.value}
+    <section
+      id="governance"
+      className="scroll-mt-20 border-t border-[#101116]/10 bg-[#FAFAFA] py-20 sm:py-28"
+    >
+      <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
+        <div className="max-w-[680px]">
+          <h2 className="text-[clamp(1.85rem,3.4vw,2.75rem)] leading-[1.12] font-semibold tracking-[-0.03em] text-[#101116] [text-wrap:balance]">
+            Security and honesty built in. Not bolted on.
+          </h2>
+          <p className="mt-4 text-[1.125rem] leading-[1.6] text-[#56585D]">
+            Every capability below is verifiable in the repository and published inside our machine-readable discovery documents — with no fabricated benchmarks or testimonials.
+          </p>
+        </div>
+
+        {/* Clean hairline spec strip */}
+        <dl className="mt-12 grid grid-cols-2 gap-8 border-y border-[#101116]/12 py-7 lg:grid-cols-4">
+          {architectureSpecs.map((spec) => (
+            <div key={spec.label}>
+              <dt className="text-[12px] text-[#56585D]">{spec.label}</dt>
+              <dd className="mt-1 text-[17px] font-semibold text-[#101116]">
+                {spec.value}
               </dd>
             </div>
           ))}
         </dl>
 
-        <SectionHeading
-          className="mt-20 sm:mt-24"
-          eyebrow={testimonialsData.eyebrow}
-          title={testimonialsData.title}
-        />
+        {/* Two clean editorial columns without boxy borders */}
+        <div className="mt-14 grid gap-12 lg:grid-cols-2 lg:gap-16">
+          <div>
+            <h3 className="text-[18px] font-semibold text-[#101116]">
+              Implemented now
+            </h3>
+            <ul className="mt-5 space-y-3.5 text-[15px] leading-[1.6] text-[#101116]">
+              {capabilityStatus.implemented.map((item) => (
+                <li key={item} className="flex items-start gap-3">
+                  <Check className="mt-1 size-4 shrink-0 text-[#01654C]" aria-hidden="true" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
 
-        <div className="mt-14 grid gap-5 lg:grid-cols-3">
-          <Reveal className="lg:row-span-2">
-            <figure className="relative flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border bg-[#F8FAFC] p-8 text-foreground shadow-subtle card-interactive sm:p-10">
-              <Quote className="size-7 text-brand-accent" aria-hidden="true" />
-              <blockquote className="mt-6 text-xl leading-snug font-medium text-foreground sm:text-2xl">
-                “{featured.quote}”
-              </blockquote>
-              <figcaption className="mt-10 flex items-center gap-3">
-                <Avatar name={featured.name} className="size-11" highlight />
-                <span>
-                  <span className="block text-sm font-semibold text-foreground">{featured.name}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {featured.role}, {featured.company}
-                  </span>
-                </span>
-              </figcaption>
-            </figure>
-          </Reveal>
+          <div>
+            <h3 className="text-[18px] font-semibold text-[#101116]">
+              Operational boundaries &amp; optional modules
+            </h3>
+            <ul className="mt-5 divide-y divide-[#101116]/10 border-t border-[#101116]/10 text-[15px] leading-[1.6] text-[#56585D]">
+              {capabilityStatus.boundaries.map((item) => (
+                <li key={item} className="py-3">
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
 
-          {rest.map((t, i) => (
-            <Reveal key={t.name} delay={0.05 * (i + 1)}>
-              <figure className="flex h-full flex-col justify-between rounded-xl border border-border bg-white p-7 shadow-subtle card-interactive">
-                <blockquote className="text-[0.95rem] leading-relaxed text-foreground">
-                  “{t.quote}”
-                </blockquote>
-                <figcaption className="mt-6 flex items-center gap-3">
-                  <Avatar name={t.name} />
-                  <span>
-                    <span className="block text-sm font-semibold text-foreground">{t.name}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {t.role}, {t.company}
-                    </span>
-                  </span>
-                </figcaption>
-              </figure>
-            </Reveal>
+        {/* Simple hairline doc links replacing boxed pathway grid */}
+        <div className="mt-16 grid gap-x-10 gap-y-2 border-t border-[#101116]/12 pt-10 sm:grid-cols-2 lg:grid-cols-4">
+          {DOC_LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(link.href);
+              }}
+              className="group flex items-start justify-between gap-3 py-3 text-left transition-colors"
+            >
+              <div>
+                <p className="text-[16px] font-semibold text-[#101116] group-hover:text-[#4A54B8] transition-colors">
+                  {link.title}
+                </p>
+                <p className="mt-1 text-[13px] text-[#56585D]">{link.note}</p>
+              </div>
+              <ArrowRight
+                className="mt-1 size-4 shrink-0 text-[#56585D] transition-transform group-hover:translate-x-0.5 group-hover:text-[#4A54B8]"
+                aria-hidden="true"
+              />
+            </a>
           ))}
         </div>
       </div>
     </section>
-  );
-}
-
-function Avatar({
-  name,
-  className,
-  highlight = false,
-}: {
-  name: string;
-  className?: string;
-  highlight?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        'flex size-10 shrink-0 items-center justify-center rounded-lg border font-mono text-xs font-semibold',
-        highlight
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border bg-secondary text-foreground',
-        className
-      )}
-    >
-      {initials(name)}
-    </div>
   );
 }

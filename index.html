@@ -3,22 +3,54 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OriginZero — Web Access Infrastructure for AI Agents</title>
+    <title>OriginZero — Web Retrieval Infrastructure for AI Agents</title>
     <meta
       name="description"
-      content="Give your AI agents the power to access the web. Adaptive retrieval across GHOST caching, LITE feeds, EDGE extraction, and LIVE Chromium sandboxes."
+      content="Retrieve clean Markdown and structured data for AI agents across GHOST cache, LITE HTTP feeds, EDGE evaluation, and optional LIVE browser fallback."
     />
-    <meta property="og:title" content="OriginZero — Web Access Infrastructure for AI Agents" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:site_name" content="OriginZero" />
+    <meta property="og:title" content="OriginZero — Web Retrieval Infrastructure for AI Agents" />
     <meta
       property="og:description"
-      content="Give your AI agents the power to access the web. Adaptive retrieval across GHOST caching, LITE feeds, EDGE extraction, and LIVE Chromium sandboxes."
+      content="Retrieve clean Markdown and structured data for AI agents across GHOST cache, LITE HTTP feeds, EDGE evaluation, and optional LIVE browser fallback."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="OriginZero — Web Retrieval Infrastructure for AI Agents" />
+    <meta
+      name="twitter:description"
+      content="Retrieve clean Markdown and structured data for AI agents across GHOST cache, LITE HTTP feeds, EDGE evaluation, and optional LIVE browser fallback."
+    />
+    <!-- Machine-readable AI Agent Discovery links -->
+    <link rel="alternate" type="text/markdown" href="/llms.txt" title="OriginZero LLMs Documentation Index" />
+    <link rel="alternate" type="text/markdown" href="/llms-full.txt" title="OriginZero Full Technical Reference" />
+    <link rel="alternate" type="application/json" href="/openapi.json" title="OriginZero OpenAPI 3.1 Specification" />
+    <link rel="alternate" type="application/json" href="/agents.json" title="OriginZero Agent Discovery Manifest" />
+    <link rel="alternate" type="application/json" href="/.well-known/mcp.json" title="OriginZero MCP Server Descriptor" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "OriginZero",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "description": "Multi-layer web retrieval infrastructure for AI agents routing requests across GHOST caching, LITE direct HTTP and feed extraction, EDGE quality evaluation, and optional LIVE headless Chromium fallback. Includes a Streamable HTTP Model Context Protocol (MCP) server.",
+        "featureList": [
+          "GHOST caching and HTTP ETag/304 conditional revalidation",
+          "LITE SSRF-pinned HTTP retrieval, RSS/Atom/sitemap detection, and Readability Markdown extraction",
+          "EDGE content quality scoring, alternate feed upgrades, and extraction rescue",
+          "Optional LIVE Playwright Chromium rendering fallback",
+          "Model Context Protocol (MCP) Streamable HTTP server with 6 tools",
+          "Source Intelligence Registry (shadow observation mode)",
+          "OpenAPI 3.1 specification and llms.txt agent documentation"
+        ]
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
   </head>

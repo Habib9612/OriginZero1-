@@ -1,189 +1,213 @@
-import { Check } from 'lucide-react';
-import { Reveal } from '@/src/components/shared/reveal';
-import { SectionHeading } from '@/src/components/shared/section-heading';
-import { featuresData, type FeatureVisual } from '@/src/data/home';
+import { useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 
-const spans = [
-  'lg:col-span-4',
-  'lg:col-span-2',
-  'lg:col-span-2',
-  'lg:col-span-2',
-  'lg:col-span-2',
+interface LayerStory {
+  id: string;
+  index: string;
+  title: string;
+  subtitle: string;
+  input: string;
+  decision: string;
+  outputLabel: string;
+  outputBody: string[];
+  detail: string;
+}
+
+const LAYERS: LayerStory[] = [
+  {
+    id: 'ghost',
+    index: '01',
+    title: 'Ghost retrieval',
+    subtitle: 'Conditional cache & ETag revalidation',
+    input: 'GET https://docs.example.org/api/overview',
+    decision: 'ETag matched → HTTP 304 Not Modified',
+    outputLabel: 'Cached Markdown returned',
+    outputBody: [
+      'Reuses verified snapshot stored in memory LRU (or optional Valkey/Redis).',
+      'Zero HTML re-parsing when the origin confirms content is unchanged.',
+    ],
+    detail:
+      'Every request checks GHOST before touching external bandwidth or extraction pipelines.',
+  },
+  {
+    id: 'lite',
+    index: '02',
+    title: 'Lite extraction',
+    subtitle: 'Direct HTTP with DNS-pinned sockets',
+    input: 'GET https://en.wikipedia.org/wiki/Web_crawler',
+    decision: 'Server-rendered HTML → Readability extraction',
+    outputLabel: 'Structured article Markdown',
+    outputBody: [
+      'Fetches raw HTML directly from Node.js after validating resolved public IPs.',
+      'Strips navigation chrome, scripts, and boilerplate before serializing clean text.',
+    ],
+    detail:
+      'Handles documentation sites, articles, and static pages without launching Chromium.',
+  },
+  {
+    id: 'edge',
+    index: '03',
+    title: 'Edge intelligence',
+    subtitle: 'Quality evaluation & offline rescue',
+    input: 'GET https://journal.example.org/notes/retrieval',
+    decision: 'Readability density low → offline Python rescue',
+    outputLabel: 'Higher-fidelity HTML extraction',
+    outputBody: [
+      'Detects thin extractions, client-side shells, and challenge markers automatically.',
+      'Dispatches raw HTML to Trafilatura or Scrapling with outbound network disabled.',
+    ],
+    detail:
+      'Offline extractors run in memory only — all network egress stays inside Node.js SSRF guards.',
+  },
+  {
+    id: 'feeds',
+    index: '04',
+    title: 'Feed-of-Feeds',
+    subtitle: 'Native RSS, Atom & XML sitemap discovery',
+    input: 'GET https://news.ycombinator.com/rss',
+    decision: 'Detected application/rss+xml syndication',
+    outputLabel: 'Normalized feed entries',
+    outputBody: [
+      'Parses native RSS, Atom, and sitemap XML feeds or advertised alternate feed links.',
+      'Emits structured titles, canonical URLs, and timestamps as Markdown + metadata.',
+    ],
+    detail:
+      'When a site publishes structured syndication, reading the feed beats scraping rendered HTML.',
+  },
+  {
+    id: 'live',
+    index: '05',
+    title: 'Live browser execution',
+    subtitle: 'Optional sandboxed Playwright context',
+    input: 'GET https://app.example.org/changelog',
+    decision: 'Unhydrated JS shell → isolated Chromium',
+    outputLabel: 'Hydrated DOM extraction',
+    outputBody: [
+      'Allocated only when static HTML lacks content and LIVE mode is enabled on the host.',
+      'Blocks images, fonts, and media while enforcing subrequest SSRF checks.',
+    ],
+    detail:
+      'Available on deployments with Playwright binaries and sufficient RAM; cleanly disabled otherwise.',
+  },
 ];
 
 export function Features() {
-  return (
-    <section id="features" className="scroll-mt-20 bg-white py-20 sm:py-28">
-      <div className="container-page">
-        <SectionHeading
-          eyebrow={featuresData.eyebrow}
-          title={featuresData.title}
-          description={featuresData.description}
-        />
+  const [activeId, setActiveId] = useState<string>('ghost');
+  const current = LAYERS.find((l) => l.id === activeId) ?? LAYERS[0];
 
-        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-6">
-          {featuresData.items.map((item, i) => {
-            return (
-              <Reveal
-                key={item.title}
-                delay={i * 0.04}
-                className={cn(spans[i] ?? 'lg:col-span-2', i === 0 && 'sm:col-span-2')}
-              >
-                <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-white text-foreground shadow-subtle transition-all duration-200 card-interactive">
-                  <FeatureArt visual={item.visual} />
-                  <div className="flex flex-1 flex-col gap-2.5 p-6 sm:p-7">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-brand-accent">
-                        0{i + 1}
+  return (
+    <section
+      id="features"
+      className="scroll-mt-20 border-t border-[#101116]/10 bg-[#F6F4FB] py-20 sm:py-28"
+    >
+      <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
+        <div className="max-w-[680px]">
+          <h2 className="text-[clamp(1.85rem,3.4vw,2.75rem)] leading-[1.12] font-semibold tracking-[-0.03em] text-[#101116] [text-wrap:balance]">
+            Give it a URL. Follow the work.
+          </h2>
+          <p className="mt-4 text-[1.125rem] leading-[1.6] text-[#56585D]">
+            Select each stage of the OriginZero pipeline to see how a request moves from URL validation to clean, structured output.
+          </p>
+        </div>
+
+        <div className="mt-14 grid gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:items-start lg:gap-14">
+          {/* OpenBot-style clean hairline list (no puffy cards) */}
+          <div role="tablist" aria-label="Pipeline layers" className="border-t border-[#101116]/15">
+            {LAYERS.map((layer) => {
+              const isSelected = layer.id === activeId;
+              return (
+                <button
+                  key={layer.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveId(layer.id)}
+                  className={cn(
+                    'flex w-full items-start justify-between gap-4 border-b border-[#101116]/15 py-5 text-left transition-colors cursor-pointer',
+                    isSelected ? 'text-[#101116]' : 'text-[#56585D] hover:text-[#101116]'
+                  )}
+                >
+                  <div className="flex items-baseline gap-4">
+                    <span
+                      className={cn(
+                        'font-mono text-[12px] tabular-nums',
+                        isSelected ? 'text-[#101116] font-semibold' : 'text-[#56585D]/70'
+                      )}
+                    >
+                      {layer.index}
+                    </span>
+                    <div>
+                      <span
+                        className={cn(
+                          'block text-[18px] leading-snug',
+                          isSelected ? 'font-semibold text-[#101116]' : 'font-medium'
+                        )}
+                      >
+                        {layer.title}
                       </span>
-                      <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                      <span className="mt-0.5 block text-[14px] text-[#56585D]">
+                        {layer.subtitle}
+                      </span>
                     </div>
-                    <h3 className="mt-1 font-display text-lg font-semibold tracking-tight text-foreground">
-                      {item.title}
-                    </h3>
-                    <p className="text-[0.95rem] leading-relaxed text-muted-foreground">
-                      {item.description}
-                    </p>
                   </div>
-                </article>
-              </Reveal>
-            );
-          })}
+                  <ArrowRight
+                    className={cn(
+                      'mt-1.5 size-4 shrink-0 transition-opacity',
+                      isSelected ? 'opacity-100 text-[#101116]' : 'opacity-0'
+                    )}
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Right large elevated clean document card */}
+          <div className="overflow-hidden rounded-[16px] border border-[#D2C8DF] bg-white shadow-[0_24px_60px_-38px_rgba(0,0,0,0.32)]">
+            <div className="border-b border-[#101116]/10 bg-[#F3EFF8] px-6 py-3 flex items-center justify-between">
+              <span className="font-mono text-[11px] font-medium text-[#6D637A]">
+                Stage {current.index} — {current.title}
+              </span>
+              <span className="font-mono text-[11px] text-[#01654C]">Pipeline flow</span>
+            </div>
+
+            <div className="space-y-6 p-6 sm:p-8">
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#56585D]">
+                  1. Input
+                </p>
+                <p className="mt-1.5 rounded-lg bg-[#FAFAFA] px-4 py-3 font-mono text-[12px] text-[#101116] border border-[#101116]/8">
+                  {current.input}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#56585D]">
+                  2. Routing decision
+                </p>
+                <p className="mt-1.5 text-[16px] font-semibold text-[#101116]">
+                  {current.decision}
+                </p>
+                <p className="mt-1 text-[14px] leading-[1.6] text-[#56585D]">
+                  {current.detail}
+                </p>
+              </div>
+
+              <div className="border-t border-[#101116]/10 pt-5">
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#01654C]">
+                  3. {current.outputLabel}
+                </p>
+                <ul className="mt-2.5 space-y-2 text-[14px] leading-[1.6] text-[#56585D]">
+                  {current.outputBody.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
-  );
-}
-
-function FeatureArt({ visual }: { visual: FeatureVisual }) {
-  return (
-    <div
-      aria-hidden="true"
-      className="relative h-48 overflow-hidden border-b border-border bg-dot-architecture sm:h-52"
-    >
-      {visual === 'routing' && <RoutingArt />}
-      {visual === 'cache' && <CacheArt />}
-      {visual === 'python' && <PythonArt />}
-      {visual === 'browser' && <BrowserArt />}
-      {visual === 'security' && <SecurityArt />}
-    </div>
-  );
-}
-
-function RoutingArt() {
-  const tiers = [
-    { label: 'GHOST Cache', share: 32, latency: '1 ms', bar: 'bg-brand-accent' },
-    { label: 'LITE HTTP / Feeds', share: 53, latency: '42 ms', bar: 'bg-primary' },
-    { label: 'EDGE Readability', share: 78, latency: '115 ms', bar: 'bg-slate-600' },
-    { label: 'LIVE Chromium', share: 15, latency: '890 ms', bar: 'bg-slate-300' },
-  ];
-  return (
-    <div className="relative z-10 flex h-full flex-col justify-between p-6">
-      <div className="flex items-baseline justify-between">
-        <div>
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            Browser sessions avoided
-          </p>
-          <p className="mt-1 font-display text-3xl font-bold tracking-tight tabular-nums text-foreground">
-            85.0%
-          </p>
-        </div>
-        <span className="font-mono text-[11px] font-semibold text-brand-accent">
-          4-tier dispatch
-        </span>
-      </div>
-      <ul className="flex flex-col gap-2">
-        {tiers.map((t) => (
-          <li key={t.label} className="flex items-center gap-3 text-[11px]">
-            <span className="w-28 truncate font-mono text-foreground">{t.label}</span>
-            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200/90">
-              <span className={cn('block h-full rounded-full', t.bar)} style={{ width: `${t.share}%` }} />
-            </span>
-            <span className="w-12 text-right font-mono font-medium tabular-nums text-foreground">{t.latency}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function CacheArt() {
-  return (
-    <div className="relative z-10 flex h-full flex-col justify-between p-6">
-      <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-white font-mono text-xs shadow-subtle">
-        <div className="flex items-center justify-between px-3.5 py-2.5">
-          <span className="text-muted-foreground">If-None-Match</span>
-          <span className="font-semibold text-brand-accent">304 Not Modified</span>
-        </div>
-        <div className="px-3.5 py-2.5 text-foreground truncate">
-          etag: "6d8f-api-v1-verified"
-        </div>
-        <div className="flex items-center justify-between bg-[#F8FAFC] px-3.5 py-2 text-[11px] text-muted-foreground">
-          <span>Payload egress</span>
-          <span className="font-semibold tabular-nums text-foreground">0 bytes · 1 ms</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PythonArt() {
-  const engines = [
-    { name: 'Trafilatura', role: 'Article extraction' },
-    { name: 'Crawl4AI', role: 'Markdown synthesis' },
-    { name: 'Scrapling', role: 'Adaptive selectors' },
-  ];
-  return (
-    <div className="relative z-10 flex h-full flex-col justify-center p-6">
-      <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-white shadow-subtle">
-        {engines.map((e) => (
-          <div key={e.name} className="flex items-center justify-between px-3.5 py-2.5">
-            <span className="text-xs font-semibold text-foreground">{e.name}</span>
-            <span className="font-mono text-[11px] text-muted-foreground">{e.role}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function BrowserArt() {
-  return (
-    <div className="relative z-10 flex h-full flex-col justify-between p-6">
-      <div className="rounded-lg border border-border bg-white p-3.5 shadow-subtle space-y-1.5">
-        <div className="flex items-center justify-between text-xs font-semibold text-foreground">
-          <span>Isolated BrowserContext</span>
-          <span className="font-mono text-[10px] font-semibold text-brand-accent">L3</span>
-        </div>
-        <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
-          Images, fonts &amp; trackers blocked · DOM hydrated
-        </p>
-      </div>
-      <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
-        <Check className="size-3.5 text-brand-accent shrink-0" />
-        <span>Allocated only when static HTML fails</span>
-      </div>
-    </div>
-  );
-}
-
-function SecurityArt() {
-  const checks = [
-    { label: 'DNS socket pinning', state: 'Verified' },
-    { label: 'RFC1918 & metadata block', state: 'Enforced' },
-    { label: 'Playwright context.route', state: 'Active' },
-  ];
-  return (
-    <div className="relative z-10 flex h-full flex-col justify-center p-6">
-      <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-white shadow-subtle">
-        {checks.map((c) => (
-          <div key={c.label} className="flex items-center justify-between gap-2.5 px-3.5 py-2.5">
-            <span className="text-xs font-medium text-foreground truncate">{c.label}</span>
-            <span className="font-mono text-[10px] font-semibold text-brand-accent">{c.state}</span>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

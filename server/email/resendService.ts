@@ -55,6 +55,26 @@ function extractDomain(address: string | null): string | null {
   return emailPart.slice(atIdx + 1).toLowerCase();
 }
 
+const CONSUMER_EMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'ymail.com',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'icloud.com',
+  'me.com',
+  'aol.com',
+  'proton.me',
+  'protonmail.com',
+]);
+
+export function isConsumerEmailDomain(address: string | null | undefined): boolean {
+  const domain = extractDomain(address ?? null);
+  return domain !== null && CONSUMER_EMAIL_DOMAINS.has(domain);
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

@@ -13,10 +13,10 @@ import {
 } from './server/config/env.ts';
 import {IntelligenceEngine, mapRetrievalErrorToHttp} from './server/intelligence/routerEngine.ts';
 import {installGhostRetrieveHook} from './server/memory/installGhostRetrieveHook.ts';
-import {logStructured, telemetryStore} from './server/observability/telemetry.ts';
+import {formatPrometheusMetrics, logStructured, telemetryStore} from './server/observability/telemetry.ts';
 import {AuthRegistry, createAuthMiddleware} from './server/security/auth.ts';
 import {TenantRateLimiter} from './server/security/rateLimiter.ts';
-import {ResendEmailService} from './server/email/resendService.ts';
+import {isConsumerEmailDomain, ResendEmailService} from './server/email/resendService.ts';
 import {
   CacheInvalidateSchema,
   CreateApiKeySchema,
@@ -49,6 +49,8 @@ import {
 } from './server/db/index.ts';
 import {createRegistryRouter} from './server/registry/routes.ts';
 import {createBenchmarkRouter} from './server/benchmark/routes.ts';
+import {integrationRoutes} from './server/routes/integrationRoutes.ts';
+import {createDiscoveryRouter} from './server/routes/discoveryRoutes.ts';
 import {SourceIntelligenceRegistry} from './server/registry/service.ts';
 import {createOriginZeroMcpServer} from './server/mcp/mcpServer.ts';
 import {GeminiAnswerModel} from './server/research/geminiAnswerModel.ts';
@@ -281,36 +283,27 @@ export async function createOriginZeroApp(options: {
     });
   };
 
-  // Agent Discovery Assets (serving proper text/json/xml instead of SPA HTML)
-  app.get('/llms.txt', (_req, res) => {
-    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-    res.send('# OriginZero\n> Intelligent multi-layer web retrieval API for AI agents (GHOST cache -> LITE direct HTTP -> EDGE evaluation -> LIVE browser escalation).\n');
-  });
-  app.get('/llms-full.txt', (_req, res) => {
-    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-    res.send('# OriginZero Comprehensive Guide\nMulti-tier intelligent web retrieval and extraction infrastructure for autonomous AI agents.\n');
-  });
-  app.get('/openapi.json', (_req, res) => {
-    res.json({
-      openapi: '3.1.0',
-      info: {title: 'OriginZero API', version: '1.0.0', description: 'Intelligent web retrieval infrastructure for AI agents.'},
-      paths: {'/api/retrieve': {post: {summary: 'Retrieve URL content', responses: {'200': {description: 'OK'}}}}}
-    });
-  });
-  app.get('/agent-discovery.json', (_req, res) => {
-    res.json({name: 'OriginZero', description: 'Intelligent web retrieval API for AI agents', mcpEndpoint: '/mcp', apiEndpoint: '/api/retrieve'});
-  });
-  app.get('/.well-known/agent-card.json', (_req, res) => {
-    res.json({schemaVersion: 'v1', name: 'OriginZero Retrieval Agent', description: 'Multi-tier intelligent web retrieval and extraction for autonomous agents.', url: 'https://originzero.dev'});
-  });
-  app.get('/sitemap.xml', (_req, res) => {
-    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://originzero.dev/</loc></url></urlset>');
-  });
-  app.get('/robots.txt', (_req, res) => {
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.send('User-agent: *\nAllow: /\nSitemap: https://originzero.dev/sitemap.xml\n');
-  });
+  // Ethical AI Agent Discovery Layer (machine-readable docs, OpenAPI 3.1, agents.json, MCP descriptor, sitemap, robots, audit API)
+  app.use(
+    createDiscoveryRouter({
+      configuredPublicUrl: config.billing.appPublicUrl,
+      geminiApiKey: config.research.geminiApiKey,
+      geminiModel: config.research.model,
+      requireAuthForLiveEval: requireTenantAuth,
+      getRuntimeState: () => ({
+        mcpEnabled: true,
+        researchEnabled: Boolean(researchModel),
+        liveBrowserEnabled: engine.browserRenderer.mode !== 'disabled',
+        liveDisabledReason:
+          engine.browserRenderer.mode === 'disabled'
+            ? engine.browserRenderer.disabledReasonCode ?? null
+            : null,
+        databaseDriver: getActiveDatabaseDriver(),
+        cacheBackend: engine.ghost.getBackendMode(),
+        emailConfigured: Boolean(config.email.resendApiKey && config.email.resendFromEmail),
+      }),
+    })
+  );
 
   // Missing Dashboard JSON routes
   app.get('/api/organizations', requireTenantAuth, async (req, res) => {
@@ -359,6 +352,72 @@ export async function createOriginZeroApp(options: {
         adminConfigured: authRegistry.hasAdminConfigured(),
       },
     });
+  });
+
+  app.get('/api/ready', async (_req, res) => {
+    const dbHealth = await checkDatabaseHealthAsync().catch((err: unknown) => ({
+      healthy: false,
+      error: err instanceof Error ? err.message : 'Database check failed',
+    }));
+    const driver = getActiveDatabaseDriver();
+    const cacheBackend = engine.ghost.getBackendMode();
+    const browserMode = engine.browserRenderer.mode;
+    const warnings: string[] = [];
+
+    if (config.isProduction && driver === 'sqlite') {
+      warnings.push('Using SQLite in production restricts deployment to a single instance.');
+    }
+    if (config.isProduction && cacheBackend !== 'valkey') {
+      warnings.push('Using in-memory cache in production; configure VALKEY_URL for horizontal scaling.');
+    }
+    if (config.auth.sessionSecretSource === 'generated_ephemeral') {
+      warnings.push('ORIGINZERO_SESSION_SECRET is ephemeral; set a persistent secret across restarts.');
+    }
+    if (!authRegistry.hasAdminConfigured()) {
+      warnings.push('ORIGINZERO_ADMIN_KEY is unset; admin routes (/api/metrics, /api/db/backup) fail closed.');
+    }
+    if (!config.email.resendApiKey || !config.email.resendFromEmail) {
+      warnings.push('Transactional email (Resend) is unconfigured; verification emails fail closed.');
+    } else if (isConsumerEmailDomain(config.email.resendFromEmail)) {
+      warnings.push('RESEND_FROM_EMAIL uses a personal mailbox domain; verify a custom domain before production launch.');
+    }
+    if (!config.billing.stripeSecretKey || !config.billing.stripeWebhookSecret) {
+      warnings.push('Stripe billing credentials are unset; billing runs in sandbox ledger mode.');
+    }
+
+    const ready = dbHealth.healthy;
+    return res.status(ready ? 200 : 503).json({
+      ready,
+      environment: config.environment,
+      database: {ok: dbHealth.healthy, driver},
+      cacheBackend,
+      browserMode,
+      warnings,
+    });
+  });
+
+  app.get('/api/metrics', (req, res) => {
+    const configuredAdminKey = config.auth.adminKey?.trim() || '';
+    if (!configuredAdminKey) {
+      return res.status(403).json({
+        error: 'Metrics endpoint disabled until ORIGINZERO_ADMIN_KEY is configured.',
+        code: 'ADMIN_NOT_CONFIGURED',
+      });
+    }
+    const authHeader = req.header('authorization') || '';
+    const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+    const headerKey = (req.header('x-admin-key') || bearer).trim();
+    const a = Buffer.from(headerKey);
+    const b = Buffer.from(configuredAdminKey);
+    if (a.length === 0 || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return res.status(401).json({
+        error: 'Valid admin key required in Authorization Bearer or X-Admin-Key header.',
+        code: 'UNAUTHORIZED',
+      });
+    }
+    res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+    res.set('Cache-Control', 'no-store');
+    return res.send(formatPrometheusMetrics());
   });
 
   // Issues an isolated, short-lived preview session token for interactive browser users.
@@ -1217,6 +1276,7 @@ export async function createOriginZeroApp(options: {
       getActiveSessionsCount: () => mcpServer.activeSessions.size,
     })
   );
+  app.use(integrationRoutes);
   // Browser navigations to /mcp (the public MCP docs page) fall through to the SPA; MCP clients keep transport auth.
   const isBrowserNavigation = (req: Request) =>
     req.method === 'GET' &&

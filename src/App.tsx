@@ -8,9 +8,10 @@ import { SiteFooter } from '@/src/components/layout/site-footer';
 import { Hero } from '@/src/components/sections/hero';
 import { LogoCloud } from '@/src/components/sections/logo-cloud';
 import { Features } from '@/src/components/sections/features';
-import { PlatformPathways } from '@/src/components/sections/platform-pathways';
+import { ConsoleShowcase } from '@/src/components/sections/console-showcase';
 import { SdkSection } from '@/src/components/sections/sdk-section';
 import { Testimonials } from '@/src/components/sections/testimonials';
+import { Faq } from '@/src/components/sections/faq';
 import { Cta } from '@/src/components/sections/cta';
 
 // Dedicated multi-page components
@@ -18,20 +19,22 @@ import { PricingPage } from '@/src/components/pages/PricingPage';
 import { ApiPage } from '@/src/components/pages/ApiPage';
 import { McpPage } from '@/src/components/pages/McpPage';
 import { DocsPage } from '@/src/components/pages/DocsPage';
+import { LegalPage } from '@/src/components/pages/LegalPage';
 
 function LandingPage() {
   const [volume, setVolume] = useState('100k – 1M requests / mo');
 
   return (
-    <div id="top" className="min-h-screen bg-background text-foreground">
+    <div id="top" className="oz-marketing min-h-screen bg-[#FAFAFA] text-[#101116]">
       <SiteHeader />
       <main id="main-content" tabIndex={-1} className="outline-none">
         <Hero />
         <LogoCloud />
         <Features />
-        <PlatformPathways />
+        <ConsoleShowcase />
         <SdkSection />
         <Testimonials />
+        <Faq />
         <Cta volume={volume} setVolume={setVolume} />
       </main>
       <SiteFooter />
@@ -59,6 +62,15 @@ function OriginZeroRouter() {
   }
   if (routePath === '/docs' || routePath === '/documentation') {
     return <DocsPage />;
+  }
+  if (routePath === '/privacy') {
+    return <LegalPage kind="privacy" />;
+  }
+  if (routePath === '/terms') {
+    return <LegalPage kind="terms" />;
+  }
+  if (routePath === '/acceptable-use') {
+    return <LegalPage kind="acceptable-use" />;
   }
 
   if (routePath === '/verify-email') {

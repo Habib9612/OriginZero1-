@@ -1,47 +1,39 @@
 import { Plus } from 'lucide-react';
-import { SectionHeading } from '@/src/components/shared/section-heading';
 import { faqData } from '@/src/data/home';
-import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 
 export function Faq() {
-  const { navigate } = useCustomerAuth();
-
   return (
-    <section id="faq" className="scroll-mt-20 border-t border-border py-20 sm:py-28">
-      <div className="container-page grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
-        <div>
-          <SectionHeading
-            align="left"
-            eyebrow={faqData.eyebrow}
-            title={faqData.title}
-            description={faqData.description}
-          />
-          <a
-            href="/#access"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('/#access');
-            }}
-            className="mt-6 inline-flex text-sm font-medium text-brand-accent hover:underline"
-          >
-            Request engineering walkthrough →
-          </a>
-        </div>
+    <section
+      id="faq"
+      className="scroll-mt-20 border-t border-[#101116]/10 bg-[#F6F4FB] py-20 sm:py-28"
+    >
+      <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
+        <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-20">
+          <div>
+            <h2 className="text-[clamp(1.85rem,3.4vw,2.6rem)] leading-[1.12] font-semibold tracking-[-0.03em] text-[#101116] [text-wrap:balance]">
+              Technical questions.
+            </h2>
+            <p className="mt-4 max-w-[40ch] text-[1rem] leading-[1.6] text-[#56585D]">
+              Straightforward details on routing, extractor isolation, MCP auth, and operational limits.
+            </p>
+          </div>
 
-        <div className="divide-y divide-border border-y border-border">
-          {faqData.items.map((item, i) => (
-            <details key={item.question} name="oz-faq" className="group" open={i === 0}>
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-left font-medium text-foreground transition-colors hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-offset-4 [&::-webkit-details-marker]:hidden">
-                <span>{item.question}</span>
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card transition-transform duration-300 group-open:rotate-45 group-open:border-brand-accent/40 group-open:text-brand-accent">
-                  <Plus className="size-3.5" aria-hidden="true" />
-                </span>
-              </summary>
-              <p className="max-w-xl pb-6 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                {item.answer}
-              </p>
-            </details>
-          ))}
+          <div className="divide-y divide-[#101116]/15 border-y border-[#101116]/15">
+            {faqData.items.map((item, i) => (
+              <details key={item.question} name="oz-faq" className="group" open={i === 0}>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-left text-[16px] font-medium text-[#101116] transition-colors hover:text-[#4A54B8] [&::-webkit-details-marker]:hidden">
+                  <span>{item.question}</span>
+                  <Plus
+                    className="size-4 shrink-0 text-[#56585D] transition-transform duration-200 group-open:rotate-45 group-open:text-[#101116]"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <p className="max-w-[62ch] pb-6 text-[15px] leading-[1.65] text-[#56585D]">
+                  {item.answer}
+                </p>
+              </details>
+            ))}
+          </div>
         </div>
       </div>
     </section>

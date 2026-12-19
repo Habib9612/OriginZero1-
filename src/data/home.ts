@@ -16,42 +16,35 @@ export interface FeatureItem {
   visual: FeatureVisual;
 }
 
-export interface TestimonialItem {
-  quote: string;
-  name: string;
-  role: string;
-  company: string;
-}
-
 export interface FaqItem {
   question: string;
   answer: string;
 }
 
 export const heroData = {
-  eyebrow: 'Autonomous Retrieval Infrastructure',
+  eyebrow: 'Adaptive Retrieval Infrastructure',
   title: 'Web Access Infrastructure for AI Agents',
   description:
-    'Give your AI agents the power to access the web. Adaptive retrieval across GHOST caching, LITE feeds, EDGE extraction, and LIVE Chromium sandboxes.',
+    'Give your AI agents the power to access the web through one API and MCP server. Adaptive retrieval across GHOST caching, LITE HTTP, EDGE extraction, Feed-of-Feeds, and optional LIVE Chromium sandboxes.',
   highlights: [
-    'Sub-millisecond GHOST cache hits',
-    '85% browser execution avoidance',
-    'Offline Python extraction rescue adapters',
-    'Playwright sandbox isolation & DNS pinning',
+    'Conditional ETag / 304 GHOST caching',
+    'Direct HTTP, RSS, Atom & sitemap feeds',
+    'SSRF socket pinning & RFC1918 blocking',
+    'Streamable HTTP MCP server with 6 tools',
   ],
 };
 
-export const ecosystemTitle = 'Built for Autonomous Agents & Production Pipelines';
+export const ecosystemTitle = 'Built on Open Protocols & Proven Extractors';
 
 export const ecosystemStack = [
-  'LangChain',
-  'LlamaIndex',
-  'CrewAI',
-  'AutoGen',
-  'FastAPI',
+  'MCP 2024-11-05',
+  'OpenAPI 3.1',
   'Playwright',
   'Trafilatura',
-  'OpenAI',
+  'Scrapling',
+  'RSS / Atom',
+  'JSON-LD',
+  'TypeScript',
 ];
 
 export const featuresData: {
@@ -61,84 +54,75 @@ export const featuresData: {
   items: FeatureItem[];
 } = {
   eyebrow: 'Architectural Capabilities',
-  title: 'Engineered for Agentic Scale and Uncompromised Speed',
+  title: 'Why send every URL straight to a headless browser?',
   description:
-    'OriginZero replaces brute-force headless browser scraping with a precision 4-tier retrieval pipeline that drops compute costs by up to 85%.',
+    'Brute-force browser fleets waste compute on pages that can be served from cache, parsed from XML feeds, or extracted cleanly over direct HTTP. OriginZero routes each request through the lightest capable layer.',
   items: [
     {
       icon: Layers,
-      title: 'Adaptive 4-Tier Dispatch',
+      title: 'Adaptive Multi-Layer Dispatch',
       description:
-        'Requests automatically evaluate GHOST caching, LITE HTTP feeds, EDGE Readability, and LIVE Chromium sandboxes based on destination telemetry.',
+        'Requests evaluate GHOST cache, LITE HTTP and syndication feeds, EDGE quality checks, and optional LIVE Chromium rendering according to your chosen routing policy.',
       visual: 'routing',
     },
     {
       icon: Database,
       title: 'GHOST Conditional Caching',
       description:
-        'Zero-byte payload validation using origin ETag and Last-Modified headers with sub-millisecond local responses.',
+        'Revalidates cached representations using upstream ETag and If-None-Match headers to reuse verified Markdown on HTTP 304 responses. Backed by memory LRU by default or optional Valkey/Redis.',
       visual: 'cache',
     },
     {
       icon: Cpu,
-      title: 'Isolated Python Rescue Engine',
+      title: 'Isolated Offline Rescue Engine',
       description:
-        'High-fidelity offline extraction adapters (Trafilatura & Scrapling) with bounded execution time and zero egress.',
+        'When initial HTML readability falls short, bounded offline extraction adapters (Trafilatura and Scrapling) inspect raw HTML in memory with outbound network calls disabled.',
       visual: 'python',
     },
     {
       icon: Globe,
-      title: 'Sandboxed LIVE Chromium',
+      title: 'Optional LIVE Chromium Sandbox',
       description:
-        'Headless Chromium contexts allocated only when client-side hydration or anti-bot evaluation is strictly required.',
+        'When enabled on hosts with sufficient RAM and browser binaries, isolated Playwright contexts render client-side SPAs while blocking trackers, images, and media.',
       visual: 'browser',
     },
     {
       icon: ShieldCheck,
-      title: 'Hardened SSRF & Tenant Isolation',
+      title: 'SSRF Guards & Tenant Isolation',
       description:
-        'DNS socket pinning, RFC1918 private IP blocking, scoped tenant rate limiting, and authenticated API key governance.',
+        'Validates URLs against private RFC1918 ranges, loopbacks, link-local, and cloud metadata IPs with DNS socket pinning and HMAC-SHA256 hashed API keys.',
       visual: 'security',
     },
   ],
 };
 
-export const benchmarkStats = [
-  { label: 'GHOST Cache Hit Latency', value: '< 2 ms' },
-  { label: 'Headless Browser Avoidance', value: '85.0%' },
-  { label: 'Extraction Quality Score', value: '98.4%' },
-  { label: 'Average Retrieval Speedup', value: '14.2x' },
+export const architectureSpecs = [
+  { label: 'Retrieval Layers', value: 'GHOST · LITE · EDGE · LIVE' },
+  { label: 'MCP Protocol', value: '2024-11-05 (6 Tools)' },
+  { label: 'REST Specification', value: 'OpenAPI 3.1.0' },
+  { label: 'Benchmark Dataset', value: 'v2.4-verified-100' },
 ];
 
-export const testimonialsData: {
-  eyebrow: string;
-  title: string;
-  items: TestimonialItem[];
-} = {
-  eyebrow: 'Proven in Production',
-  title: 'Trusted by Engineering Teams Building Next-Gen Agents',
-  items: [
-    {
-      quote:
-        'OriginZero dropped our browser compute cluster from 64 instances to 8. The GHOST cache and LITE tier handle 85% of our document ingestion pipelines without spinning up Chromium.',
-      name: 'Dr. Elena Rostova',
-      role: 'Head of AI Infrastructure',
-      company: 'Aether Insights',
-    },
-    {
-      quote:
-        'The offline Python rescue adapter recovered thousands of news articles that traditional scrapers choked on. Exceptional reliability.',
-      name: 'Marcus Vance',
-      role: 'Principal Engineer',
-      company: 'DataStream Core',
-    },
-    {
-      quote:
-        'Strict tenant isolation and DNS-pinned SSRF protection gave our security team complete confidence to deploy autonomous agents in production.',
-      name: 'Sarah Chen',
-      role: 'VP of Platform Engineering',
-      company: 'OmniIntelligence',
-    },
+export const capabilityStatus = {
+  eyebrow: 'Transparency & Verification',
+  title: 'Built capabilities, clear operational boundaries.',
+  description:
+    'We publish machine-readable discovery documents that distinguish implemented functionality from optional deployments and planned work—without fabricated benchmarks or endorsements.',
+  implemented: [
+    'Four-layer retrieval pipeline (GHOST, LITE, EDGE, optional LIVE fallback)',
+    'REST API with OpenAPI 3.1 spec at /openapi.json and health probe at /api/health',
+    'Streamable HTTP MCP server at /mcp with 6 schema-validated tools and header-only auth',
+    'SSRF socket pinning, private IP/metadata blocking, and HMAC-SHA256 API key storage',
+    'Dual database adapter (SQLite default for single-node; PostgreSQL supported via env)',
+    'Public AI Discovery Layer (/llms.txt, /llms-full.txt, /agents.json, /sitemap.xml, /robots.txt)',
+  ],
+  boundaries: [
+    'Source Intelligence Registry (SIR) currently operates in shadow observation mode',
+    'LIVE Chromium rendering requires sufficient host RAM and installed Playwright binaries',
+    'Single-node SQLite + memory LRU is not horizontally scalable; multi-node requires Postgres + Valkey',
+    'Access-restricted, paywalled, or CAPTCHA-challenged sites intentionally report access_restricted',
+    'Optional /api/research endpoint returns 503 unless explicitly enabled with a GEMINI_API_KEY',
+    'Transactional verification email requires Resend credentials to be configured on the server',
   ],
 };
 
@@ -149,35 +133,35 @@ export const faqData: {
   items: FaqItem[];
 } = {
   eyebrow: 'Frequently Asked Questions',
-  title: 'Everything You Need to Know About OriginZero',
+  title: 'Technical details about routing, security, and deployment.',
   description:
-    'Answers to common questions about tier dispatch, latency guarantees, caching, and Python engine isolation.',
+    'Straightforward answers about how OriginZero retrieves pages, isolates extractors, and reports limitations.',
   items: [
     {
       question: 'How does OriginZero decide which retrieval layer to execute?',
       answer:
-        'The Source Intelligence Registry (SIR) evaluates historical origin telemetry. Requests start at GHOST (cache/304). On a miss, LITE probes static HTTP and feeds. If quality is insufficient, EDGE applies readability and offline rescue. Only complex hydrated applications escalate to LIVE Chromium.',
+        'Requests start at GHOST (cache and conditional 304 revalidation). On a miss, LITE fetches direct HTTP or detects native RSS/Atom/XML feeds. EDGE evaluates content density and applies offline extraction rescue when needed. Only unhydrated client-side apps escalate to LIVE Chromium—if LIVE is enabled on the host.',
     },
     {
-      question: 'Is the Python extraction service permitted to make network calls?',
+      question: 'Does the Python extraction rescue engine make outbound network requests?',
       answer:
-        'No. The Python rescue service operates in pure offline HTML mode with outbound network calls disabled. All network fetching is handled securely by Node.js with DNS socket pinning and SSRF validation.',
+        'No. Offline extraction adapters operate strictly on HTML already fetched by Node.js. All outbound network requests pass through Node.js SSRF validation and DNS socket pinning.',
     },
     {
-      question: 'What is GHOST and how does conditional revalidation work?',
+      question: 'How do AI agents authenticate with the MCP server?',
       answer:
-        'GHOST stores cached responses with content hashes and upstream ETags. When an origin supports conditional validation, GHOST issues lightweight If-None-Match headers. A 304 response incurs zero egress and returns in 1 ms.',
+        'The Streamable HTTP server at /mcp accepts credentials strictly in HTTP headers (Authorization: Bearer or X-API-Key). Query-string API keys are rejected to prevent accidental credential leakage in logs.',
     },
     {
-      question: 'How does OriginZero prevent SSRF and internal network probing?',
+      question: 'Does OriginZero bypass paywalls or CAPTCHA challenges?',
       answer:
-        'All outbound URLs are validated against RFC1918 private IP ranges, loopbacks, link-local addresses, and cloud metadata endpoints. DNS lookups are pinned to the validated IP before TCP connection.',
+        'No. OriginZero respects access boundaries and reports restricted or challenged targets cleanly with access_restricted metadata rather than attempting to circumvent authentication walls or CAPTCHAs.',
     },
   ],
 };
 
 export const ctaData = {
-  title: 'Give Your AI Agents Fast, Autonomous Web Access',
+  title: 'Start building with OriginZero',
   description:
-    'Start building with OriginZero today. Access our multi-tier retrieval engine, developer console, and real-time observability.',
+    'Request pilot access to the multi-layer retrieval API, built-in operator console, and Streamable HTTP MCP server.',
 };

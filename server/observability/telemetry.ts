@@ -227,3 +227,97 @@ export function logStructured(
     console.log(line);
   }
 }
+
+export function formatPrometheusMetrics(): string {
+  const s = telemetryStore.getSummary();
+  const lines: string[] = [
+    '# HELP originzero_requests_total Total retrieval requests processed since boot.',
+    '# TYPE originzero_requests_total counter',
+    `originzero_requests_total ${s.requestsTotal}`,
+    '# HELP originzero_cache_hits_total Total GHOST cache hits.',
+    '# TYPE originzero_cache_hits_total counter',
+    `originzero_cache_hits_total ${s.cacheHitsTotal}`,
+    '# HELP originzero_cache_revalidations_304_total Total conditional HTTP 304 revalidations.',
+    '# TYPE originzero_cache_revalidations_304_total counter',
+    `originzero_cache_revalidations_304_total ${s.cacheRevalidations304Total}`,
+    '# HELP originzero_extraction_failures_total Total failed retrievals or extractions.',
+    '# TYPE originzero_extraction_failures_total counter',
+    `originzero_extraction_failures_total ${s.extractionFailuresTotal}`,
+    '# HELP originzero_browser_executions_total Total LIVE browser executions.',
+    '# TYPE originzero_browser_executions_total counter',
+    `originzero_browser_executions_total ${s.browserExecutionsTotal}`,
+    '# HELP originzero_retries_total Total retry attempts.',
+    '# TYPE originzero_retries_total counter',
+    `originzero_retries_total ${s.retriesTotal}`,
+    '# HELP originzero_latency_avg_ms Average retrieval latency in milliseconds.',
+    '# TYPE originzero_latency_avg_ms gauge',
+    `originzero_latency_avg_ms ${s.avgLatencyMs}`,
+    '# HELP originzero_latency_p50_ms Recent p50 retrieval latency in milliseconds.',
+    '# TYPE originzero_latency_p50_ms gauge',
+    `originzero_latency_p50_ms ${s.p50LatencyMs}`,
+    '# HELP originzero_latency_p95_ms Recent p95 retrieval latency in milliseconds.',
+    '# TYPE originzero_latency_p95_ms gauge',
+    `originzero_latency_p95_ms ${s.p95LatencyMs}`,
+    '# HELP originzero_process_memory_rss_bytes Resident set size of the Node.js process in bytes.',
+    '# TYPE originzero_process_memory_rss_bytes gauge',
+    `originzero_process_memory_rss_bytes ${process.memoryUsage().rss}`,
+    '# HELP originzero_process_uptime_seconds Process uptime in seconds.',
+    '# TYPE originzero_process_uptime_seconds gauge',
+    `originzero_process_uptime_seconds ${Math.floor(process.uptime())}`,
+    '# HELP originzero_layer_requests_total Total requests handled per retrieval layer.',
+    '# TYPE originzero_layer_requests_total counter',
+  ];
+  for (const [layer, count] of Object.entries(s.layerSelections)) {
+    const safeLayer = layer.replace(/[^a-z0-9_]/gi, '_');
+    lines.push(`originzero_layer_requests_total{layer="${safeLayer}"} ${count}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+export function reportServerError(
+  event: string,
+  err: unknown,
+  context: Record<string, string | number | boolean | undefined> = {}
+): void {
+  const message = err instanceof Error ? err.message : String(err);
+  logStructured('error', event, {...context, error: message});
+
+  const webhookRaw = process.env.ERROR_REPORTING_WEBHOOK_URL?.trim();
+  if (!webhookRaw) return;
+  let parsed: URL;
+  try {
+    parsed = new URL(webhookRaw);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return;
+  } catch {
+    return;
+  }
+  const safeContext: Record<string, string | number | boolean> = {};
+  for (const [k, v] of Object.entries(context)) {
+    if (v === undefined) continue;
+    if (/key|token|secret|cookie|auth|password/i.test(k)) {
+      safeContext[k] = '[REDACTED]';
+    } else if (typeof v === 'string' && k.toLowerCase().includes('url')) {
+      safeContext[k] = redactUrl(v);
+    } else {
+      safeContext[k] = v;
+    }
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  timer.unref?.();
+  void fetch(parsed.toString(), {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: JSON.stringify({
+      service: 'originzero',
+      ts: new Date().toISOString(),
+      event,
+      error: message.slice(0, 500),
+      context: safeContext,
+    }),
+    signal: controller.signal,
+  })
+    .catch(() => undefined)
+    .finally(() => clearTimeout(timer));
+}
+

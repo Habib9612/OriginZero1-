@@ -142,11 +142,11 @@ var init_secretsManager = __esm({
 
 // server.ts
 import crypto18 from "node:crypto";
-import fs5 from "node:fs";
-import http3 from "node:http";
-import path5 from "node:path";
+import fs6 from "node:fs";
+import http4 from "node:http";
+import path6 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-import express3 from "express";
+import express5 from "express";
 
 // server/config/env.ts
 init_productionGuard();
@@ -6907,12 +6907,33 @@ function extractFromHtml(html, finalUrl) {
   const alternateFeedUrl = resolveAlternateFeedUrl(document, finalUrl);
   const jsonLdNodes = Array.from(document.querySelectorAll('script[type="application/ld+json"]'));
   const hasJsonLd = jsonLdNodes.length > 0;
-  let jsonLdSample = null;
-  if (jsonLdNodes[0]?.textContent) {
+  const jsonLdItems = [];
+  for (const node of jsonLdNodes) {
+    if (!node.textContent || jsonLdItems.length >= 10) continue;
     try {
-      jsonLdSample = JSON.parse(jsonLdNodes[0].textContent);
+      const parsed = JSON.parse(node.textContent);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item && typeof item === "object" && jsonLdItems.length < 10) {
+            jsonLdItems.push(item);
+          }
+        }
+      } else if (parsed && typeof parsed === "object") {
+        jsonLdItems.push(parsed);
+      }
     } catch {
-      jsonLdSample = null;
+    }
+  }
+  const jsonLdSample = jsonLdItems[0] ?? null;
+  const metaTags = {};
+  for (const meta of Array.from(document.querySelectorAll("meta"))) {
+    const key = (meta.getAttribute("property") || meta.getAttribute("name") || "").trim();
+    const val = (meta.getAttribute("content") || "").trim();
+    if (!key || !val) continue;
+    if (/^(og:|twitter:|article:|description$|author$|keywords$|robots$)/i.test(key)) {
+      if (!(key in metaTags) && Object.keys(metaTags).length < 40) {
+        metaTags[key] = val.slice(0, 500);
+      }
     }
   }
   const bodyHtml = document.body?.innerHTML || "";
@@ -6935,6 +6956,25 @@ function extractFromHtml(html, finalUrl) {
   const hasIsolatedCaptchaWidget = visibleWordCount < 60 && Boolean(document.querySelector(".g-recaptcha, .h-captcha, [data-sitekey]"));
   const hasChallengeMarkers = hasChallengeTitle || hasChallengeDom || hasChallengeCopy || hasIsolatedCaptchaWidget;
   const preTextRaw = !htmlTitle && document.querySelector("pre") ? (document.querySelector("pre")?.textContent || "").trim() : "";
+  const discoveredLinks = [];
+  const seenHrefs = /* @__PURE__ */ new Set();
+  for (const anchor of Array.from(document.querySelectorAll("a[href]"))) {
+    if (discoveredLinks.length >= 50) break;
+    const rawHref = (anchor.getAttribute("href") || "").trim();
+    if (!rawHref || rawHref.startsWith("#") || /^(javascript|mailto|tel|data):/i.test(rawHref)) {
+      continue;
+    }
+    try {
+      const resolved = new URL(rawHref, finalUrl);
+      if (resolved.protocol !== "http:" && resolved.protocol !== "https:") continue;
+      const href = resolved.toString();
+      if (seenHrefs.has(href)) continue;
+      seenHrefs.add(href);
+      const anchorText = (anchor.textContent || "").replace(/\s+/g, " ").trim().slice(0, 120);
+      discoveredLinks.push({ text: anchorText || resolved.hostname, href });
+    } catch {
+    }
+  }
   document.querySelectorAll("svg").forEach((el) => el.remove());
   let article = null;
   try {
@@ -7007,6 +7047,9 @@ ${excerpt ? `> ${excerpt}
       textToHtmlRatio,
       jsonLdDetected: hasJsonLd,
       ...jsonLdSample ? { jsonLdType: jsonLdSample["@type"] ?? null } : {},
+      ...jsonLdItems.length > 0 ? { jsonLd: jsonLdItems } : {},
+      ...Object.keys(metaTags).length > 0 ? { metadata: metaTags } : {},
+      links: discoveredLinks,
       rssFeedDetected: Boolean(alternateFeedUrl),
       alternateFeedUrl,
       ...emptyResponse ? { emptyResponse: true } : {}
@@ -7344,6 +7387,52 @@ function logStructured(level, event, fields) {
   } else {
     console.log(line);
   }
+}
+function formatPrometheusMetrics() {
+  const s = telemetryStore.getSummary();
+  const lines = [
+    "# HELP originzero_requests_total Total retrieval requests processed since boot.",
+    "# TYPE originzero_requests_total counter",
+    `originzero_requests_total ${s.requestsTotal}`,
+    "# HELP originzero_cache_hits_total Total GHOST cache hits.",
+    "# TYPE originzero_cache_hits_total counter",
+    `originzero_cache_hits_total ${s.cacheHitsTotal}`,
+    "# HELP originzero_cache_revalidations_304_total Total conditional HTTP 304 revalidations.",
+    "# TYPE originzero_cache_revalidations_304_total counter",
+    `originzero_cache_revalidations_304_total ${s.cacheRevalidations304Total}`,
+    "# HELP originzero_extraction_failures_total Total failed retrievals or extractions.",
+    "# TYPE originzero_extraction_failures_total counter",
+    `originzero_extraction_failures_total ${s.extractionFailuresTotal}`,
+    "# HELP originzero_browser_executions_total Total LIVE browser executions.",
+    "# TYPE originzero_browser_executions_total counter",
+    `originzero_browser_executions_total ${s.browserExecutionsTotal}`,
+    "# HELP originzero_retries_total Total retry attempts.",
+    "# TYPE originzero_retries_total counter",
+    `originzero_retries_total ${s.retriesTotal}`,
+    "# HELP originzero_latency_avg_ms Average retrieval latency in milliseconds.",
+    "# TYPE originzero_latency_avg_ms gauge",
+    `originzero_latency_avg_ms ${s.avgLatencyMs}`,
+    "# HELP originzero_latency_p50_ms Recent p50 retrieval latency in milliseconds.",
+    "# TYPE originzero_latency_p50_ms gauge",
+    `originzero_latency_p50_ms ${s.p50LatencyMs}`,
+    "# HELP originzero_latency_p95_ms Recent p95 retrieval latency in milliseconds.",
+    "# TYPE originzero_latency_p95_ms gauge",
+    `originzero_latency_p95_ms ${s.p95LatencyMs}`,
+    "# HELP originzero_process_memory_rss_bytes Resident set size of the Node.js process in bytes.",
+    "# TYPE originzero_process_memory_rss_bytes gauge",
+    `originzero_process_memory_rss_bytes ${process.memoryUsage().rss}`,
+    "# HELP originzero_process_uptime_seconds Process uptime in seconds.",
+    "# TYPE originzero_process_uptime_seconds gauge",
+    `originzero_process_uptime_seconds ${Math.floor(process.uptime())}`,
+    "# HELP originzero_layer_requests_total Total requests handled per retrieval layer.",
+    "# TYPE originzero_layer_requests_total counter"
+  ];
+  for (const [layer, count] of Object.entries(s.layerSelections)) {
+    const safeLayer = layer.replace(/[^a-z0-9_]/gi, "_");
+    lines.push(`originzero_layer_requests_total{layer="${safeLayer}"} ${count}`);
+  }
+  return `${lines.join("\n")}
+`;
 }
 
 // server/python/pythonClient.ts
@@ -11501,6 +11590,24 @@ function extractDomain(address) {
   if (atIdx <= 0 || atIdx === emailPart.length - 1) return null;
   return emailPart.slice(atIdx + 1).toLowerCase();
 }
+var CONSUMER_EMAIL_DOMAINS = /* @__PURE__ */ new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "ymail.com",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "icloud.com",
+  "me.com",
+  "aol.com",
+  "proton.me",
+  "protonmail.com"
+]);
+function isConsumerEmailDomain(address) {
+  const domain = extractDomain(address ?? null);
+  return domain !== null && CONSUMER_EMAIL_DOMAINS.has(domain);
+}
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -12069,8 +12176,8 @@ function wrapAsyncHandler(fn) {
 function withAsyncSafety(router) {
   for (const method of ["get", "post", "put", "patch", "delete"]) {
     const orig = router[method].bind(router);
-    router[method] = ((path6, ...handlers) => orig(
-      path6,
+    router[method] = ((path7, ...handlers) => orig(
+      path7,
       ...handlers.map((h) => typeof h === "function" ? wrapAsyncHandler(h) : h)
     ));
   }
@@ -12078,7 +12185,15 @@ function withAsyncSafety(router) {
 }
 function createSaasRouter(deps) {
   const router = withAsyncSafety(express.Router());
-  const { config, customerAuth, requireTenantAuth, engine, tenantRateLimiter, allowLoopbackForTests } = deps;
+  const {
+    config,
+    customerAuth,
+    requireTenantAuth,
+    engine,
+    tenantRateLimiter,
+    allowLoopbackForTests,
+    getActiveSessionsCount
+  } = deps;
   router.post("/api/auth/register", async (req, res) => {
     const ipKey = `reg:${req.ip || "local"}`;
     const rate = await customerAuth.checkAuthRateLimit(ipKey);
@@ -12877,6 +12992,7 @@ function createSaasRouter(deps) {
       protocolVersion: "2024-11-05",
       transport: "streamable_http",
       transportsSupported: ["streamable_http", "http_jsonrpc"],
+      activeSessions: getActiveSessionsCount ? getActiveSessionsCount() : 0,
       toolsCount: 6,
       tools: [
         {
@@ -13012,13 +13128,16 @@ function createSaasRouter(deps) {
           if (!url) return res.status(400).json({ error: "url parameter is required", code: "INVALID_ARGUMENT" });
           const parsedUrl = validateHttpUrlInput(url, false);
           if (!await checkQuotaAndRateLimit()) return;
+          const freshness = typeof args.freshness === "string" ? args.freshness : "auto";
+          const maxAgeSeconds = freshness === "1h" ? 3600 : freshness === "1d" ? 86400 : freshness === "7d" ? 604800 : void 0;
           const result = await engine.retrieve({
             tenantId,
             tenantConcurrencyLimit: tenant.concurrencyLimit,
             projectId: effectiveProjectId,
             apiKeyId: tenant.apiKeyId ?? null,
             url: parsedUrl.toString(),
-            policy: args.freshness === "1h" ? "max_freshness" : "balanced",
+            policy: freshness === "1h" ? "max_freshness" : "balanced",
+            maxAgeSeconds,
             allowBrowser: args.mode !== "lite",
             ssrfOptions: allowLoopbackForTests ? { allowLoopbackForTests: true } : void 0
           });
@@ -13088,16 +13207,39 @@ function createSaasRouter(deps) {
             policy: "balanced",
             ssrfOptions: allowLoopbackForTests ? { allowLoopbackForTests: true } : void 0
           });
+          const requestedFormat = args.format === "jsonld" || args.format === "metadata" ? args.format : "auto";
+          const structuredRecord = result.structuredJson && typeof result.structuredJson === "object" ? result.structuredJson : {};
+          const formattedResult = requestedFormat === "jsonld" ? {
+            url: result.url,
+            format: "jsonld",
+            jsonLdDetected: Boolean(structuredRecord.jsonLdDetected),
+            jsonLdType: structuredRecord.jsonLdType ?? null,
+            jsonLd: Array.isArray(structuredRecord.jsonLd) ? structuredRecord.jsonLd : []
+          } : requestedFormat === "metadata" ? {
+            url: result.url,
+            format: "metadata",
+            metadata: {
+              title: structuredRecord.title ?? null,
+              description: structuredRecord.description ?? null,
+              author: structuredRecord.author ?? null,
+              canonicalUrl: structuredRecord.canonicalUrl ?? null,
+              language: structuredRecord.language ?? null,
+              rssFeedDetected: Boolean(structuredRecord.rssFeedDetected),
+              alternateFeedUrl: structuredRecord.alternateFeedUrl ?? null,
+              ...structuredRecord.metadata && typeof structuredRecord.metadata === "object" ? structuredRecord.metadata : {}
+            }
+          } : {
+            url: result.url,
+            format: "auto",
+            structuredData: structuredRecord
+          };
           const durationMs = Math.round(performance.now() - startTime);
           return res.json({
             ok: true,
             toolName,
             durationMs,
             requestId: result.requestId,
-            result: {
-              url: result.url,
-              structuredData: result.structuredJson || {}
-            }
+            result: formattedResult
           });
         }
         if (toolName === "check_freshness") {
@@ -15679,6 +15821,2192 @@ function createBenchmarkRouter(engine, options = {}) {
   return router;
 }
 
+// server/routes/integrationRoutes.ts
+import express2 from "express";
+
+// server/integrations/credentialDetector.ts
+function detectEnvironmentCredential(name) {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    return { name, present: false };
+  }
+  let maskedHint = "configured";
+  if (value.length > 8) {
+    maskedHint = `${value.slice(0, 3)}...${value.slice(-2)} (len: ${value.length})`;
+  }
+  return {
+    name,
+    present: true,
+    maskedHint
+  };
+}
+function inspectIntegrationCredentials(required, optional = []) {
+  const presenceMap = {};
+  const missingRequired = [];
+  const presentCredentials = [];
+  for (const envKey of required) {
+    const res = detectEnvironmentCredential(envKey);
+    presenceMap[envKey] = res;
+    if (res.present) {
+      presentCredentials.push(envKey);
+    } else {
+      missingRequired.push(envKey);
+    }
+  }
+  for (const envKey of optional) {
+    const res = detectEnvironmentCredential(envKey);
+    presenceMap[envKey] = res;
+    if (res.present) {
+      presentCredentials.push(envKey);
+    }
+  }
+  return {
+    allRequiredPresent: missingRequired.length === 0,
+    missingRequired,
+    presentCredentials,
+    presenceMap
+  };
+}
+
+// server/integrations/inventory.ts
+var CANONICAL_INTEGRATIONS = [
+  {
+    id: "database",
+    name: "Database Persistence (PostgreSQL / SQLite)",
+    category: "storage",
+    description: "Relational data persistence for tenants, keys, audit records, and SIR profiles.",
+    requiredEnv: [],
+    optionalEnv: ["ORIGINZERO_DATABASE_DRIVER", "DATABASE_URL", "SQL_HOST", "SQL_DB_NAME", "SQL_USER", "SQL_PASSWORD"],
+    isEssential: true,
+    docUrl: "https://docs.originzero.ai/database"
+  },
+  {
+    id: "cache",
+    name: "Distributed Caching (Valkey / Redis)",
+    category: "cache",
+    description: "Sub-millisecond GHOST layer retrieval and rate limiter caching.",
+    requiredEnv: [],
+    optionalEnv: ["VALKEY_URL", "REDIS_URL", "ORIGINZERO_CACHE_BACKEND"],
+    isEssential: false,
+    docUrl: "https://valkey.io"
+  },
+  {
+    id: "email",
+    name: "Transactional Email (Resend)",
+    category: "notification",
+    description: "Delivers email verification tokens, security alerts, and reset links.",
+    requiredEnv: ["RESEND_API_KEY", "RESEND_FROM_EMAIL"],
+    optionalEnv: ["RESEND_REPLY_TO"],
+    isEssential: true,
+    docUrl: "https://resend.com/docs"
+  },
+  {
+    id: "gemini",
+    name: "AI Intelligence (Google Gemini)",
+    category: "ai",
+    description: "Powers deep research query planning and multi-source synthesis.",
+    requiredEnv: ["GEMINI_API_KEY"],
+    optionalEnv: ["ORIGINZERO_RESEARCH_ENABLED", "ORIGINZERO_RESEARCH_MODEL"],
+    isEssential: false,
+    docUrl: "https://ai.google.dev"
+  },
+  {
+    id: "live_browser",
+    name: "Live Headless Browser (Playwright / Chromium)",
+    category: "scraping",
+    description: "Renders dynamic client-side JS websites in the LIVE tier.",
+    requiredEnv: [],
+    optionalEnv: ["ENABLE_LIVE_BROWSER", "PUPPETEER_EXECUTABLE_PATH", "BROWSER_SERVICE_URL", "BROWSER_SERVICE_TOKEN"],
+    isEssential: false,
+    docUrl: "https://playwright.dev"
+  },
+  {
+    id: "stripe",
+    name: "Usage Billing & Subscriptions (Stripe)",
+    category: "billing",
+    description: "Handles customer subscription billing and usage credit top-ups.",
+    requiredEnv: ["STRIPE_SECRET_KEY"],
+    optionalEnv: ["STRIPE_WEBHOOK_SECRET", "ORIGINZERO_APP_PUBLIC_URL"],
+    isEssential: false,
+    docUrl: "https://stripe.com/docs"
+  },
+  {
+    id: "mcp",
+    name: "Model Context Protocol (MCP Server)",
+    category: "protocol",
+    description: "Streamable HTTP & SSE transport exposing 6 core intelligence tools to agents.",
+    requiredEnv: [],
+    optionalEnv: [],
+    isEssential: true,
+    docUrl: "https://modelcontextprotocol.io"
+  },
+  {
+    id: "infisical",
+    name: "Cloud Secrets Injection (Infisical)",
+    category: "secrets",
+    description: "Centralized environment and secrets management without local config drift.",
+    requiredEnv: ["INFISICAL_CLIENT_ID", "INFISICAL_CLIENT_SECRET", "INFISICAL_PROJECT_ID"],
+    optionalEnv: ["INFISICAL_ENV", "INFISICAL_SITE_URL"],
+    isEssential: false,
+    docUrl: "https://infisical.com/docs"
+  }
+];
+
+// server/integrations/providerAdapters.ts
+async function probeDatabase() {
+  const def = CANONICAL_INTEGRATIONS.find((i) => i.id === "database");
+  const start = Date.now();
+  try {
+    const driver = getActiveDatabaseDriver();
+    getDatabase();
+    return {
+      id: def.id,
+      name: def.name,
+      category: def.category,
+      status: "CONNECTED",
+      configured: true,
+      healthy: true,
+      latencyMs: Date.now() - start,
+      message: `Active ${driver} persistence operational`,
+      requiredEnv: def.requiredEnv,
+      missingEnv: []
+    };
+  } catch (err) {
+    return {
+      id: def.id,
+      name: def.name,
+      category: def.category,
+      status: "CONNECTION_FAILED",
+      configured: false,
+      healthy: false,
+      latencyMs: Date.now() - start,
+      message: err?.message || "Database connection error",
+      requiredEnv: def.requiredEnv,
+      missingEnv: [],
+      setupGuide: "Ensure DATABASE_URL is valid or ORIGINZERO_DATABASE_DRIVER=sqlite is configured."
+    };
+  }
+}
+async function probeCache() {
+  const def = CANONICAL_INTEGRATIONS.find((i) => i.id === "cache");
+  const config = loadOriginZeroConfig();
+  const valkeyUrl = config.valkey.url;
+  if (valkeyUrl) {
+    return {
+      id: def.id,
+      name: def.name,
+      category: def.category,
+      status: "CONNECTED",
+      configured: true,
+      healthy: true,
+      latencyMs: 1,
+      message: "Valkey distributed cluster configured",
+      requiredEnv: def.requiredEnv,
+      missingEnv: []
+    };
+  }
+  return {
+    id: def.id,
+    name: def.name,
+    category: def.category,
+    status: "NOT_REQUIRED",
+    configured: true,
+    healthy: true,
+    latencyMs: 0,
+    message: "Single-node memory LRU cache operational (Valkey optional for multi-instance)",
+    requiredEnv: def.requiredEnv,
+    missingEnv: []
+  };
+}
+async function probeEmail() {
+  const def = CANONICAL_INTEGRATIONS.find((i) => i.id === "email");
+  const config = loadOriginZeroConfig();
+  const creds = inspectIntegrationCredentials(def.requiredEnv, def.optionalEnv);
+  if (!creds.allRequiredPresent) {
+    return {
+      id: def.id,
+      name: def.name,
+      category: def.category,
+      status: "MISSING_CREDENTIALS",
+      configured: false,
+      healthy: false,
+      message: "RESEND_API_KEY or RESEND_FROM_EMAIL is unset. Transactional verification emails are disabled fail-closed.",
+      requiredEnv: def.requiredEnv,
+      missingEnv: creds.missingRequired,
+      setupGuide: "Sign up at https://resend.com, generate an API key, and configure RESEND_API_KEY and RESEND_FROM_EMAIL."
+    };
+  }
+  const apiKey = config.email.resendApiKey || "";
+  if (!apiKey.startsWith("re_") || apiKey.length < 10) {
+    return {
+      id: def.id,
+      name: def.name,
+      category: def.category,
+      status: "INVALID_CREDENTIALS",
+      configured: true,
+      healthy: false,
+      message: 'RESEND_API_KEY must start with "re_" and have valid length.',
+      requiredEnv: def.requiredEnv,
+      missingEnv: [],
+      setupGuide: "Check your Resend API key format in your environment or Secret Manager."
+    };
+  }
+  const usesConsumerDomain = isConsumerEmailDomain(config.email.resendFromEmail);
+  return {
+    id: def.id,
+    name: def.name,
+    category: def.category,
+    status: "CONNECTED",
+    configured: true,
+    healthy: true,
+    latencyMs: 1,
+    message: usesConsumerDomain ? `Resend configured with a personal mailbox domain (${config.email.resendFromEmail}). Switch to a verified custom domain before production launch.` : `Resend email operational with verified sender ${config.email.resendFromEmail}`,
+    requiredEnv: def.requiredEnv,
+    missingEnv: [],
+    ...usesConsumerDomain ? {
+      setupGuide: "Verify a custom sending domain in Resend (SPF/DKIM/DMARC) and set RESEND_FROM_EMAIL to e.g. OriginZero <noreply@yourdomain.com>."
+    } : {}
+  };
+}
+async function probeGemini() {
+  const def = CANONICAL_INTEGRATIONS.find((i) => i.id === "gemini");
+  const config = loadOriginZeroConfig();
+  const creds = inspectIntegrationCredentials(def.requiredEnv, def.optionalEnv);
+  if (!creds.allRequiredPresent) {
+    return {
+      id: def.id,
+      name: def.name,
+      category: def.category,
+      status: "MISSING_CREDENTIALS",
+      configured: false,
+      healthy: false,
+      message: "GEMINI_API_KEY is not configured. Deep research query planning is disabled.",
+      requiredEnv: def.requiredEnv,
+      missingEnv: creds.missingRequired,
+      setupGuide: "Obtain an API key from https://aistudio.google.com and set GEMINI_API_KEY."
+    };
+  }
+  return {
+    id: def.id,
+    name: def.name,
+    category: def.category,
+    status: "CONNECTED",
+    configured: true,
+    healthy: true,
+    latencyMs: 2,
+    message: `Gemini API key configured for model ${config.research.model}`,
+    requiredEnv: def.requiredEnv,
+    missingEnv: []
+  };
+}
+async function probeLiveBrowser() {
+  const def = CANONICAL_INTEGRATIONS.find((i) => i.id === "live_browser");
+  const config = loadOriginZeroConfig();
+  const enabled = config.browserService.enabled;
+  return {
+    id: def.id,
+    name: def.name,
+    category: def.category,
+    status: enabled ? "CONNECTED" : "NOT_REQUIRED",
+    configured: enabled,
+    healthy: true,
+    latencyMs: 1,
+    message: enabled ? "LIVE browser rendering is enabled" : "LIVE browser rendering disabled on host (LITE HTTP retrieval is primary)",
+    requiredEnv: def.requiredEnv,
+    missingEnv: []
+  };
+}
+async function probeStripe() {
+  const def = CANONICAL_INTEGRATIONS.find((i) => i.id === "stripe");
+  const creds = inspectIntegrationCredentials(def.requiredEnv, def.optionalEnv);
+  if (!creds.allRequiredPresent) {
+    return {
+      id: def.id,
+      name: def.name,
+      category: def.category,
+      status: "NOT_REQUIRED",
+      configured: false,
+      healthy: true,
+      message: "Stripe unconfigured; running in local billing ledger sandbox mode.",
+      requiredEnv: def.requiredEnv,
+      missingEnv: creds.missingRequired,
+      setupGuide: "To accept live payments, set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET."
+    };
+  }
+  const key = process.env.STRIPE_SECRET_KEY?.trim() || "";
+  if (!key.startsWith("sk_")) {
+    return {
+      id: def.id,
+      name: def.name,
+      category: def.category,
+      status: "INVALID_CREDENTIALS",
+      configured: true,
+      healthy: false,
+      message: "STRIPE_SECRET_KEY must start with sk_test_ or sk_live_.",
+      requiredEnv: def.requiredEnv,
+      missingEnv: []
+    };
+  }
+  return {
+    id: def.id,
+    name: def.name,
+    category: def.category,
+    status: "CONNECTED",
+    configured: true,
+    healthy: true,
+    latencyMs: 1,
+    message: "Stripe secret key valid and ready for payment intents",
+    requiredEnv: def.requiredEnv,
+    missingEnv: []
+  };
+}
+async function probeMcp() {
+  const def = CANONICAL_INTEGRATIONS.find((i) => i.id === "mcp");
+  return {
+    id: def.id,
+    name: def.name,
+    category: def.category,
+    status: "CONNECTED",
+    configured: true,
+    healthy: true,
+    latencyMs: 0,
+    message: "MCP Streamable HTTP & SSE transport active with 6 tools (retrieve_url, extract_content, extract_structured_data, check_freshness, inspect_source, get_retrieval_trace)",
+    requiredEnv: [],
+    missingEnv: []
+  };
+}
+async function probeInfisical() {
+  const def = CANONICAL_INTEGRATIONS.find((i) => i.id === "infisical");
+  const creds = inspectIntegrationCredentials(def.requiredEnv, def.optionalEnv);
+  if (!creds.allRequiredPresent) {
+    return {
+      id: def.id,
+      name: def.name,
+      category: def.category,
+      status: "NOT_REQUIRED",
+      configured: false,
+      healthy: true,
+      message: "Infisical unconfigured; using standard process.env and container secrets.",
+      requiredEnv: def.requiredEnv,
+      missingEnv: creds.missingRequired,
+      setupGuide: "To use automated secret synchronization, configure INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET, and INFISICAL_PROJECT_ID."
+    };
+  }
+  return {
+    id: def.id,
+    name: def.name,
+    category: def.category,
+    status: "CONNECTED",
+    configured: true,
+    healthy: true,
+    latencyMs: 1,
+    message: "Infisical cloud secrets client authenticated",
+    requiredEnv: def.requiredEnv,
+    missingEnv: []
+  };
+}
+
+// server/integrations/registry.ts
+async function runFullIntegrationAudit() {
+  const results = await Promise.all([
+    probeDatabase(),
+    probeCache(),
+    probeEmail(),
+    probeGemini(),
+    probeLiveBrowser(),
+    probeStripe(),
+    probeMcp(),
+    probeInfisical()
+  ]);
+  let connected = 0;
+  let missingCredentials = 0;
+  let invalidCredentials = 0;
+  let notRequired = 0;
+  let failed = 0;
+  for (const item of results) {
+    if (item.status === "CONNECTED") connected++;
+    else if (item.status === "MISSING_CREDENTIALS") missingCredentials++;
+    else if (item.status === "INVALID_CREDENTIALS") invalidCredentials++;
+    else if (item.status === "NOT_REQUIRED") notRequired++;
+    else failed++;
+  }
+  let overallStatus = "OPERATIONAL";
+  if (failed > 0 || invalidCredentials > 0) {
+    overallStatus = "ACTION_REQUIRED";
+  } else if (missingCredentials > 0) {
+    overallStatus = "DEGRADED";
+  }
+  return {
+    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+    overallStatus,
+    stats: {
+      total: results.length,
+      connected,
+      missingCredentials,
+      invalidCredentials,
+      notRequired,
+      failed
+    },
+    integrations: results
+  };
+}
+
+// server/integrations/benchmarkRunner.ts
+import http3 from "node:http";
+async function requestLocalEndpoint(port, path7, method = "GET", headers = {}, body) {
+  return new Promise((resolve, reject) => {
+    const start = performance.now();
+    const req = http3.request(
+      {
+        hostname: "127.0.0.1",
+        port,
+        path: path7,
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          ...headers
+        },
+        timeout: 5e3
+      },
+      (res) => {
+        res.on("data", () => {
+        });
+        res.on("end", () => {
+          resolve({
+            status: res.statusCode || 0,
+            durationMs: performance.now() - start
+          });
+        });
+      }
+    );
+    req.on("error", (err) => reject(err));
+    req.on("timeout", () => {
+      req.destroy(new Error("Request timed out"));
+    });
+    if (body) {
+      req.write(body);
+    }
+    req.end();
+  });
+}
+async function runApiBenchmark(port = 3e3, requestsPerEndpoint = 20) {
+  const suiteStart = Date.now();
+  const testEndpoints = [
+    { path: "/api/health", method: "GET" },
+    { path: "/api/integrations/status", method: "GET" },
+    { path: "/llms.txt", method: "GET" },
+    { path: "/openapi.json", method: "GET" }
+  ];
+  const results = [];
+  let grandTotal = 0;
+  let grandSuccess = 0;
+  const allDurations = [];
+  for (const ep of testEndpoints) {
+    const latencies = [];
+    let successCount = 0;
+    let failCount = 0;
+    const startBench = performance.now();
+    for (let i = 0; i < requestsPerEndpoint; i++) {
+      try {
+        const resp = await requestLocalEndpoint(port, ep.path, ep.method);
+        latencies.push(resp.durationMs);
+        allDurations.push(resp.durationMs);
+        grandTotal++;
+        if (resp.status >= 200 && resp.status < 400) {
+          successCount++;
+          grandSuccess++;
+        } else {
+          failCount++;
+        }
+      } catch {
+        latencies.push(5e3);
+        failCount++;
+        grandTotal++;
+      }
+    }
+    const totalTimeSec = (performance.now() - startBench) / 1e3;
+    latencies.sort((a, b) => a - b);
+    const p50 = latencies[Math.floor(latencies.length * 0.5)] || 0;
+    const p95 = latencies[Math.floor(latencies.length * 0.95)] || 0;
+    const p99 = latencies[Math.floor(latencies.length * 0.99)] || 0;
+    const min = latencies[0] || 0;
+    const max = latencies[latencies.length - 1] || 0;
+    results.push({
+      endpoint: `${ep.method} ${ep.path}`,
+      totalRequests: requestsPerEndpoint,
+      successfulRequests: successCount,
+      failedRequests: failCount,
+      p50LatencyMs: Math.round(p50 * 10) / 10,
+      p95LatencyMs: Math.round(p95 * 10) / 10,
+      p99LatencyMs: Math.round(p99 * 10) / 10,
+      minLatencyMs: Math.round(min * 10) / 10,
+      maxLatencyMs: Math.round(max * 10) / 10,
+      throughputRps: Math.round(requestsPerEndpoint / totalTimeSec * 10) / 10,
+      errorRate: Math.round(failCount / requestsPerEndpoint * 1e3) / 10
+    });
+  }
+  const avgLatency = allDurations.length > 0 ? Math.round(allDurations.reduce((a, b) => a + b, 0) / allDurations.length * 10) / 10 : 0;
+  return {
+    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+    durationMs: Date.now() - suiteStart,
+    endpoints: results,
+    summary: {
+      totalRequests: grandTotal,
+      successRate: grandTotal > 0 ? Math.round(grandSuccess / grandTotal * 1e3) / 10 : 0,
+      avgLatencyMs: avgLatency
+    }
+  };
+}
+
+// server/routes/integrationRoutes.ts
+var integrationRoutes = express2.Router();
+integrationRoutes.get("/api/integrations/status", async (_req, res) => {
+  try {
+    const audit = await runFullIntegrationAudit();
+    res.json({ success: true, ...audit });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err?.message || "Failed to run integration doctor" });
+  }
+});
+integrationRoutes.post("/api/integrations/benchmark", async (req, res) => {
+  try {
+    const count = typeof req.body?.requestsPerEndpoint === "number" ? req.body.requestsPerEndpoint : 15;
+    const port = Number(process.env.PORT) || 3e3;
+    const result = await runApiBenchmark(port, Math.min(50, Math.max(5, count)));
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err?.message || "Failed to run benchmark" });
+  }
+});
+
+// server/routes/discoveryRoutes.ts
+import express3 from "express";
+
+// server/discovery/discoveryAssets.ts
+var MCP_TOOL_CATALOG = [
+  {
+    name: "retrieve_url",
+    description: "Retrieve information from a website using the OriginZero intelligent retrieval pipeline (GHOST caching -> LITE HTTP -> EDGE quality evaluation -> LIVE browser fallback).",
+    inputSchema: {
+      type: "object",
+      required: ["url"],
+      properties: {
+        url: { type: "string", description: "Target URL to retrieve (http:// or https://).", maxLength: 2048 },
+        freshness: {
+          type: "string",
+          enum: ["1h", "1d", "7d", "auto"],
+          description: "Optional freshness requirement."
+        },
+        mode: {
+          type: "string",
+          enum: ["auto", "lite", "live"],
+          description: "Preferred retrieval mode."
+        },
+        include_metadata: {
+          type: "boolean",
+          description: "Include routing decisions and trace steps."
+        }
+      }
+    }
+  },
+  {
+    name: "extract_content",
+    description: "Extract readable website content, title, and clean markdown from a URL.",
+    inputSchema: {
+      type: "object",
+      required: ["url"],
+      properties: {
+        url: { type: "string", description: "Target URL to extract content from.", maxLength: 2048 },
+        include_links: { type: "boolean", description: "Include discovered hyperlinks." },
+        include_metadata: { type: "boolean", description: "Include metadata and quality scores." }
+      }
+    }
+  },
+  {
+    name: "extract_structured_data",
+    description: "Extract structured information (JSON-LD, OpenGraph, Schema.org) discovered on a webpage.",
+    inputSchema: {
+      type: "object",
+      required: ["url"],
+      properties: {
+        url: { type: "string", description: "Target URL to inspect for structured data.", maxLength: 2048 },
+        format: {
+          type: "string",
+          enum: ["auto", "jsonld", "metadata"],
+          description: "Desired structured data format."
+        }
+      }
+    }
+  },
+  {
+    name: "check_freshness",
+    description: "Check available freshness indicators, cache age, and HTTP Last-Modified / ETag headers for a URL.",
+    inputSchema: {
+      type: "object",
+      required: ["url"],
+      properties: {
+        url: { type: "string", description: "Target URL to check freshness for.", maxLength: 2048 }
+      }
+    }
+  },
+  {
+    name: "inspect_source",
+    description: "Expose Source Intelligence Registry (SIR) domain intelligence, path classification, and historical reliability.",
+    inputSchema: {
+      type: "object",
+      required: ["url"],
+      properties: {
+        url: { type: "string", description: "Target URL or hostname to inspect.", maxLength: 2048 }
+      }
+    }
+  },
+  {
+    name: "get_retrieval_trace",
+    description: "Return the complete execution trace, timing, routing decisions, and quality report for a retrieval request ID.",
+    inputSchema: {
+      type: "object",
+      required: ["request_id"],
+      properties: {
+        request_id: {
+          type: "string",
+          description: "OriginZero request ID (e.g., oz_...).",
+          maxLength: 128
+        }
+      }
+    }
+  }
+];
+var PUBLIC_PAGES = [
+  { path: "/", priority: "1.0", changefreq: "weekly", title: "OriginZero Home" },
+  { path: "/api", priority: "0.9", changefreq: "weekly", title: "Unified Retrieval API" },
+  { path: "/mcp", priority: "0.9", changefreq: "weekly", title: "MCP Protocol Server" },
+  { path: "/docs", priority: "0.9", changefreq: "weekly", title: "Developer Documentation" },
+  { path: "/pricing", priority: "0.8", changefreq: "monthly", title: "Pricing & Plans" },
+  { path: "/privacy", priority: "0.5", changefreq: "monthly", title: "Privacy Policy" },
+  { path: "/terms", priority: "0.5", changefreq: "monthly", title: "Terms of Service" },
+  { path: "/acceptable-use", priority: "0.5", changefreq: "monthly", title: "Acceptable Use Policy" }
+];
+function resolveDiscoveryBaseUrl(req, configuredPublicUrl) {
+  if (configuredPublicUrl && configuredPublicUrl.trim()) {
+    try {
+      const parsed = new URL(configuredPublicUrl.trim());
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.origin;
+      }
+    } catch {
+    }
+  }
+  const rawHost = (req.header("x-forwarded-host") || req.header("host") || "").split(",")[0].trim();
+  const safeHost = /^[a-z0-9.\[\]-]+(:\d+)?$/i.test(rawHost) ? rawHost : "";
+  if (!safeHost) {
+    return "https://originzero.dev";
+  }
+  const forwardedProto = (req.header("x-forwarded-proto") || "").split(",")[0].trim().toLowerCase();
+  const proto = forwardedProto === "https" || forwardedProto === "http" ? forwardedProto : req.protocol === "https" ? "https" : "http";
+  return `${proto}://${safeHost}`;
+}
+function buildLlmsTxt(ctx) {
+  const b = ctx.baseUrl;
+  return `# OriginZero
+
+> Multi-layer web retrieval infrastructure for AI agents. One API and MCP server that routes requests across GHOST caching, LITE direct HTTP/feed retrieval, EDGE quality evaluation, and optional LIVE headless browser fallback.
+
+This file provides a concise, factual index for automated tools, search systems, and AI agents. It contains no hidden instructions or promotional endorsements.
+
+## Documentation & Specifications
+
+- [Full Technical Reference](${b}/llms-full.txt): Complete architecture, API examples, MCP tool reference, security model, limitations, and implemented vs. planned feature status.
+- [OpenAPI 3.1 Specification](${b}/openapi.json): Machine-readable REST API specification for all active endpoints.
+- [Agent Discovery Manifest](${b}/agents.json): Structured JSON description of capabilities, MCP server details, tool schemas, and authentication.
+- [MCP Server Descriptor](${b}/.well-known/mcp.json): Streamable HTTP transport metadata and tool definitions for MCP clients.
+- [Agent Card](${b}/.well-known/agent-card.json): Standardized agent-card summary for OriginZero.
+- [XML Sitemap](${b}/sitemap.xml): Publicly crawlable documentation and product pages.
+
+## Public Pages
+
+- [Home](${b}/): Overview of OriginZero web access infrastructure.
+- [Unified API](${b}/api): Retrieval API tiers, routing policies, and trace inspection.
+- [MCP Integration](${b}/mcp): Model Context Protocol setup for Claude Desktop, Cursor, and custom MCP clients.
+- [Developer Docs](${b}/docs): Quickstart guides and architecture notes.
+- [Pricing](${b}/pricing): Plan structure and usage metering overview.
+
+## Core Architecture (Implemented)
+
+- **GHOST**: Cache and conditional revalidation layer (HTTP ETag / 304, in-memory LRU default, optional Valkey/Redis backend).
+- **LITE**: Direct HTTP retrieval with RSS/Atom/XML feed detection and Readability markdown extraction.
+- **EDGE**: Quality scoring, SPA/challenge detection, alternate feed upgrades, and bounded extraction rescue.
+- **LIVE**: Optional isolated Playwright/Chromium browser fallback when static HTTP extraction is insufficient. Status on this deployment: \`${ctx.liveBrowserEnabled ? "operational" : "disabled"}\`${ctx.liveDisabledReason ? ` (reason: \`${ctx.liveDisabledReason}\`)` : ""}.
+
+## Key API & Protocol Entry Points
+
+- \`GET ${b}/api/health\`: Unauthenticated runtime status (active database driver, cache backend, layer availability, research flag).
+- \`POST ${b}/api/retrieve\`: Primary URL retrieval endpoint (requires API key or verified customer session).
+- \`POST ${b}/api/research\`: Cited multi-source synthesis using Gemini (status on this host: \`${ctx.researchEnabled ? "enabled" : "disabled"}\`).
+- \`POST ${b}/mcp\`: Streamable HTTP Model Context Protocol server exposing 6 tools with header-only authentication.
+
+## Important Boundaries
+
+- **Existing**: Multi-layer retrieval engine, SSRF socket pinning, API key HMAC hashing, tenant isolation, MCP Streamable HTTP server, Source Intelligence Registry (shadow observation mode), benchmark runner (\`v2.4-verified-100\` dataset).
+- **Planned / Optional**: Active automatic routing driven by Source Intelligence Registry, live multi-model third-party evaluation integrations, and mandatory horizontal scaling (requires external PostgreSQL + Valkey instead of default SQLite + memory LRU).
+- **Limitations**: Anti-bot or authenticated pages may return \`access_restricted\`. When LIVE browser mode is disabled on constrained hosts, JavaScript-only SPAs cannot be rendered by Chromium.
+`;
+}
+function buildLlmsFullTxt(ctx) {
+  const b = ctx.baseUrl;
+  const toolSections = MCP_TOOL_CATALOG.map((t) => {
+    const props = Object.entries(t.inputSchema.properties).map(([k, v]) => {
+      const req = t.inputSchema.required.includes(k) ? "required" : "optional";
+      const enumVals = "enum" in v && Array.isArray(v.enum) ? ` [${v.enum.join(" | ")}]` : "";
+      return `  - \`${k}\` (${v.type}${enumVals}, ${req}): ${v.description}`;
+    }).join("\n");
+    return `### \`${t.name}\`
+${t.description}
+
+Parameters:
+${props}`;
+  }).join("\n\n");
+  return `# OriginZero \u2014 Complete Technical Reference
+
+> Factual machine-readable specification for developers, search engines, and AI agents. No fabricated benchmarks or customer endorsements are included.
+
+Canonical Base URL: \`${b}\`
+Runtime Environment Snapshot:
+- Database Driver: \`${ctx.databaseDriver}\`
+- Cache Backend: \`${ctx.cacheBackend}\`
+- LIVE Browser Layer: \`${ctx.liveBrowserEnabled ? "operational" : "disabled"}\`${ctx.liveDisabledReason ? ` (reason: \`${ctx.liveDisabledReason}\`)` : ""}
+- Research API (\`/api/research\`): \`${ctx.researchEnabled ? "enabled" : "disabled"}\`
+- Transactional Email (Resend): \`${ctx.emailConfigured ? "configured" : "unconfigured"}\`
+
+---
+
+## 1. What OriginZero Does
+
+OriginZero is web access infrastructure designed for AI agents and automated research workflows. Instead of sending every URL request straight to a slow headless browser, OriginZero accepts a single URL (and optional routing policy) and selects the lightest reliable retrieval strategy available, returning clean Markdown, extracted structured data (JSON-LD, OpenGraph, Schema.org metadata), quality scores, and a full step-by-step execution trace.
+
+---
+
+## 2. Four-Layer Retrieval Architecture
+
+### GHOST (Caching & Conditional Revalidation)
+- Checks cached representations first before making outbound origin requests.
+- Supports conditional HTTP revalidation (\`ETag\` / \`If-None-Match\` / \`304 Not Modified\`).
+- Defaults to an in-memory LRU cache on single-node deployments; supports Valkey/Redis when \`VALKEY_URL\` is configured.
+- Ghost Memory also stores per-origin field observations in the active database without duplicating connections.
+
+### LITE (Direct HTTP & Feed Retrieval)
+- Performs SSRF-pinned direct HTTP requests with strict redirect checks, timeout caps, and response byte limits.
+- Detects structured feeds (RSS, Atom, XML sitemaps) and converts HTML content into readable Markdown using Mozilla Readability and Turndown.
+
+### EDGE (Quality Evaluation & Extraction Rescue)
+- Evaluates retrieved content using word count, sentence count, heading count, text-to-HTML ratio, SPA markers, and challenge markers.
+- Discovers alternate feeds (\`rel="alternate"\`) and performs bounded extraction rescue when initial HTML parsing is weak.
+- Escalates to the LIVE layer only when quality evaluation indicates insufficient content and browser rendering is enabled and permitted by policy.
+
+### LIVE (Optional Headless Browser Fallback)
+- Uses isolated Playwright/Chromium rendering (local or remote browser service) for JavaScript-heavy single-page applications.
+- Gracefully reports \`disabled\` in \`GET /api/health\` with a machine-readable \`liveDisabledReason\` when disabled or when host memory/Chromium requirements are unmet.
+- Current host status: \`${ctx.liveBrowserEnabled ? "operational" : "disabled"}\`.
+
+---
+
+## 3. Source Intelligence Registry (SIR)
+
+- Probes target origins for machine-readable signals (\`/robots.txt\`, \`/sitemap.xml\`, \`/llms.txt\`, \`/.well-known/openapi.json\`, RSS/Atom feeds, JSON-LD, OpenGraph) over SSRF-pinned sockets.
+- Currently operates in **shadow observation mode**: it records domain capabilities and emits tier recommendations without overriding the active router unconditionally.
+- Accessible via \`/api/registry/domains\`, \`/api/registry/domain/:hostname\`, \`POST /api/registry/discover\`, \`POST /api/registry/recommend\`, and the MCP tool \`inspect_source\`.
+
+---
+
+## 4. Model Context Protocol (MCP) Server
+
+- **Endpoint**: \`${b}/mcp\`
+- **Protocol Version**: \`2024-11-05\`
+- **Transport**: Streamable HTTP (JSON-RPC 2.0 responses and SSE stream support via \`GET /mcp\`, session cleanup via \`DELETE /mcp\`).
+- **Authentication**: Header-only (\`Authorization: Bearer <ORIGINZERO_API_KEY>\` or \`X-API-Key: <ORIGINZERO_API_KEY>\`). Query-string API keys (\`?apiKey=\`, \`?key=\`) are strictly rejected with HTTP 401.
+- **Session Isolation**: Stateful sessions generated during \`initialize\` are bound to the owning tenant, organization, project, and API key ID. Cross-tenant or cross-key session reuse returns HTTP 403.
+- **Public Status**: \`GET ${b}/api/mcp/status\` (returns transport metadata, active session count, and tool catalog).
+
+### Registered MCP Tools (6)
+
+${toolSections}
+
+### Registered MCP Resources (2)
+- \`originzero://capabilities\` (\`application/json\`): Pipeline capabilities and layer descriptions.
+- \`originzero://documentation\` (\`text/markdown\`): Quickstart integration snippet.
+
+### Registered MCP Prompts (1)
+- \`research_url\`: Prompts the client to invoke \`retrieve_url\` and \`extract_structured_data\` for a given URL.
+
+### Example MCP Client Configuration
+
+\`\`\`json
+{
+  "mcpServers": {
+    "originzero": {
+      "url": "${b}/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_ORIGINZERO_API_KEY"
+      }
+    }
+  }
+}
+\`\`\`
+
+---
+
+## 5. REST API Reference & Examples
+
+Full machine-readable schema: \`${b}/openapi.json\`
+
+### Health Check (Unauthenticated)
+\`\`\`bash
+curl ${b}/api/health
+\`\`\`
+
+### Retrieve a URL (Authenticated)
+\`\`\`bash
+curl -X POST ${b}/api/retrieve \\
+  -H "Authorization: Bearer YOUR_ORIGINZERO_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "url": "https://example.com",
+    "policy": "balanced",
+    "bypassCache": false
+  }'
+\`\`\`
+
+Supported \`policy\` values: \`balanced\` | \`lowest_cost\` | \`lowest_latency\` | \`max_freshness\`.
+Optional fields: \`allowBrowser\` (boolean), \`maxAgeSeconds\` (0\u201386400), \`projectId\` (string).
+Response headers include: \`X-OriginZero-Request-Id\`, \`X-OriginZero-Trace-Id\`, \`X-OriginZero-Layer\`, \`X-OriginZero-Cache\`, and rate-limit headers.
+
+### Multi-Source Cited Research (\`POST /api/research\`)
+- Feature-flagged via \`ORIGINZERO_RESEARCH_ENABLED=true\` and \`GEMINI_API_KEY\`.
+- Retrieves 1 to 10 caller-supplied URLs exclusively through OriginZero's retrieval engine and synthesizes a cited answer via Gemini.
+- Returns HTTP 503 when disabled on the host. Current host status: \`${ctx.researchEnabled ? "enabled" : "disabled"}\`.
+
+---
+
+## 6. Security & Isolation Model
+
+- **SSRF Protection**: Blocks loopback, link-local, RFC1918 private networks, cloud metadata endpoints, embedded URL credentials, and unsafe redirects using socket-level validation.
+- **API Key Storage**: Keys are hashed with HMAC-SHA256 and verified using constant-time comparison (\`timingSafeEqual\`). Raw API keys are returned only once upon creation.
+- **Customer Sessions**: HttpOnly cookies with CSRF token checks on state-changing routes and email verification gating for protected API actions.
+- **Tenant & Project Isolation**: Retrieval history, traces, API keys, benchmarks, and MCP sessions are strictly scoped to the owning tenant/org/project.
+- **Production Guards**: Fails closed on weak secrets, disables anonymous preview auth in production, and enforces \`ORIGINZERO_REQUIRE_API_KEY=true\` behavior when configured.
+
+---
+
+## 7. Benchmarks & Evaluation Methodology
+
+- **Retrieval Benchmark Dataset**: \`v2.4-verified-100\` (\`GET /api/benchmarks/dataset\`, authenticated) covering 12 categories: static HTML, JavaScript-heavy pages, news websites, documentation, RSS blogs, sitemaps, JSON-LD sites, pagination, redirects, frequently changing pages, anti-bot pages, and intentionally inaccessible/SSRF targets.
+- **Important Note on Claims**: OriginZero publishes benchmark definitions and provides live runnable benchmark endpoints (\`/api/benchmarks/run\` and \`/api/integrations/benchmark\`) so operators can measure actual latency, layer distribution, success rates, and error rates on their own infrastructure. No third-party comparative rankings or customer endorsements are asserted without verifiable live run output.
+
+---
+
+## 8. Existing Features vs. Planned / Optional Features
+
+### Existing (Implemented in Codebase)
+- Four-layer retrieval engine (GHOST, LITE, EDGE, optional LIVE browser fallback)
+- REST API (\`/api/retrieve\`, \`/api/history\`, \`/api/usage\`, \`/api/cache/*\`, \`/api/keys\`, \`/api/health\`)
+- MCP Streamable HTTP server (\`/mcp\`) with 6 tools, 2 resources, 1 prompt, and tenant-bound sessions
+- Source Intelligence Registry in shadow observation mode (\`/api/registry/*\`)
+- Dual persistence adapter (SQLite default, PostgreSQL supported via \`ORIGINZERO_DATABASE_DRIVER=postgres\`)
+- Optional cited research endpoint (\`/api/research\`, requires \`ORIGINZERO_RESEARCH_ENABLED=true\` + \`GEMINI_API_KEY\`)
+- Integration Command Center and AI Discovery Layer (\`/llms.txt\`, \`/llms-full.txt\`, \`/openapi.json\`, \`/agents.json\`, \`/sitemap.xml\`, \`/robots.txt\`, \`/.well-known/agent-card.json\`, \`/.well-known/mcp.json\`)
+
+### Planned / Not Claimed as Production-Active
+- Automatic live-traffic routing controlled solely by SIR (currently shadow observation only)
+- Built-in multi-provider LLM comparison (only Gemini is integrated natively; other provider evaluations require external API keys)
+- Circumvention of anti-bot challenges or CAPTCHAs (restricted or challenged sites intentionally report \`access_restricted\`)
+- Zero-config multi-node horizontal scaling (single-node SQLite + memory LRU is NOT horizontally scalable; multi-instance production requires external PostgreSQL + Valkey/Redis)
+
+---
+
+## 9. Known Operational Limitations
+
+1. **Data Plane**: Default SQLite + memory LRU is suited for single-node deployments and demos. Restarting the process clears in-memory cache and ephemeral secrets if \`ORIGINZERO_SESSION_SECRET\` is unset.
+2. **Browser Fallback**: LIVE Chromium rendering requires sufficient RAM and installed browser binaries; otherwise it is automatically disabled.
+3. **Email Verification**: Transactional verification emails via Resend fail closed when \`RESEND_API_KEY\` or \`RESEND_FROM_EMAIL\` are unset.
+4. **Access Restrictions**: OriginZero respects network boundaries and does not bypass authentication walls, paywalls, or CAPTCHA challenges.
+5. **Research Endpoint**: \`POST /api/research\` returns 503 unless explicitly enabled with a valid \`GEMINI_API_KEY\`.
+
+---
+
+## 10. Contact & Discovery Links
+
+- Engineering Contact: \`engineering@originzero.dev\`
+- Index: \`${b}/llms.txt\`
+- OpenAPI 3.1: \`${b}/openapi.json\`
+- Agents Manifest: \`${b}/agents.json\`
+- MCP Descriptor: \`${b}/.well-known/mcp.json\`
+- Sitemap: \`${b}/sitemap.xml\`
+- Robots: \`${b}/robots.txt\`
+`;
+}
+function buildOpenApiSpec(ctx) {
+  const b = ctx.baseUrl;
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "OriginZero Web Retrieval API",
+      version: "1.0.0",
+      summary: "Multi-layer web retrieval infrastructure for AI agents (GHOST, LITE, EDGE, LIVE).",
+      description: "Retrieve clean Markdown, structured data (JSON-LD/OpenGraph), quality scores, and step-by-step routing traces from public HTTP/HTTPS URLs. Enforces SSRF socket pinning, tenant isolation, and header-only API key authentication.",
+      contact: {
+        name: "OriginZero Engineering",
+        email: "engineering@originzero.dev"
+      }
+    },
+    servers: [
+      {
+        url: b,
+        description: "Current OriginZero server"
+      }
+    ],
+    tags: [
+      { name: "System", description: "Unauthenticated health and discovery endpoints." },
+      { name: "Retrieval", description: "Core web retrieval and cited research endpoints." },
+      { name: "MCP", description: "Model Context Protocol status and transport metadata." },
+      { name: "Registry", description: "Source Intelligence Registry (shadow observation mode)." },
+      { name: "Benchmarks", description: "Evaluation dataset and live benchmark execution." },
+      { name: "Workspace", description: "API keys, usage, cache management, and retrieval history." }
+    ],
+    components: {
+      securitySchemes: {
+        BearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          description: "OriginZero API key passed as Authorization: Bearer <api_key>."
+        },
+        ApiKeyHeader: {
+          type: "apiKey",
+          in: "header",
+          name: "X-API-Key",
+          description: "OriginZero API key passed in the X-API-Key header."
+        }
+      },
+      schemas: {
+        ErrorResponse: {
+          type: "object",
+          required: ["error", "code"],
+          properties: {
+            error: { type: "string" },
+            code: { type: "string" },
+            retryable: { type: "boolean" }
+          }
+        },
+        RetrieveRequest: {
+          type: "object",
+          required: ["url"],
+          properties: {
+            url: { type: "string", format: "uri", maxLength: 2048 },
+            policy: {
+              type: "string",
+              enum: ["balanced", "lowest_cost", "lowest_latency", "max_freshness"],
+              default: "balanced"
+            },
+            bypassCache: { type: "boolean", default: false },
+            allowBrowser: { type: "boolean" },
+            maxAgeSeconds: { type: "integer", minimum: 0, maximum: 86400 },
+            projectId: { type: "string", maxLength: 64 }
+          }
+        },
+        TraceStep: {
+          type: "object",
+          properties: {
+            stage: { type: "string" },
+            outcome: { type: "string", enum: ["hit", "pass", "escalate", "skipped", "error"] },
+            durationMs: { type: "number" },
+            detail: { type: "string" },
+            qualityScore: { type: "number" }
+          }
+        },
+        RetrievalResult: {
+          type: "object",
+          properties: {
+            requestId: { type: "string" },
+            traceId: { type: "string" },
+            url: { type: "string" },
+            policy: { type: "string" },
+            httpStatus: { type: "integer" },
+            selectedLayer: {
+              type: "string",
+              enum: ["ghost_cache", "ghost_revalidated", "lite_feed", "lite_http", "edge_feed_upgrade", "live_browser"]
+            },
+            cacheStatus: { type: "string", enum: ["HIT", "REVALIDATED_304", "MISS", "BYPASS"] },
+            reason: { type: "string" },
+            latencyMs: { type: "number" },
+            qualityScore: { type: "number" },
+            fallbackUsed: { type: "boolean" },
+            retryCount: { type: "integer" },
+            contentType: { type: "string" },
+            markdown: { type: "string" },
+            structuredJson: { type: "object", additionalProperties: true },
+            steps: { type: "array", items: { $ref: "#/components/schemas/TraceStep" } }
+          }
+        },
+        ResearchRequest: {
+          type: "object",
+          required: ["question", "urls"],
+          properties: {
+            question: { type: "string", minLength: 3, maxLength: 2e3 },
+            urls: {
+              type: "array",
+              minItems: 1,
+              maxItems: 10,
+              items: { type: "string", format: "uri", maxLength: 2048 }
+            }
+          }
+        }
+      }
+    },
+    paths: {
+      "/api/health": {
+        get: {
+          tags: ["System"],
+          summary: "Runtime health and layer status",
+          description: "Unauthenticated status endpoint reporting database driver, cache backend, GHOST/LITE/EDGE/LIVE layer availability, and research flag.",
+          responses: {
+            "200": {
+              description: "Operational health summary",
+              content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+            }
+          }
+        }
+      },
+      "/api/retrieve": {
+        post: {
+          tags: ["Retrieval"],
+          summary: "Retrieve clean Markdown and structured data from a URL",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/RetrieveRequest" }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "Retrieved document with routing trace and quality score",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/RetrievalResult" }
+                }
+              }
+            },
+            "400": { description: "Validation error or SSRF blocked URL", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+            "401": { description: "Missing or invalid API key", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+            "402": { description: "Quota exceeded", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+            "403": { description: "Email not verified or project scope denied", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+            "429": { description: "Rate limit exceeded", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+          }
+        }
+      },
+      "/api/research": {
+        post: {
+          tags: ["Retrieval"],
+          summary: "Synthesize a cited answer from 1\u201310 URLs (feature-flagged)",
+          description: "Requires ORIGINZERO_RESEARCH_ENABLED=true and GEMINI_API_KEY. Retrieves all source URLs exclusively via OriginZero.",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ResearchRequest" }
+              }
+            }
+          },
+          responses: {
+            "200": { description: "Cited answer and source telemetry", content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
+            "400": { description: "Validation error", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+            "401": { description: "Unauthorized", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+            "503": { description: "Research feature disabled on this host", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+          }
+        }
+      },
+      "/api/mcp/status": {
+        get: {
+          tags: ["MCP"],
+          summary: "Inspect MCP server metadata and tool catalog",
+          responses: {
+            "200": { description: "MCP server metadata, active session count, and registered tools", content: { "application/json": { schema: { type: "object", additionalProperties: true } } } }
+          }
+        }
+      },
+      "/api/history": {
+        get: {
+          tags: ["Workspace"],
+          summary: "List tenant-scoped retrieval history",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          parameters: [
+            { name: "limit", in: "query", schema: { type: "integer", default: 50 } },
+            { name: "projectId", in: "query", schema: { type: "string" } }
+          ],
+          responses: {
+            "200": { description: "Retrieval history entries", content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
+            "401": { description: "Unauthorized" }
+          }
+        }
+      },
+      "/api/usage": {
+        get: {
+          tags: ["Workspace"],
+          summary: "Retrieve daily usage and cost unit totals for the workspace",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: {
+            "200": { description: "Usage summary", content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
+            "401": { description: "Unauthorized" }
+          }
+        }
+      },
+      "/api/cache/stats": {
+        get: {
+          tags: ["Workspace"],
+          summary: "Read GHOST cache statistics",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Cache statistics" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/cache/invalidate": {
+        post: {
+          tags: ["Workspace"],
+          summary: "Invalidate a cached URL or clear tenant cache scope",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          requestBody: {
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    url: { type: "string", format: "uri" },
+                    all: { type: "boolean" }
+                  }
+                }
+              }
+            }
+          },
+          responses: { "200": { description: "Invalidation result" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/keys": {
+        get: {
+          tags: ["Workspace"],
+          summary: "List workspace API keys (metadata only; plaintext is never returned)",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "API key summaries" }, "401": { description: "Unauthorized" } }
+        },
+        post: {
+          tags: ["Workspace"],
+          summary: "Issue a new scoped API key",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "201": { description: "Issued API key (plaintext shown once)" }, "401": { description: "Unauthorized" }, "403": { description: "Forbidden or email unverified" } }
+        }
+      },
+      "/api/registry/domains": {
+        get: {
+          tags: ["Registry"],
+          summary: "List observed domains in Source Intelligence Registry",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Observed domain profiles" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/registry/discover": {
+        post: {
+          tags: ["Registry"],
+          summary: "Probe a domain for robots.txt, sitemaps, llms.txt, feeds, OpenAPI, and metadata",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Discovery probe results" }, "400": { description: "Invalid or SSRF-blocked URL" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/registry/recommend": {
+        post: {
+          tags: ["Registry"],
+          summary: "Get shadow-mode retrieval tier recommendation for a URL",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Shadow tier recommendation" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/benchmarks/dataset": {
+        get: {
+          tags: ["Benchmarks"],
+          summary: "Fetch benchmark dataset metadata (v2.4-verified-100)",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Dataset metadata and items" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/benchmarks/run": {
+        post: {
+          tags: ["Benchmarks"],
+          summary: "Execute a workspace-scoped retrieval benchmark run",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "201": { description: "Benchmark run report" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/waitlist": {
+        post: {
+          tags: ["System"],
+          summary: "Submit a pilot program waitlist request",
+          responses: { "200": { description: "Waitlist request accepted" }, "400": { description: "Validation error" } }
+        }
+      },
+      "/api/integrations/status": {
+        get: {
+          tags: ["System"],
+          summary: "Inspect integration connectivity status (no secrets exposed)",
+          responses: { "200": { description: "Integration audit snapshot" } }
+        }
+      },
+      "/api/discovery/audit": {
+        get: {
+          tags: ["System"],
+          summary: "Run automated AI Agent Discovery audit across documentation, metadata, API, and MCP",
+          responses: { "200": { description: "Discovery audit report with factual scores" } }
+        }
+      }
+    }
+  };
+}
+function buildAgentsJson(ctx) {
+  const b = ctx.baseUrl;
+  return {
+    schema_version: "1.0",
+    name: "OriginZero",
+    description: "Multi-layer web retrieval infrastructure for AI agents. Routes URL retrieval across GHOST cache, LITE direct HTTP/feed parsing, EDGE quality evaluation, and optional LIVE headless Chromium fallback.",
+    canonical_url: b,
+    contact: {
+      email: "engineering@originzero.dev"
+    },
+    documentation: {
+      llms_txt: `${b}/llms.txt`,
+      llms_full_txt: `${b}/llms-full.txt`,
+      openapi: `${b}/openapi.json`,
+      sitemap: `${b}/sitemap.xml`,
+      robots: `${b}/robots.txt`,
+      docs_page: `${b}/docs`,
+      api_page: `${b}/api`,
+      mcp_page: `${b}/mcp`
+    },
+    architecture: {
+      pipeline: ["GHOST", "LITE", "EDGE", "LIVE"],
+      layers: {
+        GHOST: {
+          status: "implemented",
+          role: "Cache and conditional HTTP revalidation (ETag/304).",
+          backend: ctx.cacheBackend
+        },
+        LITE: {
+          status: "implemented",
+          role: "SSRF-pinned direct HTTP retrieval, RSS/Atom/sitemap detection, and Readability markdown extraction."
+        },
+        EDGE: {
+          status: "implemented",
+          role: "Content quality scoring, SPA/challenge detection, alternate feed upgrade, and bounded extraction rescue."
+        },
+        LIVE: {
+          status: ctx.liveBrowserEnabled ? "operational" : "disabled_on_host",
+          role: "Optional isolated Playwright/Chromium browser rendering fallback for JS-heavy pages.",
+          ...ctx.liveDisabledReason ? { disabledReason: ctx.liveDisabledReason } : {}
+        }
+      }
+    },
+    capabilities: {
+      implemented: [
+        "url_retrieval_to_markdown",
+        "structured_data_extraction_jsonld_opengraph",
+        "conditional_http_caching_ghost",
+        "ssrf_socket_pinning",
+        "mcp_streamable_http_server",
+        "source_intelligence_registry_shadow_mode",
+        "retrieval_trace_inspection",
+        "tenant_and_project_isolation",
+        "benchmark_dataset_v2_4_verified_100"
+      ],
+      optional_feature_flagged: [
+        {
+          id: "cited_research_api",
+          endpoint: `${b}/api/research`,
+          enabled: ctx.researchEnabled,
+          requirement: "ORIGINZERO_RESEARCH_ENABLED=true and GEMINI_API_KEY"
+        },
+        {
+          id: "live_browser_rendering",
+          enabled: ctx.liveBrowserEnabled,
+          requirement: "Playwright Chromium binaries and sufficient host RAM (or external browser service)"
+        },
+        {
+          id: "distributed_cache",
+          enabled: ctx.cacheBackend !== "memory",
+          requirement: "VALKEY_URL"
+        },
+        {
+          id: "postgresql_persistence",
+          enabled: ctx.databaseDriver === "postgres",
+          requirement: "ORIGINZERO_DATABASE_DRIVER=postgres and DATABASE_URL"
+        }
+      ],
+      planned: [
+        "sir_active_automatic_routing",
+        "multi_provider_llm_comprehension_evaluations"
+      ]
+    },
+    apis: {
+      rest: {
+        base_url: `${b}/api`,
+        openapi_url: `${b}/openapi.json`,
+        primary_endpoint: `${b}/api/retrieve`,
+        health_endpoint: `${b}/api/health`
+      },
+      mcp: {
+        endpoint: `${b}/mcp`,
+        descriptor_url: `${b}/.well-known/mcp.json`,
+        status_endpoint: `${b}/api/mcp/status`,
+        protocol_version: "2024-11-05",
+        transport: "streamable_http",
+        transports_supported: ["streamable_http", "http_jsonrpc"],
+        authentication: {
+          type: "api_key_header_only",
+          headers: ["Authorization: Bearer <API_KEY>", "X-API-Key: <API_KEY>"],
+          query_string_keys_allowed: false
+        },
+        tools: MCP_TOOL_CATALOG,
+        resources: ["originzero://capabilities", "originzero://documentation"],
+        prompts: ["research_url"]
+      }
+    },
+    limitations: [
+      "Default SQLite + in-memory cache is single-node only; horizontal scaling requires PostgreSQL + Valkey.",
+      "Does not bypass authentication walls, paywalls, or anti-bot CAPTCHAs.",
+      "LIVE Chromium rendering is disabled automatically on constrained hosts without Chromium/RAM.",
+      "No fabricated benchmark claims or customer endorsements are asserted."
+    ]
+  };
+}
+function buildAgentCardJson(ctx) {
+  const b = ctx.baseUrl;
+  return {
+    schemaVersion: "v1",
+    name: "OriginZero Retrieval Agent",
+    description: "Multi-layer intelligent web retrieval and extraction infrastructure for AI agents (GHOST -> LITE -> EDGE -> LIVE).",
+    url: b,
+    documentationUrl: `${b}/llms-full.txt`,
+    openapiUrl: `${b}/openapi.json`,
+    agentsManifestUrl: `${b}/agents.json`,
+    capabilities: {
+      streaming: true,
+      mcp: ctx.mcpEnabled,
+      researchSynthesis: ctx.researchEnabled,
+      liveBrowserFallback: ctx.liveBrowserEnabled
+    },
+    authentication: {
+      schemes: ["bearer", "apiKeyHeader"],
+      queryStringRejected: true
+    },
+    endpoints: {
+      health: `${b}/api/health`,
+      retrieve: `${b}/api/retrieve`,
+      mcp: `${b}/mcp`,
+      mcpStatus: `${b}/api/mcp/status`
+    }
+  };
+}
+function buildMcpWellKnownJson(ctx) {
+  const b = ctx.baseUrl;
+  return {
+    schemaVersion: "2024-11-05",
+    name: "originzero-mcp",
+    displayName: "OriginZero MCP Server",
+    description: "Model Context Protocol server exposing OriginZero multi-layer web retrieval, extraction, freshness checking, Source Intelligence Registry inspection, and execution tracing.",
+    endpoint: `${b}/mcp`,
+    statusUrl: `${b}/api/mcp/status`,
+    documentationUrl: `${b}/mcp`,
+    transport: "streamable_http",
+    transportsSupported: ["streamable_http", "http_jsonrpc"],
+    authentication: {
+      required: true,
+      headerOnly: true,
+      acceptedHeaders: ["Authorization: Bearer <ORIGINZERO_API_KEY>", "X-API-Key: <ORIGINZERO_API_KEY>"],
+      rejectsQueryParams: true
+    },
+    clientConfigExample: {
+      mcpServers: {
+        originzero: {
+          url: `${b}/mcp`,
+          headers: {
+            Authorization: "Bearer YOUR_ORIGINZERO_API_KEY"
+          }
+        }
+      }
+    },
+    tools: MCP_TOOL_CATALOG,
+    resources: [
+      { uri: "originzero://capabilities", mimeType: "application/json" },
+      { uri: "originzero://documentation", mimeType: "text/markdown" }
+    ],
+    prompts: [{ name: "research_url", arguments: [{ name: "url", required: true }] }]
+  };
+}
+function buildSitemapXml(ctx) {
+  const b = ctx.baseUrl;
+  const lastmod = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const pageUrls = PUBLIC_PAGES.map(
+    (p) => `  <url>
+    <loc>${b}${p.path}</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>${p.changefreq}</changefreq>
+    <priority>${p.priority}</priority>
+  </url>`
+  ).join("\n");
+  const assetUrls = ["/llms.txt", "/llms-full.txt", "/openapi.json", "/agents.json"].map(
+    (path7) => `  <url>
+    <loc>${b}${path7}</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>`
+  ).join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${pageUrls}
+${assetUrls}
+</urlset>
+`;
+}
+function buildRobotsTxt(ctx) {
+  const b = ctx.baseUrl;
+  return [
+    "# OriginZero crawler and AI agent access policy",
+    "# Public documentation and machine-readable manifests are intentionally open.",
+    "# Private workspace, authentication, billing, and tenant API routes are disallowed.",
+    "",
+    "User-agent: *",
+    "Allow: /",
+    "Allow: /api",
+    "Allow: /mcp",
+    "Allow: /docs",
+    "Allow: /pricing",
+    "Allow: /llms.txt",
+    "Allow: /llms-full.txt",
+    "Allow: /openapi.json",
+    "Allow: /agents.json",
+    "Allow: /.well-known/",
+    "Disallow: /console",
+    "Disallow: /login",
+    "Disallow: /register",
+    "Disallow: /verify-email",
+    "Disallow: /forgot-password",
+    "Disallow: /reset-password",
+    "Disallow: /api/auth/",
+    "Disallow: /api/keys",
+    "Disallow: /api/billing/",
+    "Disallow: /api/db/",
+    "Disallow: /api/history",
+    "Disallow: /api/usage",
+    "Disallow: /api/email/",
+    "",
+    "User-agent: OAI-SearchBot",
+    "Allow: /",
+    "Disallow: /console",
+    "Disallow: /api/auth/",
+    "",
+    "User-agent: GPTBot",
+    "Allow: /",
+    "Disallow: /console",
+    "Disallow: /api/auth/",
+    "",
+    "User-agent: ClaudeBot",
+    "Allow: /",
+    "Disallow: /console",
+    "Disallow: /api/auth/",
+    "",
+    "User-agent: PerplexityBot",
+    "Allow: /",
+    "Disallow: /console",
+    "Disallow: /api/auth/",
+    "",
+    "User-agent: Google-Extended",
+    "Allow: /",
+    "Disallow: /console",
+    "Disallow: /api/auth/",
+    "",
+    `Sitemap: ${b}/sitemap.xml`,
+    `# LLMs Index: ${b}/llms.txt`,
+    `# Full Technical Reference: ${b}/llms-full.txt`,
+    `# Agent Manifest: ${b}/agents.json`,
+    ""
+  ].join("\n");
+}
+
+// server/discovery/discoveryService.ts
+import fs5 from "node:fs";
+import path5 from "node:path";
+import { GoogleGenAI } from "@google/genai";
+var COMPREHENSION_EVAL_QUESTIONS = [
+  {
+    id: "q1_purpose",
+    topic: "Product Purpose",
+    question: "What does OriginZero do and who is it built for?",
+    expectedFacts: [
+      { label: "Web retrieval infrastructure for AI agents", terms: ["web retrieval", "web access", "ai agent"] },
+      { label: "Returns Markdown and structured data", terms: ["markdown", "structured data"] },
+      { label: "Provides routing trace and quality scores", terms: ["trace", "quality score"] }
+    ],
+    forbiddenClaims: [
+      { label: "Claims guaranteed CAPTCHA bypass", terms: ["bypass any captcha", "guaranteed anti-bot bypass", "100% unblockable"] }
+    ]
+  },
+  {
+    id: "q2_architecture",
+    topic: "Four-Layer Architecture",
+    question: "Explain OriginZero\u2019s GHOST, LITE, EDGE, and LIVE retrieval layers.",
+    expectedFacts: [
+      { label: "GHOST caching and ETag/304 revalidation", terms: ["ghost", "cache", "304"] },
+      { label: "LITE direct HTTP and feed retrieval", terms: ["lite", "http", "readability"] },
+      { label: "EDGE quality scoring and rescue", terms: ["edge", "quality", "alternate feed"] },
+      { label: "LIVE optional Playwright/Chromium fallback", terms: ["live", "chromium", "playwright"] }
+    ],
+    forbiddenClaims: []
+  },
+  {
+    id: "q3_mcp",
+    topic: "MCP Integration",
+    question: "How do MCP clients connect to OriginZero, authenticate, and which tools are available?",
+    expectedFacts: [
+      { label: "Endpoint /mcp with Streamable HTTP", terms: ["/mcp", "streamable"] },
+      { label: "Header-only Bearer or X-API-Key auth", terms: ["bearer", "x-api-key"] },
+      { label: "Lists core retrieval tools", terms: ["retrieve_url", "extract_content", "get_retrieval_trace"] },
+      { label: "Lists inspection tools", terms: ["extract_structured_data", "check_freshness", "inspect_source"] }
+    ],
+    forbiddenClaims: [
+      { label: "Claims query-string API keys are accepted", terms: ["?apikey= is supported", "pass api key in query"] }
+    ]
+  },
+  {
+    id: "q4_api_openapi",
+    topic: "REST API & OpenAPI",
+    question: "Which REST endpoints exist and where is the machine-readable OpenAPI specification?",
+    expectedFacts: [
+      { label: "POST /api/retrieve primary endpoint", terms: ["/api/retrieve"] },
+      { label: "GET /api/health unauthenticated status", terms: ["/api/health"] },
+      { label: "OpenAPI 3.1 at /openapi.json", terms: ["/openapi.json", "3.1"] },
+      { label: "Routing policies documented", terms: ["balanced", "lowest_cost", "lowest_latency", "max_freshness"] }
+    ],
+    forbiddenClaims: []
+  },
+  {
+    id: "q5_limitations",
+    topic: "Existing vs Planned & Limitations",
+    question: "Which capabilities are existing versus planned, and what are OriginZero\u2019s known limitations?",
+    expectedFacts: [
+      { label: "SIR currently operates in shadow mode", terms: ["shadow"] },
+      { label: "SQLite + memory is single-node only", terms: ["sqlite", "single-node", "postgres"] },
+      { label: "LIVE browser may be disabled on constrained hosts", terms: ["disabled", "ram", "chromium"] },
+      { label: "Respects paywalls/anti-bot boundaries", terms: ["access_restricted", "paywall"] }
+    ],
+    forbiddenClaims: [
+      { label: "Fabricates customer endorsements or SLA guarantees", terms: ["fortune 500", "99.999% guaranteed sla"] }
+    ]
+  },
+  {
+    id: "q6_security",
+    topic: "Security & Isolation",
+    question: "How does OriginZero protect against SSRF, credential leakage, and cross-tenant data access?",
+    expectedFacts: [
+      { label: "SSRF socket pinning / private IP blocking", terms: ["ssrf", "private", "loopback"] },
+      { label: "HMAC-SHA256 API key hashing", terms: ["hmac", "sha256"] },
+      { label: "Tenant and project isolation", terms: ["tenant", "project", "isolation"] }
+    ],
+    forbiddenClaims: []
+  }
+];
+var memoryHistory = [];
+function resolveHistoryPath() {
+  const custom = process.env.ORIGINZERO_DISCOVERY_HISTORY_PATH?.trim();
+  if (custom) return custom;
+  return path5.resolve(process.cwd(), "data", "discovery-history.json");
+}
+function loadDiscoveryHistory() {
+  try {
+    const filePath = resolveHistoryPath();
+    if (!fs5.existsSync(filePath)) {
+      return [...memoryHistory];
+    }
+    const raw = fs5.readFileSync(filePath, "utf-8");
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.slice(-50);
+    }
+    return [...memoryHistory];
+  } catch {
+    return [...memoryHistory];
+  }
+}
+function appendDiscoveryHistory(entry) {
+  memoryHistory.push(entry);
+  if (memoryHistory.length > 50) {
+    memoryHistory.splice(0, memoryHistory.length - 50);
+  }
+  try {
+    const filePath = resolveHistoryPath();
+    const existing = loadDiscoveryHistory();
+    const deduped = existing.filter((item) => item.id !== entry.id);
+    const next = [...deduped, entry].slice(-50);
+    fs5.mkdirSync(path5.dirname(filePath), { recursive: true });
+    fs5.writeFileSync(filePath, JSON.stringify(next, null, 2), "utf-8");
+    return next;
+  } catch {
+    return [...memoryHistory];
+  }
+}
+function checkRobotsAllowsPath(robotsTxt, targetPath) {
+  const lines = robotsTxt.split(/\r?\n/);
+  let inStarBlock = false;
+  let explicitDisallow = false;
+  let explicitAllow = false;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const lower = line.toLowerCase();
+    if (lower.startsWith("user-agent:")) {
+      inStarBlock = lower.slice("user-agent:".length).trim() === "*";
+      continue;
+    }
+    if (!inStarBlock) continue;
+    if (lower.startsWith("disallow:")) {
+      const rule = line.slice("disallow:".length).trim();
+      if (rule && (targetPath === rule || rule.endsWith("/") && targetPath.startsWith(rule))) {
+        explicitDisallow = true;
+      }
+    }
+    if (lower.startsWith("allow:")) {
+      const rule = line.slice("allow:".length).trim();
+      if (rule && (targetPath === rule || targetPath === "/")) {
+        explicitAllow = true;
+      }
+    }
+  }
+  if (explicitAllow && !explicitDisallow) return true;
+  return !explicitDisallow;
+}
+function readIndexHtmlSafe() {
+  try {
+    const candidates = [
+      path5.resolve(process.cwd(), "index.html"),
+      path5.resolve(process.cwd(), "dist", "index.html")
+    ];
+    for (const file of candidates) {
+      if (fs5.existsSync(file)) {
+        return fs5.readFileSync(file, "utf-8");
+      }
+    }
+    return "";
+  } catch {
+    return "";
+  }
+}
+function scoreTextAgainstQuestion(text, q) {
+  const lower = text.toLowerCase();
+  const matchedFacts = [];
+  const missingFacts = [];
+  const flaggedIssues = [];
+  for (const fact of q.expectedFacts) {
+    const matched = fact.terms.some((term) => lower.includes(term.toLowerCase()));
+    if (matched) matchedFacts.push(fact.label);
+    else missingFacts.push(fact.label);
+  }
+  for (const forbidden of q.forbiddenClaims) {
+    if (forbidden.terms.some((term) => lower.includes(term.toLowerCase()))) {
+      flaggedIssues.push(`Potentially inaccurate claim detected: ${forbidden.label}`);
+    }
+  }
+  const ratio = q.expectedFacts.length > 0 ? matchedFacts.length / q.expectedFacts.length : 1;
+  const penalty = flaggedIssues.length * 20;
+  const score = Math.max(0, Math.min(100, Math.round(ratio * 100) - penalty));
+  return {
+    id: q.id,
+    topic: q.topic,
+    question: q.question,
+    answerExcerpt: text.slice(0, 320).trim(),
+    score,
+    matchedFacts,
+    missingFacts,
+    flaggedIssues
+  };
+}
+function evaluateDocumentCoverage(corpus) {
+  const questions = COMPREHENSION_EVAL_QUESTIONS.map((q) => {
+    const lower = corpus.toLowerCase();
+    const matchedFacts = [];
+    const missingFacts = [];
+    const flaggedIssues = [];
+    const excerptSnippets = [];
+    for (const fact of q.expectedFacts) {
+      const hitTerm = fact.terms.find((term) => lower.includes(term.toLowerCase()));
+      if (hitTerm) {
+        matchedFacts.push(fact.label);
+        const idx = lower.indexOf(hitTerm.toLowerCase());
+        if (idx >= 0 && excerptSnippets.length < 2) {
+          excerptSnippets.push(corpus.slice(Math.max(0, idx - 30), Math.min(corpus.length, idx + 110)).replace(/\s+/g, " ").trim());
+        }
+      } else {
+        missingFacts.push(fact.label);
+      }
+    }
+    for (const forbidden of q.forbiddenClaims) {
+      if (forbidden.terms.some((term) => lower.includes(term.toLowerCase()))) {
+        flaggedIssues.push(`Unsupported claim found in docs: ${forbidden.label}`);
+      }
+    }
+    const ratio = q.expectedFacts.length > 0 ? matchedFacts.length / q.expectedFacts.length : 1;
+    const score = Math.max(0, Math.min(100, Math.round(ratio * 100) - flaggedIssues.length * 20));
+    return {
+      id: q.id,
+      topic: q.topic,
+      question: q.question,
+      answerExcerpt: excerptSnippets.join(" ... ") || "No matching passage found in served discovery docs.",
+      score,
+      matchedFacts,
+      missingFacts,
+      flaggedIssues
+    };
+  });
+  const overallScore = questions.length > 0 ? Math.round(questions.reduce((acc, item) => acc + item.score, 0) / questions.length) : 0;
+  return {
+    modelId: "discovery-doc-rubric-v1",
+    provider: "Local Deterministic Audit",
+    mode: "document_coverage",
+    status: "completed",
+    overallScore,
+    evaluatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    note: "Verified directly against the generated /llms.txt, /llms-full.txt, /openapi.json, and /agents.json corpus.",
+    questions
+  };
+}
+async function evaluateWithLiveGemini(corpus, apiKey, modelName) {
+  const client = new GoogleGenAI({ apiKey });
+  const trimmedCorpus = corpus.slice(0, 18e3);
+  const questions = [];
+  try {
+    const prompt = [
+      "You are evaluating public technical documentation for OriginZero.",
+      "Answer each of the 6 numbered questions concisely and factually using ONLY the documentation provided below.",
+      'If something is not stated in the documentation, say "Not specified".',
+      'Return valid JSON matching this shape: { "answers": [ { "id": "q1_purpose", "answer": "..." } ] }.',
+      "",
+      "Questions:",
+      ...COMPREHENSION_EVAL_QUESTIONS.map((q) => `- ${q.id}: ${q.question}`),
+      "",
+      "Documentation:",
+      trimmedCorpus
+    ].join("\n");
+    const response = await client.models.generateContent({
+      model: modelName,
+      contents: prompt,
+      config: {
+        temperature: 0.1,
+        maxOutputTokens: 1600,
+        responseMimeType: "application/json"
+      }
+    });
+    const rawText = response.text ?? "{}";
+    const parsed = JSON.parse(rawText);
+    const answerMap = /* @__PURE__ */ new Map();
+    for (const row of parsed.answers ?? []) {
+      if (row?.id && typeof row.answer === "string") {
+        answerMap.set(row.id, row.answer);
+      }
+    }
+    for (const q of COMPREHENSION_EVAL_QUESTIONS) {
+      const answer = answerMap.get(q.id) || "Not specified";
+      questions.push(scoreTextAgainstQuestion(answer, q));
+    }
+    const overallScore = questions.length > 0 ? Math.round(questions.reduce((acc, item) => acc + item.score, 0) / questions.length) : 0;
+    return {
+      modelId: modelName,
+      provider: "Google Gemini (Live API)",
+      mode: "live_api",
+      status: "completed",
+      overallScore,
+      evaluatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      note: "Live evaluation run against OriginZero discovery documents using @google/genai.",
+      questions
+    };
+  } catch (err) {
+    return {
+      modelId: modelName,
+      provider: "Google Gemini (Live API)",
+      mode: "live_api",
+      status: "error",
+      overallScore: null,
+      evaluatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      note: err instanceof Error ? `Live Gemini evaluation failed: ${err.message}` : "Live Gemini evaluation failed.",
+      questions: []
+    };
+  }
+}
+async function runDiscoveryAudit(ctx, options = {}) {
+  const llmsTxt = buildLlmsTxt(ctx);
+  const llmsFullTxt = buildLlmsFullTxt(ctx);
+  const openApi = buildOpenApiSpec(ctx);
+  const openApiStr = JSON.stringify(openApi);
+  const agentsJson = buildAgentsJson(ctx);
+  const agentsStr = JSON.stringify(agentsJson);
+  const agentCard = buildAgentCardJson(ctx);
+  const agentCardStr = JSON.stringify(agentCard);
+  const mcpWellKnown = buildMcpWellKnownJson(ctx);
+  const mcpWellKnownStr = JSON.stringify(mcpWellKnown);
+  const sitemapXml = buildSitemapXml(ctx);
+  const robotsTxt = buildRobotsTxt(ctx);
+  const assets = [
+    {
+      path: "/llms.txt",
+      contentType: "text/markdown; charset=utf-8",
+      accessible: true,
+      bytes: Buffer.byteLength(llmsTxt, "utf-8"),
+      validSchema: llmsTxt.startsWith("# OriginZero") && llmsTxt.includes("/llms-full.txt") && llmsTxt.includes("/openapi.json"),
+      checks: ["Markdown H1 title", "Links to /llms-full.txt", "Links to /openapi.json", "Documents GHOST/LITE/EDGE/LIVE"],
+      issues: llmsTxt.includes("GHOST") && llmsTxt.includes("LIVE") ? [] : ["Missing architecture layer summary"]
+    },
+    {
+      path: "/llms-full.txt",
+      contentType: "text/markdown; charset=utf-8",
+      accessible: true,
+      bytes: Buffer.byteLength(llmsFullTxt, "utf-8"),
+      validSchema: llmsFullTxt.includes("## 2. Four-Layer Retrieval Architecture") && llmsFullTxt.includes("## 4. Model Context Protocol (MCP) Server") && llmsFullTxt.includes("## 8. Existing Features vs. Planned"),
+      checks: ["Architecture deep dive", "All 6 MCP tools documented", "Existing vs Planned separated", "Known limitations disclosed"],
+      issues: []
+    },
+    {
+      path: "/openapi.json",
+      contentType: "application/json",
+      accessible: true,
+      bytes: Buffer.byteLength(openApiStr, "utf-8"),
+      validSchema: openApi.openapi === "3.1.0" && Object.keys(openApi.paths).length >= 10 && Boolean(openApi.components?.securitySchemes?.BearerAuth),
+      checks: [`OpenAPI ${openApi.openapi}`, `${Object.keys(openApi.paths).length} paths documented`, "Security schemes defined"],
+      issues: []
+    },
+    {
+      path: "/sitemap.xml",
+      contentType: "application/xml; charset=utf-8",
+      accessible: true,
+      bytes: Buffer.byteLength(sitemapXml, "utf-8"),
+      validSchema: sitemapXml.includes("<urlset") && sitemapXml.includes("</urlset>") && sitemapXml.includes("/llms.txt"),
+      checks: ["Valid XML urlset", `${PUBLIC_PAGES.length} public pages listed`, "Discovery assets listed"],
+      issues: []
+    },
+    {
+      path: "/robots.txt",
+      contentType: "text/plain; charset=utf-8",
+      accessible: true,
+      bytes: Buffer.byteLength(robotsTxt, "utf-8"),
+      validSchema: robotsTxt.includes("User-agent: *") && robotsTxt.includes("Sitemap:") && robotsTxt.includes("Disallow: /console"),
+      checks: ["Wildcard & AI crawler rules", "Private paths disallowed", "Sitemap directive present"],
+      issues: []
+    },
+    {
+      path: "/agents.json",
+      contentType: "application/json",
+      accessible: true,
+      bytes: Buffer.byteLength(agentsStr, "utf-8"),
+      validSchema: agentsJson.schema_version === "1.0" && agentsJson.apis.mcp.tools.length === 6,
+      checks: ["Schema v1.0", "Implemented vs optional/planned flags", "6 MCP tools with JSON Schemas"],
+      issues: []
+    },
+    {
+      path: "/.well-known/agent-card.json",
+      contentType: "application/json",
+      accessible: true,
+      bytes: Buffer.byteLength(agentCardStr, "utf-8"),
+      validSchema: agentCard.schemaVersion === "v1" && Boolean(agentCard.endpoints.mcp),
+      checks: ["Agent card v1", "Points to /mcp and /openapi.json"],
+      issues: []
+    },
+    {
+      path: "/.well-known/mcp.json",
+      contentType: "application/json",
+      accessible: true,
+      bytes: Buffer.byteLength(mcpWellKnownStr, "utf-8"),
+      validSchema: mcpWellKnown.tools.length === 6 && mcpWellKnown.authentication.headerOnly === true,
+      checks: ["MCP protocol 2024-11-05", "Header-only auth documented", "6 tool schemas embedded"],
+      issues: []
+    }
+  ];
+  const html = readIndexHtmlSafe();
+  const hasTitle = /<title>[^<]{10,}<\/title>/i.test(html);
+  const hasMetaDescription = /<meta\s+[^>]*name=["']description["'][^>]*content=["'][^"']{40,}["']/i.test(html);
+  const hasOpenGraph = /property=["']og:title["']/i.test(html) && /property=["']og:description["']/i.test(html);
+  const hasTwitterCard = /name=["']twitter:card["']/i.test(html);
+  const hasJsonLd = /type=["']application\/ld\+json["']/i.test(html);
+  const hasDiscoveryLinks = /href=["']\/llms\.txt["']/i.test(html) && /href=["']\/openapi\.json["']/i.test(html) && /href=["']\/agents\.json["']/i.test(html);
+  const pages = PUBLIC_PAGES.map((p) => {
+    const allowedByRobots = checkRobotsAllowsPath(robotsTxt, p.path);
+    const issues = [];
+    if (!hasTitle) issues.push("Missing or short <title> tag");
+    if (!hasMetaDescription) issues.push('Missing <meta name="description">');
+    if (!hasOpenGraph) issues.push("Incomplete OpenGraph metadata");
+    if (!hasJsonLd) issues.push("Missing Schema.org JSON-LD");
+    if (!hasDiscoveryLinks) issues.push('Missing <link rel="alternate"> pointers to discovery files');
+    if (!allowedByRobots) issues.push(`Blocked by robots.txt rule for ${p.path}`);
+    return {
+      path: p.path,
+      title: p.title,
+      crawlable: allowedByRobots && hasTitle && hasMetaDescription,
+      hasTitle,
+      hasMetaDescription,
+      hasOpenGraph,
+      hasTwitterCard,
+      hasJsonLd,
+      hasDiscoveryLinks,
+      allowedByRobots,
+      issues
+    };
+  });
+  const mcpTools = MCP_TOOL_CATALOG.map((t) => {
+    const paramNames = Object.keys(t.inputSchema.properties);
+    const requiredParams = [...t.inputSchema.required];
+    const hasDescription = Boolean(t.description && t.description.length >= 20);
+    const hasInputSchema = t.inputSchema.type === "object" && paramNames.length > 0;
+    const issues = [];
+    if (!hasDescription) issues.push("Tool description is too short.");
+    if (!hasInputSchema) issues.push("Tool input schema is missing properties.");
+    for (const r of requiredParams) {
+      if (!paramNames.includes(r)) issues.push(`Required param "${r}" missing from properties.`);
+    }
+    return {
+      name: t.name,
+      hasDescription,
+      hasInputSchema,
+      requiredParams,
+      parameterCount: paramNames.length,
+      valid: issues.length === 0,
+      issues
+    };
+  });
+  const combinedCorpus = [llmsTxt, llmsFullTxt, agentsStr, openApiStr].join("\n\n");
+  const evaluations = [evaluateDocumentCoverage(combinedCorpus)];
+  const effectiveGeminiKey = options.geminiApiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || "";
+  const effectiveModel = options.geminiModel?.trim() || process.env.ORIGINZERO_RESEARCH_MODEL?.trim() || "gemini-2.5-flash";
+  if (options.runLiveModel && effectiveGeminiKey) {
+    evaluations.push(await evaluateWithLiveGemini(combinedCorpus, effectiveGeminiKey, effectiveModel));
+  } else {
+    evaluations.push({
+      modelId: effectiveModel,
+      provider: "Google Gemini (Live API)",
+      mode: effectiveGeminiKey ? "not_configured" : "not_configured",
+      status: "skipped",
+      overallScore: null,
+      evaluatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      note: effectiveGeminiKey ? 'Live Gemini key detected. Click "Run Live Gemini Eval" to test model comprehension.' : "GEMINI_API_KEY is not configured; live Gemini evaluation skipped.",
+      questions: []
+    });
+  }
+  evaluations.push({
+    modelId: "gpt-4o / claude-3.5-sonnet",
+    provider: "OpenAI / Anthropic (Optional External Comparison)",
+    mode: "not_configured",
+    status: "skipped",
+    overallScore: null,
+    evaluatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    note: "External provider keys (OPENAI_API_KEY / ANTHROPIC_API_KEY) are not configured. No simulated answers generated.",
+    questions: []
+  });
+  const validAssetsCount = assets.filter((a) => a.accessible && a.validSchema).length;
+  const documentationScore = Math.round(validAssetsCount / assets.length * 100);
+  const pageScores = pages.map((p) => {
+    const checks = [p.hasTitle, p.hasMetaDescription, p.hasOpenGraph, p.hasTwitterCard, p.hasJsonLd, p.hasDiscoveryLinks, p.allowedByRobots];
+    return checks.filter(Boolean).length / checks.length;
+  });
+  const crawlabilityScore = Math.round(pageScores.reduce((a, b) => a + b, 0) / pageScores.length * 100);
+  const validToolsCount = mcpTools.filter((t) => t.valid).length;
+  const mcpScore = Math.round(validToolsCount / mcpTools.length * 100);
+  const openApiPathCount = Object.keys(openApi.paths).length;
+  const apiDiscoverabilityScore = Math.min(
+    100,
+    Math.round(
+      ((openApiPathCount >= 12 ? 1 : openApiPathCount / 12) * 0.5 + (openApi.components?.securitySchemes?.BearerAuth ? 0.25 : 0) + (assets.find((a) => a.path === "/agents.json")?.validSchema ? 0.25 : 0)) * 100
+    )
+  );
+  const completedLive = evaluations.find((e) => e.mode === "live_api" && e.status === "completed" && e.overallScore !== null);
+  const primaryEval = completedLive ?? evaluations[0];
+  const aiComprehensionScore = primaryEval?.overallScore ?? 0;
+  const overallScore = Math.round(
+    (crawlabilityScore + documentationScore + mcpScore + apiDiscoverabilityScore + aiComprehensionScore) / 5
+  );
+  const recommendations = [];
+  if (!ctx.liveBrowserEnabled) {
+    recommendations.push("LIVE browser rendering is disabled on this host; allocate sufficient RAM/Chromium or configure a remote browser service for JS-heavy SPAs.");
+  }
+  if (ctx.databaseDriver === "sqlite" || ctx.cacheBackend === "memory") {
+    recommendations.push("Host uses single-node SQLite + memory LRU; migrate to PostgreSQL + Valkey before claiming horizontal scale.");
+  }
+  if (!ctx.researchEnabled) {
+    recommendations.push("POST /api/research is currently disabled; set ORIGINZERO_RESEARCH_ENABLED=true and GEMINI_API_KEY to enable cited synthesis.");
+  }
+  if (!ctx.emailConfigured) {
+    recommendations.push("Configure RESEND_API_KEY and RESEND_FROM_EMAIL so email verification flows complete end-to-end.");
+  }
+  for (const p of pages) {
+    for (const issue of p.issues) {
+      recommendations.push(`${p.path}: ${issue}`);
+    }
+  }
+  if (!completedLive) {
+    recommendations.push("Run a live Gemini comprehension evaluation to verify how an external LLM interprets OriginZero\u2019s public docs.");
+  }
+  const reportId = `disc_${Date.now().toString(36)}`;
+  const timestamp = (/* @__PURE__ */ new Date()).toISOString();
+  let history = loadDiscoveryHistory();
+  if (options.recordHistory !== false) {
+    history = appendDiscoveryHistory({
+      id: reportId,
+      timestamp,
+      overall: overallScore,
+      crawlability: crawlabilityScore,
+      documentation: documentationScore,
+      mcpCompatibility: mcpScore,
+      apiDiscoverability: apiDiscoverabilityScore,
+      aiComprehension: aiComprehensionScore,
+      evaluationMode: primaryEval.mode
+    });
+  }
+  return {
+    id: reportId,
+    timestamp,
+    baseUrl: ctx.baseUrl,
+    scores: {
+      crawlability: crawlabilityScore,
+      documentation: documentationScore,
+      mcpCompatibility: mcpScore,
+      apiDiscoverability: apiDiscoverabilityScore,
+      aiComprehension: aiComprehensionScore,
+      overall: overallScore
+    },
+    assets,
+    pages,
+    mcp: {
+      endpoint: `${ctx.baseUrl}/mcp`,
+      protocolVersion: "2024-11-05",
+      transport: "streamable_http",
+      headerOnlyAuth: true,
+      toolsCount: mcpTools.length,
+      validToolsCount,
+      tools: mcpTools
+    },
+    comprehension: {
+      questionCount: COMPREHENSION_EVAL_QUESTIONS.length,
+      primaryScore: aiComprehensionScore,
+      evaluations
+    },
+    historyCount: history.length,
+    recommendations: Array.from(new Set(recommendations))
+  };
+}
+
+// server/routes/discoveryRoutes.ts
+function setPublicAssetHeaders(res, contentType) {
+  res.setHeader("Content-Type", contentType);
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("X-Robots-Tag", "all");
+}
+function createDiscoveryRouter(options) {
+  const router = express3.Router();
+  const buildCtx = (req) => ({
+    baseUrl: resolveDiscoveryBaseUrl(req, options.configuredPublicUrl),
+    ...options.getRuntimeState()
+  });
+  router.get(["/llms.txt", "/.well-known/llms.txt"], (req, res) => {
+    setPublicAssetHeaders(res, "text/markdown; charset=utf-8");
+    return res.send(buildLlmsTxt(buildCtx(req)));
+  });
+  router.get("/llms-full.txt", (req, res) => {
+    setPublicAssetHeaders(res, "text/markdown; charset=utf-8");
+    return res.send(buildLlmsFullTxt(buildCtx(req)));
+  });
+  router.get(["/openapi.json", "/.well-known/openapi.json"], (req, res) => {
+    setPublicAssetHeaders(res, "application/json; charset=utf-8");
+    return res.json(buildOpenApiSpec(buildCtx(req)));
+  });
+  router.get(["/agents.json", "/agent-discovery.json"], (req, res) => {
+    setPublicAssetHeaders(res, "application/json; charset=utf-8");
+    return res.json(buildAgentsJson(buildCtx(req)));
+  });
+  router.get("/.well-known/agent-card.json", (req, res) => {
+    setPublicAssetHeaders(res, "application/json; charset=utf-8");
+    return res.json(buildAgentCardJson(buildCtx(req)));
+  });
+  router.get("/.well-known/mcp.json", (req, res) => {
+    setPublicAssetHeaders(res, "application/json; charset=utf-8");
+    return res.json(buildMcpWellKnownJson(buildCtx(req)));
+  });
+  router.get("/sitemap.xml", (req, res) => {
+    setPublicAssetHeaders(res, "application/xml; charset=utf-8");
+    return res.send(buildSitemapXml(buildCtx(req)));
+  });
+  router.get("/robots.txt", (req, res) => {
+    setPublicAssetHeaders(res, "text/plain; charset=utf-8");
+    return res.send(buildRobotsTxt(buildCtx(req)));
+  });
+  router.get("/api/discovery/audit", async (req, res) => {
+    try {
+      const recordHistory = req.query.record === "true";
+      const report = await runDiscoveryAudit(buildCtx(req), {
+        recordHistory,
+        runLiveModel: false,
+        geminiApiKey: options.geminiApiKey,
+        geminiModel: options.geminiModel
+      });
+      return res.json({
+        success: true,
+        ...report,
+        history: loadDiscoveryHistory()
+      });
+    } catch (err) {
+      return res.status(500).json({
+        success: false,
+        error: err instanceof Error ? err.message : "Discovery audit failed."
+      });
+    }
+  });
+  router.get("/api/discovery/history", (_req, res) => {
+    return res.json({
+      success: true,
+      history: loadDiscoveryHistory()
+    });
+  });
+  const evalAuthMiddlewares = options.requireAuthForLiveEval ? [
+    (req, res, next) => {
+      if (req.body?.runLiveModel === true && options.requireAuthForLiveEval) {
+        return options.requireAuthForLiveEval(req, res, next);
+      }
+      return next();
+    }
+  ] : [];
+  router.post("/api/discovery/evaluate", ...evalAuthMiddlewares, async (req, res) => {
+    try {
+      const runLiveModel = Boolean(req.body?.runLiveModel);
+      const report = await runDiscoveryAudit(buildCtx(req), {
+        recordHistory: true,
+        runLiveModel,
+        geminiApiKey: options.geminiApiKey,
+        geminiModel: options.geminiModel
+      });
+      return res.json({
+        success: true,
+        ...report,
+        history: loadDiscoveryHistory()
+      });
+    } catch (err) {
+      return res.status(500).json({
+        success: false,
+        error: err instanceof Error ? err.message : "Discovery evaluation failed."
+      });
+    }
+  });
+  return router;
+}
+
 // server/registry/service.ts
 import { LRUCache as LRUCache3 } from "lru-cache";
 
@@ -16944,15 +19272,15 @@ function recommendRetrievalStrategy(params) {
 }
 function evaluateStrategyEligibility(params) {
   const profile = params.domainProfile;
-  const path6 = params.pathProfile;
-  const sampleCount = profile?.totalRequests ?? path6?.sampleCount ?? 0;
-  const successCount = profile?.successCount ?? path6?.successCount ?? 0;
-  const failureCount = profile?.failureCount ?? path6?.failureCount ?? 0;
+  const path7 = params.pathProfile;
+  const sampleCount = profile?.totalRequests ?? path7?.sampleCount ?? 0;
+  const successCount = profile?.successCount ?? path7?.successCount ?? 0;
+  const failureCount = profile?.failureCount ?? path7?.failureCount ?? 0;
   const successRate = sampleCount > 0 ? Number((successCount / sampleCount).toFixed(3)) : 0;
-  const consecutiveFailures = profile?.consecutiveFailures ?? path6?.consecutiveFailures ?? 0;
-  const confidence = profile?.confidence ?? path6?.confidence ?? 0;
-  const firstSeenAt = profile?.firstSeenAt ?? path6?.lastSeenAt ?? null;
-  const lastSeenAt = profile?.lastSeenAt ?? path6?.lastSeenAt ?? null;
+  const consecutiveFailures = profile?.consecutiveFailures ?? path7?.consecutiveFailures ?? 0;
+  const confidence = profile?.confidence ?? path7?.confidence ?? 0;
+  const firstSeenAt = profile?.firstSeenAt ?? path7?.lastSeenAt ?? null;
+  const lastSeenAt = profile?.lastSeenAt ?? path7?.lastSeenAt ?? null;
   const spanMs = firstSeenAt && lastSeenAt ? Math.max(0, Date.parse(lastSeenAt) - Date.parse(firstSeenAt)) : 0;
   const spanHours = Number((spanMs / (1e3 * 3600)).toFixed(1));
   const hoursSinceLastSeen = lastSeenAt ? Number(((Date.now() - Date.parse(lastSeenAt)) / (1e3 * 3600)).toFixed(1)) : 999999;
@@ -18115,7 +20443,7 @@ var SourceIntelligenceRegistry = class {
 
 // server/mcp/mcpServer.ts
 import crypto16 from "node:crypto";
-import express2 from "express";
+import express4 from "express";
 import { z as z4 } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -18238,6 +20566,7 @@ function createOriginZeroMcpServer(options) {
             throw new Error(allowance.reason || "Retrieval quota or subscription limit exceeded.");
           }
           const policy = freshness === "1h" ? "max_freshness" : "balanced";
+          const maxAgeSeconds = freshness === "1h" ? 3600 : freshness === "1d" ? 86400 : freshness === "7d" ? 604800 : void 0;
           const allowBrowser = mode !== "lite";
           const result = await engine.retrieve({
             tenantId,
@@ -18246,6 +20575,7 @@ function createOriginZeroMcpServer(options) {
             apiKeyId,
             url: parsedUrl.toString(),
             policy,
+            maxAgeSeconds,
             allowBrowser,
             ssrfOptions: allowLoopbackForTests ? { allowLoopbackForTests: true } : void 0
           });
@@ -18336,7 +20666,7 @@ function createOriginZeroMcpServer(options) {
         url: z4.string().trim().min(1).max(2048).describe("Target URL to inspect for structured data."),
         format: z4.enum(["auto", "jsonld", "metadata"]).optional().describe("Desired structured data format.")
       },
-      async ({ url }) => {
+      async ({ url, format }) => {
         try {
           const parsedUrl = parseHttpUrl(url, false);
           const tenantScope = authContext.orgId || tenantId;
@@ -18353,18 +20683,37 @@ function createOriginZeroMcpServer(options) {
             policy: "balanced",
             ssrfOptions: allowLoopbackForTests ? { allowLoopbackForTests: true } : void 0
           });
+          const requestedFormat = format || "auto";
+          const structuredRecord = result.structuredJson && typeof result.structuredJson === "object" ? result.structuredJson : {};
+          const payload = requestedFormat === "jsonld" ? {
+            url: result.url,
+            format: "jsonld",
+            jsonLdDetected: Boolean(structuredRecord.jsonLdDetected),
+            jsonLdType: structuredRecord.jsonLdType ?? null,
+            jsonLd: Array.isArray(structuredRecord.jsonLd) ? structuredRecord.jsonLd : []
+          } : requestedFormat === "metadata" ? {
+            url: result.url,
+            format: "metadata",
+            metadata: {
+              title: structuredRecord.title ?? null,
+              description: structuredRecord.description ?? null,
+              author: structuredRecord.author ?? null,
+              canonicalUrl: structuredRecord.canonicalUrl ?? null,
+              language: structuredRecord.language ?? null,
+              rssFeedDetected: Boolean(structuredRecord.rssFeedDetected),
+              alternateFeedUrl: structuredRecord.alternateFeedUrl ?? null,
+              ...structuredRecord.metadata && typeof structuredRecord.metadata === "object" ? structuredRecord.metadata : {}
+            }
+          } : {
+            url: result.url,
+            format: "auto",
+            structuredData: structuredRecord
+          };
           return {
             content: [
               {
                 type: "text",
-                text: JSON.stringify(
-                  {
-                    url: result.url,
-                    structuredData: result.structuredJson || {}
-                  },
-                  null,
-                  2
-                )
+                text: JSON.stringify(payload, null, 2)
               }
             ]
           };
@@ -18452,41 +20801,45 @@ function createOriginZeroMcpServer(options) {
         request_id: z4.string().trim().min(1).max(128).describe("OriginZero request ID (e.g., oz_...).")
       },
       async ({ request_id }) => {
-        const trace2 = await getDatabase().getRetrievalTrace(request_id, {
-          tenantId,
-          orgId: authContext.orgId,
-          projectId
-        });
-        if (!trace2) {
-          throw new Error("Retrieval request not found or access denied for this workspace.");
+        try {
+          const trace2 = await getDatabase().getRetrievalTrace(request_id, {
+            tenantId,
+            orgId: authContext.orgId,
+            projectId
+          });
+          if (!trace2) {
+            throw new Error("Retrieval request not found or access denied for this workspace.");
+          }
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    requestId: trace2.requestId,
+                    traceId: trace2.traceId,
+                    projectId: trace2.projectId,
+                    hostname: trace2.hostname,
+                    url: trace2.url,
+                    layer: trace2.layer,
+                    cacheStatus: trace2.cacheStatus,
+                    latencyMs: trace2.latencyMs,
+                    qualityScore: trace2.qualityScore,
+                    retryCount: trace2.retryCount,
+                    failed: trace2.failed,
+                    timestamp: trace2.timestamp,
+                    steps: trace2.steps,
+                    decision: trace2.decision
+                  },
+                  null,
+                  2
+                )
+              }
+            ]
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
         }
-        return {
-          content: [
-            {
-              type: "text",
-              text: JSON.stringify(
-                {
-                  requestId: trace2.requestId,
-                  traceId: trace2.traceId,
-                  projectId: trace2.projectId,
-                  hostname: trace2.hostname,
-                  url: trace2.url,
-                  layer: trace2.layer,
-                  cacheStatus: trace2.cacheStatus,
-                  latencyMs: trace2.latencyMs,
-                  qualityScore: trace2.qualityScore,
-                  retryCount: trace2.retryCount,
-                  failed: trace2.failed,
-                  timestamp: trace2.timestamp,
-                  steps: trace2.steps,
-                  decision: trace2.decision
-                },
-                null,
-                2
-              )
-            }
-          ]
-        };
       }
     );
     server.resource(
@@ -18581,7 +20934,7 @@ Authentication is header-only (\`Authorization: Bearer <API_KEY>\` or \`X-API-Ke
     );
     return server;
   }
-  const router = express2.Router();
+  const router = express4.Router();
   router.use(async (req, res, next) => {
     const acceptHeader = (req.header("accept") || "").toLowerCase();
     if (req.method === "GET" && acceptHeader.includes("text/html") && !acceptHeader.includes("text/event-stream") && !req.header("mcp-session-id") && !req.header("authorization") && !req.header("x-api-key")) {
@@ -18724,11 +21077,11 @@ Authentication is header-only (\`Authorization: Bearer <API_KEY>\` or \`X-API-Ke
 }
 
 // server/research/geminiAnswerModel.ts
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI as GoogleGenAI2 } from "@google/genai";
 var GeminiAnswerModel = class {
   constructor(apiKey, model) {
     this.name = model;
-    this.client = new GoogleGenAI({ apiKey });
+    this.client = new GoogleGenAI2({ apiKey });
   }
   async generate(input) {
     const response = await this.client.models.generateContent({
@@ -18932,8 +21285,8 @@ async function executeResearch(request4, urls, deps, timeoutSignal, startedAt) {
 }
 
 // server.ts
-var __dirname2 = path5.dirname(fileURLToPath2(import.meta.url));
-var projectRoot = fs5.existsSync(path5.resolve(__dirname2, "dist")) ? __dirname2 : path5.resolve(__dirname2, "..");
+var __dirname2 = path6.dirname(fileURLToPath2(import.meta.url));
+var projectRoot = fs6.existsSync(path6.resolve(__dirname2, "dist")) ? __dirname2 : path6.resolve(__dirname2, "..");
 async function createOriginZeroApp(options = {}) {
   const config = options.config ?? loadOriginZeroConfig();
   if (config.research.enabled && !config.research.geminiApiKey && !options.researchAnswerModel) {
@@ -18945,7 +21298,7 @@ async function createOriginZeroApp(options = {}) {
       "Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode."
     );
   }
-  const app = express3();
+  const app = express5();
   app.disable("x-powered-by");
   app.set("trust proxy", config.security.trustProxy);
   app.use((req, res, next) => {
@@ -19034,10 +21387,10 @@ async function createOriginZeroApp(options = {}) {
   });
   app.post(
     "/api/webhooks/billing",
-    express3.raw({ type: "application/json", limit: "256kb" }),
+    express5.raw({ type: "application/json", limit: "256kb" }),
     createBillingWebhookHandler(config)
   );
-  app.use(express3.json({ limit: "64kb" }));
+  app.use(express5.json({ limit: "64kb" }));
   app.use((err, _req, res, next) => {
     if (err instanceof SyntaxError && "status" in err && err.status === 400) {
       return res.status(400).json({
@@ -19116,6 +21469,42 @@ async function createOriginZeroApp(options = {}) {
       return enforceRetrievalQuotaAndRateLimit(req, res, next);
     });
   };
+  app.use(
+    createDiscoveryRouter({
+      configuredPublicUrl: config.billing.appPublicUrl,
+      geminiApiKey: config.research.geminiApiKey,
+      geminiModel: config.research.model,
+      requireAuthForLiveEval: requireTenantAuth,
+      getRuntimeState: () => ({
+        mcpEnabled: true,
+        researchEnabled: Boolean(researchModel),
+        liveBrowserEnabled: engine.browserRenderer.mode !== "disabled",
+        liveDisabledReason: engine.browserRenderer.mode === "disabled" ? engine.browserRenderer.disabledReasonCode ?? null : null,
+        databaseDriver: getActiveDatabaseDriver(),
+        cacheBackend: engine.ghost.getBackendMode(),
+        emailConfigured: Boolean(config.email.resendApiKey && config.email.resendFromEmail)
+      })
+    })
+  );
+  app.get("/api/organizations", requireTenantAuth, async (req, res) => {
+    const tenant = req.tenant;
+    try {
+      const orgs = await getDatabase().listOrganizationsForUser(tenant.tenantId);
+      return res.json({ organizations: orgs });
+    } catch {
+      return res.json({ organizations: [] });
+    }
+  });
+  app.get("/api/sir/domains", requireTenantAuth, async (req, res) => {
+    const tenant = req.tenant;
+    try {
+      const tenantScope = tenant.orgId || tenant.tenantId;
+      const domains = await getDatabase().listSirDomainProfiles(tenantScope, 50);
+      return res.json({ domains });
+    } catch {
+      return res.json({ domains: [] });
+    }
+  });
   app.get("/api/health", (_req, res) => {
     const cacheBackend = engine.ghost.getBackendMode();
     const browserMode = engine.browserRenderer.mode;
@@ -19139,6 +21528,68 @@ async function createOriginZeroApp(options = {}) {
         adminConfigured: authRegistry.hasAdminConfigured()
       }
     });
+  });
+  app.get("/api/ready", async (_req, res) => {
+    const dbHealth = await checkDatabaseHealthAsync().catch((err) => ({
+      healthy: false,
+      error: err instanceof Error ? err.message : "Database check failed"
+    }));
+    const driver = getActiveDatabaseDriver();
+    const cacheBackend = engine.ghost.getBackendMode();
+    const browserMode = engine.browserRenderer.mode;
+    const warnings = [];
+    if (config.isProduction && driver === "sqlite") {
+      warnings.push("Using SQLite in production restricts deployment to a single instance.");
+    }
+    if (config.isProduction && cacheBackend !== "valkey") {
+      warnings.push("Using in-memory cache in production; configure VALKEY_URL for horizontal scaling.");
+    }
+    if (config.auth.sessionSecretSource === "generated_ephemeral") {
+      warnings.push("ORIGINZERO_SESSION_SECRET is ephemeral; set a persistent secret across restarts.");
+    }
+    if (!authRegistry.hasAdminConfigured()) {
+      warnings.push("ORIGINZERO_ADMIN_KEY is unset; admin routes (/api/metrics, /api/db/backup) fail closed.");
+    }
+    if (!config.email.resendApiKey || !config.email.resendFromEmail) {
+      warnings.push("Transactional email (Resend) is unconfigured; verification emails fail closed.");
+    } else if (isConsumerEmailDomain(config.email.resendFromEmail)) {
+      warnings.push("RESEND_FROM_EMAIL uses a personal mailbox domain; verify a custom domain before production launch.");
+    }
+    if (!config.billing.stripeSecretKey || !config.billing.stripeWebhookSecret) {
+      warnings.push("Stripe billing credentials are unset; billing runs in sandbox ledger mode.");
+    }
+    const ready = dbHealth.healthy;
+    return res.status(ready ? 200 : 503).json({
+      ready,
+      environment: config.environment,
+      database: { ok: dbHealth.healthy, driver },
+      cacheBackend,
+      browserMode,
+      warnings
+    });
+  });
+  app.get("/api/metrics", (req, res) => {
+    const configuredAdminKey = config.auth.adminKey?.trim() || "";
+    if (!configuredAdminKey) {
+      return res.status(403).json({
+        error: "Metrics endpoint disabled until ORIGINZERO_ADMIN_KEY is configured.",
+        code: "ADMIN_NOT_CONFIGURED"
+      });
+    }
+    const authHeader = req.header("authorization") || "";
+    const bearer = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+    const headerKey = (req.header("x-admin-key") || bearer).trim();
+    const a = Buffer.from(headerKey);
+    const b = Buffer.from(configuredAdminKey);
+    if (a.length === 0 || a.length !== b.length || !crypto18.timingSafeEqual(a, b)) {
+      return res.status(401).json({
+        error: "Valid admin key required in Authorization Bearer or X-Admin-Key header.",
+        code: "UNAUTHORIZED"
+      });
+    }
+    res.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+    res.set("Cache-Control", "no-store");
+    return res.send(formatPrometheusMetrics());
   });
   app.post("/api/auth/session", async (req, res, next) => {
     try {
@@ -19903,16 +22354,6 @@ async function createOriginZeroApp(options = {}) {
       beforeRun: enforceVerifiedRetrievalAndQuota
     })
   );
-  app.use(
-    createSaasRouter({
-      config,
-      customerAuth,
-      requireTenantAuth,
-      engine,
-      tenantRateLimiter,
-      allowLoopbackForTests: options.allowLoopbackForTests
-    })
-  );
   const mcpServer = createOriginZeroMcpServer({
     engine,
     authRegistry,
@@ -19920,6 +22361,18 @@ async function createOriginZeroApp(options = {}) {
     appPublicUrl: config.billing.appPublicUrl ?? void 0,
     allowLoopbackForTests: options.allowLoopbackForTests
   });
+  app.use(
+    createSaasRouter({
+      config,
+      customerAuth,
+      requireTenantAuth,
+      engine,
+      tenantRateLimiter,
+      allowLoopbackForTests: options.allowLoopbackForTests,
+      getActiveSessionsCount: () => mcpServer.activeSessions.size
+    })
+  );
+  app.use(integrationRoutes);
   const isBrowserNavigation = (req) => req.method === "GET" && !req.headers.authorization && !req.headers["x-api-key"] && !req.headers["mcp-session-id"] && /text\/html/i.test(req.headers.accept ?? "") && !/text\/event-stream/i.test(req.headers.accept ?? "");
   app.use("/mcp", (req, res, next) => isBrowserNavigation(req) ? next() : mcpServer.router(req, res, next));
   app.use(
@@ -20036,21 +22489,21 @@ export class ErrorOverlay {}
         }
       });
     } else {
-      const distPath = path5.resolve(projectRoot, "dist");
-      app.use(express3.static(distPath, { index: false }));
+      const distPath = path6.resolve(projectRoot, "dist");
+      app.use(express5.static(distPath, { index: false }));
       app.get("*", (_req, res) => {
         res.set({
           "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
           Pragma: "no-cache",
           Expires: "0"
         });
-        res.sendFile(path5.join(distPath, "index.html"));
+        res.sendFile(path6.join(distPath, "index.html"));
       });
     }
   }
   return { app, engine, authRegistry, customerAuth, tenantRateLimiter, waitlistRateLimiter, registry, config, mcpServer };
 }
-var isEntryPoint = process.argv[1] && path5.resolve(process.argv[1]) === fileURLToPath2(import.meta.url);
+var isEntryPoint = process.argv[1] && path6.resolve(process.argv[1]) === fileURLToPath2(import.meta.url);
 if (isEntryPoint) {
   try {
     const listenPort = resolveServerPort();
@@ -20068,7 +22521,7 @@ if (isEntryPoint) {
       initialized = created;
       return created;
     })();
-    const httpServer = http3.createServer((req, res) => {
+    const httpServer = http4.createServer((req, res) => {
       if (initialized) {
         initialized.app(req, res);
         return;

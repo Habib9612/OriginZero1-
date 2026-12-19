@@ -5,7 +5,9 @@ import {
   Bot,
   Compass,
   CreditCard,
+  Cpu,
   FolderKanban,
+  Globe,
   Key,
   LayoutDashboard,
   LogOut,
@@ -33,6 +35,8 @@ const IntelligenceSection = lazy(() => import('@/src/components/dashboard/sectio
 const BenchmarksSection = lazy(() => import('@/src/components/dashboard/sections/BenchmarksSection').then(m => ({ default: m.BenchmarksSection })));
 const BillingSection = lazy(() => import('@/src/components/dashboard/sections/BillingSection').then(m => ({ default: m.BillingSection })));
 const SettingsSection = lazy(() => import('@/src/components/dashboard/sections/SettingsSection').then(m => ({ default: m.SettingsSection })));
+const IntegrationCommandCenterSection = lazy(() => import('@/src/components/dashboard/sections/IntegrationCommandCenterSection').then(m => ({ default: m.IntegrationCommandCenterSection })));
+const AiDiscoverySection = lazy(() => import('@/src/components/dashboard/sections/AiDiscoverySection').then(m => ({ default: m.AiDiscoverySection })));
 
 const NAV_ITEMS: Array<{
   id: ConsoleSectionId;
@@ -48,6 +52,8 @@ const NAV_ITEMS: Array<{
   { id: 'intelligence', label: 'Intelligence', icon: Compass },
   { id: 'benchmarks', label: 'Benchmarks', icon: BarChart3 },
   { id: 'billing', label: 'Usage & Billing', icon: CreditCard },
+  { id: 'integrations', label: 'Command Center', icon: Cpu },
+  { id: 'discovery', label: 'AI Discovery', icon: Globe },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -480,6 +486,8 @@ export function ConsoleShell() {
                 {section === 'intelligence' && <IntelligenceSection />}
                 {section === 'benchmarks' && <BenchmarksSection />}
                 {section === 'billing' && <BillingSection />}
+                {section === 'integrations' && <IntegrationCommandCenterSection />}
+                {section === 'discovery' && <AiDiscoverySection />}
                 {section === 'settings' && <SettingsSection />}
               </Suspense>
             </div>

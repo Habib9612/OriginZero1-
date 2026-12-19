@@ -4,7 +4,7 @@ export interface NavItem {
 }
 
 export const mainNav: NavItem[] = [
-  { label: 'Capabilities', href: '/#features' },
+  { label: 'Pipeline', href: '/#pipeline' },
   { label: 'API', href: '/api' },
   { label: 'MCP', href: '/mcp' },
   { label: 'Pricing', href: '/pricing' },
@@ -21,9 +21,9 @@ export const footerNav: FooterGroup[] = [
     title: 'Platform',
     items: [
       { label: 'Unified API', href: '/api' },
-      { label: 'GHOST Edge Cache', href: '/api' },
-      { label: 'LITE HTTP Stream', href: '/api' },
-      { label: 'LIVE Browser Pool', href: '/api' },
+      { label: 'Pipeline Walkthrough', href: '/#pipeline' },
+      { label: 'Console Preview', href: '/#console-preview' },
+      { label: 'Pricing', href: '/pricing' },
     ],
   },
   {
@@ -32,24 +32,25 @@ export const footerNav: FooterGroup[] = [
       { label: 'MCP Protocol Server', href: '/mcp' },
       { label: 'Documentation', href: '/docs' },
       { label: 'Live Console', href: '/console' },
-      { label: 'Pricing Calculator', href: '/pricing' },
+      { label: 'OpenAPI 3.1 Spec', href: '/openapi.json' },
     ],
   },
   {
-    title: 'Infrastructure',
+    title: 'AI Discovery',
     items: [
-      { label: 'Python Sidecar', href: '/api' },
-      { label: 'SSRF Socket Guard', href: '/api' },
-      { label: 'SQLite & Postgres', href: '/docs' },
-      { label: 'Pricing Plans', href: '/pricing' },
+      { label: 'llms.txt', href: '/llms.txt' },
+      { label: 'llms-full.txt', href: '/llms-full.txt' },
+      { label: 'agents.json', href: '/agents.json' },
+      { label: 'MCP Descriptor', href: '/.well-known/mcp.json' },
     ],
   },
   {
-    title: 'Pilot Program',
+    title: 'Legal & Access',
     items: [
       { label: 'Sign In / Register', href: '/login' },
-      { label: 'API Reference', href: '/docs' },
-      { label: 'Engineering Contact', href: 'mailto:engineering@originzero.dev' },
+      { label: 'Privacy Policy', href: '/privacy' },
+      { label: 'Terms of Service', href: '/terms' },
+      { label: 'Acceptable Use', href: '/acceptable-use' },
     ],
   },
 ];

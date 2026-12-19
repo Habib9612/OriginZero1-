@@ -1,11 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
-import { Reveal } from '@/src/components/shared/reveal';
-import { Eyebrow } from '@/src/components/shared/section-heading';
-import { buttonVariants } from '@/src/components/ui/button';
+import { Logo } from '@/src/components/shared/logo';
 import { siteConfig } from '@/src/config/site';
-import { ctaData } from '@/src/data/home';
-import { cn } from '@/src/lib/utils';
 
 export function Cta({
   volume,
@@ -64,130 +60,122 @@ export function Cta({
   };
 
   return (
-    <section id="access" className="scroll-mt-20 border-t border-border bg-white py-20 sm:py-28">
-      <div className="container-page">
-        <Reveal>
-          <div className="relative overflow-hidden rounded-2xl border border-border bg-[#F8FAFC] px-6 py-14 text-foreground shadow-subtle sm:px-14 sm:py-20">
-            <div className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
-              <div className="lg:col-span-6">
-                <Eyebrow>Developer Pilot Access</Eyebrow>
-                <h2 className="mt-4 font-heading text-3xl leading-[1.06] font-semibold tracking-[-0.035em] text-foreground [text-wrap:balance] sm:text-5xl">
-                  {ctaData.title}
-                </h2>
-                <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
-                  {ctaData.description}
-                </p>
-                <p className="mt-6 font-mono text-xs text-brand-accent font-medium">
-                  Instant API issuance · 5,000 free monthly credits · Direct engineering support
-                </p>
+    <section
+      id="access"
+      className="scroll-mt-20 border-t border-[#101116]/10 bg-[#F1F3F7] py-24 sm:py-32"
+    >
+      <div className="mx-auto flex max-w-[680px] flex-col items-center px-5 text-center sm:px-8">
+        <Logo href="#top" className="ml-0 mb-7" />
+
+        <h2 className="text-[clamp(2.1rem,4.4vw,3.4rem)] leading-[1.08] font-semibold tracking-[-0.035em] text-[#101116] [text-wrap:balance]">
+          Your agents. Your web infrastructure.
+        </h2>
+
+        <p className="mt-4 max-w-[50ch] text-[1.125rem] leading-[1.6] text-[#56585D]">
+          Request pilot access to the retrieval API, operator console, and Streamable HTTP MCP server.
+        </p>
+
+        <div className="mt-10 w-full max-w-[540px] rounded-[16px] border border-[#101116]/10 bg-white p-6 text-left shadow-[0_20px_50px_-35px_rgba(0,0,0,0.28)] sm:p-7">
+          {submittedEmail ? (
+            <div className="py-2">
+              <div className="flex items-center gap-2 text-[#01654C]">
+                <CheckCircle2 className="size-5" aria-hidden="true" />
+                <h3 className="text-[17px] font-semibold text-[#101116]">
+                  Request received
+                </h3>
+              </div>
+              <p className="mt-2 text-[14px] leading-relaxed text-[#56585D]">
+                Queued <span className="font-mono text-[#101116]">{submittedEmail}</span> for{' '}
+                {workload} ({volume}).
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmittedEmail(null);
+                  setEmail('');
+                }}
+                className="mt-5 inline-flex h-9 items-center rounded-lg border border-[#101116]/25 px-4 text-[13px] font-medium text-[#101116] hover:border-[#101116] cursor-pointer"
+              >
+                Submit another request
+              </button>
+            </div>
+          ) : (
+            <form
+              action={siteConfig.waitlistActionUrl}
+              method="POST"
+              {...(siteConfig.waitlistKey ? { 'data-waitlist-key': siteConfig.waitlistKey } : {})}
+              onSubmit={handleSubmit}
+              className="space-y-4"
+            >
+              <div>
+                <label htmlFor="access-email" className="mb-1.5 block text-[13px] font-medium text-[#101116]">
+                  Work email
+                </label>
+                <input
+                  id="access-email"
+                  name="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@company.com"
+                  className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3.5 text-[14px] text-[#101116] placeholder:text-[#56585D]/60 focus:border-[#101116] focus:bg-white focus:outline-none"
+                />
               </div>
 
-              <div className="lg:col-span-6">
-                <div className="rounded-xl border border-border bg-white p-6 text-foreground shadow-card sm:p-8">
-                  {submittedEmail ? (
-                    <div className="py-4">
-                      <div className="flex items-center gap-2.5 text-emerald-600">
-                        <CheckCircle2 className="size-5" />
-                        <h3 className="font-display text-lg font-semibold text-foreground">
-                          Pilot Application Received
-                        </h3>
-                      </div>
-                      <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                        Queued <span className="font-mono text-foreground">{submittedEmail}</span> for{' '}
-                        <span className="font-medium text-foreground">{workload}</span> ({volume}).
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSubmittedEmail(null);
-                          setEmail('');
-                        }}
-                        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'mt-5 cursor-pointer')}
-                      >
-                        Submit another request
-                      </button>
-                    </div>
-                  ) : (
-                    <form
-                      action={siteConfig.waitlistActionUrl}
-                      method="POST"
-                      {...(siteConfig.waitlistKey ? { 'data-waitlist-key': siteConfig.waitlistKey } : {})}
-                      onSubmit={handleSubmit}
-                      className="space-y-4"
-                    >
-                      <div>
-                        <label htmlFor="access-email" className="mb-1.5 block font-mono text-xs text-muted-foreground">
-                          Work Email
-                        </label>
-                        <input
-                          id="access-email"
-                          name="email"
-                          type="email"
-                          required
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="developer@company.com"
-                          className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
-                        />
-                      </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="access-workload" className="mb-1.5 block text-[13px] font-medium text-[#101116]">
+                    Primary workload
+                  </label>
+                  <select
+                    id="access-workload"
+                    value={workload}
+                    onChange={(e) => setWorkload(e.target.value)}
+                    className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 text-[13px] text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none"
+                  >
+                    <option>Research & Autonomous RAG</option>
+                    <option>Market & Competitive Monitoring</option>
+                    <option>Workflow & Browser Automation</option>
+                    <option>Structured Scraping Pipelines</option>
+                  </select>
+                </div>
 
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                          <label htmlFor="access-workload" className="mb-1.5 block font-mono text-xs text-muted-foreground">
-                            Primary Workload
-                          </label>
-                          <select
-                            id="access-workload"
-                            value={workload}
-                            onChange={(e) => setWorkload(e.target.value)}
-                            className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
-                          >
-                            <option>Research & Autonomous RAG</option>
-                            <option>Market & Competitive Monitoring</option>
-                            <option>Workflow & Browser Automation</option>
-                            <option>Structured Scraping Pipelines</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label htmlFor="access-volume" className="mb-1.5 block font-mono text-xs text-muted-foreground">
-                            Monthly Volume
-                          </label>
-                          <select
-                            id="access-volume"
-                            value={volume}
-                            onChange={(e) => setVolume(e.target.value)}
-                            className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
-                          >
-                            <option>Under 100k requests / mo</option>
-                            <option>100k – 1M requests / mo</option>
-                            <option>1M – 10M requests / mo</option>
-                            <option>10M+ requests / mo</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      {formError && (
-                        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 font-mono text-xs text-red-800">
-                          {formError}
-                        </p>
-                      )}
-
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className={cn(buttonVariants({ variant: 'accent', size: 'xl' }), 'w-full cursor-pointer')}
-                      >
-                        <span>{submitting ? 'Submitting...' : 'Join Waitlist'}</span>
-                        <ArrowRight className="size-4" aria-hidden="true" />
-                      </button>
-                    </form>
-                  )}
+                <div>
+                  <label htmlFor="access-volume" className="mb-1.5 block text-[13px] font-medium text-[#101116]">
+                    Monthly volume
+                  </label>
+                  <select
+                    id="access-volume"
+                    value={volume}
+                    onChange={(e) => setVolume(e.target.value)}
+                    className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 text-[13px] text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none"
+                  >
+                    <option>Under 100k requests / mo</option>
+                    <option>100k – 1M requests / mo</option>
+                    <option>1M – 10M requests / mo</option>
+                    <option>10M+ requests / mo</option>
+                  </select>
                 </div>
               </div>
-            </div>
-          </div>
-        </Reveal>
+
+              {formError && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-800">
+                  {formError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#101116] px-6 text-[14px] font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-60 cursor-pointer"
+              >
+                <span>{submitting ? 'Submitting...' : 'Request API access'}</span>
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </button>
+            </form>
+          )}
+        </div>
       </div>
     </section>
   );

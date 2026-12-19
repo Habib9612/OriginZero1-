@@ -1,5 +1,6 @@
-# Note: root Dockerfile for the Node.js `app` service is not yet bundled in this repo.
+# OriginZero self-hosted deployment stack (Node.js app + isolated Python rescue sidecar + Valkey cache).
 # Set PYTHON_SERVICE_TOKEN and ORIGINZERO_SESSION_SECRET in your environment or .env before running compose.
+# For multi-instance production, also set ORIGINZERO_DATABASE_DRIVER=postgres and DATABASE_URL to a managed PostgreSQL instance.
 
 services:
   app:
@@ -11,6 +12,9 @@ services:
     environment:
       - NODE_ENV=${NODE_ENV:-production}
       - PORT=3000
+      - ORIGINZERO_REQUIRE_SESSION_SECRET=${ORIGINZERO_REQUIRE_SESSION_SECRET:-true}
+      - ORIGINZERO_DATABASE_DRIVER=${ORIGINZERO_DATABASE_DRIVER:-sqlite}
+      - DATABASE_URL=${DATABASE_URL:-}
       - PYTHON_SERVICE_ENABLED=${PYTHON_SERVICE_ENABLED:-false}
       - PYTHON_SERVICE_URL=http://python-engine:8000
       - PYTHON_SERVICE_TOKEN=${PYTHON_SERVICE_TOKEN:?PYTHON_SERVICE_TOKEN must be set}
@@ -23,6 +27,7 @@ services:
       - ORIGINZERO_APP_PUBLIC_URL=${ORIGINZERO_APP_PUBLIC_URL:-}
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-}
+      - ERROR_REPORTING_WEBHOOK_URL=${ERROR_REPORTING_WEBHOOK_URL:-}
     networks:
       - originzero_egress
       - originzero_internal

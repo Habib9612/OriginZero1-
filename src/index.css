@@ -119,6 +119,31 @@
   }
 }
 
+.oz-marketing {
+  --oz-paper: #fafafa;
+  --oz-soft: #f1f3f7;
+  --oz-mist: #f6f4fb;
+  --oz-window-bar: #f3eff8;
+  --oz-window-border: #d2c8df;
+  --oz-ink: #101116;
+  --oz-muted: #56585d;
+  --oz-line: rgba(16, 17, 22, 0.1);
+  --oz-mint: #01654c;
+  --oz-mint-bg: #c7eddc;
+  --oz-slate-accent: #4a54b8;
+  font-family: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: var(--oz-paper);
+  color: var(--oz-ink);
+}
+
+.oz-marketing h1,
+.oz-marketing h2,
+.oz-marketing h3,
+.oz-marketing h4 {
+  font-family: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.03em;
+}
+
 @utility bg-grid-architecture {
   background-color: #ffffff;
   background-image:

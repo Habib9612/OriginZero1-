@@ -4,34 +4,45 @@ import { footerNav } from '@/src/config/navigation';
 import { siteConfig } from '@/src/config/site';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 
+const MACHINE_READABLE_PATHS = new Set([
+  '/llms.txt',
+  '/llms-full.txt',
+  '/openapi.json',
+  '/agents.json',
+  '/.well-known/mcp.json',
+  '/sitemap.xml',
+  '/robots.txt',
+]);
+
 export function SiteFooter() {
   const { navigate } = useCustomerAuth();
 
   return (
-    <footer className="border-t border-border bg-white text-foreground">
-      <div className="container-page grid gap-12 py-16 lg:grid-cols-[1.2fr_2fr] lg:gap-16">
-        <div className="flex max-w-xs flex-col items-start gap-5">
-          <Logo
-            href="/"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('/');
-            }}
-          />
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {siteConfig.tagline}
-          </p>
-        </div>
+    <footer className="border-t border-[#101116]/10 bg-[#FAFAFA] text-[#101116]">
+      <div className="mx-auto max-w-[1240px] px-5 pt-16 pb-10 sm:px-8">
+        <div className="grid gap-10 pb-14 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr]">
+          <div className="flex max-w-[260px] flex-col items-start gap-4">
+            <Logo
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/');
+              }}
+            />
+            <p className="text-[14px] leading-[1.6] text-[#56585D]">
+              {siteConfig.tagline}
+            </p>
+          </div>
 
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           {footerNav.map((group) => (
             <div key={group.title}>
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
+              <h2 className="text-[13px] font-semibold text-[#101116]">
                 {group.title}
               </h2>
-              <ul className="mt-4 flex flex-col gap-3">
+              <ul className="mt-4 flex flex-col gap-2.5">
                 {group.items.map((item) => {
-                  const isInternal = item.href.startsWith('/');
+                  const isAsset = MACHINE_READABLE_PATHS.has(item.href);
+                  const isInternal = item.href.startsWith('/') && !isAsset;
                   return (
                     <li key={item.label}>
                       <a
@@ -44,7 +55,7 @@ export function SiteFooter() {
                               }
                             : undefined
                         }
-                        className="text-sm text-muted-foreground transition-colors hover:text-brand-accent"
+                        className="text-[14px] text-[#56585D] transition-colors hover:text-[#101116]"
                       >
                         {item.label}
                       </a>
@@ -54,17 +65,11 @@ export function SiteFooter() {
               </ul>
             </div>
           ))}
-        </nav>
-      </div>
+        </div>
 
-      <div className="border-t border-border bg-secondary/50">
-        <div className="container-page flex flex-col items-start justify-between gap-3 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
-          <p>
-            © <CurrentYear /> {siteConfig.name} Inc. All rights reserved.
-          </p>
-          <p className="font-mono text-muted-foreground">
-            One platform · Every way to access the web
-          </p>
+        <div className="flex flex-col items-start justify-between gap-2 border-t border-[#101116]/10 pt-6 text-[13px] text-[#56585D] sm:flex-row sm:items-center">
+          <p>© <CurrentYear /> {siteConfig.name}.</p>
+          <p className="font-mono text-[12px]">GHOST · LITE · EDGE · Feed-of-Feeds · LIVE</p>
         </div>
       </div>
     </footer>

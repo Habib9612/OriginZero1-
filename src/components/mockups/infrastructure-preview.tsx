@@ -1,350 +1,248 @@
 import { useState } from 'react';
-import { Check, Cpu, Database, Globe, Layers, ShieldCheck, Terminal } from 'lucide-react';
+import { Check, Copy, Lock } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 
-export type TierKey = 'ghost' | 'lite' | 'edge' | 'live';
+export type TierKey = 'ghost' | 'lite' | 'edge' | 'feed' | 'live';
 
 interface RoutePreset {
-  id: string;
+  id: TierKey;
+  stage: string;
   label: string;
   url: string;
-  tier: TierKey;
-  tierLabel: string;
-  latency: string;
-  quality: number;
-  freshness: string;
-  savings: string;
-  reason: string;
+  mode: string;
+  summary: string;
+  browser: string;
+  cacheNote: string;
   markdown: string;
   json: Record<string, unknown>;
 }
 
-const ROUTE_PRESETS: RoutePreset[] = [
+const PRESETS: RoutePreset[] = [
   {
-    id: 'rss',
-    label: 'Hacker News RSS',
-    url: 'https://news.ycombinator.com/rss',
-    tier: 'lite',
-    tierLabel: 'LITE · Feed Stream',
-    latency: '42 ms',
-    quality: 96,
-    freshness: 'Real-time XML',
-    savings: '96% compute saved',
-    reason: 'Detected native application/rss+xml syndication. Parsed structured feed items directly via undici without browser launch.',
-    markdown: `# Hacker News Frontpage\n\n- **Show HN: OriginZero** — Adaptive web retrieval avoiding Chromium overhead for AI agents\n- **Socket-Level SSRF Guards** — Pinning resolved DNS IPv4/IPv6 connections in Node.js\n- **Why 85% of Agent Scrapes Never Need a Browser** — Measuring p50 latency across 1M requests`,
+    id: 'ghost',
+    stage: '01',
+    label: 'Ghost',
+    url: 'https://docs.example.org/api/overview',
+    mode: 'Conditional 304 hit',
+    summary:
+      'Matches a stored snapshot and ETag via If-None-Match. Returns verified Markdown without re-parsing HTML.',
+    browser: 'Not used',
+    cacheNote: 'ETag verified (304)',
+    markdown: `# API Overview\n\nAuthenticate with a scoped Bearer token or \`X-API-Key\` header.\n\n## Endpoints\n- \`POST /api/retrieve\` — Multi-layer web retrieval\n- \`GET /api/health\` — Active driver and layer status`,
     json: {
-      url: 'https://news.ycombinator.com/rss',
-      selectedLayer: 'lite_feed',
-      latencyMs: 42,
-      qualityScore: 96,
-      browserAllocated: false,
-      itemCount: 30,
-    },
-  },
-  {
-    id: 'docs',
-    label: 'Stripe API Docs',
-    url: 'https://docs.stripe.com/api',
-    tier: 'ghost',
-    tierLabel: 'GHOST · 304 Cache',
-    latency: '1 ms',
-    quality: 94,
-    freshness: 'ETag Verified (304)',
-    savings: '99% compute saved',
-    reason: 'Conditional If-None-Match check returned HTTP 304 Not Modified. Reused verified Markdown snapshot in 1ms.',
-    markdown: `# Stripe API Reference\n\nThe Stripe API is organized around REST with predictable resource-oriented URLs, JSON request bodies, and standard HTTP response codes.\n\n## Authentication\nAuthenticate requests using your secret key in the Bearer Authorization header.`,
-    json: {
-      url: 'https://docs.stripe.com/api',
       selectedLayer: 'ghost',
       cacheStatus: 'REVALIDATED_304',
-      latencyMs: 1,
-      qualityScore: 94,
+      httpStatus: 304,
       browserAllocated: false,
+      ssrfGuard: 'dns_pinned',
     },
   },
   {
-    id: 'wiki',
-    label: 'Wikipedia Article',
+    id: 'lite',
+    stage: '02',
+    label: 'Lite',
     url: 'https://en.wikipedia.org/wiki/Web_crawler',
-    tier: 'edge',
-    tierLabel: 'EDGE · Readability',
-    latency: '115 ms',
-    quality: 92,
-    freshness: 'Direct HTTP Stream',
-    savings: '90% compute saved',
-    reason: 'Server-rendered HTML passed semantic density gate (92/100). Stripped navigation chrome and emitted clean Markdown.',
-    markdown: `# Web crawler\n\nA web crawler, sometimes called a spider or spiderbot, systematically browses the World Wide Web for indexing and agent retrieval.\n\n## Architecture\nStarting from seed URLs, crawlers resolve canonical links, verify robots policies, and extract structured text.`,
+    mode: 'Direct HTTP + Readability',
+    summary:
+      'Fetches server-rendered HTML over pinned sockets, removes layout chrome, and outputs clean Markdown.',
+    browser: 'Not used',
+    cacheNote: 'Direct HTTP 200',
+    markdown: `# Web crawler\n\nA web crawler systematically browses the web to index and retrieve structured text for search and automated tools.\n\n## Standards\nRespect canonical links, robots policies, and conditional caching headers.`,
     json: {
-      url: 'https://en.wikipedia.org/wiki/Web_crawler',
-      selectedLayer: 'edge_readability',
-      latencyMs: 115,
-      qualityScore: 92,
-      wordCount: 2480,
+      selectedLayer: 'lite',
+      cacheStatus: 'MISS',
+      httpStatus: 200,
+      extractionEngine: 'readability',
       browserAllocated: false,
     },
   },
   {
-    id: 'spa',
-    label: 'Linear Changelog (SPA)',
-    url: 'https://linear.app/changelog',
-    tier: 'live',
-    tierLabel: 'LIVE · Chromium',
-    latency: '890 ms',
-    quality: 89,
-    freshness: 'Hydrated DOM',
-    savings: 'Allocated on demand',
-    reason: 'Detected unhydrated client root shell (<div id="root"></div>). Escalated to isolated Playwright context with subrequest firewall.',
-    markdown: `# Linear Changelog\n\n## Real-time Agent Workflows & Sub-issues\n- Instant command-menu indexing across workspaces\n- Ephemeral guest access and structured webhook triggers`,
+    id: 'edge',
+    stage: '03',
+    label: 'Edge',
+    url: 'https://journal.example.org/notes/retrieval',
+    mode: 'Quality gate + offline rescue',
+    summary:
+      'Scores extraction density and dispatches raw HTML to bounded offline Python rescue adapters with outbound network disabled.',
+    browser: 'Not used',
+    cacheNote: 'Rescue HTML-only',
+    markdown: `# Retrieval Notes\n\nWhen server templates mix dense navigation chrome with prose, quality scoring detects thin extractions before escalating to Chromium.\n\n## Offline Rescue\nHTML is processed in memory with zero outbound network access.`,
     json: {
-      url: 'https://linear.app/changelog',
-      selectedLayer: 'live_browser',
-      latencyMs: 890,
-      qualityScore: 89,
-      domHydrated: true,
-      browserAllocated: true,
+      selectedLayer: 'edge',
+      initialQualityPassed: false,
+      rescueAdapter: 'trafilatura_offline',
+      outboundNetworkAllowed: false,
+      browserAllocated: false,
     },
   },
-];
-
-const PIPELINE_TIERS: {
-  key: TierKey;
-  name: string;
-  role: string;
-  icon: typeof Database;
-  metric: string;
-}[] = [
   {
-    key: 'ghost',
-    name: 'GHOST',
-    role: 'Edge Cache & 304',
-    icon: Database,
-    metric: '1 ms',
+    id: 'feed',
+    stage: '04',
+    label: 'Feed-of-Feeds',
+    url: 'https://news.ycombinator.com/rss',
+    mode: 'RSS / Atom / Sitemap stream',
+    summary:
+      'Detects native XML syndication or advertised alternate feeds and normalizes structured entries without browser overhead.',
+    browser: 'Not used',
+    cacheNote: 'application/rss+xml',
+    markdown: `# Syndicated Feed Digest\n\n- **OriginZero Retrieval Pipeline** — Conditional cache and HTTP before Chromium\n- **Socket-Level SSRF Pinning** — Validated public IP connection pinning\n- **Machine-Readable Discovery** — OpenAPI 3.1, llms.txt, and MCP descriptors`,
+    json: {
+      selectedLayer: 'lite_feed',
+      encodingFormat: 'application/rss+xml',
+      alternateFeedDetected: true,
+      browserAllocated: false,
+    },
   },
   {
-    key: 'lite',
-    name: 'LITE',
-    role: 'Direct HTTP & RSS',
-    icon: Layers,
-    metric: '42 ms',
-  },
-  {
-    key: 'edge',
-    name: 'EDGE',
-    role: 'Semantic Quality',
-    icon: Cpu,
-    metric: '115 ms',
-  },
-  {
-    key: 'live',
-    name: 'LIVE',
-    role: 'Playwright Sandbox',
-    icon: Globe,
-    metric: '890 ms',
+    id: 'live',
+    stage: '05',
+    label: 'Live',
+    url: 'https://app.example.org/changelog',
+    mode: 'Isolated Playwright render',
+    summary:
+      'When static HTML exposes an empty JS root shell and LIVE is enabled on the host, renders inside a sandboxed BrowserContext.',
+    browser: 'Allocated (optional)',
+    cacheNote: 'Subrequest firewall',
+    markdown: `# Product Changelog\n\n## Streamable HTTP MCP Server\n- Six standardized tools with header-only Bearer or \`X-API-Key\` auth\n- Tenant-bound sessions and step-by-step execution trace inspection`,
+    json: {
+      selectedLayer: 'live',
+      spaShellDetected: true,
+      browserAllocated: true,
+      blockedResourceTypes: ['image', 'font', 'media'],
+    },
   },
 ];
 
 export function InfrastructurePreview() {
-  const [selectedId, setSelectedId] = useState<string>('rss');
-  const [viewMode, setViewMode] = useState<'markdown' | 'json'>('markdown');
+  const [selected, setSelected] = useState<TierKey>('ghost');
+  const [tab, setTab] = useState<'markdown' | 'json'>('markdown');
   const [copied, setCopied] = useState(false);
 
-  const active = ROUTE_PRESETS.find((r) => r.id === selectedId) ?? ROUTE_PRESETS[0];
+  const active = PRESETS.find((p) => p.id === selected) ?? PRESETS[0];
+  const output = tab === 'markdown' ? active.markdown : JSON.stringify(active.json, null, 2);
 
-  const handleCopy = () => {
-    const text =
-      viewMode === 'markdown'
-        ? active.markdown
-        : JSON.stringify(active.json, null, 2);
-    void navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(output);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Ignore clipboard failures in sandboxed contexts
+    }
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-white text-left text-foreground">
-      {/* Top Architectural Chrome Bar */}
-      <div className="flex items-center justify-between gap-4 border-b border-border bg-[#F8FAFC] px-4 py-2.5">
-        <div className="hidden sm:flex items-center gap-2 font-mono text-[11px] font-medium text-muted-foreground shrink-0">
-          <Terminal className="size-3.5 text-brand-accent" aria-hidden="true" />
-          <span>Pipeline Inspector</span>
+    <div className="overflow-hidden rounded-[16px] border border-[#D2C8DF] bg-white shadow-[0_30px_80px_-45px_rgba(0,0,0,0.44)]">
+      {/* Soft lavender window bar matching OpenBot's workspace-frame chrome */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#101116]/10 bg-[#F3EFF8] px-4 py-2.5 text-[12px] text-[#56585D]">
+        <div className="flex items-center gap-2 font-mono text-[11px] text-[#6D637A]">
+          <Lock className="size-3.5" aria-hidden="true" />
+          <span className="truncate max-w-[300px] sm:max-w-none">{active.url}</span>
         </div>
-
-        <div className="flex min-w-0 flex-1 items-center justify-center">
-          <div className="flex w-full max-w-md items-center gap-2 rounded-md border border-border bg-white px-3 py-1 font-mono text-[11px] text-foreground shadow-subtle">
-            <ShieldCheck className="size-3.5 text-brand-accent shrink-0" aria-hidden="true" />
-            <span className="truncate">{active.url}</span>
-          </div>
-        </div>
-
-        <span className="font-mono text-[11px] font-semibold text-foreground shrink-0">
-          POST /api/retrieve
-        </span>
+        <span className="font-mono text-[11px] text-[#6D637A]">POST /api/retrieve</span>
       </div>
 
-      {/* Main White Console Split Grid */}
-      <div className="grid lg:grid-cols-[232px_1fr]">
-        {/* Left Target Selector Rail */}
-        <aside className="border-b border-border bg-[#F8FAFC]/70 p-3.5 lg:border-r lg:border-b-0 flex flex-col justify-between gap-4">
-          <div>
-            <p className="px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Sample Targets
-            </p>
-            <div className="mt-2 flex flex-row gap-1 overflow-x-auto lg:flex-col">
-              {ROUTE_PRESETS.map((preset) => {
-                const isSelected = preset.id === active.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => setSelectedId(preset.id)}
-                    className={cn(
-                      'flex items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                      isSelected
-                        ? 'bg-primary text-primary-foreground font-medium shadow-subtle'
-                        : 'text-muted-foreground hover:bg-white hover:text-foreground'
-                    )}
-                  >
-                    <span className="truncate">{preset.label}</span>
-                    <span
-                      className={cn(
-                        'font-mono text-[10px] font-semibold tabular-nums shrink-0',
-                        isSelected ? 'text-indigo-300' : 'text-brand-accent'
-                      )}
-                    >
-                      {preset.latency}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="hidden border-t border-border pt-3.5 px-2 lg:block">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Active Route Policy
-            </p>
-            <p className="mt-1 text-xs font-semibold text-brand-accent">{active.savings}</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-              Automatic layer selection without manual scraping rules.
-            </p>
-          </div>
-        </aside>
-
-        {/* Right Execution & Output Canvas */}
-        <div className="min-w-0 bg-white p-4 sm:p-5">
-          {/* 4-Tier Pipeline Selector Strip */}
-          <div className="grid grid-cols-2 divide-y divide-border overflow-hidden rounded-lg border border-border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-            {PIPELINE_TIERS.map((tier) => {
-              const Icon = tier.icon;
-              const isActive = active.tier === tier.key;
+      {/* Clean horizontal workspace split — generous breathing room, minimal borders */}
+      <div className="grid lg:grid-cols-[240px_1fr]">
+        {/* Left: Calm stage rail */}
+        <aside className="border-b border-[#101116]/10 bg-[#FAFAFA] p-4 lg:border-r lg:border-b-0">
+          <p className="px-2.5 pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-[#56585D]">
+            Retrieval path
+          </p>
+          <div className="flex gap-1 overflow-x-auto lg:flex-col">
+            {PRESETS.map((preset) => {
+              const isActive = preset.id === active.id;
               return (
-                <div
-                  key={tier.key}
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setSelected(preset.id)}
                   className={cn(
-                    'p-3 transition-colors duration-150',
+                    'flex items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                     isActive
-                      ? 'bg-[#F8FAFC] border-t-2 border-t-brand-accent text-foreground'
-                      : 'bg-white text-muted-foreground'
+                      ? 'bg-[#101116] text-white font-medium'
+                      : 'text-[#56585D] hover:bg-[#F1F3F7] hover:text-[#101116]'
                   )}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold">
-                      <Icon
-                        className={cn('size-3.5', isActive ? 'text-brand-accent' : 'text-muted-foreground')}
-                        aria-hidden="true"
-                      />
-                      <span className={isActive ? 'text-foreground' : 'text-muted-foreground'}>
-                        {tier.name}
-                      </span>
-                    </span>
-                    {isActive && <Check className="size-3.5 shrink-0 text-brand-accent" aria-hidden="true" />}
-                  </div>
-                  <p className="mt-0.5 text-[10px] text-muted-foreground truncate">{tier.role}</p>
-                </div>
+                  <span>{preset.label}</span>
+                  <span
+                    className={cn(
+                      'font-mono text-[10px] tabular-nums',
+                      isActive ? 'text-white/70' : 'text-[#56585D]/70'
+                    )}
+                  >
+                    {preset.stage}
+                  </span>
+                </button>
               );
             })}
           </div>
+          <p className="mt-6 hidden px-2.5 text-[11px] leading-relaxed text-[#56585D] lg:block">
+            Representative example showing how each layer handles a target URL.
+          </p>
+        </aside>
 
-          {/* Metrics Row (Tabular Numerals) */}
-          <div className="mt-3.5 grid grid-cols-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-[#F8FAFC] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-            <div className="p-3">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Layer Selected</p>
-              <p className="mt-0.5 font-mono text-xs font-semibold text-foreground">{active.tierLabel}</p>
+        {/* Right: Calm detail + output */}
+        <div className="grid md:grid-cols-[0.92fr_1.08fr]">
+          <div className="flex flex-col justify-between gap-6 border-b border-[#101116]/10 p-6 sm:p-7 md:border-r md:border-b-0">
+            <div>
+              <p className="font-mono text-[11px] text-[#01654C] font-medium">
+                {active.mode}
+              </p>
+              <h2 className="mt-2 text-[22px] font-semibold leading-tight text-[#101116]">
+                {active.label} layer
+              </h2>
+              <p className="mt-3 text-[15px] leading-[1.6] text-[#56585D]">
+                {active.summary}
+              </p>
             </div>
-            <div className="p-3">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Execution Latency</p>
-              <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-brand-accent">{active.latency}</p>
-            </div>
-            <div className="p-3">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Extraction Score</p>
-              <p className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-foreground">{active.quality} / 100</p>
-            </div>
-            <div className="p-3">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Source Freshness</p>
-              <p className="mt-0.5 font-mono text-xs font-semibold text-foreground truncate">{active.freshness}</p>
-            </div>
+
+            <dl className="grid grid-cols-2 gap-4 border-t border-[#101116]/10 pt-5 text-[13px]">
+              <div>
+                <dt className="text-[#56585D]">Browser</dt>
+                <dd className="mt-0.5 font-medium text-[#101116]">{active.browser}</dd>
+              </div>
+              <div>
+                <dt className="text-[#56585D]">Mode</dt>
+                <dd className="mt-0.5 font-medium text-[#101116]">{active.cacheNote}</dd>
+              </div>
+            </dl>
           </div>
 
-          {/* Routing Trace Explanation */}
-          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-mono font-semibold text-foreground">Routing trace: </span>
-            {active.reason}
-          </p>
-
-          {/* Output Format Switcher + Clean Obsidian Payload Frame */}
-          <div className="mt-3.5 overflow-hidden rounded-lg border border-[#1B2438] bg-[#060913]">
-            <div className="flex items-center justify-between border-b border-[#1B2438] bg-[#0B101E] px-3 py-1.5">
-              <div role="tablist" aria-label="Preview response format" className="flex items-center gap-1">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === 'markdown'}
-                  onClick={() => setViewMode('markdown')}
-                  className={cn(
-                    'rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                    viewMode === 'markdown'
-                      ? 'bg-brand-accent text-white'
-                      : 'text-slate-400 hover:text-slate-200'
-                  )}
-                >
-                  Markdown
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === 'json'}
-                  onClick={() => setViewMode('json')}
-                  className={cn(
-                    'rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                    viewMode === 'json'
-                      ? 'bg-brand-accent text-white'
-                      : 'text-slate-400 hover:text-slate-200'
-                  )}
-                >
-                  JSON Response
-                </button>
+          <div className="flex flex-col bg-[#FFFFFF]">
+            <div className="flex items-center justify-between border-b border-[#101116]/10 px-5 py-3">
+              <div role="tablist" aria-label="Response format" className="flex items-center gap-4">
+                {(['markdown', 'json'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === mode}
+                    onClick={() => setTab(mode)}
+                    className={cn(
+                      'text-[12px] font-medium pb-0.5 border-b-2 transition-colors cursor-pointer',
+                      tab === mode
+                        ? 'border-[#101116] text-[#101116]'
+                        : 'border-transparent text-[#56585D] hover:text-[#101116]'
+                    )}
+                  >
+                    {mode === 'markdown' ? 'Markdown output' : 'Trace JSON'}
+                  </button>
+                ))}
               </div>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  aria-live="polite"
-                  onClick={handleCopy}
-                  className="inline-flex items-center gap-1 rounded border border-slate-700/80 bg-slate-900 px-2.5 py-0.5 font-mono text-[10px] text-slate-200 hover:border-slate-500 hover:text-white cursor-pointer transition-colors"
-                >
-                  {copied ? 'Copied!' : 'Copy Payload'}
-                </button>
-                <span className="hidden items-center gap-1.5 font-mono text-[10px] text-slate-400 sm:inline-flex">
-                  Zero boilerplate
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1.5 text-[12px] text-[#56585D] hover:text-[#101116] transition-colors cursor-pointer"
+              >
+                {copied ? <Check className="size-3.5 text-[#01654C]" /> : <Copy className="size-3.5" />}
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+              </button>
             </div>
 
-            <pre className="max-h-40 overflow-y-auto p-3.5 font-mono text-[11px] leading-relaxed text-slate-200 whitespace-pre-wrap select-all">
-              {viewMode === 'markdown'
-                ? active.markdown
-                : JSON.stringify(active.json, null, 2)}
+            <pre className="flex-1 overflow-auto bg-[#FAFAFA] p-5 font-mono text-[12px] leading-[1.65] text-[#101116] whitespace-pre-wrap min-h-[240px]">
+              {output}
             </pre>
           </div>
         </div>
