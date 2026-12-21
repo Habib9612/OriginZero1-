@@ -15,6 +15,7 @@ export class NullEmbeddingProvider implements EmbeddingProviderAdapter {
   readonly modelName = 'disabled';
   readonly modelVersion = '0';
   readonly dimensions = 0;
+  readonly supportsBatch = false;
 
   isAvailable(): boolean {
     return false;
@@ -33,6 +34,7 @@ export class OpenAICompatibleEmbeddingAdapter implements EmbeddingProviderAdapte
   readonly modelName: string;
   readonly modelVersion: string;
   readonly dimensions: number;
+  readonly supportsBatch: boolean;
   private readonly baseUrl: string;
   private readonly apiKey: string | null;
   private readonly costPer1MTokensUsd: number;
@@ -49,6 +51,7 @@ export class OpenAICompatibleEmbeddingAdapter implements EmbeddingProviderAdapte
     costPer1MTokensUsd?: number;
     timeoutMs?: number;
     requireApiKey?: boolean;
+    supportsBatch?: boolean;
   }) {
     this.providerName = opts.providerName ?? 'openai_compatible';
     this.baseUrl = opts.baseUrl.replace(/\/+$/, '');
@@ -59,12 +62,17 @@ export class OpenAICompatibleEmbeddingAdapter implements EmbeddingProviderAdapte
     this.costPer1MTokensUsd = opts.costPer1MTokensUsd ?? 0;
     this.timeoutMs = opts.timeoutMs ?? 15_000;
     this.requireApiKey = opts.requireApiKey ?? true;
+    this.supportsBatch = opts.supportsBatch ?? true;
   }
 
   isAvailable(): boolean {
     if (!this.baseUrl) return false;
     if (this.requireApiKey && !this.apiKey) return false;
     return true;
+  }
+
+  async embed(text: string, signal?: AbortSignal): Promise<EmbeddingVectorResult> {
+    return this.embedBatch([text], signal);
   }
 
   async embedBatch(texts: string[], signal?: AbortSignal): Promise<EmbeddingVectorResult> {
@@ -108,7 +116,7 @@ export class OpenAICompatibleEmbeddingAdapter implements EmbeddingProviderAdapte
         headers,
         body: JSON.stringify({
           model: this.modelName,
-          input: texts,
+          input: texts.length === 1 && !this.supportsBatch ? texts[0] : texts,
         }),
         signal: timeoutController.signal,
       };
@@ -123,11 +131,18 @@ export class OpenAICompatibleEmbeddingAdapter implements EmbeddingProviderAdapte
 
       if (!res.ok) {
         const errBody = await res.text().catch(() => '');
+        const retryAfterHeader = res.headers?.get?.('retry-after');
+        const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
         throw Object.assign(
           new Error(`Embedding provider HTTP ${res.status}: ${errBody.slice(0, 200)}`),
           {
-            statusCode: 502,
-            code: 'EMBEDDING_PROVIDER_ERROR',
+            statusCode: res.status === 429 ? 429 : 502,
+            httpStatus: res.status,
+            retryable: res.status === 429 || res.status >= 500,
+            ...(Number.isFinite(retryAfterSec) && retryAfterSec > 0
+              ? {retryAfterMs: Math.min(10_000, retryAfterSec * 1000)}
+              : {}),
+            code: res.status === 429 ? 'EMBEDDING_RATE_LIMITED' : 'EMBEDDING_PROVIDER_ERROR',
           }
         );
       }
@@ -144,10 +159,27 @@ export class OpenAICompatibleEmbeddingAdapter implements EmbeddingProviderAdapte
         });
       }
 
-      const ordered = [...json.data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-      const vectors = ordered.map((d) => {
-        if (!Array.isArray(d.embedding) || d.embedding.length === 0) {
-          throw new Error('Empty embedding vector returned by provider.');
+      const dataItems = json.data;
+      const orderedSlots: Array<{embedding: number[]; index?: number} | undefined> = new Array(
+        texts.length
+      );
+      const hasExplicitIndices = dataItems.every(
+        (d) => typeof d.index === 'number' && Number.isInteger(d.index) && d.index >= 0 && d.index < texts.length
+      );
+      if (hasExplicitIndices) {
+        for (const item of dataItems) {
+          orderedSlots[item.index!] = item;
+        }
+      } else {
+        const sorted = [...dataItems].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+        for (let i = 0; i < texts.length; i++) {
+          orderedSlots[i] = sorted[i];
+        }
+      }
+
+      const vectors = orderedSlots.map((d) => {
+        if (!d || !Array.isArray(d.embedding) || d.embedding.length === 0) {
+          throw new Error('Empty or missing embedding vector returned by provider.');
         }
         return d.embedding.map((n) => Number(n));
       });

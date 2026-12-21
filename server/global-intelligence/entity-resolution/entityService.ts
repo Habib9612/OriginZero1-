@@ -774,6 +774,11 @@ export class EntityService {
       throw new GieError('One or both entities not found.', 404, 'ENTITY_NOT_FOUND');
     }
 
+    if (!actor.isPlatformAdmin) {
+      this.assertCanReadEntity(survivor, actor);
+      this.assertCanReadEntity(absorbed, actor);
+    }
+
     // Strict boundary: never merge across tenants or absorb private tenant entities into global
     if (survivor.tenantScope !== absorbed.tenantScope) {
       throw new GieError('Cross-tenant or tenant-to-global entity merging is strictly forbidden.', 403, 'CROSS_TENANT_MERGE_FORBIDDEN');

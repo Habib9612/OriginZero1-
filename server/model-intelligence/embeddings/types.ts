@@ -32,7 +32,9 @@ export interface EmbeddingProviderAdapter {
   readonly modelName: string;
   readonly modelVersion: string;
   readonly dimensions: number;
+  readonly supportsBatch?: boolean;
   isAvailable(): boolean;
+  embed?(text: string, signal?: AbortSignal): Promise<EmbeddingVectorResult>;
   embedBatch(texts: string[], signal?: AbortSignal): Promise<EmbeddingVectorResult>;
 }
 
@@ -68,8 +70,8 @@ export function loadEmbeddingConfig(env: NodeJS.ProcessEnv = process.env): Embed
     dimensions: parseBoundedInt(env.ORIGINZERO_EMBEDDING_DIMENSIONS, 1536, 16, 8192),
     costPer1MTokensUsd: parseBoundedFloat(env.ORIGINZERO_EMBEDDING_COST_PER_1M_TOKENS, 0.02, 0, 100),
     monthlyTokenLimit: parseBoundedInt(env.ORIGINZERO_EMBEDDING_MONTHLY_TOKEN_LIMIT, 5_000_000, 1000, 1_000_000_000),
-    batchSize: parseBoundedInt(env.ORIGINZERO_EMBEDDING_BATCH_SIZE, 32, 1, 256),
+    batchSize: parseBoundedInt(env.ORIGINZERO_EMBEDDING_BATCH_SIZE, 100, 1, 2048),
     timeoutMs: parseBoundedInt(env.ORIGINZERO_EMBEDDING_TIMEOUT_MS, 15_000, 1000, 120_000),
-    maxRetries: parseBoundedInt(env.ORIGINZERO_EMBEDDING_MAX_RETRIES, 2, 0, 5),
+    maxRetries: parseBoundedInt(env.ORIGINZERO_EMBEDDING_MAX_RETRIES, 3, 0, 5),
   };
 }

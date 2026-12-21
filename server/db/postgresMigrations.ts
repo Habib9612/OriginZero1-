@@ -144,6 +144,12 @@ export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
       sql: loadMigrationFile(path.join('migrations', '016_gie_verification.up.sql')),
       downSql: loadMigrationFile(path.join('migrations', '016_gie_verification.down.sql')),
     },
+    {
+      version: 17,
+      name: '017_ingestion_jobs',
+      sql: loadMigrationFile(path.join('migrations', '017_ingestion_jobs.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '017_ingestion_jobs.down.sql')),
+    },
   ];
 }
 

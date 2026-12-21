@@ -148,7 +148,7 @@ function stripDiacritics(input: string): string {
 function normalizeArabicOrthography(input: string): string {
   return input
     .replace(/[أإآٱ]/g, 'ا')
-    .replace(/ة\b/g, 'ه')
+    .replace(/ة(?=\s|$|[^\p{L}\p{N}])/gu, 'ه')
     .replace(/ى/g, 'ي')
     .replace(/ؤ/g, 'و')
     .replace(/ئ/g, 'ي');
@@ -342,8 +342,8 @@ export function normalizeExternalIdentifier(
     case 'github':
       val = val
         .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
-        .replace(/\.git$/i, '')
         .replace(/\/+$/, '')
+        .replace(/\.git$/i, '')
         .toLowerCase();
       break;
     case 'npm':

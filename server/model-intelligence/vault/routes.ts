@@ -15,8 +15,9 @@ import express, {type NextFunction, type Request, type Response} from 'express';
 import {PassThrough} from 'node:stream';
 import {getDatabase} from '../../db/index.ts';
 import type {TenantContext} from '../../types.ts';
-import {VaultValidationError} from './types.ts';
+import {VaultValidationError, type VaultIngestResult} from './types.ts';
 import type {RawVaultService} from './vaultService.ts';
+import type {IngestionQueueService} from '../ingestion/queue.ts';
 
 interface RequestWithTenant extends Request {
   tenant?: TenantContext;
@@ -86,11 +87,15 @@ export function createRawVaultRouter(
   options: {
     beforeMutate?: (req: Request, res: Response, next: NextFunction) => void;
     beforeRead?: (req: Request, res: Response, next: NextFunction) => void;
+    ingestionQueue?: IngestionQueueService | null;
+    getIngestionQueue?: () => IngestionQueueService | null;
   } = {}
 ) {
   const router = express.Router();
   const mutateGuard = options.beforeMutate ?? ((_req, _res, next) => next());
   const readGuard = options.beforeRead ?? ((_req, _res, next) => next());
+  const resolveQueue = (): IngestionQueueService | null =>
+    options.getIngestionQueue ? options.getIngestionQueue() : (options.ingestionQueue ?? null);
 
   // GET /api/model-intelligence/vault/capabilities
   router.get('/capabilities', readGuard, (_req: Request, res: Response) => {
@@ -113,7 +118,20 @@ export function createRawVaultRouter(
       const contentType = (req.header('content-type') || '').toLowerCase();
 
       if (contentType.includes('multipart/form-data')) {
-        const result = await handleMultipartUpload(req, tenant, service);
+        const result = (await handleMultipartUpload(req, tenant, service)) as VaultIngestResult;
+        const activeQueue = resolveQueue();
+        if (activeQueue && activeQueue.isActive()) {
+          const enqueued = await activeQueue.enqueue({
+            tenantId: tenant.tenantId,
+            fileId: result.artifact.artifactId,
+            vaultObjectKey: result.version.storageKey,
+          });
+          return res.status(202).json({
+            ...result,
+            jobId: enqueued.jobId,
+            status: enqueued.status,
+          });
+        }
         return res.status(201).json(result);
       }
 
@@ -158,6 +176,19 @@ export function createRawVaultRouter(
         stream: req,
         ipAddress: req.ip ?? null,
       });
+      const activeQueue = resolveQueue();
+      if (activeQueue && activeQueue.isActive()) {
+        const enqueued = await activeQueue.enqueue({
+          tenantId: tenant.tenantId,
+          fileId: result.artifact.artifactId,
+          vaultObjectKey: result.version.storageKey,
+        });
+        return res.status(202).json({
+          ...result,
+          jobId: enqueued.jobId,
+          status: enqueued.status,
+        });
+      }
       return res.status(201).json(result);
     } catch (err) {
       return handleVaultError(err, res);

@@ -122,23 +122,16 @@ import {
 } from './server/model-intelligence/observability/routes.ts';
 import {BackupService} from './server/model-intelligence/operations/backupService.ts';
 import {ReadinessService} from './server/model-intelligence/operations/readinessService.ts';
-import {CommercialStore} from './server/model-intelligence/commercial/commercialStore.ts';
-import {MeteringService} from './server/model-intelligence/commercial/meteringService.ts';
-import {PricingEngine} from './server/model-intelligence/commercial/pricingEngine.ts';
-import {PaymentRouterService} from './server/model-intelligence/commercial/paymentProvider.ts';
-import {QuotaEngine} from './server/model-intelligence/commercial/quotaEngine.ts';
-import {OnboardingService} from './server/model-intelligence/commercial/onboardingService.ts';
+import {createCommercialRouter} from './server/model-intelligence/commercial/routes.ts';
+import {createCommercialServices} from './server/bootstrap/commercial.ts';
+import {createGieMountedRouter} from './server/bootstrap/gie.ts';
 import {
-  createCommercialRouter,
-  createCommercialWebhookRouter,
-} from './server/model-intelligence/commercial/routes.ts';
-import {
-  EntityService,
-  OntologyService,
-  RelationshipService,
-  VerificationService,
-  createGieRouter,
-} from './server/global-intelligence/index.ts';
+  createIngestionJobsRouter,
+  IngestionQueueService,
+  isAsyncIngestEnabled,
+  resolveValkeyConnectionUrl,
+  type IngestionQueueLike,
+} from './server/model-intelligence/ingestion/queue.ts';
 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -158,6 +151,9 @@ export async function createOriginZeroApp(options: {
   researchAnswerModel?: AnswerModel;
   rawVaultConfig?: RawVaultConfig;
   backupDir?: string;
+  asyncIngestQueueOverride?: IngestionQueueLike;
+  enableAsyncIngestWorker?: boolean;
+  asyncIngestEnabledOverride?: boolean;
 } = {}) {
   const config = options.config ?? loadOriginZeroConfig();
   if (config.research.enabled && !config.research.geminiApiKey && !options.researchAnswerModel) {
@@ -291,20 +287,16 @@ export async function createOriginZeroApp(options: {
   });
 
   // Raw-body Commercial PSP webhook verification (Stripe, Paddle, Manual Invoice) BEFORE express.json()
-  const commercialStore = new CommercialStore();
-  const meteringService = new MeteringService(commercialStore);
-  const pricingEngine = new PricingEngine(commercialStore);
-  const paymentRouter = new PaymentRouterService({
-    store: commercialStore,
-    pricing: pricingEngine,
-    config,
-  });
-  const quotaEngine = new QuotaEngine({
-    store: commercialStore,
-    pricing: pricingEngine,
-  });
-  const onboardingService = new OnboardingService(commercialStore);
-  app.use('/api/commercial/webhooks', createCommercialWebhookRouter(paymentRouter));
+  const {
+    commercialStore,
+    meteringService,
+    pricingEngine,
+    paymentRouter,
+    quotaEngine,
+    onboardingService,
+    webhookRouter: commercialWebhookRouter,
+  } = createCommercialServices(config);
+  app.use('/api/commercial/webhooks', commercialWebhookRouter);
 
 
   app.use(express.json({limit: '64kb'}));
@@ -492,6 +484,11 @@ export async function createOriginZeroApp(options: {
     }
     if (!config.billing.stripeSecretKey || !config.billing.stripeWebhookSecret) {
       warnings.push('Stripe billing credentials are unset; billing runs in sandbox ledger mode.');
+    }
+    if (isAsyncIngestEnabled(process.env) && !resolveValkeyConnectionUrl(process.env)) {
+      warnings.push(
+        'ORIGINZERO_ASYNC_INGEST=true requires VALKEY_URL; async ingestion queue is disabled and synchronous upload fallback is active.'
+      );
     }
 
     const ready = dbHealth.healthy;
@@ -1411,6 +1408,8 @@ export async function createOriginZeroApp(options: {
     vaultService: rawVaultService,
   });
 
+  let ingestionQueueRef: IngestionQueueService | null = null;
+
   app.use(
     '/api/model-intelligence/vault',
     requireTenantAuth,
@@ -1421,6 +1420,7 @@ export async function createOriginZeroApp(options: {
           if (err) return next(err);
           return enforceTenantRateLimit(req, res, next);
         }),
+      getIngestionQueue: () => ingestionQueueRef,
     })
   );
 
@@ -1463,6 +1463,25 @@ export async function createOriginZeroApp(options: {
     evidenceService,
   });
   const evaluationService = new RetrievalEvaluationService(hybridRetriever);
+
+  const ingestionQueue = new IngestionQueueService({
+    extractionService,
+    indexingService,
+    enabled: options.asyncIngestEnabledOverride,
+    queueOverride: options.asyncIngestQueueOverride,
+  });
+  ingestionQueueRef = ingestionQueue;
+  if (ingestionQueue.isActive() && options.enableAsyncIngestWorker !== false) {
+    ingestionQueue.startWorker();
+  }
+
+  app.use(
+    '/api/model-intelligence/ingestion',
+    requireTenantAuth,
+    createIngestionJobsRouter(ingestionQueue.jobStore, {
+      beforeRead: (req, res, next) => enforceTenantRateLimit(req, res, next),
+    })
+  );
 
   app.use(
     '/api/model-intelligence',
@@ -1764,26 +1783,8 @@ export async function createOriginZeroApp(options: {
   );
 
   // GIE-02/03/04/05: Additive, feature-flagged (ORIGINZERO_GIE_ENABLED=false by default)
-  const gieOntologyService = new OntologyService();
-  const gieEntityService = new EntityService({ontologyService: gieOntologyService});
-  const gieRelationshipService = new RelationshipService({
-    ontologyService: gieOntologyService,
-    entityService: gieEntityService,
-  });
-  const gieVerificationService = new VerificationService({
-    ontologyService: gieOntologyService,
-    entityService: gieEntityService,
-    relationshipService: gieRelationshipService,
-  });
-  app.use(
-    '/api/v1/gie',
-    requireTenantAuth,
-    createGieRouter(gieOntologyService, {
-      entityService: gieEntityService,
-      relationshipService: gieRelationshipService,
-      verificationService: gieVerificationService,
-    })
-  );
+  const {router: gieRouter} = createGieMountedRouter();
+  app.use('/api/v1/gie', requireTenantAuth, gieRouter);
 
   app.use(
     createSaasRouter({
@@ -1963,6 +1964,7 @@ export class ErrorOverlay {}
     temporalService,
     temporalScheduler,
     rawVaultService,
+    ingestionQueue,
     connectorService,
     connectorScheduler,
     observabilityService,
@@ -2054,6 +2056,7 @@ if (isEntryPoint) {
         initialized.connectorScheduler.stop();
         initialized.monitoringScheduler.stop();
         await Promise.allSettled([
+          initialized.ingestionQueue.close(),
           initialized.mcpServer.close(),
           initialized.engine.close(),
           initialized.customerAuth.close(),
