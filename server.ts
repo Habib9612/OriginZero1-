@@ -49,7 +49,7 @@ import {
 } from './server/db/index.ts';
 import {createRegistryRouter} from './server/registry/routes.ts';
 import {createBenchmarkRouter} from './server/benchmark/routes.ts';
-import {integrationRoutes} from './server/routes/integrationRoutes.ts';
+import {createIntegrationRoutes} from './server/routes/integrationRoutes.ts';
 import {createDiscoveryRouter} from './server/routes/discoveryRoutes.ts';
 import {SourceIntelligenceRegistry} from './server/registry/service.ts';
 import {createOriginZeroMcpServer} from './server/mcp/mcpServer.ts';
@@ -60,6 +60,69 @@ import {
   ResearchRequestSchema,
   runResearch,
 } from './server/research/researchService.ts';
+import {TemporalIntelligenceService} from './server/temporal/snapshotService.ts';
+import {TemporalMonitorScheduler} from './server/temporal/monitorScheduler.ts';
+import {createTemporalRouter} from './server/temporal/routes.ts';
+import {RawVaultService} from './server/model-intelligence/vault/vaultService.ts';
+import {createRawVaultRouter} from './server/model-intelligence/vault/routes.ts';
+import type {RawVaultConfig} from './server/model-intelligence/vault/types.ts';
+import {ExtractionService} from './server/model-intelligence/extraction/extractionService.ts';
+import {createExtractionRouter} from './server/model-intelligence/extraction/routes.ts';
+import {RetrievalStore} from './server/model-intelligence/retrieval/retrievalStore.ts';
+import {EmbeddingService} from './server/model-intelligence/embeddings/embeddingService.ts';
+import {KnowledgeGraphEngine} from './server/model-intelligence/knowledge-graph/knowledgeGraphEngine.ts';
+import {EvidenceService} from './server/model-intelligence/evidence/evidenceService.ts';
+import {KeywordRetriever} from './server/model-intelligence/retrieval/keywordRetriever.ts';
+import {SemanticRetriever} from './server/model-intelligence/retrieval/semanticRetriever.ts';
+import {StructuredRetriever} from './server/model-intelligence/retrieval/structuredRetriever.ts';
+import {HybridRetriever} from './server/model-intelligence/retrieval/hybridRetriever.ts';
+import {RetrievalService} from './server/model-intelligence/retrieval/retrievalService.ts';
+import {IndexingService} from './server/model-intelligence/indexing/indexingService.ts';
+import {RetrievalEvaluationService} from './server/model-intelligence/evaluation/evaluationService.ts';
+import {createRetrievalRouter} from './server/model-intelligence/retrieval/routes.ts';
+import {SpacesService} from './server/model-intelligence/spaces/spacesService.ts';
+import {createSpacesRouter} from './server/model-intelligence/spaces/routes.ts';
+import {CredentialVault} from './server/model-intelligence/models/credentialVault.ts';
+import {ModelsStore} from './server/model-intelligence/models/modelsStore.ts';
+import {ModelsService} from './server/model-intelligence/models/modelsService.ts';
+import {createModelsRouter} from './server/model-intelligence/models/routes.ts';
+import {WorkspaceStore} from './server/model-intelligence/workspace/workspaceStore.ts';
+import {WorkspaceService} from './server/model-intelligence/workspace/workspaceService.ts';
+import {createWorkspaceRouter} from './server/model-intelligence/workspace/routes.ts';
+import {DatasetStore} from './server/model-intelligence/datasets/datasetStore.ts';
+import {DatasetService} from './server/model-intelligence/datasets/datasetService.ts';
+import {createDatasetsRouter} from './server/model-intelligence/datasets/routes.ts';
+import {EvaluationStore} from './server/model-intelligence/evaluation/evaluationStore.ts';
+import {EvaluationService} from './server/model-intelligence/evaluation/evaluationService.ts';
+import {createEvaluationRouter} from './server/model-intelligence/evaluation/routes.ts';
+
+import {ConnectorStore} from './server/model-intelligence/connectors/connectorStore.ts';
+import {ConnectorRegistry} from './server/model-intelligence/connectors/connectorRegistry.ts';
+import {ConnectorPermissionMapper} from './server/model-intelligence/connectors/permissionMapper.ts';
+import {ConnectorIngestionPipeline} from './server/model-intelligence/connectors/ingestionPipeline.ts';
+import {ConnectorService} from './server/model-intelligence/connectors/connectorService.ts';
+import {ConnectorScheduler} from './server/model-intelligence/connectors/connectorScheduler.ts';
+import {
+  createConnectorOAuthCallbackRouter,
+  createConnectorsRouter,
+  createConnectorWebhookRouter,
+} from './server/model-intelligence/connectors/routes.ts';
+import {ObservabilityStore} from './server/model-intelligence/observability/observabilityStore.ts';
+import {ObservabilityService} from './server/model-intelligence/observability/observabilityService.ts';
+import {FreshnessDriftEngine} from './server/model-intelligence/observability/freshnessDriftEngine.ts';
+import {ModelPerformanceEngine} from './server/model-intelligence/observability/modelPerformanceEngine.ts';
+import {DiagnosticsEngine} from './server/model-intelligence/observability/diagnosticsEngine.ts';
+import {AlertingService} from './server/model-intelligence/observability/alertingService.ts';
+import {MonitoringScheduler} from './server/model-intelligence/observability/monitoringScheduler.ts';
+import {
+  createAlertsRouter,
+  createDiagnosticsRouter,
+  createMonitoringRouter,
+  createObservabilityRouter,
+} from './server/model-intelligence/observability/routes.ts';
+import {BackupService} from './server/model-intelligence/operations/backupService.ts';
+import {ReadinessService} from './server/model-intelligence/operations/readinessService.ts';
+
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = fs.existsSync(path.resolve(__dirname, 'dist'))
@@ -73,8 +136,11 @@ export async function createOriginZeroApp(options: {
   allowLoopbackForTests?: boolean;
   skipVite?: boolean;
   enableRegistryScheduler?: boolean;
+  enableTemporalScheduler?: boolean;
   onDispatchAuthToken?: (payload: DispatchTokenHookPayload) => void;
   researchAnswerModel?: AnswerModel;
+  rawVaultConfig?: RawVaultConfig;
+  backupDir?: string;
 } = {}) {
   const config = options.config ?? loadOriginZeroConfig();
   if (config.research.enabled && !config.research.geminiApiKey && !options.researchAnswerModel) {
@@ -155,7 +221,7 @@ export async function createOriginZeroApp(options: {
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Authorization, Content-Type, X-API-Key, X-OriginZero-Preview, X-CSRF-Token, X-Customer-Session'
+        'Authorization, Content-Type, X-API-Key, X-OriginZero-Preview, X-CSRF-Token, X-Customer-Session, X-File-Name, X-Project-Id, X-Vault-Metadata'
       );
       res.setHeader('Access-Control-Max-Age', '600');
       if (req.method === 'OPTIONS') {
@@ -197,6 +263,16 @@ export async function createOriginZeroApp(options: {
     express.raw({type: 'application/json', limit: '256kb'}),
     createBillingWebhookHandler(config)
   );
+
+  // Raw-body Universal Connector HMAC webhook verification BEFORE express.json()
+  let connectorWebhookRouter: express.Router | null = null;
+  app.use('/api/model-intelligence/connectors', (req, res, next) => {
+    if (req.method === 'POST' && /^\/[^/]+\/webhooks\/?$/.test(req.path) && connectorWebhookRouter) {
+      return connectorWebhookRouter(req, res, next);
+    }
+    return next();
+  });
+
 
   app.use(express.json({limit: '64kb'}));
   app.use((err: unknown, _req: Request, res: express.Response, next: express.NextFunction) => {
@@ -374,7 +450,7 @@ export async function createOriginZeroApp(options: {
       warnings.push('ORIGINZERO_SESSION_SECRET is ephemeral; set a persistent secret across restarts.');
     }
     if (!authRegistry.hasAdminConfigured()) {
-      warnings.push('ORIGINZERO_ADMIN_KEY is unset; admin routes (/api/metrics, /api/db/backup) fail closed.');
+      warnings.push('ORIGINZERO_ADMIN_KEY is unset; admin routes (/metrics, /api/db/backup) fail closed.');
     }
     if (!config.email.resendApiKey || !config.email.resendFromEmail) {
       warnings.push('Transactional email (Resend) is unconfigured; verification emails fail closed.');
@@ -396,7 +472,7 @@ export async function createOriginZeroApp(options: {
     });
   });
 
-  app.get('/api/metrics', (req, res) => {
+  app.get(['/metrics', '/api/metrics/prometheus'], (req, res) => {
     const configuredAdminKey = config.auth.adminKey?.trim() || '';
     if (!configuredAdminKey) {
       return res.status(403).json({
@@ -1257,12 +1333,367 @@ export async function createOriginZeroApp(options: {
     })
   );
 
+  const temporalService = new TemporalIntelligenceService({
+    engine,
+    allowLoopbackForTests: options.allowLoopbackForTests,
+  });
+  const temporalScheduler = new TemporalMonitorScheduler({
+    service: temporalService,
+    enabled: options.enableTemporalScheduler ?? false,
+  });
+  if (options.enableTemporalScheduler) {
+    temporalScheduler.start();
+  }
+
+  app.use(
+    '/api/temporal',
+    requireTenantAuth,
+    createTemporalRouter(temporalService, {
+      beforeRead: (req, res, next) => enforceTenantRateLimit(req, res, next),
+      beforeMutate: (req, res, next) => enforceVerifiedRetrievalAndQuota(req, res, next),
+    })
+  );
+
+  const rawVaultService = new RawVaultService({
+    config: options.rawVaultConfig,
+  });
+
+  const extractionService = new ExtractionService({
+    vaultService: rawVaultService,
+  });
+
+  app.use(
+    '/api/model-intelligence/vault',
+    requireTenantAuth,
+    createRawVaultRouter(rawVaultService, {
+      beforeRead: (req, res, next) => enforceTenantRateLimit(req, res, next),
+      beforeMutate: (req, res, next) =>
+        verifiedEmailGuard(req, res, (err?: unknown) => {
+          if (err) return next(err);
+          return enforceTenantRateLimit(req, res, next);
+        }),
+    })
+  );
+
+  app.use(
+    '/api/model-intelligence/extraction',
+    requireTenantAuth,
+    createExtractionRouter(extractionService, {
+      beforeRead: (req, res, next) => enforceTenantRateLimit(req, res, next),
+      beforeMutate: (req, res, next) =>
+        verifiedEmailGuard(req, res, (err?: unknown) => {
+          if (err) return next(err);
+          return enforceTenantRateLimit(req, res, next);
+        }),
+    })
+  );
+
+  const spacesService = new SpacesService();
+  const retrievalStore = new RetrievalStore();
+  const embeddingService = new EmbeddingService({store: retrievalStore});
+  const knowledgeGraphEngine = new KnowledgeGraphEngine(retrievalStore);
+  const evidenceService = new EvidenceService(retrievalStore);
+  const keywordRetriever = new KeywordRetriever(retrievalStore);
+  const semanticRetriever = new SemanticRetriever(retrievalStore, embeddingService);
+  const structuredRetriever = new StructuredRetriever(retrievalStore);
+  const hybridRetriever = new HybridRetriever({
+    keywordRetriever,
+    semanticRetriever,
+    structuredRetriever,
+  });
+  const retrievalService = new RetrievalService({
+    store: retrievalStore,
+    spacesService,
+    embeddingService,
+    evidenceService,
+  });
+  const indexingService = new IndexingService({
+    store: retrievalStore,
+    embeddingService,
+    knowledgeGraphEngine,
+    evidenceService,
+  });
+  const evaluationService = new RetrievalEvaluationService(hybridRetriever);
+
+  app.use(
+    '/api/model-intelligence',
+    requireTenantAuth,
+    createRetrievalRouter({
+      store: retrievalStore,
+      hybridRetriever,
+      retrievalService,
+      indexingService,
+      evaluationService,
+      beforeSearch: (req, res, next) => enforceTenantRateLimit(req, res, next),
+    })
+  );
+
+  app.use(
+    '/api/model-intelligence/spaces',
+    requireTenantAuth,
+    createSpacesRouter(spacesService, {
+      beforeRead: (req, res, next) => enforceTenantRateLimit(req, res, next),
+      beforeMutate: (req, res, next) =>
+        verifiedEmailGuard(req, res, (err?: unknown) => {
+          if (err) return next(err);
+          return enforceTenantRateLimit(req, res, next);
+        }),
+    })
+  );
+
+  const modelsStore = new ModelsStore();
+  const credentialVault = new CredentialVault();
+  const modelsService = new ModelsService({
+    store: modelsStore,
+    vault: credentialVault,
+    guardOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+  });
+  const workspaceStore = new WorkspaceStore();
+  const workspaceService = new WorkspaceService({
+    store: workspaceStore,
+    modelsService,
+    retrievalService,
+  });
+
+  app.use(
+    '/api/model-intelligence/models',
+    requireTenantAuth,
+    createModelsRouter(modelsService, {
+      beforeRead: (req, res, next) => enforceTenantRateLimit(req, res, next),
+      beforeMutate: (req, res, next) =>
+        verifiedEmailGuard(req, res, (err?: unknown) => {
+          if (err) return next(err);
+          return enforceTenantRateLimit(req, res, next);
+        }),
+    })
+  );
+
+  app.use(
+    '/api/model-intelligence/workspaces',
+    requireTenantAuth,
+    createWorkspaceRouter(workspaceService, {
+      beforeRead: (req, res, next) => enforceTenantRateLimit(req, res, next),
+      beforeMutate: (req, res, next) =>
+        verifiedEmailGuard(req, res, (err?: unknown) => {
+          if (err) return next(err);
+          return enforceTenantRateLimit(req, res, next);
+        }),
+    })
+  );
+
+  // Phase 7: Training Studio, Dataset Intelligence & Model Evaluation
+  const datasetStore = new DatasetStore();
+  const datasetService = new DatasetService({
+    store: datasetStore,
+    spacesService,
+    retrievalStore,
+  });
+  const evaluationStore = new EvaluationStore();
+  const modelEvaluationService = new EvaluationService({
+    store: evaluationStore,
+    datasetStore,
+    modelsService,
+  });
+
+  app.use(
+    '/api/model-intelligence/datasets',
+    requireTenantAuth,
+    createDatasetsRouter(datasetService, {
+      beforeRead: [(req, res, next) => enforceTenantRateLimit(req, res, next)],
+      beforeMutate: [
+        (req, res, next) =>
+          verifiedEmailGuard(req, res, (err?: unknown) => {
+            if (err) return next(err);
+            return enforceTenantRateLimit(req, res, next);
+          }),
+      ],
+    })
+  );
+
+  app.use(
+    '/api/model-intelligence/evaluation',
+    requireTenantAuth,
+    createEvaluationRouter(modelEvaluationService, {
+      beforeRead: [(req, res, next) => enforceTenantRateLimit(req, res, next)],
+      beforeMutate: [
+        (req, res, next) =>
+          verifiedEmailGuard(req, res, (err?: unknown) => {
+            if (err) return next(err);
+            return enforceTenantRateLimit(req, res, next);
+          }),
+      ],
+    })
+  );
+
+
+  // Phase 6: Universal Connector Framework
+  const connectorStore = new ConnectorStore();
+  const connectorRegistry = new ConnectorRegistry({
+    guardOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+    allowLocalDbForTests: options.allowLoopbackForTests,
+  });
+  const connectorPermissionMapper = new ConnectorPermissionMapper({
+    store: connectorStore,
+    spacesService,
+  });
+  const connectorPipeline = new ConnectorIngestionPipeline({
+    store: connectorStore,
+    vaultService: rawVaultService,
+    extractionService,
+    spacesService,
+    permissionMapper: connectorPermissionMapper,
+    indexingService,
+  });
+  const connectorService = new ConnectorService({
+    store: connectorStore,
+    registry: connectorRegistry,
+    pipeline: connectorPipeline,
+  });
+  const connectorScheduler = new ConnectorScheduler({
+    service: connectorService,
+  });
+  if (process.env.NODE_ENV !== 'test' && process.env.ORIGINZERO_CONNECTOR_SCHEDULER_ENABLED !== 'false') {
+    connectorScheduler.start();
+  }
+  connectorWebhookRouter = createConnectorWebhookRouter(connectorService);
+
+  app.use(
+    '/api/model-intelligence/connectors',
+    createConnectorOAuthCallbackRouter(connectorService)
+  );
+
+  app.use(
+    '/api/model-intelligence/connectors',
+    requireTenantAuth,
+    createConnectorsRouter(connectorService, {
+      beforeRead: [(req, res, next) => enforceTenantRateLimit(req, res, next)],
+      beforeMutate: [
+        (req, res, next) =>
+          verifiedEmailGuard(req, res, (err?: unknown) => {
+            if (err) return next(err);
+            return enforceTenantRateLimit(req, res, next);
+          }),
+      ],
+    })
+  );
+
+  // Phase 8: Continuous Intelligence, AI Observability & ModelOps
+  const observabilityStore = new ObservabilityStore();
+  const observabilityService = new ObservabilityService({
+    store: observabilityStore,
+    registerAsGlobalSink: true,
+  });
+  const freshnessDriftEngine = new FreshnessDriftEngine(observabilityStore);
+  const modelPerformanceEngine = new ModelPerformanceEngine(observabilityStore);
+  const diagnosticsEngine = new DiagnosticsEngine(observabilityStore);
+  const alertingService = new AlertingService({
+    store: observabilityStore,
+    emailService,
+    allowLoopbackForTests: options.allowLoopbackForTests,
+  });
+  const monitoringScheduler = new MonitoringScheduler({
+    store: observabilityStore,
+    evaluationService: modelEvaluationService,
+    driftEngine: freshnessDriftEngine,
+    performanceEngine: modelPerformanceEngine,
+    diagnosticsEngine,
+    alertingService,
+    registerEventHook: true,
+  });
+  if (process.env.NODE_ENV !== 'test' && process.env.ORIGINZERO_MONITORING_SCHEDULER_ENABLED !== 'false') {
+    monitoringScheduler.start();
+  }
+
+  const phase8ReadGuards = [(req: Request, res: express.Response, next: express.NextFunction) => enforceTenantRateLimit(req, res, next)];
+  const phase8MutateGuards = [
+    (req: Request, res: express.Response, next: express.NextFunction) =>
+      verifiedEmailGuard(req, res, (err?: unknown) => {
+        if (err) return next(err);
+        return enforceTenantRateLimit(req, res, next);
+      }),
+  ];
+
+  const backupService = new BackupService({
+    backupDir: options.backupDir ?? (process.env.ORIGINZERO_BACKUP_DIR?.trim() || undefined),
+  });
+  const readinessService = new ReadinessService({
+    backupService,
+    getStorageInfo: () => ({
+      driver: rawVaultService.config.storageDriver,
+      vaultRootDir:
+        rawVaultService.config.storageDriver === 'local'
+          ? rawVaultService.config.localRootDir
+          : null,
+      s3BucketConfigured: Boolean(rawVaultService.config.s3?.bucket),
+    }),
+    getSchedulerStates: () => ({
+      connectorSchedulerRunning: connectorScheduler.isRunning(),
+      monitoringSchedulerRunning: monitoringScheduler.isRunning(),
+    }),
+  });
+
+  app.use(
+    '/api/model-intelligence/observability',
+    requireTenantAuth,
+    createObservabilityRouter(
+      {
+        observabilityService,
+        performanceEngine: modelPerformanceEngine,
+        readinessService,
+        backupService,
+        getVaultRootDir: () =>
+          rawVaultService.config.storageDriver === 'local'
+            ? rawVaultService.config.localRootDir
+            : null,
+        getSqliteDbPath: () => {
+          const active = getDatabase() as {getDbPath?: () => string};
+          return typeof active.getDbPath === 'function' ? active.getDbPath() : null;
+        },
+      },
+      {
+        beforeRead: phase8ReadGuards,
+        beforeMutate: phase8MutateGuards,
+        allowLoopbackForTests: options.allowLoopbackForTests,
+      }
+    )
+  );
+  app.use(
+    '/api/model-intelligence/monitoring',
+    requireTenantAuth,
+    createMonitoringRouter(
+      {
+        monitoringScheduler,
+        driftEngine: freshnessDriftEngine,
+        performanceEngine: modelPerformanceEngine,
+      },
+      {beforeRead: phase8ReadGuards, beforeMutate: phase8MutateGuards}
+    )
+  );
+  app.use(
+    '/api/model-intelligence/alerts',
+    requireTenantAuth,
+    createAlertsRouter(alertingService, {beforeRead: phase8ReadGuards, beforeMutate: phase8MutateGuards})
+  );
+  app.use(
+    '/api/model-intelligence/diagnostics',
+    requireTenantAuth,
+    createDiagnosticsRouter(diagnosticsEngine, observabilityStore, {
+      beforeRead: phase8ReadGuards,
+      beforeMutate: phase8MutateGuards,
+    })
+  );
+
+
   const mcpServer = createOriginZeroMcpServer({
     engine,
     authRegistry,
     rateLimiter: tenantRateLimiter,
     appPublicUrl: config.billing.appPublicUrl ?? undefined,
     allowLoopbackForTests: options.allowLoopbackForTests,
+    temporalService,
+    spacesService,
+    retrievalService,
+    workspaceService,
   });
 
   app.use(
@@ -1274,9 +1705,15 @@ export async function createOriginZeroApp(options: {
       tenantRateLimiter,
       allowLoopbackForTests: options.allowLoopbackForTests,
       getActiveSessionsCount: () => mcpServer.activeSessions.size,
+      temporalService,
     })
   );
-  app.use(integrationRoutes);
+  app.use(
+    createIntegrationRoutes({
+      requireTenantAuth,
+      benchmarkRateLimiter: enforceTenantRateLimit,
+    })
+  );
   // Browser navigations to /mcp (the public MCP docs page) fall through to the SPA; MCP clients keep transport auth.
   const isBrowserNavigation = (req: Request) =>
     req.method === 'GET' &&
@@ -1426,7 +1863,26 @@ export class ErrorOverlay {}
     }
   }
 
-  return {app, engine, authRegistry, customerAuth, tenantRateLimiter, waitlistRateLimiter, registry, config, mcpServer};
+  return {
+    app,
+    engine,
+    authRegistry,
+    customerAuth,
+    tenantRateLimiter,
+    waitlistRateLimiter,
+    registry,
+    temporalService,
+    temporalScheduler,
+    rawVaultService,
+    connectorService,
+    connectorScheduler,
+    observabilityService,
+    monitoringScheduler,
+    backupService,
+    readinessService,
+    config,
+    mcpServer,
+  };
 }
 
 const isEntryPoint =
@@ -1446,6 +1902,7 @@ if (isEntryPoint) {
       const created = await createOriginZeroApp({
         config: bootConfig,
         enableRegistryScheduler: process.env.ORIGINZERO_REGISTRY_SCHEDULER_ENABLED !== 'false',
+        enableTemporalScheduler: process.env.ORIGINZERO_TEMPORAL_SCHEDULER_ENABLED !== 'false',
       });
       initialized = created;
       return created;
@@ -1498,6 +1955,9 @@ if (isEntryPoint) {
 
       if (initialized) {
         initialized.registry.scheduler.stop();
+        initialized.temporalScheduler.stop();
+        initialized.connectorScheduler.stop();
+        initialized.monitoringScheduler.stop();
         await Promise.allSettled([
           initialized.mcpServer.close(),
           initialized.engine.close(),

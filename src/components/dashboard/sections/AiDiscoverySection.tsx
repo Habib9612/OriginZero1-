@@ -170,7 +170,7 @@ export function AiDiscoverySection() {
     try {
       const res = await apiRequest<DiscoveryAuditResponse>('/api/discovery/evaluate', {
         method: 'POST',
-        body: JSON.stringify({ runLiveModel }),
+        body: { runLiveModel },
       });
       setData(res);
       if (runLiveModel) {

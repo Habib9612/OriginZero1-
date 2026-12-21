@@ -51,6 +51,10 @@ export class PersistentDatabase implements IDatabase {
     this.initTables();
   }
 
+  getDbPath(): string {
+    return this.dbPath;
+  }
+
   private initTables(): void {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS users (
@@ -3501,6 +3505,14 @@ export class PersistentDatabase implements IDatabase {
   backupTo(destinationPath: string): void {
     // VACUUM INTO produces a transactionally consistent copy that includes un-checkpointed WAL pages.
     this.db.prepare('VACUUM INTO ?').run(destinationPath);
+  }
+
+  /**
+   * Exposes the active SQLite connection for co-located modules (e.g. Temporal Intelligence)
+   * so they share one WAL journal, connection, and transaction boundary.
+   */
+  getSqliteConnection(): DatabaseSync {
+    return this.db;
   }
 
   close(): void {

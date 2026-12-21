@@ -35,6 +35,8 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/dist-server ./dist-server
 COPY --from=builder /app/public ./public
+COPY --from=builder /app/server/db/postgresSchema.sql ./server/db/postgresSchema.sql
+COPY --from=builder /app/server/db/migrations ./server/db/migrations
 
 # Install lightweight headless Chromium shell + OS dependencies for LIVE fallback
 # Note: LIVE automatically disables gracefully if container memory < ORIGINZERO_LIVE_MIN_MEMORY_MB (512 MB).

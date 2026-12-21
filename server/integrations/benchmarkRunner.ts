@@ -71,7 +71,8 @@ async function requestLocalEndpoint(
 
 export async function runApiBenchmark(
   port = 3000,
-  requestsPerEndpoint = 20
+  requestsPerEndpoint = 20,
+  authHeaders: Record<string, string> = {}
 ): Promise<BenchmarkSuiteResult> {
   const suiteStart = Date.now();
   const testEndpoints = [
@@ -90,11 +91,12 @@ export async function runApiBenchmark(
     const latencies: number[] = [];
     let successCount = 0;
     let failCount = 0;
+    const epHeaders = ep.path === '/api/integrations/status' ? authHeaders : {};
 
     const startBench = performance.now();
     for (let i = 0; i < requestsPerEndpoint; i++) {
       try {
-        const resp = await requestLocalEndpoint(port, ep.path, ep.method);
+        const resp = await requestLocalEndpoint(port, ep.path, ep.method, epHeaders);
         latencies.push(resp.durationMs);
         allDurations.push(resp.durationMs);
         grandTotal++;

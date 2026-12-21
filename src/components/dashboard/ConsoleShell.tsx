@@ -1,21 +1,30 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   Activity,
+  Archive,
   BarChart3,
   Bot,
   Compass,
   CreditCard,
   Cpu,
   FolderKanban,
+  FolderLock,
+  Gauge,
   Globe,
+  GraduationCap,
+  History,
   Key,
   LayoutDashboard,
   LogOut,
   Mail,
   Menu,
+  MessageSquare,
   Play,
+  Plug,
   RefreshCw,
+  Search,
   Settings,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { Logo } from '@/src/components/shared/logo';
@@ -32,6 +41,15 @@ const PlaygroundSection = lazy(() => import('@/src/components/dashboard/sections
 const McpSection = lazy(() => import('@/src/components/dashboard/sections/McpSection').then(m => ({ default: m.McpSection })));
 const RequestsSection = lazy(() => import('@/src/components/dashboard/sections/RequestsSection').then(m => ({ default: m.RequestsSection })));
 const IntelligenceSection = lazy(() => import('@/src/components/dashboard/sections/IntelligenceSection').then(m => ({ default: m.IntelligenceSection })));
+const TemporalIntelligenceSection = lazy(() => import('@/src/components/dashboard/sections/TemporalIntelligenceSection').then(m => ({ default: m.TemporalIntelligenceSection })));
+const RawVaultSection = lazy(() => import('@/src/components/dashboard/sections/RawVaultSection').then(m => ({ default: m.RawVaultSection })));
+const KnowledgeSpacesSection = lazy(() => import('@/src/components/dashboard/sections/KnowledgeSpacesSection').then(m => ({ default: m.KnowledgeSpacesSection })));
+const RetrievalLabSection = lazy(() => import('@/src/components/dashboard/sections/RetrievalLabSection').then(m => ({ default: m.RetrievalLabSection })));
+const ModelsSection = lazy(() => import('@/src/components/dashboard/sections/ModelsSection').then(m => ({ default: m.ModelsSection })));
+const AiWorkspaceSection = lazy(() => import('@/src/components/dashboard/sections/AiWorkspaceSection').then(m => ({ default: m.AiWorkspaceSection })));
+const ConnectorsSection = lazy(() => import('@/src/components/dashboard/sections/ConnectorsSection').then(m => ({ default: m.ConnectorsSection })));
+const TrainingStudioSection = lazy(() => import('@/src/components/dashboard/sections/TrainingStudioSection').then(m => ({ default: m.TrainingStudioSection })));
+const ModelOpsSection = lazy(() => import('@/src/components/dashboard/sections/ModelOpsSection').then(m => ({ default: m.ModelOpsSection })));
 const BenchmarksSection = lazy(() => import('@/src/components/dashboard/sections/BenchmarksSection').then(m => ({ default: m.BenchmarksSection })));
 const BillingSection = lazy(() => import('@/src/components/dashboard/sections/BillingSection').then(m => ({ default: m.BillingSection })));
 const SettingsSection = lazy(() => import('@/src/components/dashboard/sections/SettingsSection').then(m => ({ default: m.SettingsSection })));
@@ -50,6 +68,15 @@ const NAV_ITEMS: Array<{
   { id: 'mcp', label: 'MCP Server', icon: Bot },
   { id: 'requests', label: 'Requests', icon: Activity },
   { id: 'intelligence', label: 'Intelligence', icon: Compass },
+  { id: 'temporal', label: 'Temporal', icon: History },
+  { id: 'vault', label: 'Raw Vault', icon: Archive },
+  { id: 'spaces', label: 'Knowledge Spaces', icon: FolderLock },
+  { id: 'retrieval', label: 'Retrieval Lab', icon: Search },
+  { id: 'models', label: 'Models', icon: Sparkles },
+  { id: 'workspace', label: 'AI Workspace', icon: MessageSquare },
+  { id: 'connectors', label: 'Connectors', icon: Plug },
+  { id: 'training', label: 'Training Studio', icon: GraduationCap },
+  { id: 'modelops', label: 'ModelOps', icon: Gauge },
   { id: 'benchmarks', label: 'Benchmarks', icon: BarChart3 },
   { id: 'billing', label: 'Usage & Billing', icon: CreditCard },
   { id: 'integrations', label: 'Command Center', icon: Cpu },
@@ -484,6 +511,23 @@ export function ConsoleShell() {
                   />
                 )}
                 {section === 'intelligence' && <IntelligenceSection />}
+                {section === 'temporal' && (
+                  <TemporalIntelligenceSection selectedProjectId={selectedProjectId} />
+                )}
+                {section === 'vault' && (
+                  <RawVaultSection selectedProjectId={selectedProjectId} />
+                )}
+                {section === 'spaces' && (
+                  <KnowledgeSpacesSection selectedProjectId={selectedProjectId} />
+                )}
+                {section === 'retrieval' && (
+                  <RetrievalLabSection selectedProjectId={selectedProjectId} />
+                )}
+                {section === 'models' && <ModelsSection />}
+                {section === 'workspace' && <AiWorkspaceSection />}
+                {section === 'connectors' && <ConnectorsSection />}
+                {section === 'training' && <TrainingStudioSection />}
+                {section === 'modelops' && <ModelOpsSection selectedProjectId={selectedProjectId} />}
                 {section === 'benchmarks' && <BenchmarksSection />}
                 {section === 'billing' && <BillingSection />}
                 {section === 'integrations' && <IntegrationCommandCenterSection />}

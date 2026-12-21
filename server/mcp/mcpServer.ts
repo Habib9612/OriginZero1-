@@ -10,6 +10,11 @@ import {AuthRegistry, extractBearerOrApiKey} from '../security/auth.ts';
 import type {TenantRateLimiter} from '../security/rateLimiter.ts';
 import {SsrfBlockedError} from '../security/ssrf.ts';
 import type {TenantContext} from '../types.ts';
+import type {TemporalIntelligenceService} from '../temporal/snapshotService.ts';
+import {authorizeKnowledgeAccess} from '../model-intelligence/spaces/accessControl.ts';
+import type {SpacesService} from '../model-intelligence/spaces/spacesService.ts';
+import type {RetrievalService} from '../model-intelligence/retrieval/retrievalService.ts';
+import type {WorkspaceService} from '../model-intelligence/workspace/workspaceService.ts';
 
 export interface McpServerOptions {
   engine: IntelligenceEngine;
@@ -17,6 +22,10 @@ export interface McpServerOptions {
   rateLimiter?: TenantRateLimiter;
   appPublicUrl?: string;
   allowLoopbackForTests?: boolean;
+  temporalService?: TemporalIntelligenceService;
+  spacesService?: SpacesService;
+  retrievalService?: RetrievalService;
+  workspaceService?: WorkspaceService;
 }
 
 export interface McpAuthenticatedContext {
@@ -142,7 +151,16 @@ export async function authenticateMcpRequestAsync(
 }
 
 export function createOriginZeroMcpServer(options: McpServerOptions) {
-  const {engine, authRegistry, rateLimiter, allowLoopbackForTests} = options;
+  const {
+    engine,
+    authRegistry,
+    rateLimiter,
+    allowLoopbackForTests,
+    temporalService,
+    spacesService,
+    retrievalService,
+    workspaceService,
+  } = options;
 
   // Active stateful sessions indexed by sessionId, bound to owning tenant & API key
   const activeSessions = new Map<string, BoundMcpSession>();
@@ -557,6 +575,498 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
                 ),
               },
             ],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 7: temporal_get_history
+    server.tool(
+      'temporal_get_history',
+      'List immutable historical snapshots captured for a URL (or workspace) in OriginZero Temporal Intelligence.',
+      {
+        url: z.string().trim().min(1).max(2048).optional().describe('Optional target URL to filter snapshot history.'),
+        limit: z.number().int().min(1).max(100).optional().describe('Maximum snapshots to return (default 20).'),
+      },
+      async ({url, limit}) => {
+        try {
+          if (!temporalService) {
+            throw new Error('Temporal Intelligence service is not enabled on this deployment.');
+          }
+          if (url) parseHttpUrl(url, false);
+          const result = await temporalService.getHistory({
+            tenantId,
+            projectId,
+            url,
+            limit: limit ?? 20,
+          });
+          return {
+            content: [{type: 'text', text: JSON.stringify(result, null, 2)}],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 8: temporal_compare_versions
+    server.tool(
+      'temporal_compare_versions',
+      'Deterministically compare two historical snapshot versions (or the latest two for a URL) with exact evidence and observation intervals.',
+      {
+        previous_snapshot_id: z.string().trim().min(1).max(64).optional().describe('Earlier snapshot ID (snp_...).'),
+        current_snapshot_id: z.string().trim().min(1).max(64).optional().describe('Newer snapshot ID (snp_...).'),
+        url: z.string().trim().min(1).max(2048).optional().describe('Optional URL to compare the latest two snapshots.'),
+        format: z.enum(['json', 'markdown']).optional().describe('Output format (json or markdown).'),
+      },
+      async ({previous_snapshot_id, current_snapshot_id, url, format}) => {
+        try {
+          if (!temporalService) {
+            throw new Error('Temporal Intelligence service is not enabled on this deployment.');
+          }
+          if (url) parseHttpUrl(url, false);
+          const result = await temporalService.compare({
+            tenantId,
+            previousSnapshotId: previous_snapshot_id,
+            currentSnapshotId: current_snapshot_id,
+            url,
+            format: format ?? 'json',
+          });
+          return {
+            content: [
+              {
+                type: 'text',
+                text:
+                  format === 'markdown' && result.markdown
+                    ? result.markdown
+                    : JSON.stringify(result.comparison, null, 2),
+              },
+            ],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 9: temporal_get_changes
+    server.tool(
+      'temporal_get_changes',
+      'Query evidence-backed historical website changes filtered by URL, severity, or change type.',
+      {
+        url: z.string().trim().min(1).max(2048).optional().describe('Optional target URL filter.'),
+        severity: z
+          .enum(['critical', 'high', 'medium', 'low', 'insignificant'])
+          .optional()
+          .describe('Optional minimum/exact severity filter.'),
+        change_type: z.string().trim().max(64).optional().describe('Optional change type filter (e.g., pricing_changed).'),
+        limit: z.number().int().min(1).max(100).optional().describe('Maximum change records to return (default 25).'),
+      },
+      async ({url, severity, change_type, limit}) => {
+        try {
+          if (!temporalService) {
+            throw new Error('Temporal Intelligence service is not enabled on this deployment.');
+          }
+          if (url) parseHttpUrl(url, false);
+          const result = await temporalService.getChanges({
+            tenantId,
+            projectId,
+            url,
+            severity,
+            changeType: change_type,
+            limit: limit ?? 25,
+          });
+          return {
+            content: [{type: 'text', text: JSON.stringify(result, null, 2)}],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 10: temporal_monitor_url
+    server.tool(
+      'temporal_monitor_url',
+      'Register or update a monitored URL for periodic OriginZero Temporal Intelligence snapshots while respecting robots.txt and rate limits.',
+      {
+        url: z.string().trim().min(1).max(2048).describe('Target URL to monitor (http:// or https://).'),
+        label: z.string().trim().max(120).optional().describe('Optional human-readable label.'),
+        interval_seconds: z.number().int().min(60).max(2592000).optional().describe('Check interval in seconds (default 3600).'),
+        notify_on_severity: z
+          .enum(['critical', 'high', 'medium', 'low', 'insignificant'])
+          .optional()
+          .describe('Minimum severity threshold for notifications.'),
+        capture_immediately: z.boolean().optional().describe('Capture an initial baseline snapshot now (default true).'),
+      },
+      async ({url, label, interval_seconds, notify_on_severity, capture_immediately}) => {
+        try {
+          if (!temporalService) {
+            throw new Error('Temporal Intelligence service is not enabled on this deployment.');
+          }
+          if (rateLimiter) {
+            const rl = await rateLimiter.checkAsync(`temporal_monitor:${tenantId}`);
+            if (!rl.allowed) {
+              throw new Error('Rate limit exceeded for this workspace.');
+            }
+          }
+          parseHttpUrl(url, false);
+          const result = await temporalService.createOrUpdateMonitor({
+            tenantId,
+            projectId,
+            url,
+            label: label ?? null,
+            intervalSeconds: interval_seconds,
+            notifyOnSeverity: notify_on_severity,
+            captureImmediately: capture_immediately ?? true,
+          });
+          return {
+            content: [{type: 'text', text: JSON.stringify(result, null, 2)}],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 11: temporal_get_snapshot
+    server.tool(
+      'temporal_get_snapshot',
+      'Retrieve full immutable details, hashes, metadata, and extracted content for a specific Temporal snapshot ID.',
+      {
+        snapshot_id: z.string().trim().min(1).max(64).describe('OriginZero snapshot ID (snp_...).'),
+      },
+      async ({snapshot_id}) => {
+        try {
+          if (!temporalService) {
+            throw new Error('Temporal Intelligence service is not enabled on this deployment.');
+          }
+          const snapshot = await temporalService.getSnapshot(tenantId, snapshot_id);
+          if (!snapshot) {
+            throw new Error('Snapshot not found or access denied for this workspace.');
+          }
+          if (projectId && snapshot.projectId && snapshot.projectId !== projectId) {
+            throw new Error('Snapshot access denied for this project scope.');
+          }
+          return {
+            content: [{type: 'text', text: JSON.stringify(snapshot, null, 2)}],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // ── Model Intelligence Phase 5 Scoped Tools (NO credential management tools) ──
+
+    // TOOL 12: mi_list_knowledge_spaces
+    server.tool(
+      'mi_list_knowledge_spaces',
+      'List authorized OriginZero Knowledge Spaces for the authenticated tenant and project scope.',
+      {},
+      async () => {
+        try {
+          if (!spacesService) {
+            throw new Error('Model Intelligence Knowledge Spaces service is not enabled.');
+          }
+          const all = await spacesService.listSpaces(tenantId, {
+            projectId,
+            includeArchived: false,
+          });
+          const authorized = [];
+          for (const sp of all) {
+            const auth = await authorizeKnowledgeAccess(spacesService.store, {
+              tenantId,
+              spaceId: sp.spaceId,
+              apiKeyId: authContext.apiKeyId,
+              authMode: authContext.authMode,
+              projectId,
+              purpose: 'retrieval',
+            });
+            if (auth.authorized) {
+              authorized.push({
+                spaceId: sp.spaceId,
+                name: sp.name,
+                description: sp.description,
+                status: sp.status,
+                projectId: sp.projectId,
+              });
+            }
+          }
+          return {
+            content: [{type: 'text', text: JSON.stringify({spaces: authorized}, null, 2)}],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 13: mi_search_knowledge
+    server.tool(
+      'mi_search_knowledge',
+      'Run governed hybrid retrieval over authorized Knowledge Spaces and return evidence-backed excerpts.',
+      {
+        query: z.string().trim().min(1).max(2000).describe('Search query.'),
+        space_ids: z.array(z.string().trim().min(1)).max(25).optional().describe('Optional list of Knowledge Space IDs.'),
+        mode: z.enum(['hybrid', 'keyword', 'semantic', 'structured']).optional().describe('Retrieval mode (default hybrid).'),
+        top_k: z.number().int().min(1).max(25).optional().describe('Maximum results to return (default 8).'),
+      },
+      async ({query, space_ids, mode, top_k}) => {
+        try {
+          if (!retrievalService) {
+            throw new Error('Model Intelligence Retrieval service is not enabled.');
+          }
+          const result = await retrievalService.search({
+            tenantId,
+            projectId,
+            apiKeyId: authContext.apiKeyId,
+            authMode: authContext.authMode,
+            query,
+            spaceIds: space_ids,
+            mode: mode ?? 'hybrid',
+            topK: top_k ?? 8,
+          });
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(
+                  {
+                    retrievalId: result.retrievalId,
+                    modeUsed: result.modeUsed,
+                    total: result.total,
+                    warnings: result.warnings,
+                    results: result.results.map((r) => ({
+                      chunkId: r.chunkId,
+                      document: r.document,
+                      page: r.page,
+                      sectionHeading: r.sectionHeading,
+                      spaceId: r.spaceId,
+                      governanceRepresentation: r.governanceRepresentation,
+                      isTrainingBlocked: r.isTrainingBlocked,
+                      score: r.retrieval.score,
+                      text: r.text,
+                      evidence: r.evidence,
+                    })),
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 14: mi_get_evidence
+    server.tool(
+      'mi_get_evidence',
+      'Retrieve a specific verified evidence record after enforcing current tenant, space, and governance authorization.',
+      {
+        evidence_id: z.string().trim().min(1).max(128).describe('Evidence ID (ev_...).'),
+      },
+      async ({evidence_id}) => {
+        try {
+          if (!retrievalService || !spacesService) {
+            throw new Error('Model Intelligence Evidence service is not enabled.');
+          }
+          const found = await retrievalService.store.getEvidenceById(tenantId, evidence_id);
+          if (found.forbidden) {
+            throw new Error('Access denied: evidence belongs to another workspace.');
+          }
+          if (!found.evidence) {
+            throw new Error('Evidence record not found.');
+          }
+          const ev = found.evidence;
+          const spaceIdMeta =
+            typeof ev.evidenceMetadata?.spaceId === 'string' && ev.evidenceMetadata.spaceId
+              ? ev.evidenceMetadata.spaceId
+              : null;
+
+          // Fail-closed re-authorization against Phase 3 governance
+          let authorized = false;
+          let requiresRedacted = false;
+          if (spaceIdMeta) {
+            const auth = await authorizeKnowledgeAccess(spacesService.store, {
+              tenantId,
+              spaceId: spaceIdMeta,
+              artifactVersionId: ev.artifactVersionId,
+              apiKeyId: authContext.apiKeyId,
+              authMode: authContext.authMode,
+              projectId,
+              purpose: 'retrieval',
+            });
+            authorized = auth.authorized;
+            requiresRedacted = Boolean(auth.requiresRedactedView);
+          } else {
+            const memberships = await spacesService.listDocumentMemberships(
+              tenantId,
+              ev.artifactVersionId
+            );
+            for (const m of memberships) {
+              const auth = await authorizeKnowledgeAccess(spacesService.store, {
+                tenantId,
+                spaceId: m.spaceId,
+                artifactVersionId: ev.artifactVersionId,
+                apiKeyId: authContext.apiKeyId,
+                authMode: authContext.authMode,
+                projectId,
+                purpose: 'retrieval',
+              });
+              if (auth.authorized) {
+                authorized = true;
+                if (auth.requiresRedactedView) requiresRedacted = true;
+                break;
+              }
+            }
+          }
+
+          if (!authorized) {
+            throw new Error('Access denied: evidence is excluded or unauthorized by governance policy.');
+          }
+
+          const payload = {
+            evidenceId: ev.evidenceId,
+            artifactId: ev.artifactId,
+            artifactVersionId: ev.artifactVersionId,
+            extractionId: ev.extractionId,
+            chunkId: ev.chunkId,
+            blockIds: ev.blockIds,
+            pageNumber: ev.pageNumber,
+            sectionHeading: ev.sectionHeading,
+            classification: ev.classification,
+            governanceRepresentation:
+              ev.evidenceMetadata?.governanceRepresentation ?? (requiresRedacted ? 'redacted' : 'included'),
+            isTrainingBlocked: Boolean(ev.evidenceMetadata?.isTrainingBlocked),
+            sourceSha256: ev.evidenceMetadata?.sourceSha256 ?? null,
+            sourceText:
+              requiresRedacted && ev.evidenceMetadata?.governanceRepresentation !== 'redacted'
+                ? '[Redacted document — original unredacted evidence text suppressed]'
+                : ev.sourceText,
+          };
+
+          return {
+            content: [{type: 'text', text: JSON.stringify(payload, null, 2)}],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 15: mi_list_workspaces
+    server.tool(
+      'mi_list_workspaces',
+      'List authorized AI Workspaces configured for the authenticated tenant.',
+      {},
+      async () => {
+        try {
+          if (!workspaceService) {
+            throw new Error('AI Workspace service is not enabled.');
+          }
+          const workspaces = await workspaceService.listWorkspaces({
+            tenantId,
+            projectId,
+            apiKeyId: authContext.apiKeyId,
+            authMode: authContext.authMode,
+          });
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(
+                  {
+                    workspaces: workspaces.map((w) => ({
+                      workspaceId: w.workspaceId,
+                      name: w.name,
+                      description: w.description,
+                      status: w.status,
+                      modelId: w.modelId,
+                      spaceIds: w.spaceIds,
+                      behaviorMode: w.behaviorConfig.mode,
+                    })),
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 16: mi_get_workspace
+    server.tool(
+      'mi_get_workspace',
+      'Get configuration metadata (bound Knowledge Spaces, retrieval mode, behavior mode) for an authorized AI Workspace.',
+      {
+        workspace_id: z.string().trim().min(1).max(128).describe('AI Workspace ID (ws_...).'),
+      },
+      async ({workspace_id}) => {
+        try {
+          if (!workspaceService) {
+            throw new Error('AI Workspace service is not enabled.');
+          }
+          const ws = await workspaceService.getWorkspace(
+            {
+              tenantId,
+              projectId,
+              apiKeyId: authContext.apiKeyId,
+              authMode: authContext.authMode,
+            },
+            workspace_id
+          );
+          return {
+            content: [{type: 'text', text: JSON.stringify({workspace: ws}, null, 2)}],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 17: mi_ask
+    server.tool(
+      'mi_ask',
+      'Ask a grounded question inside an authorized AI Workspace and receive an answer with validated citations and confidence.',
+      {
+        workspace_id: z.string().trim().min(1).max(128).describe('AI Workspace ID (ws_...).'),
+        question: z.string().trim().min(1).max(4000).describe('Question to answer using authorized workspace knowledge.'),
+        conversation_id: z.string().trim().min(1).max(128).optional().describe('Optional existing conversation ID (conv_...).'),
+      },
+      async ({workspace_id, question, conversation_id}) => {
+        try {
+          if (!workspaceService) {
+            throw new Error('AI Workspace service is not enabled.');
+          }
+          if (rateLimiter) {
+            const rl = await rateLimiter.checkAsync(`mi_ask:${tenantId}`);
+            if (!rl.allowed) {
+              throw new Error('Rate limit exceeded for this workspace.');
+            }
+          }
+          const answer = await workspaceService.chat({
+            principal: {
+              tenantId,
+              projectId,
+              apiKeyId: authContext.apiKeyId,
+              authMode: authContext.authMode,
+            },
+            workspaceId: workspace_id,
+            question,
+            conversationId: conversation_id ?? null,
+          });
+          return {
+            content: [{type: 'text', text: JSON.stringify(answer, null, 2)}],
           };
         } catch (err) {
           throw new Error(toSafeToolErrorMessage(err));

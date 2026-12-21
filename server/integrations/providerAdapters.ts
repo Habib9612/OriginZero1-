@@ -245,7 +245,7 @@ export async function probeMcp(): Promise<IntegrationHealthResult> {
     configured: true,
     healthy: true,
     latencyMs: 0,
-    message: 'MCP Streamable HTTP & SSE transport active with 6 tools (retrieve_url, extract_content, extract_structured_data, check_freshness, inspect_source, get_retrieval_trace)',
+    message: 'MCP Streamable HTTP & JSON-RPC transport active with 11 tools (retrieve_url, extract_content, extract_structured_data, check_freshness, inspect_source, get_retrieval_trace, temporal_get_history, temporal_compare_versions, temporal_get_changes, temporal_monitor_url, temporal_get_snapshot)',
     requiredEnv: [],
     missingEnv: [],
   };

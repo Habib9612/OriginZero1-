@@ -115,6 +115,82 @@ export const MCP_TOOL_CATALOG = [
       },
     },
   },
+  {
+    name: 'temporal_get_history',
+    description:
+      'List immutable historical snapshots captured for a URL in OriginZero Temporal Intelligence.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: {type: 'string', description: 'Optional target URL filter.', maxLength: 2048},
+        limit: {type: 'number', description: 'Maximum snapshots to return (default 20).'},
+      },
+    },
+  },
+  {
+    name: 'temporal_compare_versions',
+    description:
+      'Deterministically compare two historical snapshot versions with exact evidence and observation intervals.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        previous_snapshot_id: {type: 'string', description: 'Earlier snapshot ID (snp_...).', maxLength: 64},
+        current_snapshot_id: {type: 'string', description: 'Newer snapshot ID (snp_...).', maxLength: 64},
+        url: {type: 'string', description: 'Optional URL to compare the latest two snapshots.', maxLength: 2048},
+        format: {type: 'string', enum: ['json', 'markdown'], description: 'Output format.'},
+      },
+    },
+  },
+  {
+    name: 'temporal_get_changes',
+    description:
+      'Query evidence-backed historical website changes filtered by URL, severity, or change type.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: {type: 'string', description: 'Optional target URL filter.', maxLength: 2048},
+        severity: {
+          type: 'string',
+          enum: ['critical', 'high', 'medium', 'low', 'insignificant'],
+          description: 'Optional severity filter.',
+        },
+        change_type: {type: 'string', description: 'Optional change type filter.', maxLength: 64},
+        limit: {type: 'number', description: 'Maximum change records to return (default 25).'},
+      },
+    },
+  },
+  {
+    name: 'temporal_monitor_url',
+    description:
+      'Register or update a polite URL monitor respecting robots.txt and rate limits.',
+    inputSchema: {
+      type: 'object',
+      required: ['url'],
+      properties: {
+        url: {type: 'string', description: 'Target URL to monitor (http:// or https://).', maxLength: 2048},
+        label: {type: 'string', description: 'Optional human-readable label.', maxLength: 120},
+        interval_seconds: {type: 'number', description: 'Check interval in seconds (default 3600).'},
+        notify_on_severity: {
+          type: 'string',
+          enum: ['critical', 'high', 'medium', 'low', 'insignificant'],
+          description: 'Notification threshold.',
+        },
+        capture_immediately: {type: 'boolean', description: 'Capture an initial baseline snapshot now.'},
+      },
+    },
+  },
+  {
+    name: 'temporal_get_snapshot',
+    description:
+      'Retrieve full immutable details, hashes, metadata, and extracted content for a specific snapshot ID.',
+    inputSchema: {
+      type: 'object',
+      required: ['snapshot_id'],
+      properties: {
+        snapshot_id: {type: 'string', description: 'OriginZero snapshot ID (snp_...).', maxLength: 64},
+      },
+    },
+  },
 ] as const;
 
 export const PUBLIC_PAGES = [
@@ -203,7 +279,7 @@ This file provides a concise, factual index for automated tools, search systems,
 - \`GET ${b}/api/health\`: Unauthenticated runtime status (active database driver, cache backend, layer availability, research flag).
 - \`POST ${b}/api/retrieve\`: Primary URL retrieval endpoint (requires API key or verified customer session).
 - \`POST ${b}/api/research\`: Cited multi-source synthesis using Gemini (status on this host: \`${ctx.researchEnabled ? 'enabled' : 'disabled'}\`).
-- \`POST ${b}/mcp\`: Streamable HTTP Model Context Protocol server exposing 6 tools with header-only authentication.
+- \`POST ${b}/mcp\`: Streamable HTTP Model Context Protocol server exposing 11 tools with header-only authentication.
 
 ## Important Boundaries
 
@@ -218,7 +294,11 @@ export function buildLlmsFullTxt(ctx: DiscoveryContext): string {
   const toolSections = MCP_TOOL_CATALOG.map((t) => {
     const props = Object.entries(t.inputSchema.properties)
       .map(([k, v]) => {
-        const req = (t.inputSchema.required as readonly string[]).includes(k) ? 'required' : 'optional';
+        const requiredList: readonly string[] =
+          'required' in t.inputSchema && Array.isArray(t.inputSchema.required)
+            ? t.inputSchema.required
+            : [];
+        const req = requiredList.includes(k) ? 'required' : 'optional';
         const enumVals = 'enum' in v && Array.isArray(v.enum) ? ` [${v.enum.join(' | ')}]` : '';
         return `  - \`${k}\` (${v.type}${enumVals}, ${req}): ${v.description}`;
       })

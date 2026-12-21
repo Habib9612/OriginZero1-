@@ -100,7 +100,7 @@ test('AI Agent Discovery Layer: public manifests, OpenAPI 3.1, MCP parity, robot
     assert.ok(agents.capabilities.implemented.length >= 5);
     assert.ok(agents.capabilities.planned.length >= 1);
     assert.equal(agents.apis.mcp.authentication.query_string_keys_allowed, false);
-    assert.equal(agents.apis.mcp.tools.length, 6);
+    assert.equal(agents.apis.mcp.tools.length, 11);
 
     const aliasRes = await fetch(`${baseUrl}/agent-discovery.json`);
     assert.equal(aliasRes.status, 200);
@@ -167,8 +167,8 @@ test('AI Agent Discovery Layer: public manifests, OpenAPI 3.1, MCP parity, robot
     assert.equal(audit.scores.mcpCompatibility, 100);
     assert.equal(audit.scores.crawlability, 100);
     assert.equal(audit.scores.aiComprehension, 100);
-    assert.equal(audit.mcp.toolsCount, 6);
-    assert.equal(audit.mcp.validToolsCount, 6);
+    assert.equal(audit.mcp.toolsCount, 11);
+    assert.equal(audit.mcp.validToolsCount, 11);
     assert.equal(audit.comprehension.evaluations[0]?.mode, 'document_coverage');
     assert.equal(audit.comprehension.evaluations[0]?.overallScore, 100);
 

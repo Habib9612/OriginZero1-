@@ -13,9 +13,9 @@ This plan separates what is being fixed directly in code right now (**Phase A**)
    - Link them from the site footer and register them in `PUBLIC_PAGES` so `/sitemap.xml` and AI discovery checks include them.
    - Required before public signups, enterprise procurement, and Stripe onboarding.
 
-2. **Observability: Readiness Probe (`/api/ready`) & Prometheus Metrics (`/api/metrics`)**
+2. **Observability: Readiness Probe (`/api/ready`) & Prometheus Metrics (`/metrics`)**
    - Add `GET /api/ready` for load balancers and Cloud Run health probes: checks database connectivity (`503` on failure) and reports non-secret production-posture `warnings[]` (SQLite in prod, memory cache in prod, ephemeral session secret, consumer email sender, unconfigured Stripe, unset admin key).
-   - Add `GET /api/metrics` emitting Prometheus text exposition format (`originzero_requests_total`, cache hits, 304 revalidations, failures, browser executions, retries, p50/p95 latency, per-layer counts, memory RSS, uptime). Strictly auth-gated via `ORIGINZERO_ADMIN_KEY` (fail-closed `403` when unset in production; `401` on invalid token).
+   - Add `GET /metrics` (alias `/api/metrics/prometheus`) emitting Prometheus text exposition format (`originzero_requests_total`, cache hits, 304 revalidations, failures, browser executions, retries, p50/p95 latency, per-layer counts, memory RSS, uptime), leaving `GET /api/metrics` intact for authenticated tenant JSON telemetry. Strictly auth-gated via `ORIGINZERO_ADMIN_KEY` (fail-closed `403` when unset in production; `401` on invalid token).
    - Add an optional non-blocking `reportServerError()` hook (`ERROR_REPORTING_WEBHOOK_URL`) in `server/observability/telemetry.ts` with secret redaction so ops alerts can plug straight into Slack/PagerDuty/Sentry-relay without adding heavy runtime SDK bloat.
 
 3. **Transactional Email Sender Guardrails**
@@ -27,7 +27,7 @@ This plan separates what is being fixed directly in code right now (**Phase A**)
    - Add clear production flags (`ORIGINZERO_REQUIRE_SESSION_SECRET=true`, `ORIGINZERO_DATABASE_DRIVER=postgres`, `DATABASE_URL` placeholder) to `docker-compose.yml`.
 
 5. **Automated Verification**
-   - Add `tests/production_readiness.test.ts` verifying `/api/ready`, `/api/metrics` auth-gating & Prometheus format, consumer-domain sender detection, and legal routes in `PUBLIC_PAGES` / `/sitemap.xml`.
+   - Add `tests/production_readiness.test.ts` verifying `/api/ready`, `/metrics` auth-gating & Prometheus format, `/api/metrics` tenant JSON telemetry, consumer-domain sender detection, and legal routes in `PUBLIC_PAGES` / `/sitemap.xml`.
    - Confirm clean build (`compile_applet`), clean TypeScript check (`lint_applet`), and live HTTP checks on port 3000.
 
 ---
@@ -45,7 +45,7 @@ Do not paste secrets into chat — configure them directly in your hosting secre
    - `ORIGINZERO_REQUIRE_SESSION_SECRET=true` (forces fail-closed boot if secret is missing)
    - `ORIGINZERO_SESSION_SECRET` (32+ random bytes)
    - `ORIGINZERO_API_SECRET` (32+ random bytes)
-   - `ORIGINZERO_ADMIN_KEY` (16+ random chars — unlocks `/api/metrics` and `/api/db/backup`)
+   - `ORIGINZERO_ADMIN_KEY` (16+ random chars — unlocks `/metrics` and `/api/db/backup`)
    - `ORIGINZERO_APP_PUBLIC_URL` (your real HTTPS domain)
 
 3. **Verify a Custom Sending Domain in Resend**
@@ -58,7 +58,7 @@ Do not paste secrets into chat — configure them directly in your hosting secre
 
 5. **Wire External Error Tracking & Uptime Monitoring**
    - Set `ERROR_REPORTING_WEBHOOK_URL` (or attach a Sentry/OTLP collector) and configure an external uptime check against `GET /api/ready`.
-   - Configure Prometheus/Grafana scraping against `GET /api/metrics` using `ORIGINZERO_ADMIN_KEY`.
+   - Configure Prometheus/Grafana scraping against `GET /metrics` using `ORIGINZERO_ADMIN_KEY`.
 
 6. **Run Real Production Smoke & Benchmark Checks**
    - Execute `BASE_URL=https://yourdomain.com scripts/smoke-production.sh`.

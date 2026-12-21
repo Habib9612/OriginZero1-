@@ -547,8 +547,8 @@ export async function runDiscoveryAudit(
       contentType: 'application/json',
       accessible: true,
       bytes: Buffer.byteLength(agentsStr, 'utf-8'),
-      validSchema: agentsJson.schema_version === '1.0' && agentsJson.apis.mcp.tools.length === 6,
-      checks: ['Schema v1.0', 'Implemented vs optional/planned flags', '6 MCP tools with JSON Schemas'],
+      validSchema: agentsJson.schema_version === '1.0' && agentsJson.apis.mcp.tools.length >= 11,
+      checks: ['Schema v1.0', 'Implemented vs optional/planned flags', '11 MCP tools (core + temporal) with JSON Schemas'],
       issues: [],
     },
     {
@@ -565,8 +565,8 @@ export async function runDiscoveryAudit(
       contentType: 'application/json',
       accessible: true,
       bytes: Buffer.byteLength(mcpWellKnownStr, 'utf-8'),
-      validSchema: mcpWellKnown.tools.length === 6 && mcpWellKnown.authentication.headerOnly === true,
-      checks: ['MCP protocol 2024-11-05', 'Header-only auth documented', '6 tool schemas embedded'],
+      validSchema: mcpWellKnown.tools.length >= 11 && mcpWellKnown.authentication.headerOnly === true,
+      checks: ['MCP protocol 2024-11-05', 'Header-only auth documented', '11 tool schemas embedded'],
       issues: [],
     },
   ];
@@ -611,7 +611,10 @@ export async function runDiscoveryAudit(
   // 3. MCP tool schema validation
   const mcpTools: McpToolAuditItem[] = MCP_TOOL_CATALOG.map((t) => {
     const paramNames = Object.keys(t.inputSchema.properties);
-    const requiredParams = [...t.inputSchema.required];
+    const requiredParams =
+      'required' in t.inputSchema && Array.isArray(t.inputSchema.required)
+        ? [...t.inputSchema.required]
+        : [];
     const hasDescription = Boolean(t.description && t.description.length >= 20);
     const hasInputSchema = t.inputSchema.type === 'object' && paramNames.length > 0;
     const issues: string[] = [];

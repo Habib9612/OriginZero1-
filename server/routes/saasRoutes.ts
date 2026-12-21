@@ -23,6 +23,8 @@ import {
 } from '../security/customerAuth.ts';
 import type {TenantRateLimiter} from '../security/rateLimiter.ts';
 import {SsrfBlockedError} from '../security/ssrf.ts';
+import type {TemporalIntelligenceService} from '../temporal/snapshotService.ts';
+import type {TemporalSeverity} from '../temporal/types.ts';
 import type {TenantContext} from '../types.ts';
 
 type RequestWithTenant = Request & {tenant?: TenantContext};
@@ -119,6 +121,7 @@ export function createSaasRouter(deps: {
   tenantRateLimiter?: TenantRateLimiter;
   allowLoopbackForTests?: boolean;
   getActiveSessionsCount?: () => number;
+  temporalService?: TemporalIntelligenceService;
 }) {
   const router = withAsyncSafety(express.Router());
   const {
@@ -129,6 +132,7 @@ export function createSaasRouter(deps: {
     tenantRateLimiter,
     allowLoopbackForTests,
     getActiveSessionsCount,
+    temporalService,
   } = deps;
 
   // =========================================================================
@@ -1029,7 +1033,7 @@ export function createSaasRouter(deps: {
       transport: 'streamable_http',
       transportsSupported: ['streamable_http', 'http_jsonrpc'],
       activeSessions: getActiveSessionsCount ? getActiveSessionsCount() : 0,
-      toolsCount: 6,
+      toolsCount: 11,
       tools: [
         {
           name: 'retrieve_url',
@@ -1074,6 +1078,50 @@ export function createSaasRouter(deps: {
           description:
             'Return the complete execution trace, timing, routing decisions, and quality report for a retrieval request ID.',
           parameters: [{name: 'request_id', type: 'string', required: true, description: 'OriginZero request ID (oz_...)'}],
+        },
+        {
+          name: 'temporal_get_history',
+          description: 'List immutable historical snapshots captured for a URL in OriginZero Temporal Intelligence.',
+          parameters: [
+            {name: 'url', type: 'string', required: false, description: 'Optional target URL filter'},
+            {name: 'limit', type: 'number', required: false, description: 'Maximum snapshots (default 20)'},
+          ],
+        },
+        {
+          name: 'temporal_compare_versions',
+          description: 'Deterministically compare two historical snapshots with exact evidence and observation intervals.',
+          parameters: [
+            {name: 'previous_snapshot_id', type: 'string', required: false, description: 'Earlier snapshot ID'},
+            {name: 'current_snapshot_id', type: 'string', required: false, description: 'Newer snapshot ID'},
+            {name: 'url', type: 'string', required: false, description: 'URL to compare latest two versions'},
+            {name: 'format', type: 'string', required: false, description: 'json or markdown'},
+          ],
+        },
+        {
+          name: 'temporal_get_changes',
+          description: 'Query evidence-backed historical website changes filtered by URL, severity, or type.',
+          parameters: [
+            {name: 'url', type: 'string', required: false, description: 'Optional target URL filter'},
+            {name: 'severity', type: 'string', required: false, description: 'critical, high, medium, low, or insignificant'},
+            {name: 'change_type', type: 'string', required: false, description: 'Change type filter'},
+            {name: 'limit', type: 'number', required: false, description: 'Maximum changes (default 25)'},
+          ],
+        },
+        {
+          name: 'temporal_monitor_url',
+          description: 'Create or update a polite URL monitor respecting robots.txt and rate limits.',
+          parameters: [
+            {name: 'url', type: 'string', required: true, description: 'Target URL to monitor'},
+            {name: 'label', type: 'string', required: false, description: 'Optional label'},
+            {name: 'interval_seconds', type: 'number', required: false, description: 'Check interval in seconds'},
+            {name: 'notify_on_severity', type: 'string', required: false, description: 'Notification severity threshold'},
+            {name: 'capture_immediately', type: 'boolean', required: false, description: 'Capture baseline now'},
+          ],
+        },
+        {
+          name: 'temporal_get_snapshot',
+          description: 'Retrieve full immutable details, hashes, metadata, and content for a snapshot ID.',
+          parameters: [{name: 'snapshot_id', type: 'string', required: true, description: 'Snapshot ID (snp_...)'}],
         },
       ],
     });
@@ -1402,6 +1450,207 @@ export function createSaasRouter(deps: {
           });
         }
 
+        if (toolName === 'temporal_get_history') {
+          if (!temporalService) {
+            return res.status(503).json({
+              ok: false,
+              toolName,
+              error: 'Temporal Intelligence service is not enabled on this deployment.',
+              code: 'TEMPORAL_DISABLED',
+            });
+          }
+          const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';
+          if (rawUrl) validateHttpUrlInput(rawUrl, false);
+          const rawLimit = args.limit !== undefined && args.limit !== '' ? Number(args.limit) : 20;
+          if (!Number.isFinite(rawLimit) || rawLimit < 1 || rawLimit > 100) {
+            return res.status(400).json({error: 'limit must be an integer between 1 and 100.', code: 'INVALID_ARGUMENT'});
+          }
+          const result = await temporalService.getHistory({
+            tenantId,
+            projectId: effectiveProjectId,
+            url: rawUrl || undefined,
+            limit: Math.trunc(rawLimit),
+          });
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({ok: true, toolName, durationMs, result});
+        }
+
+        if (toolName === 'temporal_compare_versions') {
+          if (!temporalService) {
+            return res.status(503).json({
+              ok: false,
+              toolName,
+              error: 'Temporal Intelligence service is not enabled on this deployment.',
+              code: 'TEMPORAL_DISABLED',
+            });
+          }
+          const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';
+          if (rawUrl) validateHttpUrlInput(rawUrl, false);
+          const previousSnapshotId =
+            typeof args.previous_snapshot_id === 'string' && args.previous_snapshot_id.trim()
+              ? args.previous_snapshot_id.trim()
+              : undefined;
+          const currentSnapshotId =
+            typeof args.current_snapshot_id === 'string' && args.current_snapshot_id.trim()
+              ? args.current_snapshot_id.trim()
+              : undefined;
+          const format = args.format === 'markdown' ? 'markdown' : 'json';
+
+          const result = await temporalService.compare({
+            tenantId,
+            previousSnapshotId,
+            currentSnapshotId,
+            url: rawUrl || undefined,
+            format,
+          });
+          if (effectiveProjectId) {
+            const p = result.comparison.previousSnapshot.projectId;
+            const c = result.comparison.currentSnapshot.projectId;
+            if ((p && p !== effectiveProjectId) || (c && c !== effectiveProjectId)) {
+              return res.status(403).json({
+                ok: false,
+                toolName,
+                error: 'Forbidden: snapshots do not belong to the active project scope.',
+                code: 'FORBIDDEN',
+              });
+            }
+          }
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({
+            ok: true,
+            toolName,
+            durationMs,
+            result:
+              format === 'markdown' && result.markdown
+                ? {markdown: result.markdown, comparison: result.comparison}
+                : result.comparison,
+          });
+        }
+
+        if (toolName === 'temporal_get_changes') {
+          if (!temporalService) {
+            return res.status(503).json({
+              ok: false,
+              toolName,
+              error: 'Temporal Intelligence service is not enabled on this deployment.',
+              code: 'TEMPORAL_DISABLED',
+            });
+          }
+          const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';
+          if (rawUrl) validateHttpUrlInput(rawUrl, false);
+          const severityRaw = typeof args.severity === 'string' ? args.severity.trim() : '';
+          const allowedSeverities: TemporalSeverity[] = ['critical', 'high', 'medium', 'low', 'insignificant'];
+          if (severityRaw && !allowedSeverities.includes(severityRaw as TemporalSeverity)) {
+            return res.status(400).json({
+              error: 'severity must be one of: critical, high, medium, low, insignificant.',
+              code: 'INVALID_ARGUMENT',
+            });
+          }
+          const rawLimit = args.limit !== undefined && args.limit !== '' ? Number(args.limit) : 25;
+          if (!Number.isFinite(rawLimit) || rawLimit < 1 || rawLimit > 100) {
+            return res.status(400).json({error: 'limit must be an integer between 1 and 100.', code: 'INVALID_ARGUMENT'});
+          }
+          const changeType =
+            typeof args.change_type === 'string' && args.change_type.trim()
+              ? args.change_type.trim()
+              : undefined;
+          const result = await temporalService.getChanges({
+            tenantId,
+            projectId: effectiveProjectId,
+            url: rawUrl || undefined,
+            severity: severityRaw ? (severityRaw as TemporalSeverity) : undefined,
+            changeType,
+            limit: Math.trunc(rawLimit),
+          });
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({ok: true, toolName, durationMs, result});
+        }
+
+        if (toolName === 'temporal_monitor_url') {
+          if (!temporalService) {
+            return res.status(503).json({
+              ok: false,
+              toolName,
+              error: 'Temporal Intelligence service is not enabled on this deployment.',
+              code: 'TEMPORAL_DISABLED',
+            });
+          }
+          const url = String(args.url || '').trim();
+          if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
+          const parsedUrl = validateHttpUrlInput(url, false);
+          if (!(await checkQuotaAndRateLimit())) return;
+
+          const intervalRaw =
+            args.interval_seconds !== undefined && args.interval_seconds !== ''
+              ? Number(args.interval_seconds)
+              : undefined;
+          if (intervalRaw !== undefined && (!Number.isFinite(intervalRaw) || intervalRaw < 60 || intervalRaw > 2592000)) {
+            return res.status(400).json({
+              error: 'interval_seconds must be between 60 and 2592000.',
+              code: 'INVALID_ARGUMENT',
+            });
+          }
+          const notifyRaw = typeof args.notify_on_severity === 'string' ? args.notify_on_severity.trim() : '';
+          const allowedSeverities: TemporalSeverity[] = ['critical', 'high', 'medium', 'low', 'insignificant'];
+          if (notifyRaw && !allowedSeverities.includes(notifyRaw as TemporalSeverity)) {
+            return res.status(400).json({
+              error: 'notify_on_severity must be one of: critical, high, medium, low, insignificant.',
+              code: 'INVALID_ARGUMENT',
+            });
+          }
+          const captureImmediately =
+            args.capture_immediately === undefined
+              ? true
+              : args.capture_immediately === true || args.capture_immediately === 'true';
+
+          const result = await temporalService.createOrUpdateMonitor({
+            tenantId,
+            projectId: effectiveProjectId,
+            url: parsedUrl.toString(),
+            label: typeof args.label === 'string' && args.label.trim() ? args.label.trim().slice(0, 120) : null,
+            intervalSeconds: intervalRaw !== undefined ? Math.trunc(intervalRaw) : undefined,
+            notifyOnSeverity: notifyRaw ? (notifyRaw as TemporalSeverity) : undefined,
+            captureImmediately,
+            allowLoopbackForTests,
+          });
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({ok: true, toolName, durationMs, result});
+        }
+
+        if (toolName === 'temporal_get_snapshot') {
+          if (!temporalService) {
+            return res.status(503).json({
+              ok: false,
+              toolName,
+              error: 'Temporal Intelligence service is not enabled on this deployment.',
+              code: 'TEMPORAL_DISABLED',
+            });
+          }
+          const snapshotId = String(args.snapshot_id || '').trim();
+          if (!snapshotId) {
+            return res.status(400).json({error: 'snapshot_id is required', code: 'INVALID_ARGUMENT'});
+          }
+          const snapshot = await temporalService.getSnapshot(tenantId, snapshotId);
+          if (!snapshot) {
+            return res.status(404).json({
+              ok: false,
+              toolName,
+              error: 'Snapshot not found or access denied for this workspace.',
+              code: 'SNAPSHOT_NOT_FOUND',
+            });
+          }
+          if (effectiveProjectId && snapshot.projectId && snapshot.projectId !== effectiveProjectId) {
+            return res.status(403).json({
+              ok: false,
+              toolName,
+              error: 'Forbidden: snapshot access denied for this project scope.',
+              code: 'FORBIDDEN',
+            });
+          }
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({ok: true, toolName, durationMs, result: snapshot});
+        }
+
         return res.status(400).json({error: `Unknown tool: ${toolName}`, code: 'UNKNOWN_TOOL'});
       } catch (err) {
         const durationMs = Math.round(performance.now() - startTime);
@@ -1416,13 +1665,26 @@ export function createSaasRouter(deps: {
         }
         const safeMessage =
           err instanceof Error ? err.message.split('\n')[0].slice(0, 300) : 'Tool test failed.';
-        const isValidation =
-          safeMessage.startsWith('Invalid URL') || safeMessage.startsWith('Only http');
-        return res.status(isValidation ? 400 : 500).json({
+        const errStatus =
+          typeof (err as {statusCode?: unknown})?.statusCode === 'number' &&
+          (err as {statusCode: number}).statusCode >= 400 &&
+          (err as {statusCode: number}).statusCode < 500
+            ? (err as {statusCode: number}).statusCode
+            : safeMessage.startsWith('Invalid URL') || safeMessage.startsWith('Only http')
+              ? 400
+              : 500;
+        const errCode =
+          typeof (err as {code?: unknown})?.code === 'string'
+            ? (err as {code: string}).code
+            : errStatus === 400
+              ? 'INVALID_ARGUMENT'
+              : 'TOOL_ERROR';
+        return res.status(errStatus).json({
           ok: false,
           toolName,
           durationMs,
-          error: safeMessage,
+          error: errStatus < 500 ? safeMessage : 'Tool test failed.',
+          code: errCode,
         });
       }
     }

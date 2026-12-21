@@ -35,7 +35,7 @@ interface McpSectionProps {
 interface McpToolSpec {
   name: string;
   description: string;
-  category: 'retrieval' | 'extraction' | 'intelligence' | 'trace';
+  category: 'retrieval' | 'extraction' | 'intelligence' | 'temporal' | 'trace';
   parameters: Array<{
     name: string;
     type: string;
@@ -171,6 +171,94 @@ const MCP_TOOLS: McpToolSpec[] = [
       request_id: 'oz_sample_request_id',
     },
   },
+  {
+    name: 'temporal_get_history',
+    description:
+      'List immutable historical snapshots captured for a URL (or workspace) in OriginZero Temporal Intelligence.',
+    category: 'temporal',
+    parameters: [
+      { name: 'url', type: 'string', required: false, description: 'Optional target URL to filter snapshot history' },
+      { name: 'limit', type: 'number', required: false, default: '20', description: 'Maximum snapshots to return (1-100)' },
+    ],
+    sampleArgs: {
+      limit: 20,
+    },
+  },
+  {
+    name: 'temporal_compare_versions',
+    description:
+      'Deterministically compare two historical snapshot versions (or the latest two snapshots for a URL) with exact evidence and observation intervals.',
+    category: 'temporal',
+    parameters: [
+      { name: 'previous_snapshot_id', type: 'string', required: false, description: 'Earlier snapshot ID (snp_...)' },
+      { name: 'current_snapshot_id', type: 'string', required: false, description: 'Newer snapshot ID (snp_...)' },
+      { name: 'url', type: 'string', required: false, description: 'Optional URL to compare the latest two snapshots' },
+      { name: 'format', type: 'string', required: false, default: 'json', options: ['json', 'markdown'], description: 'Output format: json or markdown' },
+    ],
+    sampleArgs: {
+      url: 'https://example.com',
+      format: 'json',
+    },
+  },
+  {
+    name: 'temporal_get_changes',
+    description:
+      'Query evidence-backed historical website changes filtered by URL, severity, or change type.',
+    category: 'temporal',
+    parameters: [
+      { name: 'url', type: 'string', required: false, description: 'Optional target URL filter' },
+      {
+        name: 'severity',
+        type: 'string',
+        required: false,
+        options: ['critical', 'high', 'medium', 'low', 'insignificant'],
+        description: 'Optional severity filter',
+      },
+      { name: 'change_type', type: 'string', required: false, description: 'Optional change type (e.g., pricing_changed)' },
+      { name: 'limit', type: 'number', required: false, default: '25', description: 'Maximum change records to return (1-100)' },
+    ],
+    sampleArgs: {
+      limit: 25,
+    },
+  },
+  {
+    name: 'temporal_monitor_url',
+    description:
+      'Register or update a monitored URL for periodic OriginZero Temporal Intelligence snapshots while respecting robots.txt and rate limits.',
+    category: 'temporal',
+    parameters: [
+      { name: 'url', type: 'string', required: true, description: 'Target URL to monitor (http:// or https://)' },
+      { name: 'label', type: 'string', required: false, description: 'Optional human-readable label' },
+      { name: 'interval_seconds', type: 'number', required: false, default: '3600', description: 'Check interval in seconds (60-2592000)' },
+      {
+        name: 'notify_on_severity',
+        type: 'string',
+        required: false,
+        default: 'medium',
+        options: ['critical', 'high', 'medium', 'low', 'insignificant'],
+        description: 'Minimum severity threshold for change alerts',
+      },
+      { name: 'capture_immediately', type: 'boolean', required: false, default: 'true', description: 'Capture an initial baseline snapshot now' },
+    ],
+    sampleArgs: {
+      url: 'https://example.com',
+      interval_seconds: 3600,
+      notify_on_severity: 'medium',
+      capture_immediately: true,
+    },
+  },
+  {
+    name: 'temporal_get_snapshot',
+    description:
+      'Retrieve full immutable details, hashes, metadata, and extracted content for a specific Temporal snapshot ID.',
+    category: 'temporal',
+    parameters: [
+      { name: 'snapshot_id', type: 'string', required: true, description: 'OriginZero snapshot ID (snp_...)' },
+    ],
+    sampleArgs: {
+      snapshot_id: 'snp_sample_id',
+    },
+  },
 ];
 
 export function McpSection({
@@ -198,7 +286,7 @@ export function McpSection({
     status: 'operational',
     protocolVersion: '2024-11-05',
     transport: 'Streamable HTTP',
-    toolsCount: 6,
+    toolsCount: MCP_TOOLS.length,
     activeSessions: 0,
   });
 
@@ -289,7 +377,7 @@ export function McpSection({
           status: statusRes.status || 'operational',
           protocolVersion: statusRes.protocolVersion || '2024-11-05',
           transport: transportLabel,
-          toolsCount: statusRes.tools?.length || statusRes.toolsCount || 6,
+          toolsCount: statusRes.tools?.length || statusRes.toolsCount || MCP_TOOLS.length,
           activeSessions: statusRes.activeSessions ?? 0,
         });
       }
@@ -611,7 +699,7 @@ console.log(result.content[0].text);`;
           <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground">
             {serverStatus.toolsCount} Active Tools
           </div>
-          <div className="mt-1 font-mono text-[11px] text-muted-foreground">GHOST, LITE, EDGE, LIVE, SIR</div>
+          <div className="mt-1 font-mono text-[11px] text-muted-foreground">GHOST, LITE, EDGE, LIVE, TEMPORAL</div>
         </div>
 
         <div className="p-4">
@@ -627,7 +715,7 @@ console.log(result.content[0].text);`;
       <div className="flex border-b border-border gap-2 overflow-x-auto">
         {[
           { id: 'setup', label: 'Connection Setup', icon: Terminal },
-          { id: 'tools', label: 'Tools Catalog (6)', icon: Layers },
+          { id: 'tools', label: `Tools Catalog (${MCP_TOOLS.length})`, icon: Layers },
           { id: 'playground', label: 'MCP Playground', icon: Play },
           { id: 'activity', label: 'Recent Activity', icon: Clock },
           { id: 'guides', label: 'Protocol Guides', icon: Compass },
@@ -808,7 +896,7 @@ console.log(result.content[0].text);`;
                       </div>
                     </div>
                     <div className="pt-2 text-[11px] text-muted-foreground">
-                      After editing, completely restart Claude Desktop. The hammer icon in the bottom-right of chat will display all 6 OriginZero tools.
+                      After editing, completely restart Claude Desktop. The hammer icon in the bottom-right of chat will display all {MCP_TOOLS.length} OriginZero tools.
                     </div>
                   </div>
                 </div>
@@ -938,6 +1026,7 @@ console.log(result.content[0].text);`;
                           tool.category === 'retrieval' && 'bg-indigo-50 text-indigo-700 border border-indigo-200',
                           tool.category === 'extraction' && 'bg-violet-50 text-violet-700 border border-violet-200',
                           tool.category === 'intelligence' && 'bg-amber-50 text-amber-700 border border-amber-200',
+                          tool.category === 'temporal' && 'bg-emerald-50 text-emerald-700 border border-emerald-200',
                           tool.category === 'trace' && 'bg-secondary text-foreground border border-border'
                         )}
                       >
@@ -1141,21 +1230,37 @@ console.log(result.content[0].text);`;
                         ) : param.options ? (
                           <select
                             id={inputId}
-                            value={String(playgroundArgs[param.name] ?? param.default ?? param.options[0])}
+                            value={String(playgroundArgs[param.name] ?? param.default ?? '')}
                             onChange={(e) =>
                               setPlaygroundArgs({
                                 ...playgroundArgs,
-                                [param.name]: e.target.value,
+                                [param.name]: e.target.value || undefined,
                               })
                             }
                             className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                           >
+                            {!param.required && <option value="">(unset)</option>}
                             {param.options.map((opt) => (
                               <option key={opt} value={opt}>
                                 {opt}
                               </option>
                             ))}
                           </select>
+                        ) : param.type === 'number' ? (
+                          <input
+                            id={inputId}
+                            type="number"
+                            value={playgroundArgs[param.name] ?? ''}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setPlaygroundArgs({
+                                ...playgroundArgs,
+                                [param.name]: raw === '' ? undefined : Number(raw),
+                              });
+                            }}
+                            placeholder={param.default || param.name}
+                            className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                          />
                         ) : (
                           <input
                             id={inputId}

@@ -99,7 +99,7 @@ export function IntegrationCommandCenterSection() {
     try {
       const res = await apiRequest<BenchmarkData & { success: boolean }>('/api/integrations/benchmark', {
         method: 'POST',
-        body: JSON.stringify({ requestsPerEndpoint: 15 }),
+        body: { requestsPerEndpoint: 15 },
       });
       setBenchmark(res);
     } catch (err: any) {

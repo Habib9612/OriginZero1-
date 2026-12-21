@@ -309,7 +309,7 @@ test('MCP Server: Protocol, Authentication, Session Binding, Project Isolation, 
       };
     };
     const tools = listJson.result.tools;
-    assert.equal(tools.length, 6);
+    assert.equal(tools.length, 17);
 
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
     assert.ok(byName.has('retrieve_url'));
@@ -318,6 +318,12 @@ test('MCP Server: Protocol, Authentication, Session Binding, Project Isolation, 
     assert.ok(byName.has('check_freshness'));
     assert.ok(byName.has('inspect_source'));
     assert.ok(byName.has('get_retrieval_trace'));
+    assert.ok(byName.has('mi_list_knowledge_spaces'));
+    assert.ok(byName.has('mi_search_knowledge'));
+    assert.ok(byName.has('mi_get_evidence'));
+    assert.ok(byName.has('mi_list_workspaces'));
+    assert.ok(byName.has('mi_get_workspace'));
+    assert.ok(byName.has('mi_ask'));
 
     assert.deepEqual(byName.get('retrieve_url')?.inputSchema.properties?.mode?.enum, ['auto', 'lite', 'live']);
     assert.deepEqual(byName.get('retrieve_url')?.inputSchema.properties?.freshness?.enum, ['1h', '1d', '7d', 'auto']);
@@ -621,7 +627,7 @@ test('MCP Server: Protocol, Authentication, Session Binding, Project Isolation, 
       activeSessions: number;
     };
     assert.equal(statusJson.status, 'operational');
-    assert.equal(statusJson.toolsCount, 6);
+    assert.equal(statusJson.toolsCount, 11);
     assert.equal(statusJson.activeSessions, 0);
 
     // /api/mcp/test rejects unauthenticated requests

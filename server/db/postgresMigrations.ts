@@ -16,6 +16,7 @@ export interface PostgresMigrationDefinition {
   version: number;
   name: string;
   sql: string;
+  downSql?: string;
 }
 
 export interface PostgresMigrationRunResult {
@@ -26,11 +27,11 @@ export interface PostgresMigrationRunResult {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function loadDefaultPostgresSchemaSql(): string {
+function loadMigrationFile(relativePath: string): string {
   const candidates = [
-    path.resolve(process.cwd(), 'server', 'db', 'postgresSchema.sql'),
-    path.resolve(__dirname, 'postgresSchema.sql'),
-    path.resolve(__dirname, '..', 'server', 'db', 'postgresSchema.sql'),
+    path.resolve(process.cwd(), 'server', 'db', relativePath),
+    path.resolve(__dirname, relativePath),
+    path.resolve(__dirname, '..', 'server', 'db', relativePath),
   ];
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) {
@@ -38,8 +39,12 @@ export function loadDefaultPostgresSchemaSql(): string {
     }
   }
   throw new ConfigurationError(
-    'PostgreSQL migration startup failed: server/db/postgresSchema.sql could not be located.'
+    `PostgreSQL migration startup failed: server/db/${relativePath} could not be located.`
   );
+}
+
+export function loadDefaultPostgresSchemaSql(): string {
+  return loadMigrationFile('postgresSchema.sql');
 }
 
 export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
@@ -48,6 +53,66 @@ export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
       version: 1,
       name: '001_initial_originzero_schema',
       sql: loadDefaultPostgresSchemaSql(),
+    },
+    {
+      version: 2,
+      name: '002_temporal_intelligence',
+      sql: loadMigrationFile(path.join('migrations', '002_temporal_intelligence.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '002_temporal_intelligence.down.sql')),
+    },
+    {
+      version: 3,
+      name: '003_model_intelligence',
+      sql: loadMigrationFile(path.join('migrations', '003_model_intelligence.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '003_model_intelligence.down.sql')),
+    },
+    {
+      version: 4,
+      name: '004_model_intelligence_extraction',
+      sql: loadMigrationFile(path.join('migrations', '004_model_intelligence_extraction.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '004_model_intelligence_extraction.down.sql')),
+    },
+    {
+      version: 5,
+      name: '005_model_intelligence_retrieval',
+      sql: loadMigrationFile(path.join('migrations', '005_model_intelligence_retrieval.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '005_model_intelligence_retrieval.down.sql')),
+    },
+    {
+      version: 6,
+      name: '006_model_intelligence_spaces',
+      sql: loadMigrationFile(path.join('migrations', '006_model_intelligence_spaces.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '006_model_intelligence_spaces.down.sql')),
+    },
+    {
+      version: 7,
+      name: '007_model_intelligence_retrieval_runs',
+      sql: loadMigrationFile(path.join('migrations', '007_model_intelligence_retrieval_runs.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '007_model_intelligence_retrieval_runs.down.sql')),
+    },
+    {
+      version: 8,
+      name: '008_model_intelligence_byom_workspace',
+      sql: loadMigrationFile(path.join('migrations', '008_model_intelligence_byom_workspace.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '008_model_intelligence_byom_workspace.down.sql')),
+    },
+    {
+      version: 9,
+      name: '009_model_intelligence_connectors',
+      sql: loadMigrationFile(path.join('migrations', '009_model_intelligence_connectors.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '009_model_intelligence_connectors.down.sql')),
+    },
+    {
+      version: 10,
+      name: '010_model_intelligence_training_studio',
+      sql: loadMigrationFile(path.join('migrations', '010_model_intelligence_training_studio.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '010_model_intelligence_training_studio.down.sql')),
+    },
+    {
+      version: 11,
+      name: '011_model_intelligence_observability_modelops',
+      sql: loadMigrationFile(path.join('migrations', '011_model_intelligence_observability_modelops.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '011_model_intelligence_observability_modelops.down.sql')),
     },
   ];
 }

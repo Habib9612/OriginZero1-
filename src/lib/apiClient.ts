@@ -90,3 +90,80 @@ export async function apiRequest<T = any>(
   }
   return data as T;
 }
+
+export async function apiUpload<T = any>(
+  path: string,
+  formData: FormData,
+  headersOverride: Record<string, string> = {}
+): Promise<T> {
+  const headers: Record<string, string> = {
+    ...(activeSessionToken ? {'X-Customer-Session': activeSessionToken} : {}),
+    ...(activeCsrfToken ? {'X-CSRF-Token': activeCsrfToken} : {}),
+    ...headersOverride,
+  };
+
+  const res = await fetch(path, {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: formData,
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(
+      data?.error || `Upload failed (HTTP ${res.status}).`,
+      res.status,
+      data?.code || 'HTTP_ERROR',
+      Boolean(data?.retryable)
+    );
+  }
+  return data as T;
+}
+
+export async function apiDownload(path: string): Promise<{
+  blob: Blob;
+  sha256: string | null;
+  filename: string | null;
+}> {
+  const headers: Record<string, string> = {
+    ...(activeSessionToken ? {'X-Customer-Session': activeSessionToken} : {}),
+  };
+
+  const res = await fetch(path, {
+    method: 'GET',
+    headers,
+    credentials: 'include',
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(
+      data?.error || `Download failed (HTTP ${res.status}).`,
+      res.status,
+      data?.code || 'HTTP_ERROR',
+      Boolean(data?.retryable)
+    );
+  }
+
+  const disposition = res.headers.get('content-disposition') || '';
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  const asciiMatch = /filename="([^"]+)"/i.exec(disposition);
+  let filename: string | null = null;
+  if (utf8Match?.[1]) {
+    try {
+      filename = decodeURIComponent(utf8Match[1]);
+    } catch {
+      filename = utf8Match[1];
+    }
+  } else if (asciiMatch?.[1]) {
+    filename = asciiMatch[1];
+  }
+
+  return {
+    blob: await res.blob(),
+    sha256: res.headers.get('x-originzero-sha256'),
+    filename,
+  };
+}
+
