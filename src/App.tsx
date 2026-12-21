@@ -9,8 +9,6 @@ import { Hero } from '@/src/components/sections/hero';
 import { LogoCloud } from '@/src/components/sections/logo-cloud';
 import { Features } from '@/src/components/sections/features';
 import { PlatformPathways } from '@/src/components/sections/platform-pathways';
-import { IntelligencePillars } from '@/src/components/sections/intelligence-pillars';
-import { ModelIntelligenceWorkflow } from '@/src/components/sections/model-intelligence-workflow';
 import { ConsoleShowcase } from '@/src/components/sections/console-showcase';
 import { SdkSection } from '@/src/components/sections/sdk-section';
 import { Testimonials } from '@/src/components/sections/testimonials';
@@ -48,13 +46,7 @@ function LandingPage() {
         <Features />
         {/* Original Platform Architecture Pathways */}
         <PlatformPathways />
-        {/* ADDED: Three Continuous Intelligence Engines */}
-        <IntelligencePillars />
-        {/* ADDED: 6-Stage End-to-End AI Model Intelligence Pipeline */}
-        <ModelIntelligenceWorkflow />
-        {/* Original Console Showcase */}
         <ConsoleShowcase />
-        {/* Expanded SDK Section with both Web Retrieval & Model Intelligence */}
         <SdkSection />
         {/* Original Testimonials */}
         <Testimonials />

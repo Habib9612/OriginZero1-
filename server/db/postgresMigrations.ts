@@ -120,6 +120,30 @@ export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
       sql: loadMigrationFile(path.join('migrations', '012_model_intelligence_commercial_billing.up.sql')),
       downSql: loadMigrationFile(path.join('migrations', '012_model_intelligence_commercial_billing.down.sql')),
     },
+    {
+      version: 13,
+      name: '013_gid_ontology_and_policies',
+      sql: loadMigrationFile(path.join('migrations', '013_gid_ontology_and_policies.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '013_gid_ontology_and_policies.down.sql')),
+    },
+    {
+      version: 14,
+      name: '014_gid_entities',
+      sql: loadMigrationFile(path.join('migrations', '014_gid_entities.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '014_gid_entities.down.sql')),
+    },
+    {
+      version: 15,
+      name: '015_gid_relationships',
+      sql: loadMigrationFile(path.join('migrations', '015_gid_relationships.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '015_gid_relationships.down.sql')),
+    },
+    {
+      version: 16,
+      name: '016_gie_verification',
+      sql: loadMigrationFile(path.join('migrations', '016_gie_verification.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '016_gie_verification.down.sql')),
+    },
   ];
 }
 

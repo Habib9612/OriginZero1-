@@ -132,6 +132,13 @@ import {
   createCommercialRouter,
   createCommercialWebhookRouter,
 } from './server/model-intelligence/commercial/routes.ts';
+import {
+  EntityService,
+  OntologyService,
+  RelationshipService,
+  VerificationService,
+  createGieRouter,
+} from './server/global-intelligence/index.ts';
 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1753,6 +1760,28 @@ export async function createOriginZeroApp(options: {
       quotaEngine,
       onboardingService,
       verifiedEmailGuard,
+    })
+  );
+
+  // GIE-02/03/04/05: Additive, feature-flagged (ORIGINZERO_GIE_ENABLED=false by default)
+  const gieOntologyService = new OntologyService();
+  const gieEntityService = new EntityService({ontologyService: gieOntologyService});
+  const gieRelationshipService = new RelationshipService({
+    ontologyService: gieOntologyService,
+    entityService: gieEntityService,
+  });
+  const gieVerificationService = new VerificationService({
+    ontologyService: gieOntologyService,
+    entityService: gieEntityService,
+    relationshipService: gieRelationshipService,
+  });
+  app.use(
+    '/api/v1/gie',
+    requireTenantAuth,
+    createGieRouter(gieOntologyService, {
+      entityService: gieEntityService,
+      relationshipService: gieRelationshipService,
+      verificationService: gieVerificationService,
     })
   );
 

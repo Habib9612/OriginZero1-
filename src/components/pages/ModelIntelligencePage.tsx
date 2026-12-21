@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { ArrowRight, Check, Cpu, Database, FileText, Layers, ShieldCheck, Sparkles, Terminal } from 'lucide-react';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
+import { IntelligencePillars } from '@/src/components/sections/intelligence-pillars';
+import { ModelIntelligenceWorkflow } from '@/src/components/sections/model-intelligence-workflow';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { cn } from '@/src/lib/utils';
 
@@ -333,6 +335,11 @@ Response:
               )}
             </div>
           </div>
+        </div>
+
+        <div className="mt-16">
+          <IntelligencePillars />
+          <ModelIntelligenceWorkflow />
         </div>
       </main>
       <SiteFooter />

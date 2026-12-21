@@ -141,12 +141,12 @@ var init_secretsManager = __esm({
 });
 
 // server.ts
-import crypto69 from "node:crypto";
+import crypto81 from "node:crypto";
 import fs22 from "node:fs";
 import http4 from "node:http";
 import path13 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-import express15 from "express";
+import express19 from "express";
 
 // server/config/env.ts
 init_productionGuard();
@@ -771,7 +771,7 @@ var PersistentDatabase = class {
       "api_keys",
       "audit_logs"
     ];
-    const needsMigration = tablesToCheck.some((t) => !this.hasForeignKeys(t));
+    const needsMigration = tablesToCheck.some((t2) => !this.hasForeignKeys(t2));
     if (!needsMigration) return;
     this.db.exec("PRAGMA foreign_keys = OFF");
     try {
@@ -1036,7 +1036,7 @@ var PersistentDatabase = class {
   }
   getTableColumns(tableName) {
     const rows = this.db.prepare(`PRAGMA table_info(${tableName})`).all();
-    return new Set(rows.map((r) => r.name));
+    return new Set(rows.map((r2) => r2.name));
   }
   migrateSirTenantScoping() {
     const capCols = this.getTableColumns("sir_capabilities");
@@ -1125,7 +1125,7 @@ var PersistentDatabase = class {
       if (!evColsInside.has("tenant_scope")) {
         const capScopeRows = this.db.prepare("SELECT capability_id, tenant_scope FROM sir_capabilities").all();
         const capScopeById = new Map(
-          capScopeRows.map((r) => [r.capability_id, r.tenant_scope])
+          capScopeRows.map((r2) => [r2.capability_id, r2.tenant_scope])
         );
         const evRows = this.db.prepare("SELECT * FROM sir_discovery_evidence").all();
         this.db.exec(`
@@ -1241,20 +1241,20 @@ var PersistentDatabase = class {
       `SELECT key_id, tenant_id, org_id, project_id, environment, key_prefix, label, is_admin, is_revoked, revoked_at, concurrency_limit, created_at, last_used_at FROM api_keys ${whereSql} ORDER BY created_at DESC`
     );
     const rows = stmt.all(...params);
-    return rows.map((r) => ({
-      keyId: r.key_id || "key_legacy",
-      tenantId: r.tenant_id,
-      orgId: r.org_id ?? null,
-      projectId: r.project_id ?? null,
-      environment: r.environment === "production" ? "production" : "development",
-      keyPrefix: r.key_prefix ?? null,
-      label: r.label,
-      isAdmin: Boolean(r.is_admin),
-      isRevoked: Boolean(r.is_revoked),
-      revokedAt: r.revoked_at ?? null,
-      concurrencyLimit: r.concurrency_limit,
-      createdAt: r.created_at,
-      lastUsedAt: r.last_used_at ?? null
+    return rows.map((r2) => ({
+      keyId: r2.key_id || "key_legacy",
+      tenantId: r2.tenant_id,
+      orgId: r2.org_id ?? null,
+      projectId: r2.project_id ?? null,
+      environment: r2.environment === "production" ? "production" : "development",
+      keyPrefix: r2.key_prefix ?? null,
+      label: r2.label,
+      isAdmin: Boolean(r2.is_admin),
+      isRevoked: Boolean(r2.is_revoked),
+      revokedAt: r2.revoked_at ?? null,
+      concurrencyLimit: r2.concurrency_limit,
+      createdAt: r2.created_at,
+      lastUsedAt: r2.last_used_at ?? null
     }));
   }
   renameApiKey(keyId, label) {
@@ -1307,11 +1307,11 @@ var PersistentDatabase = class {
   listWaitlist() {
     const stmt = this.db.prepare("SELECT email, workload, volume, submitted_at FROM waitlist_submissions ORDER BY id DESC");
     const rows = stmt.all();
-    return rows.map((r) => ({
-      email: r.email,
-      workload: r.workload,
-      volume: r.volume,
-      submittedAt: r.submitted_at
+    return rows.map((r2) => ({
+      email: r2.email,
+      workload: r2.workload,
+      volume: r2.volume,
+      submittedAt: r2.submitted_at
     }));
   }
   // Retrieval History
@@ -1401,7 +1401,7 @@ var PersistentDatabase = class {
     const rows = this.db.prepare(
       `SELECT * FROM usage_statistics WHERE tenant_id = ? ORDER BY date DESC LIMIT 90`
     ).all(tenantId);
-    return rows.map((r) => this.mapUsageRow(r));
+    return rows.map((r2) => this.mapUsageRow(r2));
   }
   mapUsageRow(row) {
     return {
@@ -1626,15 +1626,15 @@ var PersistentDatabase = class {
       ORDER BY observed_at DESC
       LIMIT ?
     `);
-    return stmt.all(hostname, GLOBAL_TENANT_SCOPE, tenantScope, Math.max(1, Math.min(200, limit))).map((r) => ({
-      evidenceId: r.evidence_id,
-      capabilityId: r.capability_id,
-      hostname: r.hostname,
-      discoveryMethod: r.discovery_method,
-      sourceUrl: r.source_url,
-      matchedSignal: r.matched_signal,
-      httpStatus: r.http_status ?? null,
-      observedAt: r.observed_at
+    return stmt.all(hostname, GLOBAL_TENANT_SCOPE, tenantScope, Math.max(1, Math.min(200, limit))).map((r2) => ({
+      evidenceId: r2.evidence_id,
+      capabilityId: r2.capability_id,
+      hostname: r2.hostname,
+      discoveryMethod: r2.discovery_method,
+      sourceUrl: r2.source_url,
+      matchedSignal: r2.matched_signal,
+      httpStatus: r2.http_status ?? null,
+      observedAt: r2.observed_at
     }));
   }
   upsertSirPathProfile(record) {
@@ -1771,19 +1771,19 @@ var PersistentDatabase = class {
         LIMIT ?
       `);
       return stmt2.all(GLOBAL_TENANT_SCOPE, tenantScope, tenantScope, safeLimit).map(
-        (r) => String(r.hostname)
+        (r2) => String(r2.hostname)
       );
     }
     const stmt = this.db.prepare(`
       SELECT DISTINCT hostname FROM sir_capabilities WHERE tenant_scope = ?
       LIMIT ?
     `);
-    return stmt.all(GLOBAL_TENANT_SCOPE, safeLimit).map((r) => String(r.hostname));
+    return stmt.all(GLOBAL_TENANT_SCOPE, safeLimit).map((r2) => String(r2.hostname));
   }
   saveBenchmarkRun(run, results) {
-    const successfulCount = typeof run.successfulRetrievals === "number" ? run.successfulRetrievals : results.filter((r) => Boolean(r.success)).length;
+    const successfulCount = typeof run.successfulRetrievals === "number" ? run.successfulRetrievals : results.filter((r2) => Boolean(r2.success)).length;
     const failedCount = typeof run.failedRetrievals === "number" ? run.failedRetrievals : Math.max(0, results.length - successfulCount);
-    const timeoutCount = typeof run.timeoutCount === "number" ? run.timeoutCount : results.filter((r) => r.outcomeClassification === "timeout" || r.errorCategory === "timeout").length;
+    const timeoutCount = typeof run.timeoutCount === "number" ? run.timeoutCount : results.filter((r2) => r2.outcomeClassification === "timeout" || r2.errorCategory === "timeout").length;
     const successRate = typeof run.successRate === "number" ? run.successRate : typeof run.accessibleSuccessRate === "number" ? run.accessibleSuccessRate : results.length > 0 ? Number((successfulCount / results.length).toFixed(4)) : 0;
     const insertRun = this.db.prepare(`
       INSERT OR REPLACE INTO benchmark_runs (
@@ -1818,27 +1818,27 @@ var PersistentDatabase = class {
         Number(run.p99LatencyMs) || 0,
         JSON.stringify(run)
       );
-      for (const r of results) {
-        const titleMatched = Boolean(r.titleExactMatch ?? r.titleMatch);
+      for (const r2 of results) {
+        const titleMatched = Boolean(r2.titleExactMatch ?? r2.titleMatch);
         insertResult.run(
-          r.runId,
-          r.itemId,
-          r.url,
-          r.category,
-          r.success ? 1 : 0,
-          r.layer,
-          Number(r.latencyMs) || 0,
-          Number(r.qualityScore) || 0,
-          String(r.cacheStatus || "MISS"),
+          r2.runId,
+          r2.itemId,
+          r2.url,
+          r2.category,
+          r2.success ? 1 : 0,
+          r2.layer,
+          Number(r2.latencyMs) || 0,
+          Number(r2.qualityScore) || 0,
+          String(r2.cacheStatus || "MISS"),
           titleMatched ? 1 : 0,
-          r.error ?? null,
-          r.testType ?? null,
-          typeof r.shouldSucceed === "boolean" ? r.shouldSucceed ? 1 : 0 : null,
-          typeof r.expectedOutcomeMatched === "boolean" ? r.expectedOutcomeMatched ? 1 : 0 : null,
-          r.outcomeClassification ?? null,
-          typeof r.httpStatus === "number" ? r.httpStatus : null,
-          r.errorCategory ?? null,
-          typeof r.retryCount === "number" ? r.retryCount : 0
+          r2.error ?? null,
+          r2.testType ?? null,
+          typeof r2.shouldSucceed === "boolean" ? r2.shouldSucceed ? 1 : 0 : null,
+          typeof r2.expectedOutcomeMatched === "boolean" ? r2.expectedOutcomeMatched ? 1 : 0 : null,
+          r2.outcomeClassification ?? null,
+          typeof r2.httpStatus === "number" ? r2.httpStatus : null,
+          r2.errorCategory ?? null,
+          typeof r2.retryCount === "number" ? r2.retryCount : 0
         );
       }
     });
@@ -1860,13 +1860,13 @@ var PersistentDatabase = class {
     }
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
     const rows = this.db.prepare(`SELECT * FROM benchmark_runs ${whereSql} ORDER BY started_at DESC LIMIT ?`).all(...params, safeLimit);
-    return rows.map((r) => ({
-      ...safeJsonParse(r.metrics_json, {}),
-      runId: r.run_id,
-      tenantId: r.tenant_id ?? null,
-      projectId: r.project_id ?? null,
-      startedAt: r.started_at,
-      completedAt: r.completed_at
+    return rows.map((r2) => ({
+      ...safeJsonParse(r2.metrics_json, {}),
+      runId: r2.run_id,
+      tenantId: r2.tenant_id ?? null,
+      projectId: r2.project_id ?? null,
+      startedAt: r2.started_at,
+      completedAt: r2.completed_at
     }));
   }
   getBenchmarkRun(runId) {
@@ -1889,26 +1889,26 @@ var PersistentDatabase = class {
           successRate: runRow.success_rate
         }
       },
-      results: resultRows.map((r) => ({
-        runId: r.run_id,
-        itemId: r.item_id,
-        url: r.url,
-        category: r.category,
-        testType: r.test_type ?? void 0,
-        shouldSucceed: r.should_succeed === null || r.should_succeed === void 0 ? void 0 : Boolean(r.should_succeed),
-        expectedOutcomeMatched: r.expected_outcome_matched === null || r.expected_outcome_matched === void 0 ? void 0 : Boolean(r.expected_outcome_matched),
-        outcomeClassification: r.outcome_classification ?? void 0,
-        httpStatus: r.http_status === null || r.http_status === void 0 ? void 0 : Number(r.http_status),
-        errorCategory: r.error_category ?? void 0,
-        retryCount: r.retry_count === null || r.retry_count === void 0 ? 0 : Number(r.retry_count),
-        success: Boolean(r.success),
-        layer: r.layer,
-        latencyMs: r.latency_ms,
-        qualityScore: r.quality_score,
-        cacheStatus: r.cache_status,
-        titleMatch: Boolean(r.title_match),
-        titleExactMatch: Boolean(r.title_match),
-        error: r.error_msg ?? void 0
+      results: resultRows.map((r2) => ({
+        runId: r2.run_id,
+        itemId: r2.item_id,
+        url: r2.url,
+        category: r2.category,
+        testType: r2.test_type ?? void 0,
+        shouldSucceed: r2.should_succeed === null || r2.should_succeed === void 0 ? void 0 : Boolean(r2.should_succeed),
+        expectedOutcomeMatched: r2.expected_outcome_matched === null || r2.expected_outcome_matched === void 0 ? void 0 : Boolean(r2.expected_outcome_matched),
+        outcomeClassification: r2.outcome_classification ?? void 0,
+        httpStatus: r2.http_status === null || r2.http_status === void 0 ? void 0 : Number(r2.http_status),
+        errorCategory: r2.error_category ?? void 0,
+        retryCount: r2.retry_count === null || r2.retry_count === void 0 ? 0 : Number(r2.retry_count),
+        success: Boolean(r2.success),
+        layer: r2.layer,
+        latencyMs: r2.latency_ms,
+        qualityScore: r2.quality_score,
+        cacheStatus: r2.cache_status,
+        titleMatch: Boolean(r2.title_match),
+        titleExactMatch: Boolean(r2.title_match),
+        error: r2.error_msg ?? void 0
       }))
     };
   }
@@ -2030,14 +2030,14 @@ var PersistentDatabase = class {
       `SELECT session_id, active_org_id, user_agent, ip_address, expires_at, revoked_at, created_at
          FROM customer_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`
     ).all(userId);
-    return rows.map((r) => ({
-      sessionId: r.session_id,
-      activeOrgId: r.active_org_id ?? null,
-      userAgent: r.user_agent ?? null,
-      ipAddress: r.ip_address ?? null,
-      expiresAt: r.expires_at,
-      revokedAt: r.revoked_at ?? null,
-      createdAt: r.created_at
+    return rows.map((r2) => ({
+      sessionId: r2.session_id,
+      activeOrgId: r2.active_org_id ?? null,
+      userAgent: r2.user_agent ?? null,
+      ipAddress: r2.ip_address ?? null,
+      expiresAt: r2.expires_at,
+      revokedAt: r2.revoked_at ?? null,
+      createdAt: r2.created_at
     }));
   }
   revokeCustomerSessionById(sessionId, userId) {
@@ -2086,12 +2086,12 @@ var PersistentDatabase = class {
          WHERE m.user_id = ?
          ORDER BY o.created_at ASC`
     ).all(userId);
-    return rows.map((r) => ({
-      orgId: r.org_id,
-      name: r.name,
-      slug: r.slug,
-      role: r.role,
-      createdAt: r.created_at
+    return rows.map((r2) => ({
+      orgId: r2.org_id,
+      name: r2.name,
+      slug: r2.slug,
+      role: r2.role,
+      createdAt: r2.created_at
     }));
   }
   getOrganizationMember(orgId, userId) {
@@ -2162,14 +2162,14 @@ var PersistentDatabase = class {
     ).all(tenantId, projectId, safeLimit) : this.db.prepare(
       "SELECT request_id, hostname, url, layer, cache_status, latency_ms, quality_score, timestamp FROM retrieval_history WHERE tenant_id = ? ORDER BY timestamp DESC LIMIT ?"
     ).all(tenantId, safeLimit);
-    return rows.map((r) => ({
-      requestId: r.request_id,
-      url: r.url || `https://${r.hostname}/`,
-      layer: r.layer,
-      cacheStatus: r.cache_status,
-      latencyMs: Number(r.latency_ms ?? 0),
-      qualityScore: Number(r.quality_score ?? 0),
-      timestamp: r.timestamp
+    return rows.map((r2) => ({
+      requestId: r2.request_id,
+      url: r2.url || `https://${r2.hostname}/`,
+      layer: r2.layer,
+      cacheStatus: r2.cache_status,
+      latencyMs: Number(r2.latency_ms ?? 0),
+      qualityScore: Number(r2.quality_score ?? 0),
+      timestamp: r2.timestamp
     }));
   }
   updateOrganizationName(orgId, name) {
@@ -2221,16 +2221,16 @@ var PersistentDatabase = class {
          WHERE p.org_id = ?
          ORDER BY p.created_at DESC`
     ).all(orgId);
-    return rows.map((r) => ({
-      projectId: r.project_id,
-      orgId: r.org_id,
-      name: r.name,
-      environment: r.environment === "production" ? "production" : "development",
-      createdAt: r.created_at,
-      updatedAt: r.updated_at,
-      keyCount: Number(r.key_count ?? 0),
-      requestCount: Number(r.req_count ?? 0),
-      costUnitsSum: Number(r.cost_sum ?? 0)
+    return rows.map((r2) => ({
+      projectId: r2.project_id,
+      orgId: r2.org_id,
+      name: r2.name,
+      environment: r2.environment === "production" ? "production" : "development",
+      createdAt: r2.created_at,
+      updatedAt: r2.updated_at,
+      keyCount: Number(r2.key_count ?? 0),
+      requestCount: Number(r2.req_count ?? 0),
+      costUnitsSum: Number(r2.cost_sum ?? 0)
     }));
   }
   updateProject(projectId, orgId, updates) {
@@ -2312,99 +2312,99 @@ var PersistentDatabase = class {
     ).all(...params, limit, offset);
     return {
       total,
-      items: rows.map((r) => ({
-        requestId: r.request_id,
-        traceId: r.trace_id,
-        projectId: r.project_id ?? null,
-        apiKeyId: r.api_key_id ?? null,
-        hostname: r.hostname,
-        url: r.url || `https://${r.hostname}/`,
-        policy: r.policy ?? null,
-        httpStatus: r.http_status !== null && r.http_status !== void 0 ? Number(r.http_status) : null,
-        resultStatus: r.result_status || (r.failed ? "failed" : "success"),
-        errorCode: r.error_code ?? null,
-        errorMessage: r.error_message ?? null,
-        layer: r.layer,
-        cacheStatus: r.cache_status,
-        latencyMs: Number(r.latency_ms ?? 0),
-        qualityScore: Number(r.quality_score ?? 0),
-        retryCount: Number(r.retry_count ?? 0),
-        browserExecuted: Boolean(r.browser_executed),
-        failed: Boolean(r.failed),
-        costUnits: Number(r.cost_units ?? 0),
-        estimatedCostPer1k: String(r.estimated_cost_per_1k ?? "$0.00"),
-        timestamp: r.timestamp
+      items: rows.map((r2) => ({
+        requestId: r2.request_id,
+        traceId: r2.trace_id,
+        projectId: r2.project_id ?? null,
+        apiKeyId: r2.api_key_id ?? null,
+        hostname: r2.hostname,
+        url: r2.url || `https://${r2.hostname}/`,
+        policy: r2.policy ?? null,
+        httpStatus: r2.http_status !== null && r2.http_status !== void 0 ? Number(r2.http_status) : null,
+        resultStatus: r2.result_status || (r2.failed ? "failed" : "success"),
+        errorCode: r2.error_code ?? null,
+        errorMessage: r2.error_message ?? null,
+        layer: r2.layer,
+        cacheStatus: r2.cache_status,
+        latencyMs: Number(r2.latency_ms ?? 0),
+        qualityScore: Number(r2.quality_score ?? 0),
+        retryCount: Number(r2.retry_count ?? 0),
+        browserExecuted: Boolean(r2.browser_executed),
+        failed: Boolean(r2.failed),
+        costUnits: Number(r2.cost_units ?? 0),
+        estimatedCostPer1k: String(r2.estimated_cost_per_1k ?? "$0.00"),
+        timestamp: r2.timestamp
       }))
     };
   }
   getRetrievalDetail(tenantId, requestId) {
-    const r = this.db.prepare("SELECT * FROM retrieval_history WHERE request_id = ? AND tenant_id = ?").get(requestId, tenantId);
-    if (!r) return null;
+    const r2 = this.db.prepare("SELECT * FROM retrieval_history WHERE request_id = ? AND tenant_id = ?").get(requestId, tenantId);
+    if (!r2) return null;
     return {
-      requestId: r.request_id,
-      traceId: r.trace_id,
-      tenantId: r.tenant_id,
-      projectId: r.project_id ?? null,
-      apiKeyId: r.api_key_id ?? null,
-      hostname: r.hostname,
-      url: r.url || `https://${r.hostname}/`,
-      policy: r.policy ?? null,
-      httpStatus: r.http_status !== null && r.http_status !== void 0 ? Number(r.http_status) : null,
-      resultStatus: r.result_status || (r.failed ? "failed" : "success"),
-      errorCode: r.error_code ?? null,
-      errorMessage: r.error_message ?? null,
-      layer: r.layer,
-      cacheStatus: r.cache_status,
-      latencyMs: Number(r.latency_ms ?? 0),
-      qualityScore: Number(r.quality_score ?? 0),
-      retryCount: Number(r.retry_count ?? 0),
-      browserExecuted: Boolean(r.browser_executed),
-      failed: Boolean(r.failed),
-      costUnits: Number(r.cost_units ?? 0),
-      estimatedCostPer1k: String(r.estimated_cost_per_1k ?? "$0.00"),
-      contentType: r.content_type ?? null,
-      steps: safeJsonParse(r.steps_json, []),
-      decision: safeJsonParse(r.decision_json, null),
-      markdownPreview: r.markdown_preview ?? null,
-      timestamp: r.timestamp
+      requestId: r2.request_id,
+      traceId: r2.trace_id,
+      tenantId: r2.tenant_id,
+      projectId: r2.project_id ?? null,
+      apiKeyId: r2.api_key_id ?? null,
+      hostname: r2.hostname,
+      url: r2.url || `https://${r2.hostname}/`,
+      policy: r2.policy ?? null,
+      httpStatus: r2.http_status !== null && r2.http_status !== void 0 ? Number(r2.http_status) : null,
+      resultStatus: r2.result_status || (r2.failed ? "failed" : "success"),
+      errorCode: r2.error_code ?? null,
+      errorMessage: r2.error_message ?? null,
+      layer: r2.layer,
+      cacheStatus: r2.cache_status,
+      latencyMs: Number(r2.latency_ms ?? 0),
+      qualityScore: Number(r2.quality_score ?? 0),
+      retryCount: Number(r2.retry_count ?? 0),
+      browserExecuted: Boolean(r2.browser_executed),
+      failed: Boolean(r2.failed),
+      costUnits: Number(r2.cost_units ?? 0),
+      estimatedCostPer1k: String(r2.estimated_cost_per_1k ?? "$0.00"),
+      contentType: r2.content_type ?? null,
+      steps: safeJsonParse(r2.steps_json, []),
+      decision: safeJsonParse(r2.decision_json, null),
+      markdownPreview: r2.markdown_preview ?? null,
+      timestamp: r2.timestamp
     };
   }
   getRetrievalTrace(requestId, opts) {
     const org = opts.orgId ?? opts.tenantId;
-    const r = this.db.prepare(
+    const r2 = this.db.prepare(
       "SELECT * FROM retrieval_history WHERE request_id = ? AND (tenant_id = ? OR tenant_id = ?)"
     ).get(requestId, opts.tenantId, org);
-    if (!r) return null;
-    if (opts.projectId && r.project_id !== opts.projectId) {
+    if (!r2) return null;
+    if (opts.projectId && r2.project_id !== opts.projectId) {
       return null;
     }
     return {
-      requestId: r.request_id,
-      traceId: r.trace_id,
-      tenantId: r.tenant_id,
-      projectId: r.project_id ?? null,
-      apiKeyId: r.api_key_id ?? null,
-      hostname: r.hostname,
-      url: r.url || `https://${r.hostname}/`,
-      policy: r.policy ?? null,
-      httpStatus: r.http_status !== null && r.http_status !== void 0 ? Number(r.http_status) : null,
-      resultStatus: r.result_status || (r.failed ? "failed" : "success"),
-      errorCode: r.error_code ?? null,
-      errorMessage: r.error_message ?? null,
-      layer: r.layer,
-      cacheStatus: r.cache_status,
-      latencyMs: Number(r.latency_ms ?? 0),
-      qualityScore: Number(r.quality_score ?? 0),
-      retryCount: Number(r.retry_count ?? 0),
-      browserExecuted: Boolean(r.browser_executed),
-      failed: Boolean(r.failed),
-      costUnits: Number(r.cost_units ?? 0),
-      estimatedCostPer1k: String(r.estimated_cost_per_1k ?? "$0.00"),
-      contentType: r.content_type ?? null,
-      steps: safeJsonParse(r.steps_json, []),
-      decision: safeJsonParse(r.decision_json, null),
-      markdownPreview: r.markdown_preview ?? null,
-      timestamp: r.timestamp
+      requestId: r2.request_id,
+      traceId: r2.trace_id,
+      tenantId: r2.tenant_id,
+      projectId: r2.project_id ?? null,
+      apiKeyId: r2.api_key_id ?? null,
+      hostname: r2.hostname,
+      url: r2.url || `https://${r2.hostname}/`,
+      policy: r2.policy ?? null,
+      httpStatus: r2.http_status !== null && r2.http_status !== void 0 ? Number(r2.http_status) : null,
+      resultStatus: r2.result_status || (r2.failed ? "failed" : "success"),
+      errorCode: r2.error_code ?? null,
+      errorMessage: r2.error_message ?? null,
+      layer: r2.layer,
+      cacheStatus: r2.cache_status,
+      latencyMs: Number(r2.latency_ms ?? 0),
+      qualityScore: Number(r2.quality_score ?? 0),
+      retryCount: Number(r2.retry_count ?? 0),
+      browserExecuted: Boolean(r2.browser_executed),
+      failed: Boolean(r2.failed),
+      costUnits: Number(r2.cost_units ?? 0),
+      estimatedCostPer1k: String(r2.estimated_cost_per_1k ?? "$0.00"),
+      contentType: r2.content_type ?? null,
+      steps: safeJsonParse(r2.steps_json, []),
+      decision: safeJsonParse(r2.decision_json, null),
+      markdownPreview: r2.markdown_preview ?? null,
+      timestamp: r2.timestamp
     };
   }
   getOverviewAndAnalytics(tenantId, opts = {}) {
@@ -2433,13 +2433,13 @@ var PersistentDatabase = class {
     const layerMap = /* @__PURE__ */ new Map();
     const domainMap = /* @__PURE__ */ new Map();
     const dailyMap = /* @__PURE__ */ new Map();
-    for (const r of rows) {
-      const failed = Boolean(r.failed);
-      const isHit = r.cache_status === "HIT" || r.cache_status === "REVALIDATED_304";
-      const browser = Boolean(r.browser_executed);
-      const lat = Number(r.latency_ms ?? 0);
-      const qual = Number(r.quality_score ?? 0);
-      const cost = Number(r.cost_units ?? 0);
+    for (const r2 of rows) {
+      const failed = Boolean(r2.failed);
+      const isHit = r2.cache_status === "HIT" || r2.cache_status === "REVALIDATED_304";
+      const browser = Boolean(r2.browser_executed);
+      const lat = Number(r2.latency_ms ?? 0);
+      const qual = Number(r2.quality_score ?? 0);
+      const cost = Number(r2.cost_units ?? 0);
       if (failed) failedRequests += 1;
       else successfulRequests += 1;
       if (isHit) cacheHits += 1;
@@ -2448,17 +2448,17 @@ var PersistentDatabase = class {
       qualitySum += qual;
       costUnitsTotal += cost;
       latencies.push(lat);
-      const lEntry = layerMap.get(r.layer) ?? { count: 0, latencySum: 0 };
+      const lEntry = layerMap.get(r2.layer) ?? { count: 0, latencySum: 0 };
       lEntry.count += 1;
       lEntry.latencySum += lat;
-      layerMap.set(r.layer, lEntry);
-      const dEntry = domainMap.get(r.hostname) ?? { requests: 0, failures: 0, latencySum: 0, cacheHits: 0 };
+      layerMap.set(r2.layer, lEntry);
+      const dEntry = domainMap.get(r2.hostname) ?? { requests: 0, failures: 0, latencySum: 0, cacheHits: 0 };
       dEntry.requests += 1;
       if (failed) dEntry.failures += 1;
       if (isHit) dEntry.cacheHits += 1;
       dEntry.latencySum += lat;
-      domainMap.set(r.hostname, dEntry);
-      const day = String(r.timestamp).slice(0, 10);
+      domainMap.set(r2.hostname, dEntry);
+      const day = String(r2.timestamp).slice(0, 10);
       const dayEntry = dailyMap.get(day) ?? {
         requests: 0,
         failed: 0,
@@ -2604,16 +2604,16 @@ var PersistentDatabase = class {
   }
   listInvoicesForOrg(orgId) {
     const rows = this.db.prepare("SELECT * FROM invoices WHERE org_id = ? ORDER BY created_at DESC LIMIT 24").all(orgId);
-    return rows.map((r) => ({
-      invoiceId: r.invoice_id,
-      planCode: r.plan_code,
-      amountCents: Number(r.amount_cents ?? 0),
-      currency: r.currency || "usd",
-      status: r.status,
-      periodStart: r.period_start,
-      periodEnd: r.period_end,
-      externalUrl: r.external_url ?? null,
-      createdAt: r.created_at
+    return rows.map((r2) => ({
+      invoiceId: r2.invoice_id,
+      planCode: r2.plan_code,
+      amountCents: Number(r2.amount_cents ?? 0),
+      currency: r2.currency || "usd",
+      status: r2.status,
+      periodStart: r2.period_start,
+      periodEnd: r2.period_end,
+      externalUrl: r2.external_url ?? null,
+      createdAt: r2.created_at
     }));
   }
   recordWebhookEventOnce(eventId, provider2, eventType, payloadHash) {
@@ -2643,15 +2643,15 @@ var PersistentDatabase = class {
   }
   listAuditLogsForOrg(orgId, limit = 50) {
     const rows = this.db.prepare("SELECT * FROM audit_logs WHERE org_id = ? ORDER BY created_at DESC LIMIT ?").all(orgId, Math.max(1, Math.min(200, limit)));
-    return rows.map((r) => ({
-      auditId: r.audit_id,
-      userId: r.user_id ?? null,
-      action: r.action,
-      resourceType: r.resource_type,
-      resourceId: r.resource_id ?? null,
-      metadata: safeJsonParse(r.metadata_json, {}),
-      ipAddress: r.ip_address ?? null,
-      createdAt: r.created_at
+    return rows.map((r2) => ({
+      auditId: r2.audit_id,
+      userId: r2.user_id ?? null,
+      action: r2.action,
+      resourceType: r2.resource_type,
+      resourceId: r2.resource_id ?? null,
+      metadata: safeJsonParse(r2.metadata_json, {}),
+      ipAddress: r2.ip_address ?? null,
+      createdAt: r2.created_at
     }));
   }
   saveBetaFeedback(record) {
@@ -2803,33 +2803,33 @@ var PersistentDatabase = class {
       `SELECT * FROM ghost_fields WHERE tenant_id = ? AND project_scope = ? AND url = ? ORDER BY field_name ASC`
     ).all(tenantId, opts.projectId ?? "", url) : this.db.prepare(`SELECT * FROM ghost_fields WHERE tenant_id = ? AND url = ? ORDER BY field_name ASC`).all(tenantId, url);
     const now = Date.now();
-    return rows.filter((r) => {
+    return rows.filter((r2) => {
       if (opts?.onlyFresh) {
-        const verifiedAt = Date.parse(r.last_verified_at);
+        const verifiedAt = Date.parse(r2.last_verified_at);
         if (!Number.isFinite(verifiedAt)) return false;
-        if (now - verifiedAt > Number(r.ttl_seconds) * 1e3) return false;
+        if (now - verifiedAt > Number(r2.ttl_seconds) * 1e3) return false;
       }
       return true;
-    }).map((r) => ({
-      fieldId: r.field_id,
-      tenantId: r.tenant_id,
-      projectId: r.project_id ?? null,
-      hostname: r.hostname,
-      url: r.url,
-      entityKey: r.entity_key,
-      fieldName: r.field_name,
-      valueText: r.value_text,
-      valueType: r.value_type,
-      contentHash: r.content_hash,
-      confidence: r.confidence,
-      sourceLayer: r.source_layer,
-      extractionMethod: r.extraction_method,
-      verified: Boolean(r.verified),
-      firstSeenAt: r.first_seen_at,
-      lastVerifiedAt: r.last_verified_at,
-      lastChangedAt: r.last_changed_at,
-      fetchCount: r.fetch_count,
-      ttlSeconds: r.ttl_seconds
+    }).map((r2) => ({
+      fieldId: r2.field_id,
+      tenantId: r2.tenant_id,
+      projectId: r2.project_id ?? null,
+      hostname: r2.hostname,
+      url: r2.url,
+      entityKey: r2.entity_key,
+      fieldName: r2.field_name,
+      valueText: r2.value_text,
+      valueType: r2.value_type,
+      contentHash: r2.content_hash,
+      confidence: r2.confidence,
+      sourceLayer: r2.source_layer,
+      extractionMethod: r2.extraction_method,
+      verified: Boolean(r2.verified),
+      firstSeenAt: r2.first_seen_at,
+      lastVerifiedAt: r2.last_verified_at,
+      lastChangedAt: r2.last_changed_at,
+      fetchCount: r2.fetch_count,
+      ttlSeconds: r2.ttl_seconds
     }));
   }
   getGhostFieldHistory(tenantId, fieldId, limit = 20, opts) {
@@ -2844,15 +2844,15 @@ var PersistentDatabase = class {
       `SELECT * FROM ghost_field_history WHERE tenant_id = ? AND field_id = ?
              ORDER BY observed_at DESC LIMIT ?`
     ).all(tenantId, fieldId, limit);
-    return rows.map((r) => ({
-      historyId: r.history_id,
-      fieldId: r.field_id,
-      fieldName: r.field_name,
-      oldValueText: r.old_value_text ?? null,
-      newValueText: r.new_value_text,
-      observedAt: r.observed_at,
-      confidence: r.confidence,
-      sourceLayer: r.source_layer
+    return rows.map((r2) => ({
+      historyId: r2.history_id,
+      fieldId: r2.field_id,
+      fieldName: r2.field_name,
+      oldValueText: r2.old_value_text ?? null,
+      newValueText: r2.new_value_text,
+      observedAt: r2.observed_at,
+      confidence: r2.confidence,
+      sourceLayer: r2.source_layer
     }));
   }
   async checkHealth() {
@@ -2920,130 +2920,130 @@ function safeJsonParse(raw, fallback) {
     return fallback;
   }
 }
-function mapDomainRow(r) {
+function mapDomainRow(r2) {
   return {
-    domainKey: r.domain_key,
-    tenantScope: r.tenant_scope,
-    hostname: r.hostname,
-    totalRequests: r.total_requests,
-    successCount: r.success_count,
-    failureCount: r.failure_count,
-    timeoutCount: r.timeout_count,
-    consecutiveFailures: r.consecutive_failures,
-    avgLatencyMs: r.avg_latency_ms,
-    p95LatencyMs: r.p95_latency_ms,
-    avgQualityScore: r.avg_quality_score,
-    confidence: r.confidence,
-    recommendedLayer: r.recommended_layer ?? null,
-    lastStatus: r.last_status ?? null,
-    firstSeenAt: r.first_seen_at,
-    lastSeenAt: r.last_seen_at
+    domainKey: r2.domain_key,
+    tenantScope: r2.tenant_scope,
+    hostname: r2.hostname,
+    totalRequests: r2.total_requests,
+    successCount: r2.success_count,
+    failureCount: r2.failure_count,
+    timeoutCount: r2.timeout_count,
+    consecutiveFailures: r2.consecutive_failures,
+    avgLatencyMs: r2.avg_latency_ms,
+    p95LatencyMs: r2.p95_latency_ms,
+    avgQualityScore: r2.avg_quality_score,
+    confidence: r2.confidence,
+    recommendedLayer: r2.recommended_layer ?? null,
+    lastStatus: r2.last_status ?? null,
+    firstSeenAt: r2.first_seen_at,
+    lastSeenAt: r2.last_seen_at
   };
 }
-function mapCapabilityRow(r) {
+function mapCapabilityRow(r2) {
   return {
-    capabilityId: r.capability_id,
-    hostname: r.hostname,
-    pathPattern: r.path_pattern,
-    capabilityType: r.capability_type,
-    targetUrl: r.target_url,
-    status: r.status,
-    httpStatus: r.http_status ?? null,
-    contentType: r.content_type ?? null,
-    metadata: safeJsonParse(r.metadata_json, {}),
-    failureReason: r.failure_reason ?? null,
-    firstDiscoveredAt: r.first_discovered_at,
-    lastVerifiedAt: r.last_verified_at ?? null,
-    lastCheckedAt: r.last_checked_at
+    capabilityId: r2.capability_id,
+    hostname: r2.hostname,
+    pathPattern: r2.path_pattern,
+    capabilityType: r2.capability_type,
+    targetUrl: r2.target_url,
+    status: r2.status,
+    httpStatus: r2.http_status ?? null,
+    contentType: r2.content_type ?? null,
+    metadata: safeJsonParse(r2.metadata_json, {}),
+    failureReason: r2.failure_reason ?? null,
+    firstDiscoveredAt: r2.first_discovered_at,
+    lastVerifiedAt: r2.last_verified_at ?? null,
+    lastCheckedAt: r2.last_checked_at
   };
 }
-function mapPathProfileRow(r) {
+function mapPathProfileRow(r2) {
   return {
-    profileKey: r.profile_key,
-    tenantScope: r.tenant_scope,
-    hostname: r.hostname,
-    pathPattern: r.path_pattern,
-    sampleCount: r.sample_count,
-    successCount: r.success_count,
-    failureCount: r.failure_count,
-    timeoutCount: r.timeout_count,
-    consecutiveFailures: r.consecutive_failures,
-    avgLatencyMs: r.avg_latency_ms,
-    p95LatencyMs: r.p95_latency_ms,
-    avgQualityScore: r.avg_quality_score,
-    browserEscalationCount: r.browser_escalation_count,
-    methods: safeJsonParse(r.method_stats_json, {}),
-    latencySamples: safeJsonParse(r.latency_samples_json, []),
-    confidence: r.confidence,
-    lastStatus: r.last_status ?? null,
-    lastSeenAt: r.last_seen_at
+    profileKey: r2.profile_key,
+    tenantScope: r2.tenant_scope,
+    hostname: r2.hostname,
+    pathPattern: r2.path_pattern,
+    sampleCount: r2.sample_count,
+    successCount: r2.success_count,
+    failureCount: r2.failure_count,
+    timeoutCount: r2.timeout_count,
+    consecutiveFailures: r2.consecutive_failures,
+    avgLatencyMs: r2.avg_latency_ms,
+    p95LatencyMs: r2.p95_latency_ms,
+    avgQualityScore: r2.avg_quality_score,
+    browserEscalationCount: r2.browser_escalation_count,
+    methods: safeJsonParse(r2.method_stats_json, {}),
+    latencySamples: safeJsonParse(r2.latency_samples_json, []),
+    confidence: r2.confidence,
+    lastStatus: r2.last_status ?? null,
+    lastSeenAt: r2.last_seen_at
   };
 }
-function mapFreshnessRow(r) {
+function mapFreshnessRow(r2) {
   return {
-    freshnessKey: r.freshness_key,
-    tenantScope: r.tenant_scope,
-    hostname: r.hostname,
-    pathPattern: r.path_pattern,
-    etagSeenCount: r.etag_seen_count,
-    lastModifiedSeenCount: r.last_modified_seen_count,
-    revalidation304Count: r.revalidation_304_count,
-    noStoreCount: r.no_store_count,
-    lastEtag: r.last_etag ?? null,
-    lastModifiedHeader: r.last_modified_header ?? null,
-    lastCacheControl: r.last_cache_control ?? null,
-    observedMaxAgeSec: r.observed_max_age_sec ?? null,
-    lastContentHash: r.last_content_hash ?? null,
-    contentChangeCount: r.content_change_count,
-    unchangedCheckCount: r.unchanged_check_count,
-    lastChangedAt: r.last_changed_at ?? null,
-    lastCheckedAt: r.last_checked_at,
-    changeIntervalsSec: safeJsonParse(r.change_intervals_json, [])
+    freshnessKey: r2.freshness_key,
+    tenantScope: r2.tenant_scope,
+    hostname: r2.hostname,
+    pathPattern: r2.path_pattern,
+    etagSeenCount: r2.etag_seen_count,
+    lastModifiedSeenCount: r2.last_modified_seen_count,
+    revalidation304Count: r2.revalidation_304_count,
+    noStoreCount: r2.no_store_count,
+    lastEtag: r2.last_etag ?? null,
+    lastModifiedHeader: r2.last_modified_header ?? null,
+    lastCacheControl: r2.last_cache_control ?? null,
+    observedMaxAgeSec: r2.observed_max_age_sec ?? null,
+    lastContentHash: r2.last_content_hash ?? null,
+    contentChangeCount: r2.content_change_count,
+    unchangedCheckCount: r2.unchanged_check_count,
+    lastChangedAt: r2.last_changed_at ?? null,
+    lastCheckedAt: r2.last_checked_at,
+    changeIntervalsSec: safeJsonParse(r2.change_intervals_json, [])
   };
 }
-function mapScheduleRow(r) {
+function mapScheduleRow(r2) {
   return {
-    hostname: r.hostname,
-    state: r.state,
-    probeIntervalSec: r.probe_interval_sec,
-    crawlDelaySec: r.crawl_delay_sec ?? null,
-    consecutiveFailures: r.consecutive_failures,
-    lastProbeAt: r.last_probe_at ?? null,
-    nextProbeAt: r.next_probe_at,
-    backoffUntil: r.backoff_until ?? null,
-    lastError: r.last_error ?? null
+    hostname: r2.hostname,
+    state: r2.state,
+    probeIntervalSec: r2.probe_interval_sec,
+    crawlDelaySec: r2.crawl_delay_sec ?? null,
+    consecutiveFailures: r2.consecutive_failures,
+    lastProbeAt: r2.last_probe_at ?? null,
+    nextProbeAt: r2.next_probe_at,
+    backoffUntil: r2.backoff_until ?? null,
+    lastError: r2.last_error ?? null
   };
 }
-function mapApiKeyRow(r) {
+function mapApiKeyRow(r2) {
   return {
-    keyHash: r.key_hash,
-    keyId: r.key_id || `key_${String(r.key_hash).slice(0, 16)}`,
-    keyPrefix: r.key_prefix ?? null,
-    tenantId: r.tenant_id,
-    orgId: r.org_id ?? null,
-    projectId: r.project_id ?? null,
-    userId: r.user_id ?? null,
-    environment: r.environment === "production" ? "production" : "development",
-    label: r.label,
-    isAdmin: Boolean(r.is_admin),
-    isRevoked: Boolean(r.is_revoked),
-    revokedAt: r.revoked_at ?? null,
-    concurrencyLimit: r.concurrency_limit,
-    createdAt: r.created_at,
-    lastUsedAt: r.last_used_at ?? null
+    keyHash: r2.key_hash,
+    keyId: r2.key_id || `key_${String(r2.key_hash).slice(0, 16)}`,
+    keyPrefix: r2.key_prefix ?? null,
+    tenantId: r2.tenant_id,
+    orgId: r2.org_id ?? null,
+    projectId: r2.project_id ?? null,
+    userId: r2.user_id ?? null,
+    environment: r2.environment === "production" ? "production" : "development",
+    label: r2.label,
+    isAdmin: Boolean(r2.is_admin),
+    isRevoked: Boolean(r2.is_revoked),
+    revokedAt: r2.revoked_at ?? null,
+    concurrencyLimit: r2.concurrency_limit,
+    createdAt: r2.created_at,
+    lastUsedAt: r2.last_used_at ?? null
   };
 }
-function mapUserRow(r) {
+function mapUserRow(r2) {
   return {
-    id: r.id,
-    email: r.email,
-    name: r.name ?? null,
-    passwordHash: r.password_hash ?? null,
-    role: r.role || "customer",
-    emailVerified: Boolean(r.email_verified),
-    emailVerifiedAt: r.email_verified_at ?? null,
-    defaultOrgId: r.default_org_id ?? null,
-    createdAt: r.created_at
+    id: r2.id,
+    email: r2.email,
+    name: r2.name ?? null,
+    passwordHash: r2.password_hash ?? null,
+    role: r2.role || "customer",
+    emailVerified: Boolean(r2.email_verified),
+    emailVerifiedAt: r2.email_verified_at ?? null,
+    defaultOrgId: r2.default_org_id ?? null,
+    createdAt: r2.created_at
   };
 }
 var persistentDb = new PersistentDatabase();
@@ -3300,20 +3300,20 @@ var PostgresDatabaseAdapter = class {
        FROM api_keys ${whereSql} ORDER BY created_at DESC`,
       params
     );
-    return res.rows.map((r) => ({
-      keyId: r.key_id || "key_legacy",
-      tenantId: r.tenant_id,
-      orgId: r.org_id ?? null,
-      projectId: r.project_id ?? null,
-      environment: r.environment === "production" ? "production" : "development",
-      keyPrefix: r.key_prefix ?? null,
-      label: r.label,
-      isAdmin: Boolean(r.is_admin),
-      isRevoked: Boolean(r.is_revoked),
-      revokedAt: r.revoked_at ?? null,
-      concurrencyLimit: Number(r.concurrency_limit),
-      createdAt: r.created_at,
-      lastUsedAt: r.last_used_at ?? null
+    return res.rows.map((r2) => ({
+      keyId: r2.key_id || "key_legacy",
+      tenantId: r2.tenant_id,
+      orgId: r2.org_id ?? null,
+      projectId: r2.project_id ?? null,
+      environment: r2.environment === "production" ? "production" : "development",
+      keyPrefix: r2.key_prefix ?? null,
+      label: r2.label,
+      isAdmin: Boolean(r2.is_admin),
+      isRevoked: Boolean(r2.is_revoked),
+      revokedAt: r2.revoked_at ?? null,
+      concurrencyLimit: Number(r2.concurrency_limit),
+      createdAt: r2.created_at,
+      lastUsedAt: r2.last_used_at ?? null
     }));
   }
   async renameApiKey(keyId, label) {
@@ -3378,11 +3378,11 @@ var PostgresDatabaseAdapter = class {
     const res = await this.query(
       `SELECT email, workload, volume, submitted_at FROM waitlist_submissions ORDER BY id DESC`
     );
-    return res.rows.map((r) => ({
-      email: r.email,
-      workload: r.workload,
-      volume: r.volume,
-      submittedAt: r.submitted_at
+    return res.rows.map((r2) => ({
+      email: r2.email,
+      workload: r2.workload,
+      volume: r2.volume,
+      submittedAt: r2.submitted_at
     }));
   }
   // ===========================================================================
@@ -3511,14 +3511,14 @@ var PostgresDatabaseAdapter = class {
            FROM retrieval_history WHERE tenant_id = $1 ORDER BY timestamp DESC LIMIT $2`,
       [tenantId, safeLimit]
     );
-    return res.rows.map((r) => ({
-      requestId: r.request_id,
-      url: r.url || `https://${r.hostname}/`,
-      layer: r.layer,
-      cacheStatus: r.cache_status,
-      latencyMs: Number(r.latency_ms ?? 0),
-      qualityScore: Number(r.quality_score ?? 0),
-      timestamp: r.timestamp
+    return res.rows.map((r2) => ({
+      requestId: r2.request_id,
+      url: r2.url || `https://${r2.hostname}/`,
+      layer: r2.layer,
+      cacheStatus: r2.cache_status,
+      latencyMs: Number(r2.latency_ms ?? 0),
+      qualityScore: Number(r2.quality_score ?? 0),
+      timestamp: r2.timestamp
     }));
   }
   async queryRetrievalHistory(input) {
@@ -3588,28 +3588,28 @@ var PostgresDatabaseAdapter = class {
     );
     return {
       total,
-      items: rowsRes.rows.map((r) => ({
-        requestId: r.request_id,
-        traceId: r.trace_id,
-        projectId: r.project_id ?? null,
-        apiKeyId: r.api_key_id ?? null,
-        hostname: r.hostname,
-        url: r.url || `https://${r.hostname}/`,
-        policy: r.policy ?? null,
-        httpStatus: r.http_status !== null && r.http_status !== void 0 ? Number(r.http_status) : null,
-        resultStatus: r.result_status || (r.failed ? "failed" : "success"),
-        errorCode: r.error_code ?? null,
-        errorMessage: r.error_message ?? null,
-        layer: r.layer,
-        cacheStatus: r.cache_status,
-        latencyMs: Number(r.latency_ms ?? 0),
-        qualityScore: Number(r.quality_score ?? 0),
-        retryCount: Number(r.retry_count ?? 0),
-        browserExecuted: Boolean(r.browser_executed),
-        failed: Boolean(r.failed),
-        costUnits: Number(r.cost_units ?? 0),
-        estimatedCostPer1k: String(r.estimated_cost_per_1k ?? "$0.00"),
-        timestamp: r.timestamp
+      items: rowsRes.rows.map((r2) => ({
+        requestId: r2.request_id,
+        traceId: r2.trace_id,
+        projectId: r2.project_id ?? null,
+        apiKeyId: r2.api_key_id ?? null,
+        hostname: r2.hostname,
+        url: r2.url || `https://${r2.hostname}/`,
+        policy: r2.policy ?? null,
+        httpStatus: r2.http_status !== null && r2.http_status !== void 0 ? Number(r2.http_status) : null,
+        resultStatus: r2.result_status || (r2.failed ? "failed" : "success"),
+        errorCode: r2.error_code ?? null,
+        errorMessage: r2.error_message ?? null,
+        layer: r2.layer,
+        cacheStatus: r2.cache_status,
+        latencyMs: Number(r2.latency_ms ?? 0),
+        qualityScore: Number(r2.quality_score ?? 0),
+        retryCount: Number(r2.retry_count ?? 0),
+        browserExecuted: Boolean(r2.browser_executed),
+        failed: Boolean(r2.failed),
+        costUnits: Number(r2.cost_units ?? 0),
+        estimatedCostPer1k: String(r2.estimated_cost_per_1k ?? "$0.00"),
+        timestamp: r2.timestamp
       }))
     };
   }
@@ -3626,12 +3626,12 @@ var PostgresDatabaseAdapter = class {
       `SELECT * FROM retrieval_history WHERE request_id = $1 AND (tenant_id = $2 OR tenant_id = $3) LIMIT 1`,
       [requestId, opts.tenantId, org]
     );
-    const r = res.rows[0];
-    if (!r) return null;
-    if (opts.projectId && r.project_id !== opts.projectId) {
+    const r2 = res.rows[0];
+    if (!r2) return null;
+    if (opts.projectId && r2.project_id !== opts.projectId) {
       return null;
     }
-    return mapRetrievalDetailRow(r);
+    return mapRetrievalDetailRow(r2);
   }
   async getOverviewAndAnalytics(tenantId, opts = {}) {
     const days = Math.max(1, Math.min(90, opts.days ?? 30));
@@ -3660,13 +3660,13 @@ var PostgresDatabaseAdapter = class {
     const layerMap = /* @__PURE__ */ new Map();
     const domainMap = /* @__PURE__ */ new Map();
     const dailyMap = /* @__PURE__ */ new Map();
-    for (const r of rows) {
-      const failed = Boolean(r.failed);
-      const isHit = r.cache_status === "HIT" || r.cache_status === "REVALIDATED_304";
-      const browser = Boolean(r.browser_executed);
-      const lat = Number(r.latency_ms ?? 0);
-      const qual = Number(r.quality_score ?? 0);
-      const cost = Number(r.cost_units ?? 0);
+    for (const r2 of rows) {
+      const failed = Boolean(r2.failed);
+      const isHit = r2.cache_status === "HIT" || r2.cache_status === "REVALIDATED_304";
+      const browser = Boolean(r2.browser_executed);
+      const lat = Number(r2.latency_ms ?? 0);
+      const qual = Number(r2.quality_score ?? 0);
+      const cost = Number(r2.cost_units ?? 0);
       if (failed) failedRequests += 1;
       else successfulRequests += 1;
       if (isHit) cacheHits += 1;
@@ -3675,17 +3675,17 @@ var PostgresDatabaseAdapter = class {
       qualitySum += qual;
       costUnitsTotal += cost;
       latencies.push(lat);
-      const lEntry = layerMap.get(r.layer) ?? { count: 0, latencySum: 0 };
+      const lEntry = layerMap.get(r2.layer) ?? { count: 0, latencySum: 0 };
       lEntry.count += 1;
       lEntry.latencySum += lat;
-      layerMap.set(r.layer, lEntry);
-      const dEntry = domainMap.get(r.hostname) ?? { requests: 0, failures: 0, latencySum: 0, cacheHits: 0 };
+      layerMap.set(r2.layer, lEntry);
+      const dEntry = domainMap.get(r2.hostname) ?? { requests: 0, failures: 0, latencySum: 0, cacheHits: 0 };
       dEntry.requests += 1;
       if (failed) dEntry.failures += 1;
       if (isHit) dEntry.cacheHits += 1;
       dEntry.latencySum += lat;
-      domainMap.set(r.hostname, dEntry);
-      const day = String(r.timestamp).slice(0, 10);
+      domainMap.set(r2.hostname, dEntry);
+      const day = String(r2.timestamp).slice(0, 10);
       const dayEntry = dailyMap.get(day) ?? {
         requests: 0,
         failed: 0,
@@ -3935,15 +3935,15 @@ var PostgresDatabaseAdapter = class {
        ORDER BY observed_at DESC LIMIT $4`,
       [hostname, GLOBAL_TENANT_SCOPE, tenantScope, safeLimit]
     );
-    return res.rows.map((r) => ({
-      evidenceId: r.evidence_id,
-      capabilityId: r.capability_id,
-      hostname: r.hostname,
-      discoveryMethod: r.discovery_method,
-      sourceUrl: r.source_url,
-      matchedSignal: r.matched_signal,
-      httpStatus: r.http_status ?? null,
-      observedAt: r.observed_at
+    return res.rows.map((r2) => ({
+      evidenceId: r2.evidence_id,
+      capabilityId: r2.capability_id,
+      hostname: r2.hostname,
+      discoveryMethod: r2.discovery_method,
+      sourceUrl: r2.source_url,
+      matchedSignal: r2.matched_signal,
+      httpStatus: r2.http_status ?? null,
+      observedAt: r2.observed_at
     }));
   }
   async upsertSirPathProfile(record) {
@@ -4122,21 +4122,21 @@ var PostgresDatabaseAdapter = class {
          LIMIT $3`,
         [GLOBAL_TENANT_SCOPE, tenantScope, safeLimit]
       );
-      return res2.rows.map((r) => String(r.hostname));
+      return res2.rows.map((r2) => String(r2.hostname));
     }
     const res = await this.query(
       `SELECT DISTINCT hostname FROM sir_capabilities WHERE tenant_scope = $1 LIMIT $2`,
       [GLOBAL_TENANT_SCOPE, safeLimit]
     );
-    return res.rows.map((r) => String(r.hostname));
+    return res.rows.map((r2) => String(r2.hostname));
   }
   // ===========================================================================
   // Benchmarks
   // ===========================================================================
   async saveBenchmarkRun(run, results) {
-    const successfulCount = typeof run.successfulRetrievals === "number" ? run.successfulRetrievals : results.filter((r) => Boolean(r.success)).length;
+    const successfulCount = typeof run.successfulRetrievals === "number" ? run.successfulRetrievals : results.filter((r2) => Boolean(r2.success)).length;
     const failedCount = typeof run.failedRetrievals === "number" ? run.failedRetrievals : Math.max(0, results.length - successfulCount);
-    const timeoutCount = typeof run.timeoutCount === "number" ? run.timeoutCount : results.filter((r) => r.outcomeClassification === "timeout" || r.errorCategory === "timeout").length;
+    const timeoutCount = typeof run.timeoutCount === "number" ? run.timeoutCount : results.filter((r2) => r2.outcomeClassification === "timeout" || r2.errorCategory === "timeout").length;
     const successRate = typeof run.successRate === "number" ? run.successRate : typeof run.accessibleSuccessRate === "number" ? run.accessibleSuccessRate : results.length > 0 ? Number((successfulCount / results.length).toFixed(4)) : 0;
     await this.runInTransaction(async () => {
       await this.query(
@@ -4181,32 +4181,32 @@ var PostgresDatabaseAdapter = class {
         ]
       );
       await this.query(`DELETE FROM benchmark_results WHERE run_id = $1`, [String(run.runId)]);
-      for (const r of results) {
-        const titleMatched = Boolean(r.titleExactMatch ?? r.titleMatch);
+      for (const r2 of results) {
+        const titleMatched = Boolean(r2.titleExactMatch ?? r2.titleMatch);
         await this.query(
           `INSERT INTO benchmark_results (
              run_id, item_id, url, category, success, layer, latency_ms, quality_score, cache_status, title_match, error_msg,
              test_type, should_succeed, expected_outcome_matched, outcome_classification, http_status, error_category, retry_count
            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
           [
-            r.runId ?? run.runId,
-            r.itemId,
-            r.url,
-            r.category,
-            r.success ? 1 : 0,
-            r.layer,
-            Number(r.latencyMs) || 0,
-            Number(r.qualityScore) || 0,
-            String(r.cacheStatus || "MISS"),
+            r2.runId ?? run.runId,
+            r2.itemId,
+            r2.url,
+            r2.category,
+            r2.success ? 1 : 0,
+            r2.layer,
+            Number(r2.latencyMs) || 0,
+            Number(r2.qualityScore) || 0,
+            String(r2.cacheStatus || "MISS"),
             titleMatched ? 1 : 0,
-            r.error ?? r.errorMsg ?? null,
-            r.testType ?? null,
-            typeof r.shouldSucceed === "boolean" ? r.shouldSucceed ? 1 : 0 : null,
-            typeof r.expectedOutcomeMatched === "boolean" ? r.expectedOutcomeMatched ? 1 : 0 : null,
-            r.outcomeClassification ?? null,
-            typeof r.httpStatus === "number" ? r.httpStatus : null,
-            r.errorCategory ?? null,
-            typeof r.retryCount === "number" ? r.retryCount : 0
+            r2.error ?? r2.errorMsg ?? null,
+            r2.testType ?? null,
+            typeof r2.shouldSucceed === "boolean" ? r2.shouldSucceed ? 1 : 0 : null,
+            typeof r2.expectedOutcomeMatched === "boolean" ? r2.expectedOutcomeMatched ? 1 : 0 : null,
+            r2.outcomeClassification ?? null,
+            typeof r2.httpStatus === "number" ? r2.httpStatus : null,
+            r2.errorCategory ?? null,
+            typeof r2.retryCount === "number" ? r2.retryCount : 0
           ]
         );
       }
@@ -4233,13 +4233,13 @@ var PostgresDatabaseAdapter = class {
       `SELECT * FROM benchmark_runs ${whereSql} ORDER BY started_at DESC LIMIT $${idx}`,
       [...params, safeLimit]
     );
-    return res.rows.map((r) => ({
-      ...safeJsonParse2(r.metrics_json, {}),
-      runId: r.run_id,
-      tenantId: r.tenant_id ?? null,
-      projectId: r.project_id ?? null,
-      startedAt: r.started_at,
-      completedAt: r.completed_at
+    return res.rows.map((r2) => ({
+      ...safeJsonParse2(r2.metrics_json, {}),
+      runId: r2.run_id,
+      tenantId: r2.tenant_id ?? null,
+      projectId: r2.project_id ?? null,
+      startedAt: r2.started_at,
+      completedAt: r2.completed_at
     }));
   }
   async getBenchmarkRun(runId) {
@@ -4263,26 +4263,26 @@ var PostgresDatabaseAdapter = class {
           successRate: Number(runRow.success_rate)
         }
       },
-      results: resultsRes.rows.map((r) => ({
-        runId: r.run_id,
-        itemId: r.item_id,
-        url: r.url,
-        category: r.category,
-        testType: r.test_type ?? void 0,
-        shouldSucceed: r.should_succeed === null || r.should_succeed === void 0 ? void 0 : Boolean(r.should_succeed),
-        expectedOutcomeMatched: r.expected_outcome_matched === null || r.expected_outcome_matched === void 0 ? void 0 : Boolean(r.expected_outcome_matched),
-        outcomeClassification: r.outcome_classification ?? void 0,
-        httpStatus: r.http_status === null || r.http_status === void 0 ? void 0 : Number(r.http_status),
-        errorCategory: r.error_category ?? void 0,
-        retryCount: r.retry_count === null || r.retry_count === void 0 ? 0 : Number(r.retry_count),
-        success: Boolean(r.success),
-        layer: r.layer,
-        latencyMs: Number(r.latency_ms),
-        qualityScore: Number(r.quality_score),
-        cacheStatus: r.cache_status,
-        titleMatch: Boolean(r.title_match),
-        titleExactMatch: Boolean(r.title_match),
-        error: r.error_msg ?? void 0
+      results: resultsRes.rows.map((r2) => ({
+        runId: r2.run_id,
+        itemId: r2.item_id,
+        url: r2.url,
+        category: r2.category,
+        testType: r2.test_type ?? void 0,
+        shouldSucceed: r2.should_succeed === null || r2.should_succeed === void 0 ? void 0 : Boolean(r2.should_succeed),
+        expectedOutcomeMatched: r2.expected_outcome_matched === null || r2.expected_outcome_matched === void 0 ? void 0 : Boolean(r2.expected_outcome_matched),
+        outcomeClassification: r2.outcome_classification ?? void 0,
+        httpStatus: r2.http_status === null || r2.http_status === void 0 ? void 0 : Number(r2.http_status),
+        errorCategory: r2.error_category ?? void 0,
+        retryCount: r2.retry_count === null || r2.retry_count === void 0 ? 0 : Number(r2.retry_count),
+        success: Boolean(r2.success),
+        layer: r2.layer,
+        latencyMs: Number(r2.latency_ms),
+        qualityScore: Number(r2.quality_score),
+        cacheStatus: r2.cache_status,
+        titleMatch: Boolean(r2.title_match),
+        titleExactMatch: Boolean(r2.title_match),
+        error: r2.error_msg ?? void 0
       }))
     };
   }
@@ -4413,18 +4413,18 @@ var PostgresDatabaseAdapter = class {
       `SELECT * FROM customer_sessions WHERE token_hash = $1 LIMIT 1`,
       [tokenHash]
     );
-    const r = res.rows[0];
-    if (!r) return null;
+    const r2 = res.rows[0];
+    if (!r2) return null;
     return {
-      sessionId: r.session_id,
-      userId: r.user_id,
-      activeOrgId: r.active_org_id ?? null,
-      csrfToken: r.csrf_token,
-      userAgent: r.user_agent ?? null,
-      ipAddress: r.ip_address ?? null,
-      expiresAt: r.expires_at,
-      revokedAt: r.revoked_at ?? null,
-      createdAt: r.created_at
+      sessionId: r2.session_id,
+      userId: r2.user_id,
+      activeOrgId: r2.active_org_id ?? null,
+      csrfToken: r2.csrf_token,
+      userAgent: r2.user_agent ?? null,
+      ipAddress: r2.ip_address ?? null,
+      expiresAt: r2.expires_at,
+      revokedAt: r2.revoked_at ?? null,
+      createdAt: r2.created_at
     };
   }
   async listCustomerSessionsForUser(userId) {
@@ -4433,14 +4433,14 @@ var PostgresDatabaseAdapter = class {
        FROM customer_sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`,
       [userId]
     );
-    return res.rows.map((r) => ({
-      sessionId: r.session_id,
-      activeOrgId: r.active_org_id ?? null,
-      userAgent: r.user_agent ?? null,
-      ipAddress: r.ip_address ?? null,
-      expiresAt: r.expires_at,
-      revokedAt: r.revoked_at ?? null,
-      createdAt: r.created_at
+    return res.rows.map((r2) => ({
+      sessionId: r2.session_id,
+      activeOrgId: r2.active_org_id ?? null,
+      userAgent: r2.user_agent ?? null,
+      ipAddress: r2.ip_address ?? null,
+      expiresAt: r2.expires_at,
+      revokedAt: r2.revoked_at ?? null,
+      createdAt: r2.created_at
     }));
   }
   async revokeCustomerSessionById(sessionId, userId) {
@@ -4502,14 +4502,14 @@ var PostgresDatabaseAdapter = class {
   }
   async getOrganization(orgId) {
     const res = await this.query(`SELECT * FROM organizations WHERE org_id = $1 LIMIT 1`, [orgId]);
-    const r = res.rows[0];
-    if (!r) return null;
+    const r2 = res.rows[0];
+    if (!r2) return null;
     return {
-      orgId: r.org_id,
-      name: r.name,
-      slug: r.slug,
-      ownerUserId: r.owner_user_id,
-      createdAt: r.created_at
+      orgId: r2.org_id,
+      name: r2.name,
+      slug: r2.slug,
+      ownerUserId: r2.owner_user_id,
+      createdAt: r2.created_at
     };
   }
   async listOrganizationsForUser(userId) {
@@ -4521,12 +4521,12 @@ var PostgresDatabaseAdapter = class {
        ORDER BY o.created_at ASC`,
       [userId]
     );
-    return res.rows.map((r) => ({
-      orgId: r.org_id,
-      name: r.name,
-      slug: r.slug,
-      role: r.role,
-      createdAt: r.created_at
+    return res.rows.map((r2) => ({
+      orgId: r2.org_id,
+      name: r2.name,
+      slug: r2.slug,
+      role: r2.role,
+      createdAt: r2.created_at
     }));
   }
   async getOrganizationMember(orgId, userId) {
@@ -4534,8 +4534,8 @@ var PostgresDatabaseAdapter = class {
       `SELECT org_id, user_id, role FROM organization_members WHERE org_id = $1 AND user_id = $2 LIMIT 1`,
       [orgId, userId]
     );
-    const r = res.rows[0];
-    return r ? { orgId: r.org_id, userId: r.user_id, role: r.role } : null;
+    const r2 = res.rows[0];
+    return r2 ? { orgId: r2.org_id, userId: r2.user_id, role: r2.role } : null;
   }
   async upsertOrganizationMember(orgId, userId, role) {
     const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -4578,15 +4578,15 @@ var PostgresDatabaseAdapter = class {
   }
   async getProject(projectId) {
     const res = await this.query(`SELECT * FROM projects WHERE project_id = $1 LIMIT 1`, [projectId]);
-    const r = res.rows[0];
-    if (!r) return null;
+    const r2 = res.rows[0];
+    if (!r2) return null;
     return {
-      projectId: r.project_id,
-      orgId: r.org_id,
-      name: r.name,
-      environment: r.environment === "production" ? "production" : "development",
-      createdAt: r.created_at,
-      updatedAt: r.updated_at
+      projectId: r2.project_id,
+      orgId: r2.org_id,
+      name: r2.name,
+      environment: r2.environment === "production" ? "production" : "development",
+      createdAt: r2.created_at,
+      updatedAt: r2.updated_at
     };
   }
   async listProjectsForOrg(orgId) {
@@ -4600,16 +4600,16 @@ var PostgresDatabaseAdapter = class {
        ORDER BY p.created_at DESC`,
       [orgId]
     );
-    return res.rows.map((r) => ({
-      projectId: r.project_id,
-      orgId: r.org_id,
-      name: r.name,
-      environment: r.environment === "production" ? "production" : "development",
-      createdAt: r.created_at,
-      updatedAt: r.updated_at,
-      keyCount: Number(r.key_count ?? 0),
-      requestCount: Number(r.req_count ?? 0),
-      costUnitsSum: Number(r.cost_sum ?? 0)
+    return res.rows.map((r2) => ({
+      projectId: r2.project_id,
+      orgId: r2.org_id,
+      name: r2.name,
+      environment: r2.environment === "production" ? "production" : "development",
+      createdAt: r2.created_at,
+      updatedAt: r2.updated_at,
+      keyCount: Number(r2.key_count ?? 0),
+      requestCount: Number(r2.req_count ?? 0),
+      costUnitsSum: Number(r2.cost_sum ?? 0)
     }));
   }
   async updateProject(projectId, orgId, updates) {
@@ -4643,24 +4643,24 @@ var PostgresDatabaseAdapter = class {
   // ===========================================================================
   async getSubscription(orgId) {
     const res = await this.query(`SELECT * FROM subscriptions WHERE org_id = $1 LIMIT 1`, [orgId]);
-    const r = res.rows[0];
-    if (!r) return null;
+    const r2 = res.rows[0];
+    if (!r2) return null;
     return {
-      orgId: r.org_id,
-      planCode: r.plan_code,
-      status: r.status,
-      provider: r.provider ?? null,
-      providerCustomerId: r.provider_customer_id ?? null,
-      providerSubscriptionId: r.provider_subscription_id ?? null,
-      monthlyRequestLimit: Number(r.monthly_request_limit),
-      monthlyCreditLimit: Number(r.monthly_credit_limit),
-      maxProjects: Number(r.max_projects),
-      maxApiKeys: Number(r.max_api_keys),
-      retentionDays: Number(r.retention_days),
-      currentPeriodStart: r.current_period_start,
-      currentPeriodEnd: r.current_period_end,
-      cancelAtPeriodEnd: Boolean(r.cancel_at_period_end),
-      updatedAt: r.updated_at
+      orgId: r2.org_id,
+      planCode: r2.plan_code,
+      status: r2.status,
+      provider: r2.provider ?? null,
+      providerCustomerId: r2.provider_customer_id ?? null,
+      providerSubscriptionId: r2.provider_subscription_id ?? null,
+      monthlyRequestLimit: Number(r2.monthly_request_limit),
+      monthlyCreditLimit: Number(r2.monthly_credit_limit),
+      maxProjects: Number(r2.max_projects),
+      maxApiKeys: Number(r2.max_api_keys),
+      retentionDays: Number(r2.retention_days),
+      currentPeriodStart: r2.current_period_start,
+      currentPeriodEnd: r2.current_period_end,
+      cancelAtPeriodEnd: Boolean(r2.cancel_at_period_end),
+      updatedAt: r2.updated_at
     };
   }
   async upsertSubscription(record) {
@@ -4723,12 +4723,12 @@ var PostgresDatabaseAdapter = class {
        FROM usage_statistics WHERE tenant_id = $1 AND date >= $2`,
       [tenantId, startDay]
     );
-    const r = res.rows[0];
+    const r2 = res.rows[0];
     return {
-      requestsCount: Number(r?.reqs ?? 0),
-      cacheHitsCount: Number(r?.hits ?? 0),
-      costUnitsSum: Number(r?.units ?? 0),
-      failedCount: Number(r?.failed ?? 0)
+      requestsCount: Number(r2?.reqs ?? 0),
+      cacheHitsCount: Number(r2?.hits ?? 0),
+      costUnitsSum: Number(r2?.units ?? 0),
+      failedCount: Number(r2?.failed ?? 0)
     };
   }
   async saveInvoice(record) {
@@ -4761,16 +4761,16 @@ var PostgresDatabaseAdapter = class {
       `SELECT * FROM invoices WHERE org_id = $1 ORDER BY created_at DESC LIMIT 24`,
       [orgId]
     );
-    return res.rows.map((r) => ({
-      invoiceId: r.invoice_id,
-      planCode: r.plan_code,
-      amountCents: Number(r.amount_cents ?? 0),
-      currency: r.currency || "usd",
-      status: r.status,
-      periodStart: r.period_start,
-      periodEnd: r.period_end,
-      externalUrl: r.external_url ?? null,
-      createdAt: r.created_at
+    return res.rows.map((r2) => ({
+      invoiceId: r2.invoice_id,
+      planCode: r2.plan_code,
+      amountCents: Number(r2.amount_cents ?? 0),
+      currency: r2.currency || "usd",
+      status: r2.status,
+      periodStart: r2.period_start,
+      periodEnd: r2.period_end,
+      externalUrl: r2.external_url ?? null,
+      createdAt: r2.created_at
     }));
   }
   async recordWebhookEventOnce(eventId, provider2, eventType, payloadHash) {
@@ -4807,15 +4807,15 @@ var PostgresDatabaseAdapter = class {
       `SELECT * FROM audit_logs WHERE org_id = $1 ORDER BY created_at DESC LIMIT $2`,
       [orgId, safeLimit]
     );
-    return res.rows.map((r) => ({
-      auditId: r.audit_id,
-      userId: r.user_id ?? null,
-      action: r.action,
-      resourceType: r.resource_type,
-      resourceId: r.resource_id ?? null,
-      metadata: safeJsonParse2(r.metadata_json, {}),
-      ipAddress: r.ip_address ?? null,
-      createdAt: r.created_at
+    return res.rows.map((r2) => ({
+      auditId: r2.audit_id,
+      userId: r2.user_id ?? null,
+      action: r2.action,
+      resourceType: r2.resource_type,
+      resourceId: r2.resource_id ?? null,
+      metadata: safeJsonParse2(r2.metadata_json, {}),
+      ipAddress: r2.ip_address ?? null,
+      createdAt: r2.created_at
     }));
   }
   async saveBetaFeedback(record) {
@@ -4997,33 +4997,33 @@ var PostgresDatabaseAdapter = class {
     const params = hasProjectScope ? [tenantId, opts.projectId ?? "", url] : [tenantId, url];
     const res = await this.query(sql, params);
     const now = Date.now();
-    return res.rows.filter((r) => {
+    return res.rows.filter((r2) => {
       if (opts?.onlyFresh) {
-        const verifiedAt = Date.parse(r.last_verified_at);
+        const verifiedAt = Date.parse(r2.last_verified_at);
         if (!Number.isFinite(verifiedAt)) return false;
-        if (now - verifiedAt > Number(r.ttl_seconds) * 1e3) return false;
+        if (now - verifiedAt > Number(r2.ttl_seconds) * 1e3) return false;
       }
       return true;
-    }).map((r) => ({
-      fieldId: r.field_id,
-      tenantId: r.tenant_id,
-      projectId: r.project_id ?? null,
-      hostname: r.hostname,
-      url: r.url,
-      entityKey: r.entity_key,
-      fieldName: r.field_name,
-      valueText: r.value_text,
-      valueType: r.value_type,
-      contentHash: r.content_hash,
-      confidence: Number(r.confidence),
-      sourceLayer: r.source_layer,
-      extractionMethod: r.extraction_method,
-      verified: Boolean(r.verified),
-      firstSeenAt: r.first_seen_at,
-      lastVerifiedAt: r.last_verified_at,
-      lastChangedAt: r.last_changed_at,
-      fetchCount: Number(r.fetch_count),
-      ttlSeconds: Number(r.ttl_seconds)
+    }).map((r2) => ({
+      fieldId: r2.field_id,
+      tenantId: r2.tenant_id,
+      projectId: r2.project_id ?? null,
+      hostname: r2.hostname,
+      url: r2.url,
+      entityKey: r2.entity_key,
+      fieldName: r2.field_name,
+      valueText: r2.value_text,
+      valueType: r2.value_type,
+      contentHash: r2.content_hash,
+      confidence: Number(r2.confidence),
+      sourceLayer: r2.source_layer,
+      extractionMethod: r2.extraction_method,
+      verified: Boolean(r2.verified),
+      firstSeenAt: r2.first_seen_at,
+      lastVerifiedAt: r2.last_verified_at,
+      lastChangedAt: r2.last_changed_at,
+      fetchCount: Number(r2.fetch_count),
+      ttlSeconds: Number(r2.ttl_seconds)
     }));
   }
   async getGhostFieldHistory(tenantId, fieldId, limit = 20, opts) {
@@ -5036,15 +5036,15 @@ var PostgresDatabaseAdapter = class {
          ORDER BY observed_at DESC LIMIT $3`;
     const params = hasProjectScope ? [tenantId, fieldId, opts.projectId ?? "", limit] : [tenantId, fieldId, limit];
     const res = await this.query(sql, params);
-    return res.rows.map((r) => ({
-      historyId: r.history_id,
-      fieldId: r.field_id,
-      fieldName: r.field_name,
-      oldValueText: r.old_value_text ?? null,
-      newValueText: r.new_value_text,
-      observedAt: r.observed_at,
-      confidence: Number(r.confidence),
-      sourceLayer: r.source_layer
+    return res.rows.map((r2) => ({
+      historyId: r2.history_id,
+      fieldId: r2.field_id,
+      fieldName: r2.field_name,
+      oldValueText: r2.old_value_text ?? null,
+      newValueText: r2.new_value_text,
+      observedAt: r2.observed_at,
+      confidence: Number(r2.confidence),
+      sourceLayer: r2.source_layer
     }));
   }
 };
@@ -5059,160 +5059,160 @@ function mapUsageRow(row) {
     failedCount: Number(row.failed_count ?? 0)
   };
 }
-function mapRetrievalDetailRow(r) {
+function mapRetrievalDetailRow(r2) {
   return {
-    requestId: r.request_id,
-    traceId: r.trace_id,
-    tenantId: r.tenant_id,
-    projectId: r.project_id ?? null,
-    apiKeyId: r.api_key_id ?? null,
-    hostname: r.hostname,
-    url: r.url || `https://${r.hostname}/`,
-    policy: r.policy ?? null,
-    httpStatus: r.http_status !== null && r.http_status !== void 0 ? Number(r.http_status) : null,
-    resultStatus: r.result_status || (r.failed ? "failed" : "success"),
-    errorCode: r.error_code ?? null,
-    errorMessage: r.error_message ?? null,
-    layer: r.layer,
-    cacheStatus: r.cache_status,
-    latencyMs: Number(r.latency_ms ?? 0),
-    qualityScore: Number(r.quality_score ?? 0),
-    retryCount: Number(r.retry_count ?? 0),
-    browserExecuted: Boolean(r.browser_executed),
-    failed: Boolean(r.failed),
-    costUnits: Number(r.cost_units ?? 0),
-    estimatedCostPer1k: String(r.estimated_cost_per_1k ?? "$0.00"),
-    contentType: r.content_type ?? null,
-    steps: safeJsonParse2(r.steps_json, []),
-    decision: safeJsonParse2(r.decision_json, null),
-    markdownPreview: r.markdown_preview ?? null,
-    timestamp: r.timestamp
+    requestId: r2.request_id,
+    traceId: r2.trace_id,
+    tenantId: r2.tenant_id,
+    projectId: r2.project_id ?? null,
+    apiKeyId: r2.api_key_id ?? null,
+    hostname: r2.hostname,
+    url: r2.url || `https://${r2.hostname}/`,
+    policy: r2.policy ?? null,
+    httpStatus: r2.http_status !== null && r2.http_status !== void 0 ? Number(r2.http_status) : null,
+    resultStatus: r2.result_status || (r2.failed ? "failed" : "success"),
+    errorCode: r2.error_code ?? null,
+    errorMessage: r2.error_message ?? null,
+    layer: r2.layer,
+    cacheStatus: r2.cache_status,
+    latencyMs: Number(r2.latency_ms ?? 0),
+    qualityScore: Number(r2.quality_score ?? 0),
+    retryCount: Number(r2.retry_count ?? 0),
+    browserExecuted: Boolean(r2.browser_executed),
+    failed: Boolean(r2.failed),
+    costUnits: Number(r2.cost_units ?? 0),
+    estimatedCostPer1k: String(r2.estimated_cost_per_1k ?? "$0.00"),
+    contentType: r2.content_type ?? null,
+    steps: safeJsonParse2(r2.steps_json, []),
+    decision: safeJsonParse2(r2.decision_json, null),
+    markdownPreview: r2.markdown_preview ?? null,
+    timestamp: r2.timestamp
   };
 }
-function mapDomainRow2(r) {
+function mapDomainRow2(r2) {
   return {
-    domainKey: r.domain_key,
-    tenantScope: r.tenant_scope,
-    hostname: r.hostname,
-    totalRequests: Number(r.total_requests),
-    successCount: Number(r.success_count),
-    failureCount: Number(r.failure_count),
-    timeoutCount: Number(r.timeout_count),
-    consecutiveFailures: Number(r.consecutive_failures),
-    avgLatencyMs: Number(r.avg_latency_ms),
-    p95LatencyMs: Number(r.p95_latency_ms),
-    avgQualityScore: Number(r.avg_quality_score),
-    confidence: Number(r.confidence),
-    recommendedLayer: r.recommended_layer ?? null,
-    lastStatus: r.last_status !== null && r.last_status !== void 0 ? Number(r.last_status) : null,
-    firstSeenAt: r.first_seen_at,
-    lastSeenAt: r.last_seen_at
+    domainKey: r2.domain_key,
+    tenantScope: r2.tenant_scope,
+    hostname: r2.hostname,
+    totalRequests: Number(r2.total_requests),
+    successCount: Number(r2.success_count),
+    failureCount: Number(r2.failure_count),
+    timeoutCount: Number(r2.timeout_count),
+    consecutiveFailures: Number(r2.consecutive_failures),
+    avgLatencyMs: Number(r2.avg_latency_ms),
+    p95LatencyMs: Number(r2.p95_latency_ms),
+    avgQualityScore: Number(r2.avg_quality_score),
+    confidence: Number(r2.confidence),
+    recommendedLayer: r2.recommended_layer ?? null,
+    lastStatus: r2.last_status !== null && r2.last_status !== void 0 ? Number(r2.last_status) : null,
+    firstSeenAt: r2.first_seen_at,
+    lastSeenAt: r2.last_seen_at
   };
 }
-function mapCapabilityRow2(r) {
+function mapCapabilityRow2(r2) {
   return {
-    capabilityId: r.capability_id,
-    hostname: r.hostname,
-    pathPattern: r.path_pattern,
-    capabilityType: r.capability_type,
-    targetUrl: r.target_url,
-    status: r.status,
-    httpStatus: r.http_status !== null && r.http_status !== void 0 ? Number(r.http_status) : null,
-    contentType: r.content_type ?? null,
-    metadata: safeJsonParse2(r.metadata_json, {}),
-    failureReason: r.failure_reason ?? null,
-    firstDiscoveredAt: r.first_discovered_at,
-    lastVerifiedAt: r.last_verified_at ?? null,
-    lastCheckedAt: r.last_checked_at
+    capabilityId: r2.capability_id,
+    hostname: r2.hostname,
+    pathPattern: r2.path_pattern,
+    capabilityType: r2.capability_type,
+    targetUrl: r2.target_url,
+    status: r2.status,
+    httpStatus: r2.http_status !== null && r2.http_status !== void 0 ? Number(r2.http_status) : null,
+    contentType: r2.content_type ?? null,
+    metadata: safeJsonParse2(r2.metadata_json, {}),
+    failureReason: r2.failure_reason ?? null,
+    firstDiscoveredAt: r2.first_discovered_at,
+    lastVerifiedAt: r2.last_verified_at ?? null,
+    lastCheckedAt: r2.last_checked_at
   };
 }
-function mapPathProfileRow2(r) {
+function mapPathProfileRow2(r2) {
   return {
-    profileKey: r.profile_key,
-    tenantScope: r.tenant_scope,
-    hostname: r.hostname,
-    pathPattern: r.path_pattern,
-    sampleCount: Number(r.sample_count),
-    successCount: Number(r.success_count),
-    failureCount: Number(r.failure_count),
-    timeoutCount: Number(r.timeout_count),
-    consecutiveFailures: Number(r.consecutive_failures),
-    avgLatencyMs: Number(r.avg_latency_ms),
-    p95LatencyMs: Number(r.p95_latency_ms),
-    avgQualityScore: Number(r.avg_quality_score),
-    browserEscalationCount: Number(r.browser_escalation_count),
-    methods: safeJsonParse2(r.method_stats_json, {}),
-    latencySamples: safeJsonParse2(r.latency_samples_json, []),
-    confidence: Number(r.confidence),
-    lastStatus: r.last_status !== null && r.last_status !== void 0 ? Number(r.last_status) : null,
-    lastSeenAt: r.last_seen_at
+    profileKey: r2.profile_key,
+    tenantScope: r2.tenant_scope,
+    hostname: r2.hostname,
+    pathPattern: r2.path_pattern,
+    sampleCount: Number(r2.sample_count),
+    successCount: Number(r2.success_count),
+    failureCount: Number(r2.failure_count),
+    timeoutCount: Number(r2.timeout_count),
+    consecutiveFailures: Number(r2.consecutive_failures),
+    avgLatencyMs: Number(r2.avg_latency_ms),
+    p95LatencyMs: Number(r2.p95_latency_ms),
+    avgQualityScore: Number(r2.avg_quality_score),
+    browserEscalationCount: Number(r2.browser_escalation_count),
+    methods: safeJsonParse2(r2.method_stats_json, {}),
+    latencySamples: safeJsonParse2(r2.latency_samples_json, []),
+    confidence: Number(r2.confidence),
+    lastStatus: r2.last_status !== null && r2.last_status !== void 0 ? Number(r2.last_status) : null,
+    lastSeenAt: r2.last_seen_at
   };
 }
-function mapFreshnessRow2(r) {
+function mapFreshnessRow2(r2) {
   return {
-    freshnessKey: r.freshness_key,
-    tenantScope: r.tenant_scope,
-    hostname: r.hostname,
-    pathPattern: r.path_pattern,
-    etagSeenCount: Number(r.etag_seen_count),
-    lastModifiedSeenCount: Number(r.last_modified_seen_count),
-    revalidation304Count: Number(r.revalidation_304_count),
-    noStoreCount: Number(r.no_store_count),
-    lastEtag: r.last_etag ?? null,
-    lastModifiedHeader: r.last_modified_header ?? null,
-    lastCacheControl: r.last_cache_control ?? null,
-    observedMaxAgeSec: r.observed_max_age_sec !== null && r.observed_max_age_sec !== void 0 ? Number(r.observed_max_age_sec) : null,
-    lastContentHash: r.last_content_hash ?? null,
-    contentChangeCount: Number(r.content_change_count),
-    unchangedCheckCount: Number(r.unchanged_check_count),
-    lastChangedAt: r.last_changed_at ?? null,
-    lastCheckedAt: r.last_checked_at,
-    changeIntervalsSec: safeJsonParse2(r.change_intervals_json, [])
+    freshnessKey: r2.freshness_key,
+    tenantScope: r2.tenant_scope,
+    hostname: r2.hostname,
+    pathPattern: r2.path_pattern,
+    etagSeenCount: Number(r2.etag_seen_count),
+    lastModifiedSeenCount: Number(r2.last_modified_seen_count),
+    revalidation304Count: Number(r2.revalidation_304_count),
+    noStoreCount: Number(r2.no_store_count),
+    lastEtag: r2.last_etag ?? null,
+    lastModifiedHeader: r2.last_modified_header ?? null,
+    lastCacheControl: r2.last_cache_control ?? null,
+    observedMaxAgeSec: r2.observed_max_age_sec !== null && r2.observed_max_age_sec !== void 0 ? Number(r2.observed_max_age_sec) : null,
+    lastContentHash: r2.last_content_hash ?? null,
+    contentChangeCount: Number(r2.content_change_count),
+    unchangedCheckCount: Number(r2.unchanged_check_count),
+    lastChangedAt: r2.last_changed_at ?? null,
+    lastCheckedAt: r2.last_checked_at,
+    changeIntervalsSec: safeJsonParse2(r2.change_intervals_json, [])
   };
 }
-function mapScheduleRow2(r) {
+function mapScheduleRow2(r2) {
   return {
-    hostname: r.hostname,
-    state: r.state,
-    probeIntervalSec: Number(r.probe_interval_sec),
-    crawlDelaySec: r.crawl_delay_sec !== null && r.crawl_delay_sec !== void 0 ? Number(r.crawl_delay_sec) : null,
-    consecutiveFailures: Number(r.consecutive_failures),
-    lastProbeAt: r.last_probe_at ?? null,
-    nextProbeAt: r.next_probe_at,
-    backoffUntil: r.backoff_until ?? null,
-    lastError: r.last_error ?? null
+    hostname: r2.hostname,
+    state: r2.state,
+    probeIntervalSec: Number(r2.probe_interval_sec),
+    crawlDelaySec: r2.crawl_delay_sec !== null && r2.crawl_delay_sec !== void 0 ? Number(r2.crawl_delay_sec) : null,
+    consecutiveFailures: Number(r2.consecutive_failures),
+    lastProbeAt: r2.last_probe_at ?? null,
+    nextProbeAt: r2.next_probe_at,
+    backoffUntil: r2.backoff_until ?? null,
+    lastError: r2.last_error ?? null
   };
 }
-function mapApiKeyRow2(r) {
+function mapApiKeyRow2(r2) {
   return {
-    keyHash: r.key_hash,
-    keyId: r.key_id || `key_${String(r.key_hash).slice(0, 16)}`,
-    keyPrefix: r.key_prefix ?? null,
-    tenantId: r.tenant_id,
-    orgId: r.org_id ?? null,
-    projectId: r.project_id ?? null,
-    userId: r.user_id ?? null,
-    environment: r.environment === "production" ? "production" : "development",
-    label: r.label,
-    isAdmin: Boolean(r.is_admin),
-    isRevoked: Boolean(r.is_revoked),
-    revokedAt: r.revoked_at ?? null,
-    concurrencyLimit: Number(r.concurrency_limit),
-    createdAt: r.created_at,
-    lastUsedAt: r.last_used_at ?? null
+    keyHash: r2.key_hash,
+    keyId: r2.key_id || `key_${String(r2.key_hash).slice(0, 16)}`,
+    keyPrefix: r2.key_prefix ?? null,
+    tenantId: r2.tenant_id,
+    orgId: r2.org_id ?? null,
+    projectId: r2.project_id ?? null,
+    userId: r2.user_id ?? null,
+    environment: r2.environment === "production" ? "production" : "development",
+    label: r2.label,
+    isAdmin: Boolean(r2.is_admin),
+    isRevoked: Boolean(r2.is_revoked),
+    revokedAt: r2.revoked_at ?? null,
+    concurrencyLimit: Number(r2.concurrency_limit),
+    createdAt: r2.created_at,
+    lastUsedAt: r2.last_used_at ?? null
   };
 }
-function mapUserRow2(r) {
+function mapUserRow2(r2) {
   return {
-    id: r.id,
-    email: r.email,
-    name: r.name ?? null,
-    passwordHash: r.password_hash ?? null,
-    role: r.role || "customer",
-    emailVerified: Boolean(r.email_verified),
-    emailVerifiedAt: r.email_verified_at ?? null,
-    defaultOrgId: r.default_org_id ?? null,
-    createdAt: r.created_at
+    id: r2.id,
+    email: r2.email,
+    name: r2.name ?? null,
+    passwordHash: r2.password_hash ?? null,
+    role: r2.role || "customer",
+    emailVerified: Boolean(r2.email_verified),
+    emailVerifiedAt: r2.email_verified_at ?? null,
+    defaultOrgId: r2.default_org_id ?? null,
+    createdAt: r2.created_at
   };
 }
 
@@ -5313,6 +5313,30 @@ function getDefaultPostgresMigrations() {
       name: "012_model_intelligence_commercial_billing",
       sql: loadMigrationFile(path2.join("migrations", "012_model_intelligence_commercial_billing.up.sql")),
       downSql: loadMigrationFile(path2.join("migrations", "012_model_intelligence_commercial_billing.down.sql"))
+    },
+    {
+      version: 13,
+      name: "013_gid_ontology_and_policies",
+      sql: loadMigrationFile(path2.join("migrations", "013_gid_ontology_and_policies.up.sql")),
+      downSql: loadMigrationFile(path2.join("migrations", "013_gid_ontology_and_policies.down.sql"))
+    },
+    {
+      version: 14,
+      name: "014_gid_entities",
+      sql: loadMigrationFile(path2.join("migrations", "014_gid_entities.up.sql")),
+      downSql: loadMigrationFile(path2.join("migrations", "014_gid_entities.down.sql"))
+    },
+    {
+      version: 15,
+      name: "015_gid_relationships",
+      sql: loadMigrationFile(path2.join("migrations", "015_gid_relationships.up.sql")),
+      downSql: loadMigrationFile(path2.join("migrations", "015_gid_relationships.down.sql"))
+    },
+    {
+      version: 16,
+      name: "016_gie_verification",
+      sql: loadMigrationFile(path2.join("migrations", "016_gie_verification.up.sql")),
+      downSql: loadMigrationFile(path2.join("migrations", "016_gie_verification.down.sql"))
     }
   ];
 }
@@ -5956,7 +5980,7 @@ function decideEdgeAction(quality, httpStatus, policy, allowBrowserOverride, liv
       reason: `Origin returned HTTP ${httpStatus}; skipping browser escalation and alternate feed upgrade.`
     };
   }
-  if (quality.wordCount === 0 && quality.reasons.some((r) => r.includes("empty HTML response body"))) {
+  if (quality.wordCount === 0 && quality.reasons.some((r2) => r2.includes("empty HTML response body"))) {
     return {
       shouldTryFeedUpgrade: false,
       shouldEscalateToLive: false,
@@ -6203,7 +6227,7 @@ function parseIpv4ToUint32(ip) {
 function isRestrictedIpv4Uint32(n, allowLoopback = false) {
   const a = n >>> 24 & 255;
   const b = n >>> 16 & 255;
-  const c = n >>> 8 & 255;
+  const c3 = n >>> 8 & 255;
   if (a === 0) return true;
   if (a === 10) return true;
   if (a === 127) return !allowLoopback;
@@ -6211,11 +6235,11 @@ function isRestrictedIpv4Uint32(n, allowLoopback = false) {
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
-  if (a === 192 && b === 0 && c === 0) return true;
-  if (a === 192 && b === 0 && c === 2) return true;
+  if (a === 192 && b === 0 && c3 === 0) return true;
+  if (a === 192 && b === 0 && c3 === 2) return true;
   if (a === 198 && (b === 18 || b === 19)) return true;
-  if (a === 198 && b === 51 && c === 100) return true;
-  if (a === 203 && b === 0 && c === 113) return true;
+  if (a === 198 && b === 51 && c3 === 100) return true;
+  if (a === 203 && b === 0 && c3 === 113) return true;
   if (a >= 224) return true;
   return false;
 }
@@ -6505,10 +6529,10 @@ async function resolveAndPinPublicUrl(rawUrl, options = {}) {
   } catch {
     throw new SsrfBlockedError(`Could not resolve hostname ${host}.`);
   }
-  if (!records.length || records.some((r) => isPrivateOrRestrictedIp(r.address, options))) {
+  if (!records.length || records.some((r2) => isPrivateOrRestrictedIp(r2.address, options))) {
     throw new SsrfBlockedError("Target hostname resolves to a restricted network range.");
   }
-  const preferred = records.find((r) => r.family === 4) ?? records[0];
+  const preferred = records.find((r2) => r2.family === 4) ?? records[0];
   return {
     url: parsed,
     address: preferred.address,
@@ -8226,12 +8250,12 @@ var GhostCache = class {
     }
   }
   getCounters(tenantId) {
-    let c = this.counters.get(tenantId);
-    if (!c) {
-      c = { hits: 0, misses: 0, revalidations304: 0, stores: 0, invalidations: 0 };
-      this.counters.set(tenantId, c);
+    let c3 = this.counters.get(tenantId);
+    if (!c3) {
+      c3 = { hits: 0, misses: 0, revalidations304: 0, stores: 0, invalidations: 0 };
+      this.counters.set(tenantId, c3);
     }
-    return c;
+    return c3;
   }
   buildKey(tenantId, normalizedUrl) {
     const tenantHash = crypto5.createHash("sha256").update(tenantId).digest("hex").slice(0, 16);
@@ -8498,7 +8522,7 @@ function discoverPlaywrightBinaries(cacheDirs) {
     }
   }
   found.sort((a, b) => a.priority - b.priority || b.revision - a.revision);
-  return found.map((f) => f.filePath);
+  return found.map((f2) => f2.filePath);
 }
 function findChromiumExecutable(customPath) {
   const explicit = [customPath, process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH].filter(
@@ -9403,18 +9427,18 @@ var IntelligenceEngine = class {
     );
   }
   loadProfileRows(rows) {
-    rows.forEach((r) => {
-      this.originProfiles.set(r.hostname, {
-        hostname: r.hostname,
-        recommendedTier: r.recommended_tier,
-        requiresBrowser: Boolean(r.requires_browser),
-        knownFeedUrl: r.known_feed_url,
-        avgQualityScore: r.avg_quality_score,
-        avgLatencyMs: r.avg_latency_ms,
-        successCount: r.success_count,
-        failureCount: r.failure_count,
-        lastStatus: r.last_status,
-        lastUpdatedAt: r.last_updated_at
+    rows.forEach((r2) => {
+      this.originProfiles.set(r2.hostname, {
+        hostname: r2.hostname,
+        recommendedTier: r2.recommended_tier,
+        requiresBrowser: Boolean(r2.requires_browser),
+        knownFeedUrl: r2.known_feed_url,
+        avgQualityScore: r2.avg_quality_score,
+        avgLatencyMs: r2.avg_latency_ms,
+        successCount: r2.success_count,
+        failureCount: r2.failure_count,
+        lastStatus: r2.last_status,
+        lastUpdatedAt: r2.last_updated_at
       });
     });
   }
@@ -10313,18 +10337,18 @@ function extractFieldsFromRetrieval(input) {
     pushPrimitive(out, key, value, "structured.top_level");
   }
   const byName = /* @__PURE__ */ new Map();
-  for (const f of out) {
-    const prev = byName.get(f.fieldName);
-    if (!prev || f.valueText.length >= prev.valueText.length) byName.set(f.fieldName, f);
+  for (const f2 of out) {
+    const prev = byName.get(f2.fieldName);
+    if (!prev || f2.valueText.length >= prev.valueText.length) byName.set(f2.fieldName, f2);
   }
   return [...byName.values()].slice(0, 40);
 }
 function confidenceForField(qualityScore, sourceLayer, extractionMethod) {
-  let c = Math.max(0, Math.min(100, qualityScore));
-  if (sourceLayer === "live_browser") c = Math.min(100, c + 5);
-  if (sourceLayer === "ghost_cache") c = Math.max(0, c - 5);
-  if (extractionMethod.startsWith("structured")) c = Math.min(100, c + 3);
-  return Math.round(c);
+  let c3 = Math.max(0, Math.min(100, qualityScore));
+  if (sourceLayer === "live_browser") c3 = Math.min(100, c3 + 5);
+  if (sourceLayer === "ghost_cache") c3 = Math.max(0, c3 - 5);
+  if (extractionMethod.startsWith("structured")) c3 = Math.min(100, c3 + 3);
+  return Math.round(c3);
 }
 
 // server/memory/ghostFieldStore.ts
@@ -10340,8 +10364,8 @@ async function ingestRetrievalIntoGhostFieldsAsync(input) {
   let skippedLowConfidence = 0;
   const fields = [];
   const now = (/* @__PURE__ */ new Date()).toISOString();
-  for (const f of extracted) {
-    const confidence = confidenceForField(input.qualityScore, input.sourceLayer, f.extractionMethod);
+  for (const f2 of extracted) {
+    const confidence = confidenceForField(input.qualityScore, input.sourceLayer, f2.extractionMethod);
     if (confidence < 35) {
       skippedLowConfidence += 1;
       continue;
@@ -10352,21 +10376,21 @@ async function ingestRetrievalIntoGhostFieldsAsync(input) {
       hostname: input.hostname,
       url: input.url,
       entityKey: `${input.hostname}|${normalizeFieldName(input.url)}`,
-      fieldName: f.fieldName,
-      valueText: f.valueText,
-      valueType: f.valueType,
-      contentHash: hashFieldValue(f.valueText),
+      fieldName: f2.fieldName,
+      valueText: f2.valueText,
+      valueType: f2.valueType,
+      contentHash: hashFieldValue(f2.valueText),
       confidence,
       sourceLayer: input.sourceLayer,
-      extractionMethod: f.extractionMethod,
+      extractionMethod: f2.extractionMethod,
       verified: confidence >= 70,
       observedAt: now,
-      ttlSeconds: defaultTtlSecondsForField(f.fieldName),
+      ttlSeconds: defaultTtlSecondsForField(f2.fieldName),
       requestId: input.requestId ?? null
     });
     if (result.written) {
       written += 1;
-      fields.push(f.fieldName);
+      fields.push(f2.fieldName);
       if (result.changed) changed += 1;
     } else skippedLowConfidence += 1;
   }
@@ -10481,7 +10505,7 @@ var TenantRateLimiter = class {
     const now = Date.now();
     const windowStart = now - this.windowMs;
     const prev = this.hits.get(key) || [];
-    const recent = prev.filter((t) => t > windowStart);
+    const recent = prev.filter((t2) => t2 > windowStart);
     if (recent.length >= this.limitPerMin) {
       this.hits.set(key, recent);
       const resetAt = (recent[0] || now) + this.windowMs;
@@ -11062,7 +11086,7 @@ function assertAuthMode(allowedModes) {
   };
 }
 function requireOrgRole(allowedRoles) {
-  const allowed = new Set(allowedRoles.map((r) => r.toLowerCase()));
+  const allowed = new Set(allowedRoles.map((r2) => r2.toLowerCase()));
   return (req, res, next) => {
     const tenant = req.tenant;
     if (!tenant) {
@@ -13495,8 +13519,8 @@ function createSaasRouter(deps) {
           });
           if (effectiveProjectId) {
             const p = result.comparison.previousSnapshot.projectId;
-            const c = result.comparison.currentSnapshot.projectId;
-            if (p && p !== effectiveProjectId || c && c !== effectiveProjectId) {
+            const c3 = result.comparison.currentSnapshot.projectId;
+            if (p && p !== effectiveProjectId || c3 && c3 !== effectiveProjectId) {
               return res.status(403).json({
                 ok: false,
                 toolName,
@@ -15165,8 +15189,8 @@ function renderSitemapXml(baseUrl, kind) {
   if (kind === "index") {
     const children = ["main", "docs", "blog", "api", "guides"];
     const entries = children.map(
-      (c) => `  <sitemap>
-    <loc>${baseUrl}/sitemaps/${c}.xml</loc>
+      (c3) => `  <sitemap>
+    <loc>${baseUrl}/sitemaps/${c3}.xml</loc>
     <lastmod>2026-12-06T00:00:00Z</lastmod>
   </sitemap>`
     ).join("\n");
@@ -15583,16 +15607,16 @@ function percentile(sortedValues, p) {
 }
 function summarizeSplit(results) {
   const total = results.length;
-  const accessible = results.filter((r) => r.shouldSucceed);
-  const accessibleSuccess = accessible.filter((r) => r.success);
-  const negative = results.filter((r) => !r.shouldSucceed);
-  const outcomeMatched = results.filter((r) => r.expectedOutcomeMatched).length;
-  const negativeMatched = negative.filter((r) => r.expectedOutcomeMatched).length;
-  const measuredLatencies = results.filter((r) => r.outcomeClassification !== "security_rejection").map((r) => r.latencyMs).sort((a, b) => a - b);
-  const qualities = accessibleSuccess.map((r) => r.qualityScore);
+  const accessible = results.filter((r2) => r2.shouldSucceed);
+  const accessibleSuccess = accessible.filter((r2) => r2.success);
+  const negative = results.filter((r2) => !r2.shouldSucceed);
+  const outcomeMatched = results.filter((r2) => r2.expectedOutcomeMatched).length;
+  const negativeMatched = negative.filter((r2) => r2.expectedOutcomeMatched).length;
+  const measuredLatencies = results.filter((r2) => r2.outcomeClassification !== "security_rejection").map((r2) => r2.latencyMs).sort((a, b) => a - b);
+  const qualities = accessibleSuccess.map((r2) => r2.qualityScore);
   const layerDistribution = {};
-  for (const r of results) {
-    layerDistribution[r.layer] = (layerDistribution[r.layer] || 0) + 1;
+  for (const r2 of results) {
+    layerDistribution[r2.layer] = (layerDistribution[r2.layer] || 0) + 1;
   }
   return {
     totalUrls: total,
@@ -15869,7 +15893,7 @@ var BenchmarkEngine = class {
       const sortedLatencies = [...latencies].sort((a, b) => a - b);
       const total = items.length;
       const accessibleSuccessRate = accessibleTotal > 0 ? Number((accessibleSuccessful / accessibleTotal).toFixed(2)) : 0;
-      const totalOutcomeMatched = itemResults.filter((r) => r.expectedOutcomeMatched).length;
+      const totalOutcomeMatched = itemResults.filter((r2) => r2.expectedOutcomeMatched).length;
       const expectedOutcomeAccuracy = total > 0 ? Number((totalOutcomeMatched / total).toFixed(2)) : 0;
       const errorHandlingAccuracy = errorHandlingTotal > 0 ? Number((errorHandlingCorrect / errorHandlingTotal).toFixed(2)) : 1;
       const avgLatencyMs = latencies.length ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length) : 0;
@@ -15883,8 +15907,8 @@ var BenchmarkEngine = class {
       const structuredDataAccuracy = successfulExtractionsCount > 0 ? Number((structuredMatches / successfulExtractionsCount).toFixed(2)) : 0;
       const metadataAccuracy = successfulExtractionsCount > 0 ? Number((metadataMatches / successfulExtractionsCount).toFixed(2)) : 0;
       let totalUnits = 0;
-      for (const r of itemResults) {
-        totalUnits += estimateRetrievalCost(r.layer, !r.success).costUnits;
+      for (const r2 of itemResults) {
+        totalUnits += estimateRetrievalCost(r2.layer, !r2.success).costUnits;
       }
       const totalEstimatedCostUsd = Number((totalUnits * 28e-5).toFixed(4));
       const costPer1kSuccessUsd = accessibleSuccessful > 0 ? Number((totalEstimatedCostUsd / accessibleSuccessful * 1e3).toFixed(2)) : 0;
@@ -15916,9 +15940,9 @@ var BenchmarkEngine = class {
       const coldAvgLatencyMs = coldLatencies.length ? Math.round(coldLatencies.reduce((a, b) => a + b, 0) / coldLatencies.length) : avgLatencyMs;
       const warmAvgLatencyMs = warmLatencies.length ? Math.round(warmLatencies.reduce((a, b) => a + b, 0) / warmLatencies.length) : null;
       const failedCount = total - accessibleSuccessful;
-      const publicLiveResults = itemResults.filter((r) => r.testType === "public_live");
+      const publicLiveResults = itemResults.filter((r2) => r2.testType === "public_live");
       const controlledFixtureResults = itemResults.filter(
-        (r) => r.testType === "controlled_fixture"
+        (r2) => r2.testType === "controlled_fixture"
       );
       const record = {
         runId,
@@ -16952,15 +16976,15 @@ This file provides a concise, factual index for automated tools, search systems,
 }
 function buildLlmsFullTxt(ctx) {
   const b = ctx.baseUrl;
-  const toolSections = MCP_TOOL_CATALOG.map((t) => {
-    const props = Object.entries(t.inputSchema.properties).map(([k, v]) => {
-      const requiredList = "required" in t.inputSchema && Array.isArray(t.inputSchema.required) ? t.inputSchema.required : [];
+  const toolSections = MCP_TOOL_CATALOG.map((t2) => {
+    const props = Object.entries(t2.inputSchema.properties).map(([k, v]) => {
+      const requiredList = "required" in t2.inputSchema && Array.isArray(t2.inputSchema.required) ? t2.inputSchema.required : [];
       const req = requiredList.includes(k) ? "required" : "optional";
       const enumVals = "enum" in v && Array.isArray(v.enum) ? ` [${v.enum.join(" | ")}]` : "";
       return `  - \`${k}\` (${v.type}${enumVals}, ${req}): ${v.description}`;
     }).join("\n");
-    return `### \`${t.name}\`
-${t.description}
+    return `### \`${t2.name}\`
+${t2.description}
 
 Parameters:
 ${props}`;
@@ -18380,19 +18404,19 @@ async function runDiscoveryAudit(ctx, options = {}) {
       issues
     };
   });
-  const mcpTools = MCP_TOOL_CATALOG.map((t) => {
-    const paramNames = Object.keys(t.inputSchema.properties);
-    const requiredParams = "required" in t.inputSchema && Array.isArray(t.inputSchema.required) ? [...t.inputSchema.required] : [];
-    const hasDescription = Boolean(t.description && t.description.length >= 20);
-    const hasInputSchema = t.inputSchema.type === "object" && paramNames.length > 0;
+  const mcpTools = MCP_TOOL_CATALOG.map((t2) => {
+    const paramNames = Object.keys(t2.inputSchema.properties);
+    const requiredParams = "required" in t2.inputSchema && Array.isArray(t2.inputSchema.required) ? [...t2.inputSchema.required] : [];
+    const hasDescription = Boolean(t2.description && t2.description.length >= 20);
+    const hasInputSchema = t2.inputSchema.type === "object" && paramNames.length > 0;
     const issues = [];
     if (!hasDescription) issues.push("Tool description is too short.");
     if (!hasInputSchema) issues.push("Tool input schema is missing properties.");
-    for (const r of requiredParams) {
-      if (!paramNames.includes(r)) issues.push(`Required param "${r}" missing from properties.`);
+    for (const r2 of requiredParams) {
+      if (!paramNames.includes(r2)) issues.push(`Required param "${r2}" missing from properties.`);
     }
     return {
-      name: t.name,
+      name: t2.name,
       hasDescription,
       hasInputSchema,
       requiredParams,
@@ -18436,7 +18460,7 @@ async function runDiscoveryAudit(ctx, options = {}) {
     return checks.filter(Boolean).length / checks.length;
   });
   const crawlabilityScore = Math.round(pageScores.reduce((a, b) => a + b, 0) / pageScores.length * 100);
-  const validToolsCount = mcpTools.filter((t) => t.valid).length;
+  const validToolsCount = mcpTools.filter((t2) => t2.valid).length;
   const mcpScore = Math.round(validToolsCount / mcpTools.length * 100);
   const openApiPathCount = Object.keys(openApi.paths).length;
   const apiDiscoverabilityScore = Math.min(
@@ -19669,7 +19693,7 @@ var CHANGEFREQ_TO_SECONDS = {
 function summarizeFreshness(freshness, sitemapCap) {
   if (!freshness) {
     const sitemapFreqs = Array.isArray(sitemapCap?.metadata?.changeFreqs) ? sitemapCap.metadata.changeFreqs : [];
-    const mappedHint = sitemapFreqs.map((f) => CHANGEFREQ_TO_SECONDS[f]).find((v) => typeof v === "number");
+    const mappedHint = sitemapFreqs.map((f2) => CHANGEFREQ_TO_SECONDS[f2]).find((v) => typeof v === "number");
     if (mappedHint) {
       return {
         etagSupported: false,
@@ -19718,7 +19742,7 @@ function summarizeFreshness(freshness, sitemapCap) {
     freshnessStatus = "header_hint";
   } else {
     const sitemapFreqs = Array.isArray(sitemapCap?.metadata?.changeFreqs) ? sitemapCap.metadata.changeFreqs : [];
-    const mappedHint = sitemapFreqs.map((f) => CHANGEFREQ_TO_SECONDS[f]).find((v) => typeof v === "number");
+    const mappedHint = sitemapFreqs.map((f2) => CHANGEFREQ_TO_SECONDS[f2]).find((v) => typeof v === "number");
     if (mappedHint) {
       estimatedUpdateIntervalSec = mappedHint;
       frequencySource = "sitemap_hint";
@@ -19772,17 +19796,17 @@ function selectBestMethodFromStats(methods, policy) {
 function recommendRetrievalStrategy(params) {
   const targetPattern = normalizePathPattern(params.url);
   const { record: matchedPath } = findBestMatchingPattern(params.pathProfiles, params.url);
-  const matchedFreshness = params.freshnessRecords.find((f) => f.pathPattern === (matchedPath?.pathPattern ?? targetPattern)) ?? params.freshnessRecords[0] ?? null;
-  const sitemapCap = params.capabilities.find((c) => c.capabilityType === "sitemap" && c.status === "verified") ?? null;
+  const matchedFreshness = params.freshnessRecords.find((f2) => f2.pathPattern === (matchedPath?.pathPattern ?? targetPattern)) ?? params.freshnessRecords[0] ?? null;
+  const sitemapCap = params.capabilities.find((c3) => c3.capabilityType === "sitemap" && c3.status === "verified") ?? null;
   const freshnessSummary = summarizeFreshness(matchedFreshness, sitemapCap);
   const verifiedFeed = params.capabilities.find(
-    (c) => (c.capabilityType === "rss" || c.capabilityType === "atom" || c.capabilityType === "feed_json") && c.status === "verified"
+    (c3) => (c3.capabilityType === "rss" || c3.capabilityType === "atom" || c3.capabilityType === "feed_json") && c3.status === "verified"
   );
   const verifiedLlms = params.capabilities.find(
-    (c) => c.capabilityType === "llms_txt" && c.status === "verified"
+    (c3) => c3.capabilityType === "llms_txt" && c3.status === "verified"
   );
   const verifiedOpenApi = params.capabilities.find(
-    (c) => c.capabilityType === "openapi" && c.status === "verified"
+    (c3) => c3.capabilityType === "openapi" && c3.status === "verified"
   );
   const preferredSourceUrl = verifiedFeed?.targetUrl ?? verifiedLlms?.targetUrl ?? verifiedOpenApi?.targetUrl ?? null;
   const reasons = [];
@@ -19997,7 +20021,7 @@ var SourceIntelligenceRegistry = class {
           ssrfOptions: this.ssrfOptions
         });
         const sched = await this.getDb().getSirSchedule(hostname);
-        return { crawlDelaySec: sched?.crawlDelaySec ?? out.capabilities.find((c) => c.capabilityType === "robots")?.metadata?.crawlDelaySec ?? null };
+        return { crawlDelaySec: sched?.crawlDelaySec ?? out.capabilities.find((c3) => c3.capabilityType === "robots")?.metadata?.crawlDelaySec ?? null };
       }
     });
     if (options.schedulerEnabled && this.enabled) {
@@ -20552,7 +20576,7 @@ var SourceIntelligenceRegistry = class {
     if (!options.refresh) {
       const existingCaps = await db.listSirCapabilities(hostname, tenantScope);
       const sched = await db.getSirSchedule(hostname);
-      const hasPageSpecificOrRoot = pagePattern === "/" || existingCaps.some((c) => c.pathPattern === pagePattern);
+      const hasPageSpecificOrRoot = pagePattern === "/" || existingCaps.some((c3) => c3.pathPattern === pagePattern);
       if (existingCaps.length > 0 && sched?.lastProbeAt && hasPageSpecificOrRoot) {
         const ageSec = (Date.now() - Date.parse(sched.lastProbeAt)) / 1e3;
         if (ageSec < 3600) {
@@ -20560,9 +20584,9 @@ var SourceIntelligenceRegistry = class {
             hostname,
             cached: true,
             probeDurationMs: 0,
-            discoveredCount: existingCaps.filter((c) => c.status === "discovered").length,
-            verifiedCount: existingCaps.filter((c) => c.status === "verified").length,
-            failedCount: existingCaps.filter((c) => c.status === "failed").length,
+            discoveredCount: existingCaps.filter((c3) => c3.status === "discovered").length,
+            verifiedCount: existingCaps.filter((c3) => c3.status === "verified").length,
+            failedCount: existingCaps.filter((c3) => c3.status === "failed").length,
             capabilities: existingCaps
           };
         }
@@ -20607,9 +20631,9 @@ var SourceIntelligenceRegistry = class {
           hostname,
           cached: false,
           probeDurationMs: Math.max(1, Math.round(performance.now() - start)),
-          discoveredCount: allCaps.filter((c) => c.status === "discovered").length,
-          verifiedCount: allCaps.filter((c) => c.status === "verified").length,
-          failedCount: allCaps.filter((c) => c.status === "failed").length,
+          discoveredCount: allCaps.filter((c3) => c3.status === "discovered").length,
+          verifiedCount: allCaps.filter((c3) => c3.status === "verified").length,
+          failedCount: allCaps.filter((c3) => c3.status === "failed").length,
           capabilities: allCaps
         };
       } catch (err) {
@@ -20631,9 +20655,9 @@ var SourceIntelligenceRegistry = class {
     const profiles = db.listSirDomainProfiles(tenantScope, limit, search);
     return profiles.map((p) => {
       const caps = db.listSirCapabilities(p.hostname, tenantScope);
-      const verified = Array.from(new Set(caps.filter((c) => c.status === "verified").map((c) => c.capabilityType)));
-      const discovered = Array.from(new Set(caps.filter((c) => c.status === "discovered").map((c) => c.capabilityType)));
-      const failed = Array.from(new Set(caps.filter((c) => c.status === "failed").map((c) => c.capabilityType)));
+      const verified = Array.from(new Set(caps.filter((c3) => c3.status === "verified").map((c3) => c3.capabilityType)));
+      const discovered = Array.from(new Set(caps.filter((c3) => c3.status === "discovered").map((c3) => c3.capabilityType)));
+      const failed = Array.from(new Set(caps.filter((c3) => c3.status === "failed").map((c3) => c3.capabilityType)));
       const conf = calculateConfidence(p.totalRequests, p.successCount, p.consecutiveFailures);
       return {
         hostname: p.hostname,
@@ -20656,9 +20680,9 @@ var SourceIntelligenceRegistry = class {
     const results = [];
     for (const p of profiles) {
       const caps = await db.listSirCapabilities(p.hostname, tenantScope);
-      const verified = Array.from(new Set(caps.filter((c) => c.status === "verified").map((c) => c.capabilityType)));
-      const discovered = Array.from(new Set(caps.filter((c) => c.status === "discovered").map((c) => c.capabilityType)));
-      const failed = Array.from(new Set(caps.filter((c) => c.status === "failed").map((c) => c.capabilityType)));
+      const verified = Array.from(new Set(caps.filter((c3) => c3.status === "verified").map((c3) => c3.capabilityType)));
+      const discovered = Array.from(new Set(caps.filter((c3) => c3.status === "discovered").map((c3) => c3.capabilityType)));
+      const failed = Array.from(new Set(caps.filter((c3) => c3.status === "failed").map((c3) => c3.capabilityType)));
       const conf = calculateConfidence(p.totalRequests, p.successCount, p.consecutiveFailures);
       results.push({
         hostname: p.hostname,
@@ -20688,13 +20712,13 @@ var SourceIntelligenceRegistry = class {
       arr.push(ev);
       evidenceByCap.set(ev.capabilityId, arr);
     }
-    const enrichedCaps = capabilities.map((c) => ({
-      ...c,
-      evidence: (evidenceByCap.get(c.capabilityId) ?? []).slice(0, 5)
+    const enrichedCaps = capabilities.map((c3) => ({
+      ...c3,
+      evidence: (evidenceByCap.get(c3.capabilityId) ?? []).slice(0, 5)
     }));
     const pathProfiles = db.listSirPathProfiles(tenantScope, hostname);
     const freshnessRecords = db.listSirFreshnessForDomain(tenantScope, hostname);
-    const sitemapCap = enrichedCaps.find((c) => c.capabilityType === "sitemap" && c.status === "verified") ?? null;
+    const sitemapCap = enrichedCaps.find((c3) => c3.capabilityType === "sitemap" && c3.status === "verified") ?? null;
     const total = domainProfile?.totalRequests ?? 0;
     const succ = domainProfile?.successCount ?? 0;
     const consec = domainProfile?.consecutiveFailures ?? 0;
@@ -20724,7 +20748,7 @@ var SourceIntelligenceRegistry = class {
       },
       capabilities: enrichedCaps,
       pathProfiles: pathProfiles.map((pp) => {
-        const c = calculateConfidence(pp.sampleCount, pp.successCount, pp.consecutiveFailures);
+        const c3 = calculateConfidence(pp.sampleCount, pp.successCount, pp.consecutiveFailures);
         return {
           pathPattern: pp.pathPattern,
           sampleCount: pp.sampleCount,
@@ -20734,8 +20758,8 @@ var SourceIntelligenceRegistry = class {
           p95LatencyMs: pp.p95LatencyMs,
           avgQualityScore: pp.avgQualityScore,
           browserEscalationCount: pp.browserEscalationCount,
-          confidence: c.confidence,
-          confidenceLabel: c.confidenceLabel,
+          confidence: c3.confidence,
+          confidenceLabel: c3.confidenceLabel,
           methods: pp.methods,
           lastSeenAt: pp.lastSeenAt
         };
@@ -20765,13 +20789,13 @@ var SourceIntelligenceRegistry = class {
       arr.push(ev);
       evidenceByCap.set(ev.capabilityId, arr);
     }
-    const enrichedCaps = capabilities.map((c) => ({
-      ...c,
-      evidence: (evidenceByCap.get(c.capabilityId) ?? []).slice(0, 5)
+    const enrichedCaps = capabilities.map((c3) => ({
+      ...c3,
+      evidence: (evidenceByCap.get(c3.capabilityId) ?? []).slice(0, 5)
     }));
     const pathProfiles = await db.listSirPathProfiles(tenantScope, hostname);
     const freshnessRecords = await db.listSirFreshnessForDomain(tenantScope, hostname);
-    const sitemapCap = enrichedCaps.find((c) => c.capabilityType === "sitemap" && c.status === "verified") ?? null;
+    const sitemapCap = enrichedCaps.find((c3) => c3.capabilityType === "sitemap" && c3.status === "verified") ?? null;
     const total = domainProfile?.totalRequests ?? 0;
     const succ = domainProfile?.successCount ?? 0;
     const consec = domainProfile?.consecutiveFailures ?? 0;
@@ -20811,7 +20835,7 @@ var SourceIntelligenceRegistry = class {
       },
       capabilities: enrichedCaps,
       pathProfiles: pathProfiles.map((pp) => {
-        const c = calculateConfidence(pp.sampleCount, pp.successCount, pp.consecutiveFailures);
+        const c3 = calculateConfidence(pp.sampleCount, pp.successCount, pp.consecutiveFailures);
         return {
           pathPattern: pp.pathPattern,
           sampleCount: pp.sampleCount,
@@ -20821,8 +20845,8 @@ var SourceIntelligenceRegistry = class {
           p95LatencyMs: pp.p95LatencyMs,
           avgQualityScore: pp.avgQualityScore,
           browserEscalationCount: pp.browserEscalationCount,
-          confidence: c.confidence,
-          confidenceLabel: c.confidenceLabel,
+          confidence: c3.confidence,
+          confidenceLabel: c3.confidenceLabel,
           methods: pp.methods,
           lastSeenAt: pp.lastSeenAt
         };
@@ -21034,7 +21058,7 @@ var SourceIntelligenceRegistry = class {
     const p50 = sortedLats.length ? sortedLats[Math.floor(sortedLats.length * 0.5)] : 0;
     const p95 = sortedLats.length ? sortedLats[Math.min(sortedLats.length - 1, Math.floor(sortedLats.length * 0.95))] : 0;
     const max = sortedLats.length ? sortedLats[sortedLats.length - 1] : 0;
-    const filtered = tenantScope && tenantScope !== GLOBAL_TENANT_SCOPE ? this.recentShadowComparisons.filter((c) => c.tenantScope === tenantScope) : this.recentShadowComparisons;
+    const filtered = tenantScope && tenantScope !== GLOBAL_TENANT_SCOPE ? this.recentShadowComparisons.filter((c3) => c3.tenantScope === tenantScope) : this.recentShadowComparisons;
     return {
       totalShadowConsultations: total,
       recommendationsGenerated: this.shadowRecommendationsGenerated,
@@ -21092,7 +21116,7 @@ function normalizeBaseRole(request4) {
 }
 async function authorizeKnowledgeAccess(store, request4) {
   const actorType = request4.apiKeyId ? "api_key" : request4.userId ? "user" : "system";
-  const actorId = request4.apiKeyId || request4.userId || "anonymous";
+  const actorId2 = request4.apiKeyId || request4.userId || "anonymous";
   const deny = async (reason, denialCode, spaceObj, memObj) => {
     const audit2 = await store.logAccessAudit({
       tenantId: request4.tenantId,
@@ -21100,7 +21124,7 @@ async function authorizeKnowledgeAccess(store, request4) {
       artifactVersionId: request4.artifactVersionId ?? null,
       action: "access_evaluation",
       actorType,
-      actorId,
+      actorId: actorId2,
       purpose: request4.purpose,
       decision: "DENIED",
       denialReason: `${denialCode}: ${reason}`,
@@ -21277,7 +21301,7 @@ async function authorizeKnowledgeAccess(store, request4) {
     artifactVersionId: request4.artifactVersionId ?? null,
     action: "access_authorized",
     actorType,
-    actorId,
+    actorId: actorId2,
     purpose: request4.purpose,
     decision: "ALLOWED",
     denialReason: null,
@@ -21943,17 +21967,17 @@ function createOriginZeroMcpServer(options) {
                     modeUsed: result.modeUsed,
                     total: result.total,
                     warnings: result.warnings,
-                    results: result.results.map((r) => ({
-                      chunkId: r.chunkId,
-                      document: r.document,
-                      page: r.page,
-                      sectionHeading: r.sectionHeading,
-                      spaceId: r.spaceId,
-                      governanceRepresentation: r.governanceRepresentation,
-                      isTrainingBlocked: r.isTrainingBlocked,
-                      score: r.retrieval.score,
-                      text: r.text,
-                      evidence: r.evidence
+                    results: result.results.map((r2) => ({
+                      chunkId: r2.chunkId,
+                      document: r2.document,
+                      page: r2.page,
+                      sectionHeading: r2.sectionHeading,
+                      spaceId: r2.spaceId,
+                      governanceRepresentation: r2.governanceRepresentation,
+                      isTrainingBlocked: r2.isTrainingBlocked,
+                      score: r2.retrieval.score,
+                      text: r2.text,
+                      evidence: r2.evidence
                     }))
                   },
                   null,
@@ -22533,31 +22557,31 @@ async function executeResearch(request4, urls, deps, timeoutSignal, startedAt) {
       sources.push({ citationId: null, url, requestId: null, layer: null, httpStatus: null, qualityScore: null, truncated: false, error: message });
       return;
     }
-    const r = outcome.value;
-    const ok = r.httpStatus >= 200 && r.httpStatus < 300 && r.markdown.trim().length > 0;
+    const r2 = outcome.value;
+    const ok = r2.httpStatus >= 200 && r2.httpStatus < 300 && r2.markdown.trim().length > 0;
     if (!ok) {
       sources.push({
         citationId: null,
-        url: r.url,
-        requestId: r.requestId,
-        layer: r.selectedLayer,
-        httpStatus: r.httpStatus,
-        qualityScore: r.qualityScore,
+        url: r2.url,
+        requestId: r2.requestId,
+        layer: r2.selectedLayer,
+        httpStatus: r2.httpStatus,
+        qualityScore: r2.qualityScore,
         truncated: false,
-        error: `No usable content (HTTP ${r.httpStatus}).`
+        error: `No usable content (HTTP ${r2.httpStatus}).`
       });
       return;
     }
-    const { text, truncated } = sanitizeSourceText(r.markdown, limits.maxSourceChars);
+    const { text, truncated } = sanitizeSourceText(r2.markdown, limits.maxSourceChars);
     const id = usable.length + 1;
-    usable.push({ id, url: r.url, text, requestId: r.requestId });
+    usable.push({ id, url: r2.url, text, requestId: r2.requestId });
     sources.push({
       citationId: id,
-      url: r.url,
-      requestId: r.requestId,
-      layer: r.selectedLayer,
-      httpStatus: r.httpStatus,
-      qualityScore: r.qualityScore,
+      url: r2.url,
+      requestId: r2.requestId,
+      layer: r2.selectedLayer,
+      httpStatus: r2.httpStatus,
+      qualityScore: r2.qualityScore,
       truncated,
       error: null
     });
@@ -22812,17 +22836,17 @@ function diffPrices(prevPrices = [], currPrices = []) {
   return changes;
 }
 function diffFeatures(prevFeatures = [], currFeatures = []) {
-  const prevSet = new Set(prevFeatures.map((f) => f.toLowerCase()));
-  const currSet = new Set(currFeatures.map((f) => f.toLowerCase()));
+  const prevSet = new Set(prevFeatures.map((f2) => f2.toLowerCase()));
+  const currSet = new Set(currFeatures.map((f2) => f2.toLowerCase()));
   const changes = [];
-  for (const f of currFeatures) {
-    if (!prevSet.has(f.toLowerCase())) {
-      changes.push({ kind: "added", text: f });
+  for (const f2 of currFeatures) {
+    if (!prevSet.has(f2.toLowerCase())) {
+      changes.push({ kind: "added", text: f2 });
     }
   }
-  for (const f of prevFeatures) {
-    if (!currSet.has(f.toLowerCase())) {
-      changes.push({ kind: "removed", text: f });
+  for (const f2 of prevFeatures) {
+    if (!currSet.has(f2.toLowerCase())) {
+      changes.push({ kind: "removed", text: f2 });
     }
   }
   return changes;
@@ -22975,7 +22999,7 @@ function compareSnapshots(previous, current, options = {}) {
       detectionMethod: "deterministic_diff"
     });
   }
-  const removedChars = blockDiff.removed.reduce((sum, r) => sum + r.previousText.length, 0);
+  const removedChars = blockDiff.removed.reduce((sum, r2) => sum + r2.previousText.length, 0);
   const prevTotalChars = Math.max(1, prevNorm.length);
   const removalRatio = removedChars / prevTotalChars;
   for (const rem of blockDiff.removed.slice(0, 25)) {
@@ -23339,10 +23363,10 @@ function sanitizeTemporalMetadata(structuredJson, normalizedContent, extra = {})
         const arr = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
         for (const item of arr) {
           if (item && typeof item === "object" && "@type" in item) {
-            const t = item["@type"];
-            if (typeof t === "string") structuredDataTypes.push(t);
-            else if (Array.isArray(t)) {
-              for (const entry of t) if (typeof entry === "string") structuredDataTypes.push(entry);
+            const t2 = item["@type"];
+            if (typeof t2 === "string") structuredDataTypes.push(t2);
+            else if (Array.isArray(t2)) {
+              for (const entry of t2) if (typeof entry === "string") structuredDataTypes.push(entry);
             }
           }
         }
@@ -24023,30 +24047,30 @@ var TemporalStore = class {
           similarity_score, evidence_json, detected_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
-      for (const c of changes) {
+      for (const c3 of changes) {
         stmt.run(
-          c.changeId,
-          c.tenantId,
-          c.projectId,
-          c.monitorId,
-          c.canonicalUrl,
-          c.previousSnapshotId,
-          c.currentSnapshotId,
-          c.changeType,
-          c.severity,
-          c.summary,
-          c.firstObservedAt,
-          c.lastObservedUnchangedAt,
-          c.estimatedIntervalEarliest,
-          c.estimatedIntervalLatest,
-          c.similarityScore,
-          JSON.stringify(c.evidence),
-          c.detectedAt
+          c3.changeId,
+          c3.tenantId,
+          c3.projectId,
+          c3.monitorId,
+          c3.canonicalUrl,
+          c3.previousSnapshotId,
+          c3.currentSnapshotId,
+          c3.changeType,
+          c3.severity,
+          c3.summary,
+          c3.firstObservedAt,
+          c3.lastObservedUnchangedAt,
+          c3.estimatedIntervalEarliest,
+          c3.estimatedIntervalLatest,
+          c3.similarityScore,
+          JSON.stringify(c3.evidence),
+          c3.detectedAt
         );
       }
       return;
     }
-    for (const c of changes) {
+    for (const c3 of changes) {
       await backend.db.executeQuery(
         `INSERT INTO temporal_changes (
           change_id, tenant_id, project_id, monitor_id, canonical_url,
@@ -24056,23 +24080,23 @@ var TemporalStore = class {
           similarity_score, evidence_json, detected_at
         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
         [
-          c.changeId,
-          c.tenantId,
-          c.projectId,
-          c.monitorId,
-          c.canonicalUrl,
-          c.previousSnapshotId,
-          c.currentSnapshotId,
-          c.changeType,
-          c.severity,
-          c.summary,
-          c.firstObservedAt,
-          c.lastObservedUnchangedAt,
-          c.estimatedIntervalEarliest,
-          c.estimatedIntervalLatest,
-          c.similarityScore,
-          JSON.stringify(c.evidence),
-          c.detectedAt
+          c3.changeId,
+          c3.tenantId,
+          c3.projectId,
+          c3.monitorId,
+          c3.canonicalUrl,
+          c3.previousSnapshotId,
+          c3.currentSnapshotId,
+          c3.changeType,
+          c3.severity,
+          c3.summary,
+          c3.firstObservedAt,
+          c3.lastObservedUnchangedAt,
+          c3.estimatedIntervalEarliest,
+          c3.estimatedIntervalLatest,
+          c3.similarityScore,
+          JSON.stringify(c3.evidence),
+          c3.detectedAt
         ]
       );
     }
@@ -24329,8 +24353,8 @@ var TemporalStore = class {
            WHERE ${conds2.join(" AND ")}
            ORDER BY m.updated_at DESC`
       ).all(...params2);
-      return rows.map((r) => {
-        const mapped = mapMonitorRow(r);
+      return rows.map((r2) => {
+        const mapped = mapMonitorRow(r2);
         if (opts.includeChecks) {
           const checks = backend.db.prepare(
             `SELECT * FROM temporal_monitor_checks
@@ -25026,7 +25050,7 @@ var TemporalIntelligenceService = class {
       await this.store.recordMonitorCheck(check);
       if (capture.changes.length > 0) {
         const threshold = SEVERITY_ORDER[monitor.notifyOnSeverity ?? "medium"];
-        const notable = capture.changes.filter((c) => SEVERITY_ORDER[c.severity] >= threshold);
+        const notable = capture.changes.filter((c3) => SEVERITY_ORDER[c3.severity] >= threshold);
         if (notable.length > 0) {
           logStructured("info", "temporal_change_detected", {
             tenantId: monitor.tenantId,
@@ -25034,7 +25058,7 @@ var TemporalIntelligenceService = class {
             canonicalUrl: monitor.canonicalUrl,
             changesCount: notable.length,
             highestSeverity: notable.reduce(
-              (acc, c) => SEVERITY_ORDER[c.severity] > SEVERITY_ORDER[acc] ? c.severity : acc,
+              (acc, c3) => SEVERITY_ORDER[c3.severity] > SEVERITY_ORDER[acc] ? c3.severity : acc,
               "insignificant"
             )
           });
@@ -25341,8 +25365,8 @@ function createTemporalRouter(service, options = {}) {
       });
       if (scope.projectId) {
         const p = result.comparison.previousSnapshot.projectId;
-        const c = result.comparison.currentSnapshot.projectId;
-        if (p && p !== scope.projectId || c && c !== scope.projectId) {
+        const c3 = result.comparison.currentSnapshot.projectId;
+        if (p && p !== scope.projectId || c3 && c3 !== scope.projectId) {
           return res.status(403).json({ error: "Access denied for this project.", code: "FORBIDDEN" });
         }
       }
@@ -27547,8 +27571,8 @@ var VaultStore = class {
         [now, now, artifactId, tenantId]
       );
       const gcBlobs = [];
-      for (const r of verRes.rows) {
-        const sha256 = String(r.sha256);
+      for (const r2 of verRes.rows) {
+        const sha256 = String(r2.sha256);
         const activeRes = await db.executeQuery(
           `SELECT COUNT(*)::int AS cnt
            FROM mi_artifact_versions v
@@ -28568,7 +28592,7 @@ var HtmlParser = class {
         const trs = el.querySelectorAll("tr");
         for (const tr of Array.from(trs)) {
           const cells = Array.from(tr.querySelectorAll("th, td")).map(
-            (c) => normalizeExtractedText(c.textContent || "")
+            (c3) => normalizeExtractedText(c3.textContent || "")
           );
           if (tr.querySelector("th") && headers.length === 0) {
             headers.push(...cells);
@@ -28674,7 +28698,7 @@ var DocxParser = class {
         const paragraphs2 = xmlMatches.map((p) => {
           const tMatches = p.match(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g);
           if (!tMatches) return "";
-          return tMatches.map((t) => t.replace(/<[^>]+>/g, "")).join("");
+          return tMatches.map((t2) => t2.replace(/<[^>]+>/g, "")).join("");
         });
         docXmlText = paragraphs2.join("\n\n");
       }
@@ -28736,7 +28760,7 @@ var XlsxParser = class {
     fs16.closeSync(fd);
     const textPreview = buf.toString("latin1");
     const cellMatches = textPreview.match(/<v\b[^>]*>([\s\S]*?)<\/v>/g);
-    const cells = cellMatches ? cellMatches.map((c) => c.replace(/<[^>]+>/g, "").trim()) : [];
+    const cells = cellMatches ? cellMatches.map((c3) => c3.replace(/<[^>]+>/g, "").trim()) : [];
     const rows = [];
     for (let i = 0; i < cells.length; i += 5) {
       rows.push(cells.slice(i, i + 5));
@@ -28793,7 +28817,7 @@ var PptxParser = class {
     fs17.closeSync(fd);
     const textPreview = buf.toString("latin1");
     const tMatches = textPreview.match(/<a:t\b[^>]*>([\s\S]*?)<\/a:t>/g);
-    const textPieces = tMatches ? tMatches.map((t) => t.replace(/<[^>]+>/g, "").trim()).filter(Boolean) : [];
+    const textPieces = tMatches ? tMatches.map((t2) => t2.replace(/<[^>]+>/g, "").trim()).filter(Boolean) : [];
     const fullText = normalizeExtractedText(textPieces.join("\n\n"));
     const docBlockId = `blk_${crypto32.randomUUID().replace(/-/g, "").slice(0, 16)}`;
     const blocks = [
@@ -28852,7 +28876,7 @@ var PdfParser = class {
     if (extractedLines.length === 0) {
       const runs = textPreview.match(/[A-Za-z0-9\s.,;:!?()-]{4,}/g);
       if (runs) {
-        extractedLines = runs.map((r) => r.trim()).filter((r) => r.length > 3);
+        extractedLines = runs.map((r2) => r2.trim()).filter((r2) => r2.length > 3);
       }
     }
     const fullText = normalizeExtractedText(extractedLines.join("\n"));
@@ -30009,9 +30033,9 @@ function safeJsonParse6(raw, fallback) {
   }
 }
 function sanitizeFts5Query(raw) {
-  const tokens = raw.toLowerCase().replace(/[^\p{L}\p{N}_]+/gu, " ").trim().split(/\s+/).filter((t) => t.length >= 1).slice(0, 16);
+  const tokens = raw.toLowerCase().replace(/[^\p{L}\p{N}_]+/gu, " ").trim().split(/\s+/).filter((t2) => t2.length >= 1).slice(0, 16);
   if (tokens.length === 0) return "";
-  return tokens.map((t) => `"${t.replace(/"/g, "")}"`).join(" OR ");
+  return tokens.map((t2) => `"${t2.replace(/"/g, "")}"`).join(" OR ");
 }
 function mapChunkRow(row) {
   return {
@@ -30388,10 +30412,10 @@ var RetrievalStore = class {
   async upsertChunksForExtraction(input) {
     const backend = this.resolveBackend();
     const existingForExtraction = await this.listChunksForExtraction(input.tenantId, input.extractionId);
-    const existingIds = new Set(existingForExtraction.map((c) => c.chunkId));
+    const existingIds = new Set(existingForExtraction.map((c3) => c3.chunkId));
     const activePrev = await this.listActiveChunksForArtifact(input.tenantId, input.artifactId);
-    const activeByHash = new Map(activePrev.map((c) => [c.contentHash, c]));
-    const allHashesMatchSameExtraction = existingForExtraction.length === input.chunks.length && input.chunks.every((c) => existingIds.has(c.chunkId));
+    const activeByHash = new Map(activePrev.map((c3) => [c3.contentHash, c3]));
+    const allHashesMatchSameExtraction = existingForExtraction.length === input.chunks.length && input.chunks.every((c3) => existingIds.has(c3.chunkId));
     if (allHashesMatchSameExtraction && input.chunks.length > 0) {
       if (input.activateLatest) {
         await this.setOnlyExtractionActive(input.tenantId, input.artifactId, input.extractionId);
@@ -30750,17 +30774,17 @@ var RetrievalStore = class {
         `;
         const rows2 = backend.db.prepare(sql3).all(...params, ftsQuery, limit);
         if (rows2.length > 0) {
-          return rows2.map((r) => ({
-            chunk: mapChunkRow(r),
-            artifactFilename: String(r.sanitized_filename),
-            artifactCategory: String(r.file_category),
-            artifactFileExtension: String(r.file_extension),
-            artifactMetadata: safeJsonParse6(r.art_metadata, {}),
-            score: Math.max(0.01, Number(r.fts_score ?? 0.5))
+          return rows2.map((r2) => ({
+            chunk: mapChunkRow(r2),
+            artifactFilename: String(r2.sanitized_filename),
+            artifactCategory: String(r2.file_category),
+            artifactFileExtension: String(r2.file_extension),
+            artifactMetadata: safeJsonParse6(r2.art_metadata, {}),
+            score: Math.max(0.01, Number(r2.fts_score ?? 0.5))
           }));
         }
       }
-      const tokens = input.query.toLowerCase().split(/\s+/).map((t) => t.replace(/[^a-z0-9_.-]/gi, "")).filter((t) => t.length >= 2).slice(0, 8);
+      const tokens = input.query.toLowerCase().split(/\s+/).map((t2) => t2.replace(/[^a-z0-9_.-]/gi, "")).filter((t2) => t2.length >= 2).slice(0, 8);
       const likeClauses = [];
       const likeParams = [];
       for (const tok of tokens) {
@@ -30777,16 +30801,16 @@ var RetrievalStore = class {
         LIMIT ?
       `;
       const rows = backend.db.prepare(sql2).all(...params, ...likeParams, limit * 2);
-      return rows.map((r) => {
-        const textLower = `${String(r.section_heading ?? "")} ${String(r.content_text ?? "")}`.toLowerCase();
-        const matched = tokens.filter((t) => textLower.includes(t)).length;
+      return rows.map((r2) => {
+        const textLower = `${String(r2.section_heading ?? "")} ${String(r2.content_text ?? "")}`.toLowerCase();
+        const matched = tokens.filter((t2) => textLower.includes(t2)).length;
         const score = tokens.length > 0 ? matched / tokens.length : 0.25;
         return {
-          chunk: mapChunkRow(r),
-          artifactFilename: String(r.sanitized_filename),
-          artifactCategory: String(r.file_category),
-          artifactFileExtension: String(r.file_extension),
-          artifactMetadata: safeJsonParse6(r.art_metadata, {}),
+          chunk: mapChunkRow(r2),
+          artifactFilename: String(r2.sanitized_filename),
+          artifactCategory: String(r2.file_category),
+          artifactFileExtension: String(r2.file_extension),
+          artifactMetadata: safeJsonParse6(r2.art_metadata, {}),
           score
         };
       }).filter((h) => tokens.length === 0 || h.score > 0).sort((a, b) => b.score - a.score).slice(0, limit);
@@ -30845,13 +30869,13 @@ var RetrievalStore = class {
       LIMIT ${limitParam}
     `;
     const res = await backend.db.executeQuery(sql, pgParams);
-    return res.rows.map((r) => ({
-      chunk: mapChunkRow(r),
-      artifactFilename: String(r.sanitized_filename),
-      artifactCategory: String(r.file_category),
-      artifactFileExtension: String(r.file_extension),
-      artifactMetadata: safeJsonParse6(r.art_metadata, {}),
-      score: Math.max(0.01, Number(r.fts_score ?? 0.5))
+    return res.rows.map((r2) => ({
+      chunk: mapChunkRow(r2),
+      artifactFilename: String(r2.sanitized_filename),
+      artifactCategory: String(r2.file_category),
+      artifactFileExtension: String(r2.file_extension),
+      artifactMetadata: safeJsonParse6(r2.art_metadata, {}),
+      score: Math.max(0.01, Number(r2.fts_score ?? 0.5))
     }));
   }
   /**
@@ -30907,12 +30931,12 @@ var RetrievalStore = class {
            ORDER BY c.document_version DESC, c.chunk_index ASC
            LIMIT ?`
       ).all(...params, limit);
-      return rows.map((r) => ({
-        chunk: mapChunkRow(r),
-        artifactFilename: String(r.sanitized_filename),
-        artifactCategory: String(r.file_category),
-        artifactFileExtension: String(r.file_extension),
-        artifactMetadata: safeJsonParse6(r.art_metadata, {}),
+      return rows.map((r2) => ({
+        chunk: mapChunkRow(r2),
+        artifactFilename: String(r2.sanitized_filename),
+        artifactCategory: String(r2.file_category),
+        artifactFileExtension: String(r2.file_extension),
+        artifactMetadata: safeJsonParse6(r2.art_metadata, {}),
         score: 0
       }));
     }
@@ -30963,12 +30987,12 @@ var RetrievalStore = class {
        LIMIT $${idx}`,
       pgParams
     );
-    return res.rows.map((r) => ({
-      chunk: mapChunkRow(r),
-      artifactFilename: String(r.sanitized_filename),
-      artifactCategory: String(r.file_category),
-      artifactFileExtension: String(r.file_extension),
-      artifactMetadata: safeJsonParse6(r.art_metadata, {}),
+    return res.rows.map((r2) => ({
+      chunk: mapChunkRow(r2),
+      artifactFilename: String(r2.sanitized_filename),
+      artifactCategory: String(r2.file_category),
+      artifactFileExtension: String(r2.file_extension),
+      artifactMetadata: safeJsonParse6(r2.art_metadata, {}),
       score: 0
     }));
   }
@@ -30990,13 +31014,13 @@ var RetrievalStore = class {
            WHERE e.tenant_id = ? AND e.model_name = ? AND e.model_version = ? AND e.status = 'completed'
              AND a.status != 'deleted' ${activeCond}`
       ).all(tenantId, modelName, modelVersion);
-      return rows.map((r) => ({
-        embedding: mapEmbeddingRow(r),
-        chunk: mapChunkRow({ ...r, created_at: r.chunk_created_at }),
-        artifactFilename: String(r.sanitized_filename),
-        artifactCategory: String(r.file_category),
-        artifactFileExtension: String(r.file_extension),
-        artifactMetadata: safeJsonParse6(r.art_metadata, {})
+      return rows.map((r2) => ({
+        embedding: mapEmbeddingRow(r2),
+        chunk: mapChunkRow({ ...r2, created_at: r2.chunk_created_at }),
+        artifactFilename: String(r2.sanitized_filename),
+        artifactCategory: String(r2.file_category),
+        artifactFileExtension: String(r2.file_extension),
+        artifactMetadata: safeJsonParse6(r2.art_metadata, {})
       }));
     }
     const res = await backend.db.executeQuery(
@@ -31014,13 +31038,13 @@ var RetrievalStore = class {
          AND a.status != 'deleted' ${activeCond}`,
       [tenantId, modelName, modelVersion]
     );
-    return res.rows.map((r) => ({
-      embedding: mapEmbeddingRow(r),
-      chunk: mapChunkRow({ ...r, created_at: r.chunk_created_at }),
-      artifactFilename: String(r.sanitized_filename),
-      artifactCategory: String(r.file_category),
-      artifactFileExtension: String(r.file_extension),
-      artifactMetadata: safeJsonParse6(r.art_metadata, {})
+    return res.rows.map((r2) => ({
+      embedding: mapEmbeddingRow(r2),
+      chunk: mapChunkRow({ ...r2, created_at: r2.chunk_created_at }),
+      artifactFilename: String(r2.sanitized_filename),
+      artifactCategory: String(r2.file_category),
+      artifactFileExtension: String(r2.file_extension),
+      artifactMetadata: safeJsonParse6(r2.art_metadata, {})
     }));
   }
   async saveEvidenceRecords(records) {
@@ -31037,27 +31061,27 @@ var RetrievalStore = class {
       );
       backend.db.exec("BEGIN IMMEDIATE");
       try {
-        for (const r of records) {
+        for (const r2 of records) {
           stmt.run(
-            r.evidenceId,
-            r.tenantId,
-            r.queryText,
-            r.retrievalMethod,
-            r.rankingScore,
-            r.artifactId,
-            r.artifactVersionId,
-            r.extractionId,
-            r.chunkId,
-            r.documentVersion,
-            JSON.stringify(r.blockIds),
-            r.pageNumber,
-            r.sectionHeading,
-            r.tableRowIndex,
-            r.tableColumnName,
-            r.sourceText,
-            r.classification,
-            JSON.stringify(r.evidenceMetadata),
-            r.createdAt
+            r2.evidenceId,
+            r2.tenantId,
+            r2.queryText,
+            r2.retrievalMethod,
+            r2.rankingScore,
+            r2.artifactId,
+            r2.artifactVersionId,
+            r2.extractionId,
+            r2.chunkId,
+            r2.documentVersion,
+            JSON.stringify(r2.blockIds),
+            r2.pageNumber,
+            r2.sectionHeading,
+            r2.tableRowIndex,
+            r2.tableColumnName,
+            r2.sourceText,
+            r2.classification,
+            JSON.stringify(r2.evidenceMetadata),
+            r2.createdAt
           );
         }
         backend.db.exec("COMMIT");
@@ -31071,7 +31095,7 @@ var RetrievalStore = class {
       return;
     }
     await backend.db.runInTransaction(async () => {
-      for (const r of records) {
+      for (const r2 of records) {
         await backend.db.executeQuery(
           `INSERT INTO mi_evidence_records (
             evidence_id, tenant_id, query_text, retrieval_method, ranking_score,
@@ -31080,25 +31104,25 @@ var RetrievalStore = class {
             source_text, classification, evidence_metadata_json, created_at
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
           [
-            r.evidenceId,
-            r.tenantId,
-            r.queryText,
-            r.retrievalMethod,
-            r.rankingScore,
-            r.artifactId,
-            r.artifactVersionId,
-            r.extractionId,
-            r.chunkId,
-            r.documentVersion,
-            JSON.stringify(r.blockIds),
-            r.pageNumber,
-            r.sectionHeading,
-            r.tableRowIndex,
-            r.tableColumnName,
-            r.sourceText,
-            r.classification,
-            JSON.stringify(r.evidenceMetadata),
-            r.createdAt
+            r2.evidenceId,
+            r2.tenantId,
+            r2.queryText,
+            r2.retrievalMethod,
+            r2.rankingScore,
+            r2.artifactId,
+            r2.artifactVersionId,
+            r2.extractionId,
+            r2.chunkId,
+            r2.documentVersion,
+            JSON.stringify(r2.blockIds),
+            r2.pageNumber,
+            r2.sectionHeading,
+            r2.tableRowIndex,
+            r2.tableColumnName,
+            r2.sourceText,
+            r2.classification,
+            JSON.stringify(r2.evidenceMetadata),
+            r2.createdAt
           ]
         );
       }
@@ -31802,8 +31826,8 @@ var RetrievalStore = class {
         `SELECT version_id, sha256 FROM mi_artifact_versions
            WHERE tenant_id = ? AND version_id IN (${ph})`
       ).all(tenantId, ...uniqueIds);
-      for (const r of rows) {
-        out.set(String(r.version_id), String(r.sha256));
+      for (const r2 of rows) {
+        out.set(String(r2.version_id), String(r2.sha256));
       }
       return out;
     }
@@ -31812,8 +31836,8 @@ var RetrievalStore = class {
        WHERE tenant_id = $1 AND version_id = ANY($2)`,
       [tenantId, uniqueIds]
     );
-    for (const r of res.rows) {
-      out.set(String(r.version_id), String(r.sha256));
+    for (const r2 of res.rows) {
+      out.set(String(r2.version_id), String(r2.sha256));
     }
     return out;
   }
@@ -31950,32 +31974,32 @@ var RetrievalStore = class {
     return { run: mapRetrievalRunRow(row) };
   }
 };
-function mapRetrievalRunRow(r) {
+function mapRetrievalRunRow(r2) {
   return {
-    retrievalId: String(r.retrieval_id),
-    tenantId: String(r.tenant_id),
-    projectId: r.project_id ? String(r.project_id) : null,
-    actorType: String(r.actor_type),
-    actorId: String(r.actor_id),
-    spaceIds: safeJsonParse6(r.space_ids_json, []),
-    queryText: String(r.query_text ?? ""),
-    queryNormalized: String(r.query_normalized ?? ""),
-    modeRequested: String(r.mode_requested),
-    modeUsed: String(r.mode_used ?? ""),
-    topK: Number(r.top_k ?? 10),
-    candidateCount: Number(r.candidate_count ?? 0),
-    resultCount: Number(r.result_count ?? 0),
-    cacheHit: Number(r.cache_hit ?? 0) === 1,
-    rerankerUsed: r.reranker_used ? String(r.reranker_used) : null,
-    embeddingAvailable: Number(r.embedding_available ?? 0) === 1,
-    degradedToLexical: Number(r.degraded_to_lexical ?? 0) === 1,
-    latencyMs: Number(r.latency_ms ?? 0),
-    embeddingLatencyMs: Number(r.embedding_latency_ms ?? 0),
-    rerankingLatencyMs: Number(r.reranking_latency_ms ?? 0),
-    evidenceIds: safeJsonParse6(r.evidence_ids_json, []),
-    resultsSummary: safeJsonParse6(r.results_summary_json, []),
-    errorCode: r.error_code ? String(r.error_code) : null,
-    createdAt: String(r.created_at)
+    retrievalId: String(r2.retrieval_id),
+    tenantId: String(r2.tenant_id),
+    projectId: r2.project_id ? String(r2.project_id) : null,
+    actorType: String(r2.actor_type),
+    actorId: String(r2.actor_id),
+    spaceIds: safeJsonParse6(r2.space_ids_json, []),
+    queryText: String(r2.query_text ?? ""),
+    queryNormalized: String(r2.query_normalized ?? ""),
+    modeRequested: String(r2.mode_requested),
+    modeUsed: String(r2.mode_used ?? ""),
+    topK: Number(r2.top_k ?? 10),
+    candidateCount: Number(r2.candidate_count ?? 0),
+    resultCount: Number(r2.result_count ?? 0),
+    cacheHit: Number(r2.cache_hit ?? 0) === 1,
+    rerankerUsed: r2.reranker_used ? String(r2.reranker_used) : null,
+    embeddingAvailable: Number(r2.embedding_available ?? 0) === 1,
+    degradedToLexical: Number(r2.degraded_to_lexical ?? 0) === 1,
+    latencyMs: Number(r2.latency_ms ?? 0),
+    embeddingLatencyMs: Number(r2.embedding_latency_ms ?? 0),
+    rerankingLatencyMs: Number(r2.reranking_latency_ms ?? 0),
+    evidenceIds: safeJsonParse6(r2.evidence_ids_json, []),
+    resultsSummary: safeJsonParse6(r2.results_summary_json, []),
+    errorCode: r2.error_code ? String(r2.error_code) : null,
+    createdAt: String(r2.created_at)
   };
 }
 
@@ -32086,7 +32110,7 @@ var OpenAICompatibleEmbeddingAdapter = class {
         }
         return d.embedding.map((n) => Number(n));
       });
-      const approxTokens = texts.reduce((acc, t) => acc + Math.max(1, Math.ceil(t.length / 4)), 0);
+      const approxTokens = texts.reduce((acc, t2) => acc + Math.max(1, Math.ceil(t2.length / 4)), 0);
       const totalTokens = Number(json.usage?.total_tokens ?? json.usage?.prompt_tokens ?? approxTokens);
       const estimatedCostUsd = Number((totalTokens / 1e6 * this.costPer1MTokensUsd).toFixed(8));
       const dimensions = vectors[0]?.length ?? this.dimensions;
@@ -32307,7 +32331,7 @@ var EmbeddingService = class {
     const batchSize = Math.max(1, this.config.batchSize);
     for (let i = 0; i < toCompute.length; i += batchSize) {
       const batch = toCompute.slice(i, i + batchSize);
-      const texts = batch.map((c) => c.contentText);
+      const texts = batch.map((c3) => c3.contentText);
       try {
         const res = await this.runWithRetries(() => this.adapter.embedBatch(texts, signal));
         const perChunkTokens = Math.max(1, Math.round(res.totalTokens / batch.length));
@@ -32397,7 +32421,7 @@ var EmbeddingService = class {
         attempt++;
         if (attempt > this.config.maxRetries) break;
         const backoffMs = Math.min(2e3, 150 * Math.pow(2, attempt - 1));
-        await new Promise((r) => setTimeout(r, backoffMs));
+        await new Promise((r2) => setTimeout(r2, backoffMs));
       }
     }
     throw lastErr;
@@ -32771,7 +32795,7 @@ var KeywordRetriever = class {
         filters: input.filters,
         limit: input.limit * 2
       });
-      return candidates.filter((c) => matchesPostFilters(c, input.filters)).slice(0, input.limit).map((c) => ({ ...c, score: 0.5 }));
+      return candidates.filter((c3) => matchesPostFilters(c3, input.filters)).slice(0, input.limit).map((c3) => ({ ...c3, score: 0.5 }));
     }
     const rawHits = await this.store.searchKeyword({
       tenantId: input.tenantId,
@@ -32895,10 +32919,10 @@ var StructuredRetriever = class {
       filters,
       limit: 800
     });
-    const tokens = input.query.toLowerCase().split(/\s+/).map((t) => t.replace(/[^a-z0-9_.$-]/gi, "")).filter((t) => t.length >= 2);
+    const tokens = input.query.toLowerCase().split(/\s+/).map((t2) => t2.replace(/[^a-z0-9_.$-]/gi, "")).filter((t2) => t2.length >= 2);
     const hasColumnFilter = Boolean(filters.tableColumns && filters.tableColumns.length > 0);
     const hasCellFilter = Boolean(filters.cellFilters && filters.cellFilters.length > 0);
-    const requestedColsLower = new Set((filters.tableColumns ?? []).map((c) => c.toLowerCase()));
+    const requestedColsLower = new Set((filters.tableColumns ?? []).map((c3) => c3.toLowerCase()));
     const hits = [];
     for (const candidate of candidates) {
       if (!matchesPostFilters(candidate, filters)) continue;
@@ -32963,7 +32987,7 @@ var StructuredRetriever = class {
             const colName = headers[cIdx] || `Column_${cIdx + 1}`;
             const valStr = String(rawRow[cIdx] ?? "");
             const combined = `${colName} ${valStr}`.toLowerCase();
-            const matchedToks = tokens.filter((t) => combined.includes(t));
+            const matchedToks = tokens.filter((t2) => combined.includes(t2));
             if (matchedToks.length > 0) {
               rowTokenHits += matchedToks.length;
               matchedCells.push({
@@ -32981,7 +33005,7 @@ var StructuredRetriever = class {
           }
         }
         const headerHits = tokens.filter(
-          (t) => headers.some((h) => h.toLowerCase().includes(t))
+          (t2) => headers.some((h) => h.toLowerCase().includes(t2))
         ).length;
         if (headerHits > 0 && !hasCellFilter) {
           tableScore += headerHits / Math.max(1, tokens.length) * 0.5;
@@ -32999,7 +33023,7 @@ var StructuredRetriever = class {
         );
         if (!hasStructuralFilter) continue;
         const textLower = `${ch.sectionHeading ?? ""} ${ch.contentText}`.toLowerCase();
-        const tokMatch = tokens.length > 0 ? tokens.filter((t) => textLower.includes(t)).length / tokens.length : 0.7;
+        const tokMatch = tokens.length > 0 ? tokens.filter((t2) => textLower.includes(t2)).length / tokens.length : 0.7;
         if (tokMatch > 0 || tokens.length === 0) {
           hits.push({
             ...candidate,
@@ -34092,7 +34116,7 @@ var DEFAULT_CONTENT_WEIGHT = 1;
 var DEFAULT_TABLE_WEIGHT = 1.3;
 function tokenizeForBm25(text) {
   if (!text) return [];
-  return text.toLowerCase().split(/[^a-z0-9_]+/).filter((t) => t.length >= 2);
+  return text.toLowerCase().split(/[^a-z0-9_]+/).filter((t2) => t2.length >= 2);
 }
 function countTermFreqs(tokens) {
   const tf = /* @__PURE__ */ new Map();
@@ -34112,7 +34136,7 @@ function scoreDocumentsBm25(query, docs, params = {}) {
   const wTable = params.tableWeight ?? DEFAULT_TABLE_WEIGHT;
   const queryTerms = Array.from(
     new Set(
-      [...query.tokens, ...query.prefixTokens].map((t) => t.toLowerCase().replace(/[^a-z0-9_]+/g, "")).filter((t) => t.length >= 2)
+      [...query.tokens, ...query.prefixTokens].map((t2) => t2.toLowerCase().replace(/[^a-z0-9_]+/g, "")).filter((t2) => t2.length >= 2)
     )
   );
   const docStats = docs.map((doc) => {
@@ -34595,13 +34619,13 @@ var DeterministicReranker = class {
   async rerank(query, candidates) {
     const queryLower = query.normalized.replace(/"/g, "").trim();
     const tokens = query.tokens;
-    const scored = candidates.map((c) => {
-      const textLower = c.text.toLowerCase();
-      const headingText = `${c.sectionHeading ?? ""} ${c.headingPath.join(" ")}`.toLowerCase();
-      const metaText = Object.values(c.metadata ?? {}).filter((v) => typeof v === "string" || typeof v === "number").join(" ").toLowerCase();
-      const docLower = c.document.toLowerCase();
+    const scored = candidates.map((c3) => {
+      const textLower = c3.text.toLowerCase();
+      const headingText = `${c3.sectionHeading ?? ""} ${c3.headingPath.join(" ")}`.toLowerCase();
+      const metaText = Object.values(c3.metadata ?? {}).filter((v) => typeof v === "string" || typeof v === "number").join(" ").toLowerCase();
+      const docLower = c3.document.toLowerCase();
       let exactPhraseBoost = 0;
-      let exactPhraseMatched = Boolean(c.exactPhraseMatched);
+      let exactPhraseMatched = Boolean(c3.exactPhraseMatched);
       if (query.exactPhrases.length > 0) {
         const matchedPhrases = query.exactPhrases.filter(
           (p) => textLower.includes(p.toLowerCase()) || headingText.includes(p.toLowerCase())
@@ -34614,35 +34638,35 @@ var DeterministicReranker = class {
         exactPhraseMatched = true;
         exactPhraseBoost = 0.18;
       }
-      const headingMatches = tokens.length > 0 ? tokens.filter((t) => headingText.includes(t)).length : 0;
+      const headingMatches = tokens.length > 0 ? tokens.filter((t2) => headingText.includes(t2)).length : 0;
       const headingMatched = headingMatches > 0;
       const headingBoost = tokens.length > 0 ? 0.16 * (headingMatches / tokens.length) : 0;
-      const metaMatches = tokens.length > 0 ? tokens.filter((t) => metaText.includes(t) || docLower.includes(t)).length : 0;
+      const metaMatches = tokens.length > 0 ? tokens.filter((t2) => metaText.includes(t2) || docLower.includes(t2)).length : 0;
       const metadataBoost = tokens.length > 0 ? 0.08 * (metaMatches / tokens.length) : 0;
-      const structuralBoost = STRUCTURAL_SIGNAL[c.chunkType] ?? 0;
+      const structuralBoost = STRUCTURAL_SIGNAL[c3.chunkType] ?? 0;
       let recencyBoost = 0;
-      const ts = Date.parse(c.artifactCreatedAt);
+      const ts = Date.parse(c3.artifactCreatedAt);
       if (Number.isFinite(ts)) {
         const ageDays = Math.max(0, (Date.now() - ts) / 864e5);
         recencyBoost = 0.06 * (1 / (1 + ageDays / 180));
       }
       const finalScore = Number(
-        (c.baseScore + exactPhraseBoost + headingBoost + metadataBoost + structuralBoost + recencyBoost).toFixed(6)
+        (c3.baseScore + exactPhraseBoost + headingBoost + metadataBoost + structuralBoost + recencyBoost).toFixed(6)
       );
       return {
-        id: c.id,
+        id: c3.id,
         score: finalScore,
         headingMatched,
         exactPhraseMatched,
         signals: {
-          baseScore: Number(c.baseScore.toFixed(6)),
+          baseScore: Number(c3.baseScore.toFixed(6)),
           exactPhraseBoost: Number(exactPhraseBoost.toFixed(4)),
           headingBoost: Number(headingBoost.toFixed(4)),
           metadataBoost: Number(metadataBoost.toFixed(4)),
           structuralBoost: Number(structuralBoost.toFixed(4)),
           recencyBoost: Number(recencyBoost.toFixed(4))
         },
-        payload: c.payload
+        payload: c3.payload
       };
     });
     scored.sort((a, b) => b.score - a.score);
@@ -34946,7 +34970,7 @@ var RetrievalService = class {
       throw new Error("Authentication required: tenantId missing.");
     }
     const actorType = request4.apiKeyId ? "api_key" : request4.userId ? "user" : "system";
-    const actorId = request4.apiKeyId || request4.userId || "anonymous";
+    const actorId2 = request4.apiKeyId || request4.userId || "anonymous";
     const requestedMode = request4.mode ?? "hybrid";
     const topK = Math.min(100, Math.max(1, Math.trunc(request4.topK ?? 10)));
     const offset = Math.max(0, Math.trunc(request4.offset ?? 0));
@@ -35104,12 +35128,12 @@ var RetrievalService = class {
         },
         warnings: authorizedSpaceIds.length === 0 ? [...warnings, "No authorized Knowledge Spaces are available for this principal."] : warnings
       };
-      await this.recordRunAndAudit(request4, actorType, actorId, authorizedSpaceIds, normalizedQuery.normalized, plan.effectiveMode, response2);
+      await this.recordRunAndAudit(request4, actorType, actorId2, authorizedSpaceIds, normalizedQuery.normalized, plan.effectiveMode, response2);
       void emitObservedTrace({
         tenantId: request4.tenantId,
         projectId: request4.projectId ?? null,
         actorType,
-        actorId,
+        actorId: actorId2,
         operationType: "retrieval",
         status: "ok",
         retrievalStrategy: plan.effectiveMode,
@@ -35130,7 +35154,7 @@ var RetrievalService = class {
     const cacheKey = this.cache.buildKey({
       tenantId: request4.tenantId,
       projectId: request4.projectId ?? null,
-      actorId,
+      actorId: actorId2,
       orgRole: request4.orgRole ?? "",
       authMode: request4.authMode ?? "",
       spaceIds: authorizedSpaceIds,
@@ -35155,17 +35179,17 @@ var RetrievalService = class {
             latencyMs: Math.round(performance.now() - startedAt)
           }
         };
-        await this.recordRunAndAudit(request4, actorType, actorId, authorizedSpaceIds, normalizedQuery.normalized, cacheResponse.modeUsed, cacheResponse);
+        await this.recordRunAndAudit(request4, actorType, actorId2, authorizedSpaceIds, normalizedQuery.normalized, cacheResponse.modeUsed, cacheResponse);
         void emitObservedTrace({
           tenantId: request4.tenantId,
           projectId: request4.projectId ?? null,
           actorType,
-          actorId,
+          actorId: actorId2,
           operationType: "retrieval",
           status: "ok",
           retrievalStrategy: cacheResponse.modeUsed,
           spaceId: authorizedSpaceIds[0] ?? null,
-          evidenceRefs: cacheResponse.results.map((r) => r.evidence?.evidenceId).filter(Boolean),
+          evidenceRefs: cacheResponse.results.map((r2) => r2.evidence?.evidenceId).filter(Boolean),
           durationMs: cacheResponse.telemetry.latencyMs,
           startedAt: startedAtIso,
           completedAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -35372,37 +35396,37 @@ var RetrievalService = class {
       rerankerUsed = this.reranker.name;
       const reranked = await this.reranker.rerank(
         normalizedQuery,
-        fused.map((f) => ({
-          id: f.id,
-          baseScore: f.finalScore,
-          text: f.item.candidate.chunk.contentText,
-          document: f.item.candidate.artifactFilename,
-          sectionHeading: f.item.candidate.chunk.sectionHeading,
-          headingPath: f.item.candidate.chunk.headingPath,
-          chunkType: f.item.candidate.chunk.chunkType,
-          metadata: f.item.candidate.artifactMetadata,
-          artifactCreatedAt: f.item.candidate.chunk.artifactCreatedAt,
-          exactPhraseMatched: f.exactPhraseMatched,
-          payload: f
+        fused.map((f2) => ({
+          id: f2.id,
+          baseScore: f2.finalScore,
+          text: f2.item.candidate.chunk.contentText,
+          document: f2.item.candidate.artifactFilename,
+          sectionHeading: f2.item.candidate.chunk.sectionHeading,
+          headingPath: f2.item.candidate.chunk.headingPath,
+          chunkType: f2.item.candidate.chunk.chunkType,
+          metadata: f2.item.candidate.artifactMetadata,
+          artifactCreatedAt: f2.item.candidate.chunk.artifactCreatedAt,
+          exactPhraseMatched: f2.exactPhraseMatched,
+          payload: f2
         }))
       );
-      for (const r of reranked) {
-        rerankMap.set(r.id, {
-          score: r.score,
-          signals: r.signals,
-          headingMatched: r.headingMatched,
-          exactPhraseMatched: r.exactPhraseMatched
+      for (const r2 of reranked) {
+        rerankMap.set(r2.id, {
+          score: r2.score,
+          signals: r2.signals,
+          headingMatched: r2.headingMatched,
+          exactPhraseMatched: r2.exactPhraseMatched
         });
       }
-      ordered = reranked.map((r, idx) => ({
-        ...r.payload,
+      ordered = reranked.map((r2, idx) => ({
+        ...r2.payload,
         hybridRank: idx + 1,
-        finalScore: r.score
+        finalScore: r2.score
       }));
     }
     const rerankingLatencyMs = plan.useReranker ? Math.round(performance.now() - rerankStart) : 0;
     const minScore = typeof request4.minScore === "number" ? request4.minScore : 0;
-    const filteredOrdered = minScore > 0 ? ordered.filter((r) => r.finalScore >= minScore) : ordered;
+    const filteredOrdered = minScore > 0 ? ordered.filter((r2) => r2.finalScore >= minScore) : ordered;
     const total = filteredOrdered.length;
     const pageSlice = filteredOrdered.slice(offset, offset + topK);
     const compilableHits = pageSlice.map((entry) => ({
@@ -35519,7 +35543,7 @@ var RetrievalService = class {
     await this.recordRunAndAudit(
       request4,
       actorType,
-      actorId,
+      actorId2,
       authorizedSpaceIds,
       normalizedQuery.normalized,
       effectiveMode,
@@ -35529,12 +35553,12 @@ var RetrievalService = class {
       tenantId: request4.tenantId,
       projectId: request4.projectId ?? null,
       actorType,
-      actorId,
+      actorId: actorId2,
       operationType: "retrieval",
       status: "ok",
       retrievalStrategy: effectiveMode,
       spaceId: authorizedSpaceIds[0] ?? null,
-      evidenceRefs: response.results.map((r) => r.evidence?.evidenceId).filter(Boolean),
+      evidenceRefs: response.results.map((r2) => r2.evidence?.evidenceId).filter(Boolean),
       estimatedCostUsd: semanticOutcome.estimatedCostUsd ?? 0,
       costSource: semanticOutcome.estimatedCostUsd ? "estimated" : "unknown",
       durationMs: response.telemetry.latencyMs,
@@ -35660,7 +35684,7 @@ var RetrievalService = class {
         });
       }
     }
-    const reqCols = (input.filters?.tableColumns ?? []).map((c) => c.toLowerCase());
+    const reqCols = (input.filters?.tableColumns ?? []).map((c3) => c3.toLowerCase());
     if (input.redactedChunks.length > 0 && (reqCols.length > 0 || input.filters?.cellFilters?.length)) {
       for (const rc of input.redactedChunks) {
         if (rc.candidate.chunk.chunkType !== "table") continue;
@@ -35727,14 +35751,14 @@ var RetrievalService = class {
     }
     return blocked;
   }
-  async recordRunAndAudit(request4, actorType, actorId, authorizedSpaceIds, queryNormalized, modeUsed, response) {
+  async recordRunAndAudit(request4, actorType, actorId2, authorizedSpaceIds, queryNormalized, modeUsed, response) {
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const runRecord = {
       retrievalId: response.retrievalId,
       tenantId: request4.tenantId,
       projectId: request4.projectId ?? null,
       actorType,
-      actorId,
+      actorId: actorId2,
       spaceIds: authorizedSpaceIds,
       queryText: request4.query.slice(0, 512),
       queryNormalized,
@@ -35750,21 +35774,21 @@ var RetrievalService = class {
       latencyMs: response.telemetry.latencyMs,
       embeddingLatencyMs: response.telemetry.embeddingLatencyMs,
       rerankingLatencyMs: response.telemetry.rerankingLatencyMs,
-      evidenceIds: response.results.map((r) => r.evidence.evidenceId),
-      resultsSummary: response.results.map((r) => ({
-        chunkId: r.chunkId,
-        spaceId: r.spaceId,
-        artifactVersionId: r.evidence.artifactVersionId,
-        extractionId: r.evidence.extractionId,
-        document: r.document,
-        page: r.page,
-        hybridRank: r.retrieval.hybridRank,
-        lexicalRank: r.retrieval.lexicalRank,
-        semanticRank: r.retrieval.semanticRank,
-        score: r.retrieval.score,
-        method: r.retrieval.method,
-        governanceRepresentation: r.governanceRepresentation,
-        isTrainingBlocked: r.isTrainingBlocked
+      evidenceIds: response.results.map((r2) => r2.evidence.evidenceId),
+      resultsSummary: response.results.map((r2) => ({
+        chunkId: r2.chunkId,
+        spaceId: r2.spaceId,
+        artifactVersionId: r2.evidence.artifactVersionId,
+        extractionId: r2.evidence.extractionId,
+        document: r2.document,
+        page: r2.page,
+        hybridRank: r2.retrieval.hybridRank,
+        lexicalRank: r2.retrieval.lexicalRank,
+        semanticRank: r2.retrieval.semanticRank,
+        score: r2.retrieval.score,
+        method: r2.retrieval.method,
+        governanceRepresentation: r2.governanceRepresentation,
+        isTrainingBlocked: r2.isTrainingBlocked
       })),
       errorCode: null,
       createdAt: now
@@ -35780,7 +35804,7 @@ var RetrievalService = class {
         artifactVersionId: null,
         action: "retrieval_search",
         actorType,
-        actorId,
+        actorId: actorId2,
         purpose: "retrieval",
         decision: "ALLOWED",
         metadata: {
@@ -36072,7 +36096,7 @@ var EvaluationStore = class {
       `SELECT * FROM mi_evaluation_runs WHERE ${clauses.join(" AND ")} ORDER BY created_at DESC`,
       params
     );
-    return rows.map((r) => this.mapRunRow(r));
+    return rows.map((r2) => this.mapRunRow(r2));
   }
   async updateRunCompleted(tenantId, runId, summary, totalCost, totalTokens, avgLatency) {
     await this.execute(
@@ -36148,7 +36172,7 @@ var EvaluationStore = class {
       `SELECT * FROM mi_evaluation_results WHERE tenant_id = ? AND run_id = ? ORDER BY created_at ASC`,
       [tenantId, runId]
     );
-    return rows.map((r) => this.mapResultRow(r));
+    return rows.map((r2) => this.mapResultRow(r2));
   }
   // ── Recommendations ────────────────────────────────────────────────────────
   async saveRecommendation(input) {
@@ -36180,15 +36204,15 @@ var EvaluationStore = class {
       `SELECT * FROM mi_improvement_recommendations WHERE ${clauses.join(" AND ")} ORDER BY created_at DESC`,
       params
     );
-    return rows.map((r) => ({
-      recommendationId: String(r.recommendation_id),
-      tenantId: String(r.tenant_id),
-      runId: r.run_id ? String(r.run_id) : null,
-      category: String(r.category),
-      title: String(r.title),
-      description: String(r.description),
-      actionableGuidance: String(r.actionable_guidance),
-      createdAt: String(r.created_at)
+    return rows.map((r2) => ({
+      recommendationId: String(r2.recommendation_id),
+      tenantId: String(r2.tenant_id),
+      runId: r2.run_id ? String(r2.run_id) : null,
+      category: String(r2.category),
+      title: String(r2.title),
+      description: String(r2.description),
+      actionableGuidance: String(r2.actionable_guidance),
+      createdAt: String(r2.created_at)
     }));
   }
 };
@@ -36253,11 +36277,11 @@ var RetrievalEvaluationService = class {
     let rSum = 0;
     let rrSum = 0;
     let ndcgSum = 0;
-    for (const r of results) {
-      pSum += r.metrics.precisionAtK;
-      rSum += r.metrics.recallAtK;
-      rrSum += r.metrics.reciprocalRank;
-      ndcgSum += r.metrics.ndcgAtK;
+    for (const r2 of results) {
+      pSum += r2.metrics.precisionAtK;
+      rSum += r2.metrics.recallAtK;
+      rrSum += r2.metrics.reciprocalRank;
+      ndcgSum += r2.metrics.ndcgAtK;
     }
     return {
       results,
@@ -36622,7 +36646,7 @@ function createRetrievalRouter(options) {
         return res.json({
           retrievalId: response.retrievalId,
           query,
-          contextText: response.results.map((r) => r.text).join("\n\n---\n\n"),
+          contextText: response.results.map((r2) => r2.text).join("\n\n---\n\n"),
           hitsCount: response.results.length,
           results: response.results,
           telemetry: response.telemetry,
@@ -36668,16 +36692,16 @@ function createRetrievalRouter(options) {
       const tenant = resolveTenant3(req);
       const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 25) || 25));
       const offset = Math.max(0, Number(req.query.offset ?? 0) || 0);
-      const actorId = typeof req.query.actorId === "string" && req.query.actorId.trim() ? req.query.actorId.trim() : null;
+      const actorId2 = typeof req.query.actorId === "string" && req.query.actorId.trim() ? req.query.actorId.trim() : null;
       if (retrievalService) {
         const result2 = await retrievalService.listHistory(tenant.tenantId, {
           limit,
           offset,
-          actorId
+          actorId: actorId2
         });
         return res.json(result2);
       }
-      const result = await store.listRetrievalRuns(tenant.tenantId, { limit, offset, actorId });
+      const result = await store.listRetrievalRuns(tenant.tenantId, { limit, offset, actorId: actorId2 });
       return res.json(result);
     } catch (err) {
       return sendSafeError(res, err, "HISTORY_ERROR", "Unable to load retrieval history.");
@@ -36962,13 +36986,13 @@ var RedactionEngine = class {
       const jsonRes = this.redactJson(block.contentJson, rules);
       const blockReplacements = textRes.totalReplacements + jsonRes.totalReplacements;
       totalReplacements += blockReplacements;
-      for (const r of [...textRes.rulesApplied, ...jsonRes.rulesApplied]) {
-        const key = r.ruleId || r.ruleType;
+      for (const r2 of [...textRes.rulesApplied, ...jsonRes.rulesApplied]) {
+        const key = r2.ruleId || r2.ruleType;
         const ex = summaryMap.get(key);
         if (ex) {
-          ex.matchesCount += r.matchesCount;
+          ex.matchesCount += r2.matchesCount;
         } else {
-          summaryMap.set(key, { ...r });
+          summaryMap.set(key, { ...r2 });
         }
       }
       return {
@@ -37352,7 +37376,7 @@ var SpacesStore = class {
       }
       sql2 += ` ORDER BY updated_at DESC`;
       const rows = backend.db.prepare(sql2).all(...params2);
-      return Promise.all(rows.map((r) => this.enrichSpaceMetrics(r, backend)));
+      return Promise.all(rows.map((r2) => this.enrichSpaceMetrics(r2, backend)));
     }
     let sql = `SELECT * FROM mi_knowledge_spaces WHERE tenant_id = $1 AND ${statusClause}`;
     const params = [tenantId];
@@ -37366,7 +37390,7 @@ var SpacesStore = class {
     }
     sql += ` ORDER BY updated_at DESC`;
     const res = await backend.db.executeQuery(sql, params);
-    return Promise.all(res.rows.map((r) => this.enrichSpaceMetrics(r, backend)));
+    return Promise.all(res.rows.map((r2) => this.enrichSpaceMetrics(r2, backend)));
   }
   async getSpaceById(tenantId, spaceId) {
     const backend = this.resolveBackend();
@@ -37719,19 +37743,19 @@ var SpacesStore = class {
       LIMIT ?
     `;
     params.push(safeLimit);
-    const mapRow = (r) => ({
-      artifactId: String(r.artifact_id),
-      artifactVersionId: String(r.latest_version_id),
-      versionNumber: Number(r.latest_version_number ?? 1),
-      originalFilename: String(r.original_filename),
-      fileCategory: String(r.file_category ?? "unknown"),
-      fileExtension: String(r.file_extension ?? ""),
-      byteSize: Number(r.byte_size ?? 0),
-      projectId: r.project_id ? String(r.project_id) : null,
-      extractionId: r.extraction_id ? String(r.extraction_id) : null,
-      extractionStatus: r.extraction_status ? String(r.extraction_status) : null,
-      blockCount: Number(r.block_count ?? 0),
-      createdAt: String(r.created_at)
+    const mapRow = (r2) => ({
+      artifactId: String(r2.artifact_id),
+      artifactVersionId: String(r2.latest_version_id),
+      versionNumber: Number(r2.latest_version_number ?? 1),
+      originalFilename: String(r2.original_filename),
+      fileCategory: String(r2.file_category ?? "unknown"),
+      fileExtension: String(r2.file_extension ?? ""),
+      byteSize: Number(r2.byte_size ?? 0),
+      projectId: r2.project_id ? String(r2.project_id) : null,
+      extractionId: r2.extraction_id ? String(r2.extraction_id) : null,
+      extractionStatus: r2.extraction_status ? String(r2.extraction_status) : null,
+      blockCount: Number(r2.block_count ?? 0),
+      createdAt: String(r2.created_at)
     });
     if (backend.driver === "sqlite") {
       const rows = backend.db.prepare(sql).all(...params);
@@ -38636,7 +38660,7 @@ var SpacesService = class {
   async getSpace(tenantId, spaceId) {
     return this.store.getSpaceById(tenantId, spaceId);
   }
-  async updateSpace(tenantId, spaceId, patch, actorId) {
+  async updateSpace(tenantId, spaceId, patch, actorId2) {
     if (patch.status !== void 0 && !VALID_SPACE_STATUSES.has(patch.status)) {
       throw new SpacesError(
         "Invalid space status. Must be active, archived, or deleted.",
@@ -38653,8 +38677,8 @@ var SpacesService = class {
         tenantId,
         spaceId,
         action: "space_updated",
-        actorType: actorId ? "user" : "system",
-        actorId: actorId || "system",
+        actorType: actorId2 ? "user" : "system",
+        actorId: actorId2 || "system",
         purpose: "admin",
         decision: "ALLOWED",
         metadata: {
@@ -38665,15 +38689,15 @@ var SpacesService = class {
     }
     return updated;
   }
-  async deleteSpace(tenantId, spaceId, mode = "soft_delete", actorId) {
+  async deleteSpace(tenantId, spaceId, mode = "soft_delete", actorId2) {
     const ok = await this.store.deleteSpace(tenantId, spaceId, mode);
     if (ok) {
       await this.store.logAccessAudit({
         tenantId,
         spaceId,
         action: mode === "archive" ? "space_archived" : "space_deleted",
-        actorType: actorId ? "user" : "system",
-        actorId: actorId || "system",
+        actorType: actorId2 ? "user" : "system",
+        actorId: actorId2 || "system",
         purpose: "admin",
         decision: "ALLOWED",
         metadata: { mode }
@@ -38742,7 +38766,7 @@ var SpacesService = class {
     }
     return membership;
   }
-  async removeDocumentFromSpace(tenantId, spaceId, artifactVersionId, actorId) {
+  async removeDocumentFromSpace(tenantId, spaceId, artifactVersionId, actorId2) {
     const ok = await this.store.removeDocumentFromSpace(tenantId, spaceId, artifactVersionId);
     if (ok) {
       await this.store.logAccessAudit({
@@ -38750,8 +38774,8 @@ var SpacesService = class {
         spaceId,
         artifactVersionId,
         action: "document_removed",
-        actorType: actorId ? "user" : "system",
-        actorId: actorId || "system",
+        actorType: actorId2 ? "user" : "system",
+        actorId: actorId2 || "system",
         purpose: "admin",
         decision: "ALLOWED"
       });
@@ -38981,7 +39005,7 @@ var SpacesService = class {
   async listRedactionRules(tenantId, spaceId, includeInactive = false) {
     return this.store.listRedactionRules(tenantId, spaceId, includeInactive);
   }
-  async updateRedactionRuleStatus(tenantId, spaceId, ruleId, isActive, actorId) {
+  async updateRedactionRuleStatus(tenantId, spaceId, ruleId, isActive, actorId2) {
     const existing = await this.store.getRedactionRuleById(tenantId, ruleId);
     if (!existing || existing.spaceId !== null && existing.spaceId !== spaceId) {
       return null;
@@ -38992,8 +39016,8 @@ var SpacesService = class {
         tenantId,
         spaceId,
         action: "redaction_rule_updated",
-        actorType: actorId ? "user" : "system",
-        actorId: actorId || "system",
+        actorType: actorId2 ? "user" : "system",
+        actorId: actorId2 || "system",
         purpose: "admin",
         decision: "ALLOWED",
         metadata: { ruleId, isActive }
@@ -39001,7 +39025,7 @@ var SpacesService = class {
     }
     return updated;
   }
-  async deleteRedactionRule(tenantId, spaceId, ruleId, actorId) {
+  async deleteRedactionRule(tenantId, spaceId, ruleId, actorId2) {
     const existing = await this.store.getRedactionRuleById(tenantId, ruleId);
     if (!existing || existing.spaceId !== spaceId) {
       return false;
@@ -39012,8 +39036,8 @@ var SpacesService = class {
         tenantId,
         spaceId,
         action: "redaction_rule_deleted",
-        actorType: actorId ? "user" : "system",
-        actorId: actorId || "system",
+        actorType: actorId2 ? "user" : "system",
+        actorId: actorId2 || "system",
         purpose: "admin",
         decision: "ALLOWED",
         metadata: { ruleId }
@@ -39115,7 +39139,7 @@ var SpacesService = class {
       metadata: {
         transformationVersion: versionNumber,
         totalReplacements,
-        rulesMatched: rulesApplied.map((r) => ({ ruleType: r.ruleType, count: r.matchesCount }))
+        rulesMatched: rulesApplied.map((r2) => ({ ruleType: r2.ruleType, count: r2.matchesCount }))
       }
     });
     return saved;
@@ -39164,33 +39188,33 @@ var SpacesService = class {
     return this.store.listAccessAudit(tenantId, spaceId, limit);
   }
 };
-function mapRawBlockRow(r) {
+function mapRawBlockRow(r2) {
   let contentJson = {};
   let metadata = {};
   try {
-    contentJson = typeof r.content_json === "string" ? JSON.parse(r.content_json || "{}") : r.content_json ?? {};
+    contentJson = typeof r2.content_json === "string" ? JSON.parse(r2.content_json || "{}") : r2.content_json ?? {};
   } catch {
     contentJson = {};
   }
   try {
-    const rawMeta = r.metadata ?? r.metadata_json;
+    const rawMeta = r2.metadata ?? r2.metadata_json;
     metadata = typeof rawMeta === "string" ? JSON.parse(rawMeta || "{}") : rawMeta ?? {};
   } catch {
     metadata = {};
   }
   return {
-    blockId: String(r.block_id),
-    extractionId: String(r.extraction_id),
-    parentBlockId: r.parent_block_id ? String(r.parent_block_id) : null,
-    blockType: String(r.block_type),
-    contentText: String(r.content_text ?? ""),
+    blockId: String(r2.block_id),
+    extractionId: String(r2.extraction_id),
+    parentBlockId: r2.parent_block_id ? String(r2.parent_block_id) : null,
+    blockType: String(r2.block_type),
+    contentText: String(r2.content_text ?? ""),
     contentJson,
-    pageNumber: r.page_number !== null && r.page_number !== void 0 ? Number(r.page_number) : null,
-    sourcePosition: r.source_position !== null && r.source_position !== void 0 ? Number(r.source_position) : null,
-    boundingBox: r.bounding_box ? String(r.bounding_box) : null,
-    confidence: Number(r.confidence ?? 1),
+    pageNumber: r2.page_number !== null && r2.page_number !== void 0 ? Number(r2.page_number) : null,
+    sourcePosition: r2.source_position !== null && r2.source_position !== void 0 ? Number(r2.source_position) : null,
+    boundingBox: r2.bounding_box ? String(r2.bounding_box) : null,
+    confidence: Number(r2.confidence ?? 1),
     metadata,
-    createdAt: String(r.created_at)
+    createdAt: String(r2.created_at)
   };
 }
 
@@ -40646,30 +40670,30 @@ var ModelsStore = class {
     let latencySum = 0;
     let errorCount = 0;
     const providerMap = /* @__PURE__ */ new Map();
-    for (const r of records) {
-      latencySum += r.totalLatencyMs;
-      if (r.errorCode) errorCount++;
-      if (r.inputTokens !== null) totalInput = (totalInput ?? 0) + r.inputTokens;
-      if (r.outputTokens !== null) totalOutput = (totalOutput ?? 0) + r.outputTokens;
-      if (r.estimatedCostUsd !== null) totalCost = (totalCost ?? 0) + r.estimatedCostUsd;
-      let p = providerMap.get(r.provider);
+    for (const r2 of records) {
+      latencySum += r2.totalLatencyMs;
+      if (r2.errorCode) errorCount++;
+      if (r2.inputTokens !== null) totalInput = (totalInput ?? 0) + r2.inputTokens;
+      if (r2.outputTokens !== null) totalOutput = (totalOutput ?? 0) + r2.outputTokens;
+      if (r2.estimatedCostUsd !== null) totalCost = (totalCost ?? 0) + r2.estimatedCostUsd;
+      let p = providerMap.get(r2.provider);
       if (!p) {
         p = {
-          provider: r.provider,
+          provider: r2.provider,
           requests: 0,
           inputTokens: null,
           outputTokens: null,
           estimatedCostUsd: null,
           errors: 0
         };
-        providerMap.set(r.provider, p);
+        providerMap.set(r2.provider, p);
       }
       p.requests++;
-      if (r.errorCode) p.errors++;
-      if (r.inputTokens !== null) p.inputTokens = (p.inputTokens ?? 0) + r.inputTokens;
-      if (r.outputTokens !== null) p.outputTokens = (p.outputTokens ?? 0) + r.outputTokens;
-      if (r.estimatedCostUsd !== null) {
-        p.estimatedCostUsd = (p.estimatedCostUsd ?? 0) + r.estimatedCostUsd;
+      if (r2.errorCode) p.errors++;
+      if (r2.inputTokens !== null) p.inputTokens = (p.inputTokens ?? 0) + r2.inputTokens;
+      if (r2.outputTokens !== null) p.outputTokens = (p.outputTokens ?? 0) + r2.outputTokens;
+      if (r2.estimatedCostUsd !== null) {
+        p.estimatedCostUsd = (p.estimatedCostUsd ?? 0) + r2.estimatedCostUsd;
       }
     }
     return {
@@ -40721,16 +40745,16 @@ var ModelsStore = class {
         LIMIT ?`,
       [tenantId, Math.min(200, Math.max(1, Math.trunc(limit)))]
     );
-    return rows.map((r) => ({
-      auditId: String(r.audit_id),
-      resourceType: String(r.resource_type),
-      resourceId: r.resource_id ? String(r.resource_id) : null,
-      action: String(r.action),
-      actorType: String(r.actor_type),
-      actorId: String(r.actor_id),
-      outcome: String(r.outcome),
-      metadata: safeJsonParse9(r.metadata_json, {}),
-      createdAt: String(r.created_at)
+    return rows.map((r2) => ({
+      auditId: String(r2.audit_id),
+      resourceType: String(r2.resource_type),
+      resourceId: r2.resource_id ? String(r2.resource_id) : null,
+      action: String(r2.action),
+      actorType: String(r2.actor_type),
+      actorId: String(r2.actor_id),
+      outcome: String(r2.outcome),
+      metadata: safeJsonParse9(r2.metadata_json, {}),
+      createdAt: String(r2.created_at)
     }));
   }
 };
@@ -43518,7 +43542,7 @@ var WorkspaceService = class {
         };
         const retrievalLatencyMs = Math.round(performance.now() - retrievalStart);
         const warnings = [...retrievalResponse.warnings];
-        const hasTrainingBlockedSource = retrievalResponse.results.some((r) => r.isTrainingBlocked);
+        const hasTrainingBlockedSource = retrievalResponse.results.some((r2) => r2.isTrainingBlocked);
         if (retrievalResponse.results.length === 0 && workspace.behaviorConfig.mode !== "hybrid_labeled") {
           const abstainAnswer = allowedSpaceIds.length === 0 ? "No Knowledge Spaces are currently assigned to this AI Workspace. Assign at least one authorized Knowledge Space to receive grounded answers." : "Insufficient authorized evidence was found in the selected Knowledge Spaces to answer this question.";
           const confidence = {
@@ -43720,7 +43744,7 @@ var WorkspaceService = class {
           retrievalStrategy: workspace.retrievalConfig.mode,
           workspaceId: workspace.workspaceId,
           spaceId: allowedSpaceIds[0] ?? null,
-          evidenceRefs: validated.citations.map((c) => c.evidenceId),
+          evidenceRefs: validated.citations.map((c3) => c3.evidenceId),
           inputTokens: modelResult.response.usage.inputTokens ?? 0,
           outputTokens: modelResult.response.usage.outputTokens ?? 0,
           estimatedCostUsd: modelResult.response.estimatedCostUsd,
@@ -43937,7 +43961,7 @@ var WorkspaceService = class {
       retrievalLatencyMs = Math.round(performance.now() - retrievalStart);
       retrievalId = allowedSpaceIds.length > 0 ? retrievalResponse.retrievalId : null;
       const warnings = [...retrievalResponse.warnings];
-      const hasTrainingBlockedSource = retrievalResponse.results.some((r) => r.isTrainingBlocked);
+      const hasTrainingBlockedSource = retrievalResponse.results.some((r2) => r2.isTrainingBlocked);
       if (retrievalResponse.results.length === 0 && workspace.behaviorConfig.mode !== "hybrid_labeled") {
         const abstainAnswer = allowedSpaceIds.length === 0 ? "No Knowledge Spaces are currently assigned to this AI Workspace. Assign at least one authorized Knowledge Space to receive grounded answers." : "Insufficient authorized evidence was found in the selected Knowledge Spaces to answer this question.";
         const confidence = {
@@ -44097,7 +44121,7 @@ var WorkspaceService = class {
         authorizedHits: built.includedHits,
         behaviorMode: workspace.behaviorConfig.mode
       });
-      evidenceRefs = validated.citations.map((c) => c.evidenceId);
+      evidenceRefs = validated.citations.map((c3) => c3.evidenceId);
       verifiedCitationsCount = validated.citations.length;
       strippedCitationsCount = validated.confidence.strippedInvalidCitations.length;
       if (validated.confidence.strippedInvalidCitations.length > 0) {
@@ -44265,14 +44289,14 @@ function principalFromRequest(req) {
   if (!req.tenant?.tenantId) {
     throw new WorkspaceError("Authentication required.", 401, "UNAUTHENTICATED");
   }
-  const t = req.tenant;
+  const t2 = req.tenant;
   return {
-    tenantId: t.tenantId,
-    projectId: t.projectId ?? null,
-    userId: t.userId ?? null,
-    apiKeyId: t.apiKeyId ?? null,
-    orgRole: t.orgRole ?? t.role ?? null,
-    authMode: t.authMode,
+    tenantId: t2.tenantId,
+    projectId: t2.projectId ?? null,
+    userId: t2.userId ?? null,
+    apiKeyId: t2.apiKeyId ?? null,
+    orgRole: t2.orgRole ?? t2.role ?? null,
+    authMode: t2.authMode,
     ipAddress: req.ip ?? null,
     userAgent: req.get("user-agent") ?? null
   };
@@ -44748,14 +44772,14 @@ var DatasetStore = class {
       `SELECT * FROM mi_dataset_versions WHERE tenant_id = ? AND dataset_id = ? ORDER BY version_number DESC`,
       [tenantId, datasetId]
     );
-    return rows.map((r) => ({
-      versionId: String(r.version_id),
-      datasetId: String(r.dataset_id),
-      tenantId: String(r.tenant_id),
-      versionNumber: Number(r.version_number),
-      recordCount: Number(r.record_count),
-      manifest: safeJsonParse11(r.manifest_json, {}),
-      createdAt: String(r.created_at)
+    return rows.map((r2) => ({
+      versionId: String(r2.version_id),
+      datasetId: String(r2.dataset_id),
+      tenantId: String(r2.tenant_id),
+      versionNumber: Number(r2.version_number),
+      recordCount: Number(r2.record_count),
+      manifest: safeJsonParse11(r2.manifest_json, {}),
+      createdAt: String(r2.created_at)
     }));
   }
   // ── Records ────────────────────────────────────────────────────────────────
@@ -44839,7 +44863,7 @@ var DatasetStore = class {
       `SELECT * FROM mi_dataset_records WHERE ${clauses.join(" AND ")} ORDER BY created_at DESC LIMIT ?`,
       params
     );
-    return rows.map((r) => this.mapRecordRow(r));
+    return rows.map((r2) => this.mapRecordRow(r2));
   }
   async updateRecordStatus(tenantId, recordId, status, notes) {
     const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -44959,10 +44983,10 @@ var DatasetQualityEngine = class {
   detectDuplicates(records) {
     const promptMap = /* @__PURE__ */ new Map();
     const dupes = /* @__PURE__ */ new Map();
-    for (const r of records) {
-      const key = r.prompt.toLowerCase().replace(/\s+/g, " ").trim();
+    for (const r2 of records) {
+      const key = r2.prompt.toLowerCase().replace(/\s+/g, " ").trim();
       const list = promptMap.get(key) ?? [];
-      list.push(r.recordId);
+      list.push(r2.recordId);
       promptMap.set(key, list);
     }
     for (const [key, ids] of promptMap.entries()) {
@@ -45065,57 +45089,57 @@ ${text.slice(0, 400)}`;
 // server/model-intelligence/datasets/datasetExporter.ts
 var DatasetExporter = class {
   exportDataset(records, format, manifestMeta = {}) {
-    const approved = records.filter((r) => r.validationStatus === "approved");
+    const approved = records.filter((r2) => r2.validationStatus === "approved");
     if (format === "manifest") {
       const manifest = {
         generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
         totalRecords: records.length,
         approvedRecords: approved.length,
         meta: manifestMeta,
-        records: records.map((r) => ({
-          recordId: r.recordId,
-          externalId: r.externalId,
-          validationStatus: r.validationStatus,
-          qualityScore: r.qualityScores.overallScore,
-          sourceLineage: r.sourceMetadata
+        records: records.map((r2) => ({
+          recordId: r2.recordId,
+          externalId: r2.externalId,
+          validationStatus: r2.validationStatus,
+          qualityScore: r2.qualityScores.overallScore,
+          sourceLineage: r2.sourceMetadata
         }))
       };
       return { contentType: "application/json", body: JSON.stringify(manifest, null, 2) };
     }
     if (format === "jsonl" || format === "evaluation") {
       const lines = approved.map(
-        (r) => JSON.stringify({
-          id: r.externalId,
-          prompt: r.prompt,
-          completion: r.completion,
-          context: r.context,
-          lineage: r.sourceMetadata,
-          quality: r.qualityScores.overallScore
+        (r2) => JSON.stringify({
+          id: r2.externalId,
+          prompt: r2.prompt,
+          completion: r2.completion,
+          context: r2.context,
+          lineage: r2.sourceMetadata,
+          quality: r2.qualityScores.overallScore
         })
       );
       return { contentType: "application/x-jsonlines", body: lines.join("\n") + (lines.length ? "\n" : "") };
     }
     if (format === "instruction") {
-      const formatted2 = approved.map((r) => ({
-        instruction: r.prompt,
-        input: r.context ?? "",
-        output: r.completion
+      const formatted2 = approved.map((r2) => ({
+        instruction: r2.prompt,
+        input: r2.context ?? "",
+        output: r2.completion
       }));
       return { contentType: "application/json", body: JSON.stringify(formatted2, null, 2) };
     }
     if (format === "chat") {
-      const formatted2 = approved.map((r) => ({
+      const formatted2 = approved.map((r2) => ({
         messages: [
-          { role: "user", content: r.prompt },
-          { role: "assistant", content: r.completion }
+          { role: "user", content: r2.prompt },
+          { role: "assistant", content: r2.completion }
         ]
       }));
       return { contentType: "application/json", body: JSON.stringify(formatted2, null, 2) };
     }
-    const formatted = approved.map((r) => ({
-      question: r.prompt,
-      answer: r.completion,
-      source: r.sourceMetadata.sourceFilename
+    const formatted = approved.map((r2) => ({
+      question: r2.prompt,
+      answer: r2.completion,
+      source: r2.sourceMetadata.sourceFilename
     }));
     return { contentType: "application/json", body: JSON.stringify(formatted, null, 2) };
   }
@@ -45244,7 +45268,7 @@ var DatasetService = class {
     }
     const records = await this.store.listRecords(tenantId, datasetId, targetVersion.versionId, { limit: 5e3 });
     const validRecords = records.filter(
-      (r) => !r.sourceMetadata.isTrainingBlocked && r.sourceMetadata.governanceState === "INCLUDED"
+      (r2) => !r2.sourceMetadata.isTrainingBlocked && r2.sourceMetadata.governanceState === "INCLUDED"
     );
     const exported = this.exporter.exportDataset(validRecords, format, {
       datasetId,
@@ -45275,11 +45299,11 @@ var DatasetService = class {
 // server/model-intelligence/datasets/routes.ts
 import { Router as Router3 } from "express";
 function getTenant(req) {
-  const t = req.tenant;
+  const t2 = req.tenant;
   return {
-    tenantId: String(t?.tenantId ?? ""),
-    projectId: t?.projectId ? String(t.projectId) : null,
-    userId: t?.userId ? String(t.userId) : null
+    tenantId: String(t2?.tenantId ?? ""),
+    projectId: t2?.projectId ? String(t2.projectId) : null,
+    userId: t2?.userId ? String(t2.userId) : null
   };
 }
 function sendError(res, err) {
@@ -45431,11 +45455,11 @@ function createDatasetsRouter(service, options) {
 // server/model-intelligence/evaluation/routes.ts
 import { Router as Router4 } from "express";
 function getTenant2(req) {
-  const t = req.tenant;
+  const t2 = req.tenant;
   return {
-    tenantId: String(t?.tenantId ?? ""),
-    projectId: t?.projectId ? String(t.projectId) : null,
-    userId: t?.userId ? String(t.userId) : null
+    tenantId: String(t2?.tenantId ?? ""),
+    projectId: t2?.projectId ? String(t2.projectId) : null,
+    userId: t2?.userId ? String(t2.userId) : null
   };
 }
 function sendError2(res, err) {
@@ -46018,7 +46042,7 @@ var ConnectorStore = class {
       `${this.connectorSelectSql()} WHERE ${clauses.join(" AND ")} ORDER BY c.updated_at DESC`,
       params
     );
-    return rows.map((r) => this.mapConnectorRow(r));
+    return rows.map((r2) => this.mapConnectorRow(r2));
   }
   async listDueConnectors(nowIso, limit = 25) {
     const rows = await this.queryAll(
@@ -46031,7 +46055,7 @@ var ConnectorStore = class {
        LIMIT ?`,
       [nowIso, Math.max(1, Math.min(100, limit))]
     );
-    return rows.map((r) => this.mapConnectorRow(r));
+    return rows.map((r2) => this.mapConnectorRow(r2));
   }
   async updateConnector(tenantId, connectorId, patch) {
     const sets = [];
@@ -46273,7 +46297,7 @@ var ConnectorStore = class {
       `SELECT * FROM mi_connector_resources WHERE ${clauses.join(" AND ")} ORDER BY updated_at DESC LIMIT ?`,
       params
     );
-    return rows.map((r) => this.mapResourceRow(r));
+    return rows.map((r2) => this.mapResourceRow(r2));
   }
   // ── Checkpoints ────────────────────────────────────────────────────────────
   async getCheckpoint(tenantId, connectorId, scopeKey = "default") {
@@ -46386,17 +46410,17 @@ var ConnectorStore = class {
       `SELECT * FROM mi_connector_permissions WHERE ${clauses.join(" AND ")} ORDER BY synced_at DESC`,
       params
     );
-    return rows.map((r) => ({
-      permissionId: String(r.permission_id),
-      tenantId: String(r.tenant_id),
-      connectorId: String(r.connector_id),
-      externalResourceId: String(r.external_resource_id),
-      principalType: String(r.principal_type),
-      principalId: String(r.principal_id),
-      principalDisplay: r.principal_display ? String(r.principal_display) : null,
-      sourceRole: String(r.source_role),
-      mappedAccessLevel: String(r.mapped_access_level),
-      syncedAt: String(r.synced_at)
+    return rows.map((r2) => ({
+      permissionId: String(r2.permission_id),
+      tenantId: String(r2.tenant_id),
+      connectorId: String(r2.connector_id),
+      externalResourceId: String(r2.external_resource_id),
+      principalType: String(r2.principal_type),
+      principalId: String(r2.principal_id),
+      principalDisplay: r2.principal_display ? String(r2.principal_display) : null,
+      sourceRole: String(r2.source_role),
+      mappedAccessLevel: String(r2.mapped_access_level),
+      syncedAt: String(r2.synced_at)
     }));
   }
   // ── Sync Jobs ──────────────────────────────────────────────────────────────
@@ -46502,7 +46526,7 @@ var ConnectorStore = class {
        ORDER BY created_at DESC LIMIT ?`,
       [tenantId, connectorId, Math.max(1, Math.min(200, limit))]
     );
-    return rows.map((r) => this.mapJobRow(r));
+    return rows.map((r2) => this.mapJobRow(r2));
   }
   async listDeadLetterJobs(tenantId, connectorId, limit = 50) {
     const clauses = ["tenant_id = ?", "status = 'dead_letter'"];
@@ -46516,7 +46540,7 @@ var ConnectorStore = class {
       `SELECT * FROM mi_connector_sync_jobs WHERE ${clauses.join(" AND ")} ORDER BY created_at DESC LIMIT ?`,
       params
     );
-    return rows.map((r) => this.mapJobRow(r));
+    return rows.map((r2) => this.mapJobRow(r2));
   }
   async listDueRetryJobs(nowIso, limit = 20) {
     const rows = await this.queryAll(
@@ -46529,7 +46553,7 @@ var ConnectorStore = class {
        ORDER BY next_retry_at ASC LIMIT ?`,
       [nowIso, Math.max(1, Math.min(100, limit))]
     );
-    return rows.map((r) => this.mapJobRow(r));
+    return rows.map((r2) => this.mapJobRow(r2));
   }
   // ── Webhook Events (Idempotent & Replay-Protected) ─────────────────────────
   async recordWebhookEvent(input) {
@@ -46608,17 +46632,17 @@ var ConnectorStore = class {
       `SELECT * FROM mi_connector_audit WHERE ${clauses.join(" AND ")} ORDER BY created_at DESC LIMIT ?`,
       params
     );
-    return rows.map((r) => ({
-      auditId: String(r.audit_id),
-      tenantId: String(r.tenant_id),
-      connectorId: r.connector_id ? String(r.connector_id) : null,
-      action: String(r.action),
-      actorType: String(r.actor_type),
-      actorId: String(r.actor_id),
-      outcome: String(r.outcome),
-      metadata: safeJsonParse12(r.metadata_json, {}),
-      ipAddress: r.ip_address ? String(r.ip_address) : null,
-      createdAt: String(r.created_at)
+    return rows.map((r2) => ({
+      auditId: String(r2.audit_id),
+      tenantId: String(r2.tenant_id),
+      connectorId: r2.connector_id ? String(r2.connector_id) : null,
+      action: String(r2.action),
+      actorType: String(r2.actor_type),
+      actorId: String(r2.actor_id),
+      outcome: String(r2.outcome),
+      metadata: safeJsonParse12(r2.metadata_json, {}),
+      ipAddress: r2.ip_address ? String(r2.ip_address) : null,
+      createdAt: String(r2.created_at)
     }));
   }
 };
@@ -46727,7 +46751,7 @@ async function safeConnectorFetch(input) {
         chunks.push(value);
       }
     }
-    const buffer = Buffer.concat(chunks.map((c) => Buffer.from(c)));
+    const buffer = Buffer.concat(chunks.map((c3) => Buffer.from(c3)));
     if (res.status === 429) {
       const retryAfterRaw = res.headers.get("retry-after");
       const retryAfterSec = retryAfterRaw ? Number(retryAfterRaw) : NaN;
@@ -47045,23 +47069,23 @@ var GoogleDriveConnector = class {
       details: { account: data.user?.emailAddress ?? data.user?.displayName ?? "connected" }
     };
   }
-  mapFileToResource(f) {
-    const mime = String(f.mimeType ?? "application/octet-stream");
+  mapFileToResource(f2) {
+    const mime = String(f2.mimeType ?? "application/octet-stream");
     const type = mime === "application/vnd.google-apps.document" ? "google_doc" : mime === "application/vnd.google-apps.spreadsheet" ? "google_sheet" : mime === "application/vnd.google-apps.presentation" ? "google_slide" : "file";
     return {
-      externalResourceId: String(f.id),
+      externalResourceId: String(f2.id),
       resourceType: type,
-      name: String(f.name ?? f.id),
-      sourceUrl: f.webViewLink ? String(f.webViewLink) : null,
-      sourceOwner: f.owners?.[0]?.emailAddress ?? f.owners?.[0]?.displayName ?? null,
-      sourceModifiedAt: f.modifiedTime ? String(f.modifiedTime) : null,
-      etag: f.md5Checksum ? String(f.md5Checksum) : f.modifiedTime ? String(f.modifiedTime) : null,
+      name: String(f2.name ?? f2.id),
+      sourceUrl: f2.webViewLink ? String(f2.webViewLink) : null,
+      sourceOwner: f2.owners?.[0]?.emailAddress ?? f2.owners?.[0]?.displayName ?? null,
+      sourceModifiedAt: f2.modifiedTime ? String(f2.modifiedTime) : null,
+      etag: f2.md5Checksum ? String(f2.md5Checksum) : f2.modifiedTime ? String(f2.modifiedTime) : null,
       mimeType: mime,
-      byteSize: f.size !== void 0 ? Number(f.size) : null,
-      parentId: Array.isArray(f.parents) && f.parents[0] ? String(f.parents[0]) : null,
+      byteSize: f2.size !== void 0 ? Number(f2.size) : null,
+      parentId: Array.isArray(f2.parents) && f2.parents[0] ? String(f2.parents[0]) : null,
       metadata: {
         driveMimeType: mime,
-        trashed: Boolean(f.trashed)
+        trashed: Boolean(f2.trashed)
       }
     };
   }
@@ -47091,7 +47115,7 @@ var GoogleDriveConnector = class {
     checkHttpOk(res.status, "Google Drive");
     const data = res.json();
     return {
-      resources: Array.isArray(data.files) ? data.files.map((f) => this.mapFileToResource(f)) : [],
+      resources: Array.isArray(data.files) ? data.files.map((f2) => this.mapFileToResource(f2)) : [],
       nextCursor: data.nextPageToken ? String(data.nextPageToken) : null
     };
   }
@@ -47155,10 +47179,10 @@ var GoogleDriveConnector = class {
       const startToken = String(tokenData.startPageToken ?? "");
       const discovered = await this.discoverResources(ctx, { limit: ctx.maxResourcesPerSync ?? 100 });
       return {
-        changes: discovered.resources.map((r) => ({
+        changes: discovered.resources.map((r2) => ({
           type: "upsert",
-          externalResourceId: r.externalResourceId,
-          resource: r
+          externalResourceId: r2.externalResourceId,
+          resource: r2
         })),
         nextCheckpoint: startToken ? { scopeKey: "default", cursorValue: null, changeToken: startToken, metadata: {} } : null
       };
@@ -47178,13 +47202,13 @@ var GoogleDriveConnector = class {
     checkHttpOk(res.status, "Google Drive");
     const data = res.json();
     const changes = [];
-    for (const c of Array.isArray(data.changes) ? data.changes : []) {
-      const fid = String(c.fileId ?? c.file?.id ?? "");
+    for (const c3 of Array.isArray(data.changes) ? data.changes : []) {
+      const fid = String(c3.fileId ?? c3.file?.id ?? "");
       if (!fid) continue;
-      if (c.removed || c.file?.trashed) {
+      if (c3.removed || c3.file?.trashed) {
         changes.push({ type: "delete", externalResourceId: fid });
-      } else if (c.file) {
-        changes.push({ type: "upsert", externalResourceId: fid, resource: this.mapFileToResource(c.file) });
+      } else if (c3.file) {
+        changes.push({ type: "upsert", externalResourceId: fid, resource: this.mapFileToResource(c3.file) });
       }
     }
     const nextToken = String(data.newStartPageToken ?? data.nextPageToken ?? checkpoint.changeToken);
@@ -47262,7 +47286,7 @@ var NOTION_VERSION = "2022-06-28";
 var ALLOWED_HOSTS2 = ["api.notion.com"];
 function extractRichText(items) {
   if (!Array.isArray(items)) return "";
-  return items.map((t) => String(t?.plain_text ?? "")).join("");
+  return items.map((t2) => String(t2?.plain_text ?? "")).join("");
 }
 function notionBlocksToMarkdown(title, blocks) {
   const lines = [`# ${title}`, ""];
@@ -47480,16 +47504,16 @@ var NotionConnector = class {
     const lastTs = checkpoint?.cursorValue ?? null;
     let maxTs = lastTs;
     const changes = [];
-    for (const r of discovered.resources) {
-      if (r.metadata.archived) {
-        changes.push({ type: "delete", externalResourceId: r.externalResourceId });
+    for (const r2 of discovered.resources) {
+      if (r2.metadata.archived) {
+        changes.push({ type: "delete", externalResourceId: r2.externalResourceId });
         continue;
       }
-      if (!lastTs || !r.sourceModifiedAt || r.sourceModifiedAt > lastTs) {
-        changes.push({ type: "upsert", externalResourceId: r.externalResourceId, resource: r });
+      if (!lastTs || !r2.sourceModifiedAt || r2.sourceModifiedAt > lastTs) {
+        changes.push({ type: "upsert", externalResourceId: r2.externalResourceId, resource: r2 });
       }
-      if (r.sourceModifiedAt && (!maxTs || r.sourceModifiedAt > maxTs)) {
-        maxTs = r.sourceModifiedAt;
+      if (r2.sourceModifiedAt && (!maxTs || r2.sourceModifiedAt > maxTs)) {
+        maxTs = r2.sourceModifiedAt;
       }
     }
     return {
@@ -47675,10 +47699,10 @@ var SlackConnector = class {
   }
   async fetchResourceChanges(ctx, checkpoint) {
     const discovered = await this.discoverResources(ctx, { limit: ctx.maxResourcesPerSync ?? 100 });
-    const changes = discovered.resources.map((r) => ({
+    const changes = discovered.resources.map((r2) => ({
       type: "upsert",
-      externalResourceId: r.externalResourceId,
-      resource: r
+      externalResourceId: r2.externalResourceId,
+      resource: r2
     }));
     const nowTs = (Date.now() / 1e3).toFixed(6);
     return {
@@ -47860,7 +47884,7 @@ var GitHubConnector = class {
     });
     checkHttpOk(res.status, "GitHub");
     const repos = res.json();
-    return (Array.isArray(repos) ? repos : []).filter((r) => !cfgOwner || String(r.owner?.login ?? "").toLowerCase() === cfgOwner.toLowerCase()).map((r) => ({ owner: String(r.owner?.login ?? ""), repo: String(r.name ?? "") })).filter((r) => r.owner && r.repo);
+    return (Array.isArray(repos) ? repos : []).filter((r2) => !cfgOwner || String(r2.owner?.login ?? "").toLowerCase() === cfgOwner.toLowerCase()).map((r2) => ({ owner: String(r2.owner?.login ?? ""), repo: String(r2.name ?? "") })).filter((r2) => r2.owner && r2.repo);
   }
   async discoverResources(ctx, options) {
     const limit = Math.max(1, Math.min(100, options?.limit ?? 50));
@@ -48002,10 +48026,10 @@ ${iss.body ?? ""}
   }
   async fetchResourceChanges(ctx, checkpoint) {
     const discovered = await this.discoverResources(ctx, { limit: ctx.maxResourcesPerSync ?? 100 });
-    const changes = discovered.resources.map((r) => ({
+    const changes = discovered.resources.map((r2) => ({
       type: "upsert",
-      externalResourceId: r.externalResourceId,
-      resource: r
+      externalResourceId: r2.externalResourceId,
+      resource: r2
     }));
     return {
       changes,
@@ -48082,7 +48106,7 @@ var DEFAULT_API_BASE5 = "https://graph.microsoft.com/v1.0";
 var DEFAULT_TOKEN_URL3 = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
 var ALLOWED_HOSTS5 = ["graph.microsoft.com", "login.microsoftonline.com"];
 function mapGraphRoles(roles) {
-  const lower = roles.map((r) => r.toLowerCase());
+  const lower = roles.map((r2) => r2.toLowerCase());
   if (lower.includes("owner")) return "owner";
   if (lower.includes("admin") || lower.includes("fullcontrol")) return "admin";
   if (lower.includes("write")) return "editor";
@@ -48480,17 +48504,17 @@ var PostgresConnector = class {
       );
       return res.rows;
     });
-    const resources = tables.map((r) => ({
-      externalResourceId: `${String(r.table_schema)}.${String(r.table_name)}`,
+    const resources = tables.map((r2) => ({
+      externalResourceId: `${String(r2.table_schema)}.${String(r2.table_name)}`,
       resourceType: "table",
-      name: `${String(r.table_schema)}.${String(r.table_name)}`,
+      name: `${String(r2.table_schema)}.${String(r2.table_name)}`,
       sourceUrl: null,
       sourceOwner: null,
       sourceModifiedAt: null,
       etag: null,
       mimeType: "application/json",
       byteSize: null,
-      metadata: { schema: String(r.table_schema), table: String(r.table_name), tableType: String(r.table_type) }
+      metadata: { schema: String(r2.table_schema), table: String(r2.table_name), tableType: String(r2.table_type) }
     }));
     return { resources, nextCursor: null };
   }
@@ -48530,10 +48554,10 @@ var PostgresConnector = class {
   }
   async fetchResourceChanges(ctx, _checkpoint) {
     const discovered = await this.discoverResources(ctx, { limit: ctx.maxResourcesPerSync ?? 100 });
-    const changes = discovered.resources.map((r) => ({
+    const changes = discovered.resources.map((r2) => ({
       type: "upsert",
-      externalResourceId: r.externalResourceId,
-      resource: r
+      externalResourceId: r2.externalResourceId,
+      resource: r2
     }));
     return {
       changes,
@@ -48694,7 +48718,7 @@ var GenericRestConnector = class {
         byteSize: null,
         metadata: { rawItem: item }
       };
-    }).filter((r) => r !== null);
+    }).filter((r2) => r2 !== null);
     const nextCursorVal = readPath(data, nextCursorField);
     return {
       resources,
@@ -48773,10 +48797,10 @@ var GenericRestConnector = class {
       limit: ctx.maxResourcesPerSync ?? 100,
       cursor: checkpoint?.cursorValue ?? null
     });
-    const changes = discovered.resources.map((r) => ({
+    const changes = discovered.resources.map((r2) => ({
       type: "upsert",
-      externalResourceId: r.externalResourceId,
-      resource: r
+      externalResourceId: r2.externalResourceId,
+      resource: r2
     }));
     return {
       changes,
@@ -49494,8 +49518,8 @@ function redactSecretValues(message, secret) {
       secret.clientSecret,
       secret.webhookSecret
     ];
-    for (const c of candidates) {
-      if (c && c.length >= 4) out = out.split(c).join("[REDACTED]");
+    for (const c3 of candidates) {
+      if (c3 && c3.length >= 4) out = out.split(c3).join("[REDACTED]");
     }
   }
   return out.replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, "$1[REDACTED]").replace(/(xox[baprs]-[A-Za-z0-9-]{8,})/g, "[REDACTED]").replace(/(gh[pousr]_[A-Za-z0-9]{10,})/g, "[REDACTED]").replace(/(secret_[A-Za-z0-9]{10,})/g, "[REDACTED]").replace(/(postgres(?:ql)?:\/\/)[^@\s]+@/gi, "$1[REDACTED]@");
@@ -50162,14 +50186,14 @@ var ConnectorService = class {
             nextCheckpoint = ch.nextCheckpoint;
           } else {
             const listed = await adapter.listResources(ctx, { limit: ctx.maxResourcesPerSync ?? 100 });
-            changes = listed.resources.map((r) => ({
+            changes = listed.resources.map((r2) => ({
               type: "upsert",
-              externalResourceId: r.externalResourceId,
-              resource: r
+              externalResourceId: r2.externalResourceId,
+              resource: r2
             }));
           }
           if (selectedSet) {
-            changes = changes.filter((c) => selectedSet.has(c.externalResourceId));
+            changes = changes.filter((c3) => selectedSet.has(c3.externalResourceId));
           }
           discoveredCount = changes.length;
           const manifest = adapter.getManifest();
@@ -50502,25 +50526,25 @@ var ConnectorScheduler = class {
         }).finally(() => this.semaphore.release());
       }
       const due = await this.service.store.listDueConnectors(nowIso, 10);
-      for (const c of due) {
+      for (const c3 of due) {
         try {
-          this.breaker.assertAllowed(c.connectorId);
+          this.breaker.assertAllowed(c3.connectorId);
         } catch {
           continue;
         }
         if (!this.semaphore.tryAcquire()) break;
         dueConnectors += 1;
         void this.service.runSync({
-          tenantId: c.tenantId,
-          connectorId: c.connectorId,
+          tenantId: c3.tenantId,
+          connectorId: c3.connectorId,
           triggerType: "scheduled"
         }).then((res) => {
           if (res.status === "failed" || res.status === "dead_letter") {
-            this.breaker.recordFailure(c.connectorId);
+            this.breaker.recordFailure(c3.connectorId);
           } else {
-            this.breaker.recordSuccess(c.connectorId);
+            this.breaker.recordSuccess(c3.connectorId);
           }
-        }).catch(() => this.breaker.recordFailure(c.connectorId)).finally(() => this.semaphore.release());
+        }).catch(() => this.breaker.recordFailure(c3.connectorId)).finally(() => this.semaphore.release());
       }
     } finally {
       this.ticking = false;
@@ -50532,11 +50556,11 @@ var ConnectorScheduler = class {
 // server/model-intelligence/connectors/routes.ts
 import express12, { Router as Router5 } from "express";
 function getTenant3(req) {
-  const t = req.tenant;
+  const t2 = req.tenant;
   return {
-    tenantId: String(t?.tenantId ?? ""),
-    projectId: t?.projectId ? String(t.projectId) : null,
-    userId: t?.userId ? String(t.userId) : null,
+    tenantId: String(t2?.tenantId ?? ""),
+    projectId: t2?.projectId ? String(t2.projectId) : null,
+    userId: t2?.userId ? String(t2.userId) : null,
     ipAddress: req.ip ?? null
   };
 }
@@ -51408,7 +51432,7 @@ var ObservabilityStore = class {
       `SELECT * FROM mi_observability_spans WHERE tenant_id = ? AND trace_id = ? ORDER BY started_at ASC`,
       [tenantId, traceId]
     );
-    return rows.map((r) => this.mapSpanRow(r));
+    return rows.map((r2) => this.mapSpanRow(r2));
   }
   async listTraces(tenantId, filters = {}) {
     const where = ["tenant_id = ?"];
@@ -51450,7 +51474,7 @@ var ObservabilityStore = class {
       [...params, limit, offset]
     );
     return {
-      traces: rows.map((r) => this.mapTraceRow(r)),
+      traces: rows.map((r2) => this.mapTraceRow(r2)),
       total
     };
   }
@@ -51508,17 +51532,17 @@ var ObservabilityStore = class {
       `SELECT * FROM mi_observability_metrics WHERE ${clauses.join(" AND ")} ORDER BY created_at DESC LIMIT ?`,
       [...params, Math.min(500, Math.max(1, limit))]
     );
-    return rows.map((r) => ({
-      metricId: String(r.metric_id),
-      tenantId: String(r.tenant_id),
-      projectId: r.project_id ? String(r.project_id) : null,
-      metricName: String(r.metric_name),
-      metricType: String(r.metric_type),
-      value: Number(r.value),
-      dimensions: safeJsonParse13(r.dimensions_json, {}),
-      windowStart: String(r.window_start),
-      windowEnd: String(r.window_end),
-      createdAt: String(r.created_at)
+    return rows.map((r2) => ({
+      metricId: String(r2.metric_id),
+      tenantId: String(r2.tenant_id),
+      projectId: r2.project_id ? String(r2.project_id) : null,
+      metricName: String(r2.metric_name),
+      metricType: String(r2.metric_type),
+      value: Number(r2.value),
+      dimensions: safeJsonParse13(r2.dimensions_json, {}),
+      windowStart: String(r2.window_start),
+      windowEnd: String(r2.window_end),
+      createdAt: String(r2.created_at)
     }));
   }
   // ── Monitoring Rules & Runs ────────────────────────────────────────────────
@@ -51598,7 +51622,7 @@ var ObservabilityStore = class {
       `SELECT * FROM mi_monitoring_rules WHERE ${clauses.join(" AND ")} ORDER BY updated_at DESC`,
       params
     );
-    return rows.map((r) => this.mapRuleRow(r));
+    return rows.map((r2) => this.mapRuleRow(r2));
   }
   async listDueMonitoringRules(nowIso, limit = 20) {
     const rows = await this.queryAll(
@@ -51607,7 +51631,7 @@ var ObservabilityStore = class {
        ORDER BY next_run_at ASC LIMIT ?`,
       [nowIso, limit]
     );
-    return rows.map((r) => this.mapRuleRow(r));
+    return rows.map((r2) => this.mapRuleRow(r2));
   }
   async listEventMonitoringRules(tenantId, cadence) {
     const rows = await this.queryAll(
@@ -51615,7 +51639,7 @@ var ObservabilityStore = class {
        WHERE tenant_id = ? AND is_enabled = 1 AND schedule_cadence = ?`,
       [tenantId, cadence]
     );
-    return rows.map((r) => this.mapRuleRow(r));
+    return rows.map((r2) => this.mapRuleRow(r2));
   }
   async updateMonitoringRuleSchedule(tenantId, ruleId, updates) {
     const existing = await this.getMonitoringRule(tenantId, ruleId);
@@ -51808,15 +51832,15 @@ var ObservabilityStore = class {
       `SELECT * FROM mi_alerts WHERE ${clauses.join(" AND ")} ORDER BY created_at DESC LIMIT ?`,
       [...params, Math.min(200, Math.max(1, filters.limit ?? 100))]
     );
-    return rows.map((r) => this.mapAlertRow(r));
+    return rows.map((r2) => this.mapAlertRow(r2));
   }
-  async updateAlertStatus(tenantId, alertId, status, actorId, diagnosticReportId) {
+  async updateAlertStatus(tenantId, alertId, status, actorId2, diagnosticReportId) {
     const existing = await this.getAlertById(tenantId, alertId);
     if (!existing) return null;
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    const ackBy = status === "acknowledged" ? actorId : existing.acknowledgedByUserId;
+    const ackBy = status === "acknowledged" ? actorId2 : existing.acknowledgedByUserId;
     const ackAt = status === "acknowledged" ? now : existing.acknowledgedAt;
-    const resBy = status === "resolved" ? actorId : existing.resolvedByUserId;
+    const resBy = status === "resolved" ? actorId2 : existing.resolvedByUserId;
     const resAt = status === "resolved" ? now : existing.resolvedAt;
     const diagId = diagnosticReportId !== void 0 ? diagnosticReportId : existing.diagnosticReportId;
     await this.execute(
@@ -51870,16 +51894,16 @@ var ObservabilityStore = class {
       `SELECT * FROM mi_alert_events WHERE tenant_id = ? AND alert_id = ? ORDER BY created_at ASC`,
       [tenantId, alertId]
     );
-    return rows.map((r) => ({
-      eventId: String(r.event_id),
-      alertId: String(r.alert_id),
-      tenantId: String(r.tenant_id),
-      eventType: String(r.event_type),
-      actorId: r.actor_id ? String(r.actor_id) : null,
-      channel: r.channel ? String(r.channel) : null,
-      outcome: String(r.outcome),
-      details: safeJsonParse13(r.details_json, {}),
-      createdAt: String(r.created_at)
+    return rows.map((r2) => ({
+      eventId: String(r2.event_id),
+      alertId: String(r2.alert_id),
+      tenantId: String(r2.tenant_id),
+      eventType: String(r2.event_type),
+      actorId: r2.actor_id ? String(r2.actor_id) : null,
+      channel: r2.channel ? String(r2.channel) : null,
+      outcome: String(r2.outcome),
+      details: safeJsonParse13(r2.details_json, {}),
+      createdAt: String(r2.created_at)
     }));
   }
   // ── Drift Reports ──────────────────────────────────────────────────────────
@@ -51948,28 +51972,28 @@ var ObservabilityStore = class {
       `SELECT * FROM mi_drift_reports WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?`,
       [tenantId, Math.min(100, Math.max(1, limit))]
     );
-    return rows.map((r) => ({
-      driftId: String(r.drift_id),
-      tenantId: String(r.tenant_id),
-      projectId: r.project_id ? String(r.project_id) : null,
-      scopeType: String(r.scope_type),
-      scopeId: r.scope_id ? String(r.scope_id) : null,
-      status: String(r.status),
-      freshnessScore: Number(r.freshness_score),
-      qualityScore: Number(r.quality_score),
-      knowledgeScore: Number(r.knowledge_score),
-      governanceScore: Number(r.governance_score),
-      staleResourcesCount: Number(r.stale_resources_count),
-      failedSyncsCount: Number(r.failed_syncs_count),
-      extractionFailuresCount: Number(r.extraction_failures_count),
-      emptyDocsCount: Number(r.empty_docs_count),
-      outdatedChunksCount: Number(r.outdated_chunks_count),
-      missingEmbeddingsCount: Number(r.missing_embeddings_count),
-      brokenEvidenceCount: Number(r.broken_evidence_count),
-      revokedAccessCount: Number(r.revoked_access_count),
-      trainingBlockedCount: Number(r.training_blocked_count),
-      findings: safeJsonParse13(r.findings_json, []),
-      createdAt: String(r.created_at)
+    return rows.map((r2) => ({
+      driftId: String(r2.drift_id),
+      tenantId: String(r2.tenant_id),
+      projectId: r2.project_id ? String(r2.project_id) : null,
+      scopeType: String(r2.scope_type),
+      scopeId: r2.scope_id ? String(r2.scope_id) : null,
+      status: String(r2.status),
+      freshnessScore: Number(r2.freshness_score),
+      qualityScore: Number(r2.quality_score),
+      knowledgeScore: Number(r2.knowledge_score),
+      governanceScore: Number(r2.governance_score),
+      staleResourcesCount: Number(r2.stale_resources_count),
+      failedSyncsCount: Number(r2.failed_syncs_count),
+      extractionFailuresCount: Number(r2.extraction_failures_count),
+      emptyDocsCount: Number(r2.empty_docs_count),
+      outdatedChunksCount: Number(r2.outdated_chunks_count),
+      missingEmbeddingsCount: Number(r2.missing_embeddings_count),
+      brokenEvidenceCount: Number(r2.broken_evidence_count),
+      revokedAccessCount: Number(r2.revoked_access_count),
+      trainingBlockedCount: Number(r2.training_blocked_count),
+      findings: safeJsonParse13(r2.findings_json, []),
+      createdAt: String(r2.created_at)
     }));
   }
   // ── Diagnostic Reports ─────────────────────────────────────────────────────
@@ -52021,21 +52045,21 @@ var ObservabilityStore = class {
       `SELECT * FROM mi_diagnostic_reports WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?`,
       [tenantId, Math.min(200, Math.max(1, limit))]
     );
-    return rows.map((r) => ({
-      diagnosticId: String(r.diagnostic_id),
-      tenantId: String(r.tenant_id),
-      projectId: r.project_id ? String(r.project_id) : null,
-      alertId: r.alert_id ? String(r.alert_id) : null,
-      evalRunId: r.eval_run_id ? String(r.eval_run_id) : null,
-      traceId: r.trace_id ? String(r.trace_id) : null,
-      problemSummary: String(r.problem_summary),
-      affectedComponent: String(r.affected_component),
-      likelyCause: String(r.likely_cause),
-      confidenceLevel: String(r.confidence_level),
-      supportingEvidence: safeJsonParse13(r.supporting_evidence_json, []),
-      recommendedAction: String(r.recommended_action),
-      deterministicRulesMatched: safeJsonParse13(r.deterministic_rules_matched_json, []),
-      createdAt: String(r.created_at)
+    return rows.map((r2) => ({
+      diagnosticId: String(r2.diagnostic_id),
+      tenantId: String(r2.tenant_id),
+      projectId: r2.project_id ? String(r2.project_id) : null,
+      alertId: r2.alert_id ? String(r2.alert_id) : null,
+      evalRunId: r2.eval_run_id ? String(r2.eval_run_id) : null,
+      traceId: r2.trace_id ? String(r2.trace_id) : null,
+      problemSummary: String(r2.problem_summary),
+      affectedComponent: String(r2.affected_component),
+      likelyCause: String(r2.likely_cause),
+      confidenceLevel: String(r2.confidence_level),
+      supportingEvidence: safeJsonParse13(r2.supporting_evidence_json, []),
+      recommendedAction: String(r2.recommended_action),
+      deterministicRulesMatched: safeJsonParse13(r2.deterministic_rules_matched_json, []),
+      createdAt: String(r2.created_at)
     }));
   }
 };
@@ -52241,29 +52265,29 @@ var FreshnessDriftEngine = class {
          FROM mi_connectors WHERE tenant_id = ?`,
         [input.tenantId]
       );
-      for (const c of connectors) {
-        if (c.status === "failed" || c.last_sync_status === "failed" || c.last_sync_status === "dead_letter") {
+      for (const c3 of connectors) {
+        if (c3.status === "failed" || c3.last_sync_status === "failed" || c3.last_sync_status === "dead_letter") {
           failedSyncsCount += 1;
           findings.push({
             category: "source_freshness",
             severity: "critical",
             code: "CONNECTOR_SYNC_FAILED",
-            title: `Connector "${String(c.display_name)}" sync failed`,
-            description: `Connector (${String(c.provider)}) reported status=${String(c.status)} / last_sync=${String(c.last_sync_status)}.`,
+            title: `Connector "${String(c3.display_name)}" sync failed`,
+            description: `Connector (${String(c3.provider)}) reported status=${String(c3.status)} / last_sync=${String(c3.last_sync_status)}.`,
             resourceType: "connector",
-            resourceId: String(c.connector_id)
+            resourceId: String(c3.connector_id)
           });
-        } else if (c.status === "connected" && (!c.last_sync_at || String(c.last_sync_at) < staleCutoffIso)) {
+        } else if (c3.status === "connected" && (!c3.last_sync_at || String(c3.last_sync_at) < staleCutoffIso)) {
           staleResourcesCount += 1;
           findings.push({
             category: "source_freshness",
             severity: "warning",
             code: "CONNECTOR_STALE_SYNC",
-            title: `Connector "${String(c.display_name)}" exceeds ${staleHours}h freshness SLA`,
-            description: c.last_sync_at ? `Last successful sync was at ${String(c.last_sync_at)}.` : "Connector has never completed a sync.",
+            title: `Connector "${String(c3.display_name)}" exceeds ${staleHours}h freshness SLA`,
+            description: c3.last_sync_at ? `Last successful sync was at ${String(c3.last_sync_at)}.` : "Connector has never completed a sync.",
             resourceType: "connector",
-            resourceId: String(c.connector_id),
-            measuredValue: c.last_sync_at ? String(c.last_sync_at) : "never"
+            resourceId: String(c3.connector_id),
+            measuredValue: c3.last_sync_at ? String(c3.last_sync_at) : "never"
           });
         }
       }
@@ -52532,10 +52556,10 @@ var FreshnessDriftEngine = class {
       0,
       100 - outdatedChunksCount * 5 - missingEmbeddingsCount * 5 - brokenEvidenceCount * 5
     );
-    const hasCriticalGov = findings.some((f) => f.category === "governance" && f.severity === "critical");
+    const hasCriticalGov = findings.some((f2) => f2.category === "governance" && f2.severity === "critical");
     const governanceScore = hasCriticalGov ? 60 : 100;
-    const hasCritical = findings.some((f) => f.severity === "critical");
-    const hasWarning = findings.some((f) => f.severity === "warning");
+    const hasCritical = findings.some((f2) => f2.severity === "critical");
+    const hasWarning = findings.some((f2) => f2.severity === "warning");
     const status = hasCritical ? "critical" : hasWarning ? "warning" : "healthy";
     if (input.saveReport !== false) {
       return this.store.saveDriftReport({
@@ -52667,13 +52691,13 @@ var ModelPerformanceEngine = class {
       );
       const retSums = /* @__PURE__ */ new Map();
       const infSums = /* @__PURE__ */ new Map();
-      for (const r of usageRows) {
-        const key = r.model_id ? String(r.model_id) : `${String(r.provider)}:${String(r.model_name)}`;
+      for (const r2 of usageRows) {
+        const key = r2.model_id ? String(r2.model_id) : `${String(r2.provider)}:${String(r2.model_name)}`;
         if (!modelsMap.has(key)) {
           modelsMap.set(key, {
-            modelId: r.model_id ? String(r.model_id) : null,
-            provider: String(r.provider),
-            modelName: String(r.model_name),
+            modelId: r2.model_id ? String(r2.model_id) : null,
+            provider: String(r2.provider),
+            modelName: String(r2.model_name),
             requestVolume: 0,
             successCount: 0,
             errorCount: 0,
@@ -52687,7 +52711,7 @@ var ModelPerformanceEngine = class {
             totalOutputTokens: 0,
             configuredCostUsd: 0,
             estimatedCostUsd: 0,
-            costSource: r.model_id ? configuredIds.get(String(r.model_id)) ?? "unknown" : "unknown",
+            costSource: r2.model_id ? configuredIds.get(String(r2.model_id)) ?? "unknown" : "unknown",
             evalRunCount: 0,
             latestPassRatePct: null,
             avgFaithfulness: null,
@@ -52700,23 +52724,23 @@ var ModelPerformanceEngine = class {
         }
         const entry = modelsMap.get(key);
         entry.requestVolume += 1;
-        if (r.error_code) {
+        if (r2.error_code) {
           entry.errorCount += 1;
         } else {
           entry.successCount += 1;
         }
-        entry.totalInputTokens += Number(r.input_tokens ?? 0);
-        entry.totalOutputTokens += Number(r.output_tokens ?? 0);
-        const totalLat = Number(r.total_latency_ms ?? 0);
+        entry.totalInputTokens += Number(r2.input_tokens ?? 0);
+        entry.totalOutputTokens += Number(r2.output_tokens ?? 0);
+        const totalLat = Number(r2.total_latency_ms ?? 0);
         latenciesMap.get(key).push(totalLat);
-        retSums.set(key, (retSums.get(key) ?? 0) + Number(r.retrieval_latency_ms ?? 0));
-        infSums.set(key, (infSums.get(key) ?? 0) + Number(r.inference_latency_ms ?? 0));
-        if (r.estimated_cost_usd !== null && r.estimated_cost_usd !== void 0) {
-          const c = Number(r.estimated_cost_usd);
+        retSums.set(key, (retSums.get(key) ?? 0) + Number(r2.retrieval_latency_ms ?? 0));
+        infSums.set(key, (infSums.get(key) ?? 0) + Number(r2.inference_latency_ms ?? 0));
+        if (r2.estimated_cost_usd !== null && r2.estimated_cost_usd !== void 0) {
+          const c3 = Number(r2.estimated_cost_usd);
           if (entry.costSource === "customer_configured") {
-            entry.configuredCostUsd = Number((entry.configuredCostUsd + c).toFixed(6));
+            entry.configuredCostUsd = Number((entry.configuredCostUsd + c3).toFixed(6));
           } else {
-            entry.estimatedCostUsd = Number((entry.estimatedCostUsd + c).toFixed(6));
+            entry.estimatedCostUsd = Number((entry.estimatedCostUsd + c3).toFixed(6));
           }
         }
       }
@@ -52841,11 +52865,11 @@ var ModelPerformanceEngine = class {
         [tenantId]
       );
       connectorsTotal = connRows.length;
-      for (const c of connRows) {
-        if (c.status === "connected") connectorsConnected += 1;
-        if (c.status === "failed" || c.last_sync_status === "failed" || c.last_sync_status === "dead_letter") {
+      for (const c3 of connRows) {
+        if (c3.status === "connected") connectorsConnected += 1;
+        if (c3.status === "failed" || c3.last_sync_status === "failed" || c3.last_sync_status === "dead_letter") {
           connectorsFailed += 1;
-        } else if (c.status === "connected" && (!c.last_sync_at || String(c.last_sync_at) < dayAgoIso)) {
+        } else if (c3.status === "connected" && (!c3.last_sync_at || String(c3.last_sync_at) < dayAgoIso)) {
           connectorsStale += 1;
         }
       }
@@ -53494,27 +53518,27 @@ var AlertingService = class {
   async listAlerts(tenantId, filters = {}) {
     return this.store.listAlerts(tenantId, filters);
   }
-  async acknowledgeAlert(tenantId, alertId, actorId) {
-    const updated = await this.store.updateAlertStatus(tenantId, alertId, "acknowledged", actorId);
+  async acknowledgeAlert(tenantId, alertId, actorId2) {
+    const updated = await this.store.updateAlertStatus(tenantId, alertId, "acknowledged", actorId2);
     if (updated) {
       await this.store.recordAlertEvent({
         alertId,
         tenantId,
         eventType: "acknowledged",
-        actorId,
+        actorId: actorId2,
         outcome: "acknowledged"
       });
     }
     return updated;
   }
-  async resolveAlert(tenantId, alertId, actorId) {
-    const updated = await this.store.updateAlertStatus(tenantId, alertId, "resolved", actorId);
+  async resolveAlert(tenantId, alertId, actorId2) {
+    const updated = await this.store.updateAlertStatus(tenantId, alertId, "resolved", actorId2);
     if (updated) {
       await this.store.recordAlertEvent({
         alertId,
         tenantId,
         eventType: "resolved",
-        actorId,
+        actorId: actorId2,
         outcome: "resolved"
       });
     }
@@ -53631,7 +53655,7 @@ var MonitoringScheduler = class {
     try {
       if (rule.ruleType === "continuous_eval" && rule.datasetId && rule.datasetVersionId && rule.modelId) {
         const previousRuns = await this.evaluationService.listRuns(rule.tenantId, rule.datasetId);
-        const prev = previousRuns.find((r) => r.status === "completed" && r.modelId === rule.modelId);
+        const prev = previousRuns.find((r2) => r2.status === "completed" && r2.modelId === rule.modelId);
         const evalRun = await this.evaluationService.runEvaluation({
           tenantId: rule.tenantId,
           projectId: rule.projectId,
@@ -53652,75 +53676,75 @@ var MonitoringScheduler = class {
             costDeltaUsd: Number((evalRun.totalCostUsd - prev.totalCostUsd).toFixed(6))
           };
         }
-        const t = rule.thresholds;
-        if (t.minFaithfulness !== void 0 && evalRun.metricsSummary.avgFaithfulness < t.minFaithfulness) {
+        const t2 = rule.thresholds;
+        if (t2.minFaithfulness !== void 0 && evalRun.metricsSummary.avgFaithfulness < t2.minFaithfulness) {
           breaches.push({
             metricName: "avgFaithfulness",
-            thresholdValue: t.minFaithfulness,
+            thresholdValue: t2.minFaithfulness,
             actualValue: evalRun.metricsSummary.avgFaithfulness,
             operator: "lt",
             severity: "critical",
-            message: `Faithfulness ${evalRun.metricsSummary.avgFaithfulness}% fell below minimum threshold ${t.minFaithfulness}%.`
+            message: `Faithfulness ${evalRun.metricsSummary.avgFaithfulness}% fell below minimum threshold ${t2.minFaithfulness}%.`
           });
         }
-        if (t.minCitationAccuracy !== void 0 && evalRun.metricsSummary.avgCitationAccuracy < t.minCitationAccuracy) {
+        if (t2.minCitationAccuracy !== void 0 && evalRun.metricsSummary.avgCitationAccuracy < t2.minCitationAccuracy) {
           breaches.push({
             metricName: "avgCitationAccuracy",
-            thresholdValue: t.minCitationAccuracy,
+            thresholdValue: t2.minCitationAccuracy,
             actualValue: evalRun.metricsSummary.avgCitationAccuracy,
             operator: "lt",
             severity: "warning",
-            message: `Citation accuracy ${evalRun.metricsSummary.avgCitationAccuracy}% fell below minimum threshold ${t.minCitationAccuracy}%.`
+            message: `Citation accuracy ${evalRun.metricsSummary.avgCitationAccuracy}% fell below minimum threshold ${t2.minCitationAccuracy}%.`
           });
         }
-        if (t.minAnswerCorrectness !== void 0 && evalRun.metricsSummary.avgAnswerCorrectness < t.minAnswerCorrectness) {
+        if (t2.minAnswerCorrectness !== void 0 && evalRun.metricsSummary.avgAnswerCorrectness < t2.minAnswerCorrectness) {
           breaches.push({
             metricName: "avgAnswerCorrectness",
-            thresholdValue: t.minAnswerCorrectness,
+            thresholdValue: t2.minAnswerCorrectness,
             actualValue: evalRun.metricsSummary.avgAnswerCorrectness,
             operator: "lt",
             severity: "critical",
-            message: `Answer correctness ${evalRun.metricsSummary.avgAnswerCorrectness}% fell below minimum threshold ${t.minAnswerCorrectness}%.`
+            message: `Answer correctness ${evalRun.metricsSummary.avgAnswerCorrectness}% fell below minimum threshold ${t2.minAnswerCorrectness}%.`
           });
         }
-        if (t.minContextRelevance !== void 0 && evalRun.metricsSummary.avgContextRelevance < t.minContextRelevance) {
+        if (t2.minContextRelevance !== void 0 && evalRun.metricsSummary.avgContextRelevance < t2.minContextRelevance) {
           breaches.push({
             metricName: "avgContextRelevance",
-            thresholdValue: t.minContextRelevance,
+            thresholdValue: t2.minContextRelevance,
             actualValue: evalRun.metricsSummary.avgContextRelevance,
             operator: "lt",
             severity: "warning",
-            message: `Context relevance ${evalRun.metricsSummary.avgContextRelevance}% fell below minimum threshold ${t.minContextRelevance}%.`
+            message: `Context relevance ${evalRun.metricsSummary.avgContextRelevance}% fell below minimum threshold ${t2.minContextRelevance}%.`
           });
         }
-        if (t.minPassRatePct !== void 0 && evalRun.metricsSummary.passRatePct < t.minPassRatePct) {
+        if (t2.minPassRatePct !== void 0 && evalRun.metricsSummary.passRatePct < t2.minPassRatePct) {
           breaches.push({
             metricName: "passRatePct",
-            thresholdValue: t.minPassRatePct,
+            thresholdValue: t2.minPassRatePct,
             actualValue: evalRun.metricsSummary.passRatePct,
             operator: "lt",
             severity: "critical",
-            message: `Evaluation pass rate ${evalRun.metricsSummary.passRatePct}% fell below minimum threshold ${t.minPassRatePct}%.`
+            message: `Evaluation pass rate ${evalRun.metricsSummary.passRatePct}% fell below minimum threshold ${t2.minPassRatePct}%.`
           });
         }
-        if (t.maxLatencyMs !== void 0 && evalRun.avgLatencyMs > t.maxLatencyMs) {
+        if (t2.maxLatencyMs !== void 0 && evalRun.avgLatencyMs > t2.maxLatencyMs) {
           breaches.push({
             metricName: "avgLatencyMs",
-            thresholdValue: t.maxLatencyMs,
+            thresholdValue: t2.maxLatencyMs,
             actualValue: Math.round(evalRun.avgLatencyMs),
             operator: "gt",
             severity: "warning",
-            message: `Average response latency ${Math.round(evalRun.avgLatencyMs)}ms exceeded maximum ${t.maxLatencyMs}ms.`
+            message: `Average response latency ${Math.round(evalRun.avgLatencyMs)}ms exceeded maximum ${t2.maxLatencyMs}ms.`
           });
         }
-        if (t.maxEstimatedCostUsd !== void 0 && evalRun.totalCostUsd > t.maxEstimatedCostUsd) {
+        if (t2.maxEstimatedCostUsd !== void 0 && evalRun.totalCostUsd > t2.maxEstimatedCostUsd) {
           breaches.push({
             metricName: "totalCostUsd",
-            thresholdValue: t.maxEstimatedCostUsd,
+            thresholdValue: t2.maxEstimatedCostUsd,
             actualValue: evalRun.totalCostUsd,
             operator: "gt",
             severity: "warning",
-            message: `Evaluation run cost $${evalRun.totalCostUsd.toFixed(4)} exceeded budget $${t.maxEstimatedCostUsd.toFixed(4)}.`
+            message: `Evaluation run cost $${evalRun.totalCostUsd.toFixed(4)} exceeded budget $${t2.maxEstimatedCostUsd.toFixed(4)}.`
           });
         }
       }
@@ -53867,25 +53891,25 @@ var ROLE_RANK2 = {
   owner: 4
 };
 function requireTenantPrincipal(req) {
-  const t = req.tenant;
-  if (!t?.tenantId) {
+  const t2 = req.tenant;
+  if (!t2?.tenantId) {
     throw new ObservabilityError("Authentication required.", 401, "UNAUTHENTICATED");
   }
   let roleLevel = "viewer";
-  if (t.authMode === "admin_key" || t.authMode === "preview_session") {
+  if (t2.authMode === "admin_key" || t2.authMode === "preview_session") {
     roleLevel = "owner";
   } else {
-    const raw = String(t.orgRole ?? t.role ?? "").toLowerCase();
+    const raw = String(t2.orgRole ?? t2.role ?? "").toLowerCase();
     if (raw === "owner") roleLevel = "owner";
     else if (raw === "admin") roleLevel = "admin";
     else if (raw === "editor" || raw === "member") roleLevel = "editor";
     else if (raw === "viewer") roleLevel = "viewer";
-    else if (t.authMode === "api_key") roleLevel = "editor";
+    else if (t2.authMode === "api_key") roleLevel = "editor";
   }
   return {
-    tenantId: String(t.tenantId),
-    projectId: t.projectId ? String(t.projectId) : null,
-    userId: t.userId ? String(t.userId) : t.apiKeyId ? String(t.apiKeyId) : null,
+    tenantId: String(t2.tenantId),
+    projectId: t2.projectId ? String(t2.projectId) : null,
+    userId: t2.userId ? String(t2.userId) : t2.apiKeyId ? String(t2.apiKeyId) : null,
     roleLevel
   };
 }
@@ -54111,7 +54135,7 @@ function createObservabilityRouter(deps, guards = {}) {
             `SELECT DISTINCT storage_key FROM mi_artifact_versions WHERE tenant_id = ? AND storage_driver = 'local'`,
             [principal.tenantId]
           );
-          expectedKeys = rows.map((r) => String(r.storage_key ?? "")).filter(Boolean);
+          expectedKeys = rows.map((r2) => String(r2.storage_key ?? "")).filter(Boolean);
         } catch {
           expectedKeys = [];
         }
@@ -54452,13 +54476,13 @@ function collectSqliteTableCounts(db) {
     `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC`
   ).all();
   const counts = {};
-  for (const r of rows) {
-    if (!/^[a-zA-Z0-9_]+$/.test(r.name)) continue;
+  for (const r2 of rows) {
+    if (!/^[a-zA-Z0-9_]+$/.test(r2.name)) continue;
     try {
-      const cntRow = db.prepare(`SELECT COUNT(*) AS cnt FROM "${r.name}"`).get();
-      counts[r.name] = Number(cntRow?.cnt ?? 0);
+      const cntRow = db.prepare(`SELECT COUNT(*) AS cnt FROM "${r2.name}"`).get();
+      counts[r2.name] = Number(cntRow?.cnt ?? 0);
     } catch {
-      counts[r.name] = -1;
+      counts[r2.name] = -1;
     }
   }
   return counts;
@@ -54914,12 +54938,12 @@ var ReadinessService = class {
          FROM mi_model_connections WHERE tenant_id = ? GROUP BY provider ORDER BY provider ASC`,
         [tenantId]
       );
-      for (const r of rows) {
-        const count = Number(r.cnt ?? 0);
-        const active = Number(r.active_cnt ?? 0);
+      for (const r2 of rows) {
+        const count = Number(r2.cnt ?? 0);
+        const active = Number(r2.active_cnt ?? 0);
         totalConfiguredModels += count;
         activeModels += active;
-        byProvider.push({ provider: String(r.provider ?? "unknown"), count });
+        byProvider.push({ provider: String(r2.provider ?? "unknown"), count });
       }
     } catch {
     }
@@ -55487,7 +55511,7 @@ var CommercialStore = class {
   async seedDefaultsInternal() {
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const existingPlans = await this.queryAll(`SELECT plan_code FROM mi_subscription_plans`);
-    const existingCodes = new Set(existingPlans.map((r) => String(r.plan_code)));
+    const existingCodes = new Set(existingPlans.map((r2) => String(r2.plan_code)));
     for (const p of DEFAULT_PLANS_SEED) {
       if (existingCodes.has(p.planCode)) continue;
       await this.execute(
@@ -55534,7 +55558,7 @@ var CommercialStore = class {
       );
     }
     const existingMeters = await this.queryAll(`SELECT meter_code FROM mi_usage_meters`);
-    const existingMeterCodes = new Set(existingMeters.map((r) => String(r.meter_code)));
+    const existingMeterCodes = new Set(existingMeters.map((r2) => String(r2.meter_code)));
     for (const m of DEFAULT_METERS_SEED) {
       if (existingMeterCodes.has(m.meterCode)) continue;
       await this.execute(
@@ -55560,8 +55584,8 @@ var CommercialStore = class {
   async runSerialized(fn) {
     const prev = this.localMutex;
     let release;
-    this.localMutex = new Promise((r) => {
-      release = r;
+    this.localMutex = new Promise((r2) => {
+      release = r2;
     });
     await prev;
     try {
@@ -55657,7 +55681,7 @@ var CommercialStore = class {
     const rows = await this.queryAll(
       options.includeInactive ? `SELECT * FROM mi_subscription_plans ORDER BY sort_order ASC, plan_code ASC` : `SELECT * FROM mi_subscription_plans WHERE is_active = 1 ORDER BY sort_order ASC, plan_code ASC`
     );
-    return rows.map((r) => this.mapPlan(r));
+    return rows.map((r2) => this.mapPlan(r2));
   }
   async getPlan(planCode) {
     await this.ensureSeeded();
@@ -56001,32 +56025,32 @@ var CommercialStore = class {
   async listMeters() {
     await this.ensureSeeded();
     const rows = await this.queryAll(`SELECT * FROM mi_usage_meters WHERE is_active = 1 ORDER BY meter_code ASC`);
-    return rows.map((r) => ({
-      meterCode: String(r.meter_code),
-      displayName: String(r.display_name),
-      usageCategory: r.usage_category,
-      unit: String(r.unit),
-      aggregationType: r.aggregation_type,
-      defaultUnitPriceCents: Number(r.default_unit_price_cents ?? 0),
-      description: String(r.description ?? ""),
-      isActive: Boolean(Number(r.is_active ?? 1)),
-      createdAt: String(r.created_at)
+    return rows.map((r2) => ({
+      meterCode: String(r2.meter_code),
+      displayName: String(r2.display_name),
+      usageCategory: r2.usage_category,
+      unit: String(r2.unit),
+      aggregationType: r2.aggregation_type,
+      defaultUnitPriceCents: Number(r2.default_unit_price_cents ?? 0),
+      description: String(r2.description ?? ""),
+      isActive: Boolean(Number(r2.is_active ?? 1)),
+      createdAt: String(r2.created_at)
     }));
   }
   async getMeter(meterCode) {
     await this.ensureSeeded();
-    const r = await this.queryOne(`SELECT * FROM mi_usage_meters WHERE meter_code = ?`, [meterCode]);
-    if (!r) return null;
+    const r2 = await this.queryOne(`SELECT * FROM mi_usage_meters WHERE meter_code = ?`, [meterCode]);
+    if (!r2) return null;
     return {
-      meterCode: String(r.meter_code),
-      displayName: String(r.display_name),
-      usageCategory: r.usage_category,
-      unit: String(r.unit),
-      aggregationType: r.aggregation_type,
-      defaultUnitPriceCents: Number(r.default_unit_price_cents ?? 0),
-      description: String(r.description ?? ""),
-      isActive: Boolean(Number(r.is_active ?? 1)),
-      createdAt: String(r.created_at)
+      meterCode: String(r2.meter_code),
+      displayName: String(r2.display_name),
+      usageCategory: r2.usage_category,
+      unit: String(r2.unit),
+      aggregationType: r2.aggregation_type,
+      defaultUnitPriceCents: Number(r2.default_unit_price_cents ?? 0),
+      description: String(r2.description ?? ""),
+      isActive: Boolean(Number(r2.is_active ?? 1)),
+      createdAt: String(r2.created_at)
     };
   }
   mapUsageEvent(row) {
@@ -56163,7 +56187,7 @@ var CommercialStore = class {
       `SELECT * FROM mi_usage_events WHERE ${clauses.join(" AND ")} ORDER BY occurred_at DESC LIMIT ?`,
       params
     );
-    return rows.map((r) => this.mapUsageEvent(r));
+    return rows.map((r2) => this.mapUsageEvent(r2));
   }
   async listUsageAggregations(tenantId, periodKey) {
     await this.ensureSeeded();
@@ -56174,18 +56198,18 @@ var CommercialStore = class {
       `SELECT * FROM mi_usage_aggregations WHERE tenant_id = ? ORDER BY period_key DESC, estimated_cost_cents DESC`,
       [tenantId]
     );
-    return rows.map((r) => ({
-      aggregationId: String(r.aggregation_id),
-      tenantId: String(r.tenant_id),
-      projectId: String(r.project_id ?? ""),
-      periodKey: String(r.period_key),
-      usageCategory: r.usage_category,
-      providerName: String(r.provider_name ?? ""),
-      unit: String(r.unit),
-      totalQuantity: Number(r.total_quantity ?? 0),
-      estimatedCostCents: Number(r.estimated_cost_cents ?? 0),
-      eventCount: Number(r.event_count ?? 0),
-      updatedAt: String(r.updated_at)
+    return rows.map((r2) => ({
+      aggregationId: String(r2.aggregation_id),
+      tenantId: String(r2.tenant_id),
+      projectId: String(r2.project_id ?? ""),
+      periodKey: String(r2.period_key),
+      usageCategory: r2.usage_category,
+      providerName: String(r2.provider_name ?? ""),
+      unit: String(r2.unit),
+      totalQuantity: Number(r2.total_quantity ?? 0),
+      estimatedCostCents: Number(r2.estimated_cost_cents ?? 0),
+      eventCount: Number(r2.event_count ?? 0),
+      updatedAt: String(r2.updated_at)
     }));
   }
   // -------------------------------------------------------------------------
@@ -56366,7 +56390,7 @@ var CommercialStore = class {
       `SELECT * FROM mi_invoices WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?`,
       [tenantId, Math.max(1, Math.min(200, limit))]
     );
-    return rows.map((r) => this.mapInvoice(r));
+    return rows.map((r2) => this.mapInvoice(r2));
   }
   async recordPaymentEventOnce(input) {
     await this.ensureSeeded();
@@ -56496,16 +56520,16 @@ var CommercialStore = class {
       `SELECT * FROM mi_billing_adjustments WHERE tenant_id = ? ORDER BY created_at DESC`,
       [tenantId]
     );
-    return rows.map((r) => ({
-      adjustmentId: String(r.adjustment_id),
-      tenantId: String(r.tenant_id),
-      invoiceId: r.invoice_id ? String(r.invoice_id) : null,
-      adjustmentType: r.adjustment_type,
-      amountCents: Number(r.amount_cents ?? 0),
-      currency: String(r.currency || "usd"),
-      reason: String(r.reason),
-      createdByUserId: r.created_by_user_id ? String(r.created_by_user_id) : null,
-      createdAt: String(r.created_at)
+    return rows.map((r2) => ({
+      adjustmentId: String(r2.adjustment_id),
+      tenantId: String(r2.tenant_id),
+      invoiceId: r2.invoice_id ? String(r2.invoice_id) : null,
+      adjustmentType: r2.adjustment_type,
+      amountCents: Number(r2.amount_cents ?? 0),
+      currency: String(r2.currency || "usd"),
+      reason: String(r2.reason),
+      createdByUserId: r2.created_by_user_id ? String(r2.created_by_user_id) : null,
+      createdAt: String(r2.created_at)
     }));
   }
   // -------------------------------------------------------------------------
@@ -56548,15 +56572,15 @@ var CommercialStore = class {
       `SELECT * FROM mi_product_analytics_events WHERE tenant_id = ? ORDER BY occurred_at DESC LIMIT ?`,
       [tenantId, Math.max(1, Math.min(500, limit))]
     );
-    return rows.map((r) => ({
-      analyticsId: String(r.analytics_id),
-      tenantId: String(r.tenant_id),
-      userId: r.user_id ? String(r.user_id) : null,
-      projectId: r.project_id ? String(r.project_id) : null,
-      eventName: String(r.event_name),
-      milestoneStep: r.milestone_step ? String(r.milestone_step) : null,
-      properties: safeJsonParse14(r.properties_json, {}),
-      occurredAt: String(r.occurred_at)
+    return rows.map((r2) => ({
+      analyticsId: String(r2.analytics_id),
+      tenantId: String(r2.tenant_id),
+      userId: r2.user_id ? String(r2.user_id) : null,
+      projectId: r2.project_id ? String(r2.project_id) : null,
+      eventName: String(r2.event_name),
+      milestoneStep: r2.milestone_step ? String(r2.milestone_step) : null,
+      properties: safeJsonParse14(r2.properties_json, {}),
+      occurredAt: String(r2.occurred_at)
     }));
   }
   /**
@@ -56642,12 +56666,12 @@ var CommercialStore = class {
   async listAllOrganizationsSummary() {
     try {
       const rows = await this.queryAll(`SELECT org_id, name, slug, owner_user_id, created_at FROM organizations ORDER BY created_at DESC LIMIT 200`);
-      return rows.map((r) => ({
-        orgId: String(r.org_id),
-        name: String(r.name),
-        slug: String(r.slug),
-        ownerUserId: String(r.owner_user_id),
-        createdAt: String(r.created_at)
+      return rows.map((r2) => ({
+        orgId: String(r2.org_id),
+        name: String(r2.name),
+        slug: String(r2.slug),
+        ownerUserId: String(r2.owner_user_id),
+        createdAt: String(r2.created_at)
       }));
     } catch {
       return [];
@@ -56783,7 +56807,7 @@ var MeteringService = class {
       histMap.set(a.periodKey, h);
     }
     let eventsCount = 0;
-    for (const c of catMap.values()) eventsCount += c.eventCount;
+    for (const c3 of catMap.values()) eventsCount += c3.eventCount;
     return {
       periodKey,
       totals: {
@@ -56793,10 +56817,10 @@ var MeteringService = class {
         estimatedUsageCostCents: Math.round(live.meteredEstimatedSpendCents),
         eventsCount
       },
-      byCategory: Array.from(catMap.values()).map((c) => ({
-        ...c,
-        totalQuantity: Number(c.totalQuantity.toFixed(4)),
-        estimatedCostCents: Number(c.estimatedCostCents.toFixed(2))
+      byCategory: Array.from(catMap.values()).map((c3) => ({
+        ...c3,
+        totalQuantity: Number(c3.totalQuantity.toFixed(4)),
+        estimatedCostCents: Number(c3.estimatedCostCents.toFixed(2))
       })),
       byProject: Array.from(projMap.values()).map((p) => ({
         ...p,
@@ -56838,12 +56862,12 @@ var MeteringService = class {
          GROUP BY provider`,
         [tenantId, periodStartIso]
       );
-      for (const r of rows) {
-        const entry = upsert(String(r.provider || "unknown"));
-        entry.callsCount += Number(r.calls_count ?? 0);
-        entry.inputTokens += Number(r.input_tokens ?? 0);
-        entry.outputTokens += Number(r.output_tokens ?? 0);
-        entry.estimatedCostCents += Number(r.cost_usd ?? 0) * 100;
+      for (const r2 of rows) {
+        const entry = upsert(String(r2.provider || "unknown"));
+        entry.callsCount += Number(r2.calls_count ?? 0);
+        entry.inputTokens += Number(r2.input_tokens ?? 0);
+        entry.outputTokens += Number(r2.output_tokens ?? 0);
+        entry.estimatedCostCents += Number(r2.cost_usd ?? 0) * 100;
       }
     } catch {
     }
@@ -56858,14 +56882,14 @@ var MeteringService = class {
          GROUP BY provider_name, usage_category`,
         [tenantId, periodKey]
       );
-      for (const r of aggRows) {
-        const provider2 = String(r.provider_name || "").trim();
+      for (const r2 of aggRows) {
+        const provider2 = String(r2.provider_name || "").trim();
         if (!provider2) continue;
         const entry = upsert(provider2);
-        const cat = String(r.usage_category || "");
-        const qty = Number(r.qty ?? 0);
-        const costCents = Number(r.cost_cents ?? 0);
-        const evts = Number(r.events ?? 0);
+        const cat = String(r2.usage_category || "");
+        const qty = Number(r2.qty ?? 0);
+        const costCents = Number(r2.cost_cents ?? 0);
+        const evts = Number(r2.events ?? 0);
         entry.callsCount += evts;
         if (cat === "tokens_input") entry.inputTokens += qty;
         else if (cat === "tokens_output") entry.outputTokens += qty;
@@ -58802,6 +58826,13960 @@ function createCommercialRouter(deps) {
   return router;
 }
 
+// server/global-intelligence/config.ts
+function isGieEnabled(env = process.env) {
+  const raw = (env.ORIGINZERO_GIE_ENABLED ?? "").trim().toLowerCase();
+  return raw === "true" || raw === "1" || raw === "yes";
+}
+function getGieConfigSummary(env = process.env) {
+  return {
+    enabled: isGieEnabled(env),
+    phase: "GIE-05",
+    capabilities: [
+      "ontology_registry_l1_l2_l3",
+      "ontology_versioning_and_rollback",
+      "deterministic_schema_and_inheritance_validation",
+      "jsonld_turtle_shacl_export",
+      "odke_snippet_builder",
+      "source_rights_policy_registry",
+      "entity_recognition_ontology_backed",
+      "entity_identity_model_namespace_qualified_ids",
+      "entity_resolution_multistage_explainable",
+      "multilingual_normalization_en_ar_fr_ko",
+      "controlled_entity_merge_split_and_review_queue",
+      "relationship_extraction_evidence_backed",
+      "relationship_deduplication_and_syndication_guard",
+      "bitemporal_relationship_assertions",
+      "bounded_tenant_scoped_graph_traversal",
+      "relationship_review_and_contradiction_preservation",
+      "claim_verification_pipeline_explainable",
+      "contextual_source_reliability_and_independence",
+      "contradiction_detection_multi_type",
+      "constrained_deterministic_reasoning",
+      "knowledge_freshness_policies",
+      "verification_human_review_workflow"
+    ],
+    deferredCapabilities: [
+      "pgvector_migration_deferred",
+      "ontology_alignment_and_promotion_gie06",
+      "global_acquisition_and_signals_gie07"
+    ]
+  };
+}
+
+// server/global-intelligence/types.ts
+var GieError = class extends Error {
+  constructor(message, statusCode = 400, code = "GIE_ERROR", details) {
+    super(message);
+    this.name = "GieError";
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+};
+
+// server/global-intelligence/ontologyStore.ts
+var SQLITE_GIE_UP_SQL = `
+CREATE TABLE IF NOT EXISTS gid_ontologies (
+  ontology_id TEXT PRIMARY KEY,
+  level TEXT NOT NULL CHECK (level IN ('core', 'domain', 'customer')),
+  namespace_uri TEXT NOT NULL UNIQUE,
+  domain_key TEXT,
+  tenant_scope TEXT NOT NULL,
+  parent_ontology_id TEXT,
+  display_name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  active_version_id TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_by_user_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_ontologies_scope ON gid_ontologies(tenant_scope, level, is_active);
+CREATE INDEX IF NOT EXISTS idx_gid_ontologies_parent ON gid_ontologies(parent_ontology_id);
+
+CREATE TABLE IF NOT EXISTS gid_ontology_versions (
+  version_id TEXT PRIMARY KEY,
+  ontology_id TEXT NOT NULL REFERENCES gid_ontologies(ontology_id) ON DELETE CASCADE,
+  semver TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('draft', 'published', 'deprecated', 'rolled_back')),
+  parent_version_id TEXT,
+  definition_json TEXT NOT NULL,
+  shacl_shapes_ttl TEXT NOT NULL DEFAULT '',
+  content_hash_sha256 TEXT NOT NULL,
+  release_notes TEXT NOT NULL DEFAULT '',
+  published_by_user_id TEXT,
+  published_at TEXT,
+  rolled_back_from_version_id TEXT,
+  created_by_user_id TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gid_ontology_versions_semver ON gid_ontology_versions(ontology_id, semver);
+CREATE INDEX IF NOT EXISTS idx_gid_ontology_versions_status ON gid_ontology_versions(ontology_id, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS gid_ontology_types (
+  type_row_id TEXT PRIMARY KEY,
+  ontology_id TEXT NOT NULL REFERENCES gid_ontologies(ontology_id) ON DELETE CASCADE,
+  version_id TEXT NOT NULL REFERENCES gid_ontology_versions(version_id) ON DELETE CASCADE,
+  type_key TEXT NOT NULL,
+  uri TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('domain_entity', 'event', 'artifact', 'epistemic_meta', 'analytical_meta')),
+  parent_type_uri TEXT,
+  label TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  properties_json TEXT NOT NULL DEFAULT '[]',
+  is_abstract INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gid_ontology_types_version_key ON gid_ontology_types(version_id, type_key);
+CREATE INDEX IF NOT EXISTS idx_gid_ontology_types_uri ON gid_ontology_types(uri);
+
+CREATE TABLE IF NOT EXISTS gid_ontology_predicates (
+  predicate_row_id TEXT PRIMARY KEY,
+  ontology_id TEXT NOT NULL REFERENCES gid_ontologies(ontology_id) ON DELETE CASCADE,
+  version_id TEXT NOT NULL REFERENCES gid_ontology_versions(version_id) ON DELETE CASCADE,
+  predicate_key TEXT NOT NULL,
+  uri TEXT NOT NULL,
+  predicate_kind TEXT NOT NULL CHECK (predicate_kind IN ('domain', 'taxonomic', 'epistemic', 'provenance')),
+  domain_uris_json TEXT NOT NULL DEFAULT '[]',
+  range_uris_json TEXT NOT NULL DEFAULT '[]',
+  cardinality TEXT NOT NULL DEFAULT 'many_to_many' CHECK (cardinality IN ('one_to_one', 'one_to_many', 'many_to_one', 'many_to_many')),
+  inverse_predicate_uri TEXT,
+  is_temporal INTEGER NOT NULL DEFAULT 1,
+  requires_verified_for_auto INTEGER NOT NULL DEFAULT 0,
+  label TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gid_ontology_predicates_version_key ON gid_ontology_predicates(version_id, predicate_key);
+CREATE INDEX IF NOT EXISTS idx_gid_ontology_predicates_uri ON gid_ontology_predicates(uri);
+
+CREATE TABLE IF NOT EXISTS gid_ontology_audit_events (
+  audit_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  ontology_id TEXT,
+  version_id TEXT,
+  action TEXT NOT NULL,
+  actor_type TEXT NOT NULL,
+  actor_id TEXT NOT NULL,
+  previous_version_id TEXT,
+  new_version_id TEXT,
+  reason TEXT NOT NULL DEFAULT '',
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_ontology_audit_scope ON gid_ontology_audit_events(tenant_scope, ontology_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS gid_source_policies (
+  policy_id TEXT PRIMARY KEY,
+  source_key TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  source_category TEXT NOT NULL CHECK (source_category IN ('regulatory', 'scientific', 'open_web', 'archive', 'customer_connector', 'upload')),
+  tenant_scope TEXT NOT NULL,
+  owner_name TEXT NOT NULL,
+  source_url TEXT,
+  licence_id TEXT NOT NULL,
+  copyright_notice TEXT NOT NULL DEFAULT '',
+  tos_url TEXT,
+  tos_reviewed_at TEXT,
+  robots_policy TEXT NOT NULL DEFAULT 'strict_respect' CHECK (robots_policy IN ('strict_respect', 'api_contract', 'customer_authorized', 'not_applicable')),
+  privacy_classification TEXT NOT NULL DEFAULT 'potential_pii_redact' CHECK (privacy_classification IN ('none', 'public_figures_only', 'potential_pii_redact', 'prohibited')),
+  legal_basis TEXT NOT NULL CHECK (legal_basis IN ('public_domain', 'open_licence', 'contractual_consent', 'customer_controller')),
+  retention_days INTEGER NOT NULL DEFAULT 365,
+  deletion_required_on_revoke INTEGER NOT NULL DEFAULT 1,
+  commercial_reuse_allowed INTEGER NOT NULL DEFAULT 0,
+  ai_training_eligible INTEGER NOT NULL DEFAULT 0,
+  rate_limit_rps REAL NOT NULL DEFAULT 1,
+  required_user_agent TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_by_user_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gid_source_policies_scope_key ON gid_source_policies(tenant_scope, source_key);
+CREATE INDEX IF NOT EXISTS idx_gid_source_policies_active ON gid_source_policies(tenant_scope, is_active, commercial_reuse_allowed);
+`;
+var initializedSqliteDbs3 = /* @__PURE__ */ new WeakSet();
+function ensureSqliteGieSchema(db) {
+  if (initializedSqliteDbs3.has(db)) return;
+  db.exec(SQLITE_GIE_UP_SQL);
+  initializedSqliteDbs3.add(db);
+}
+function toPgSql(sql) {
+  let idx = 0;
+  return sql.replace(/\?/g, () => `$${++idx}`);
+}
+function safeJsonParse15(raw, fallback) {
+  if (typeof raw !== "string") return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+function mapOntologyRow(r2) {
+  return {
+    ontologyId: String(r2.ontology_id),
+    level: String(r2.level),
+    namespaceUri: String(r2.namespace_uri),
+    domainKey: r2.domain_key ? String(r2.domain_key) : null,
+    tenantScope: String(r2.tenant_scope),
+    parentOntologyId: r2.parent_ontology_id ? String(r2.parent_ontology_id) : null,
+    displayName: String(r2.display_name),
+    description: String(r2.description ?? ""),
+    activeVersionId: r2.active_version_id ? String(r2.active_version_id) : null,
+    isActive: Number(r2.is_active) === 1 || r2.is_active === true,
+    createdByUserId: r2.created_by_user_id ? String(r2.created_by_user_id) : null,
+    createdAt: String(r2.created_at),
+    updatedAt: String(r2.updated_at)
+  };
+}
+function mapVersionRow2(r2) {
+  return {
+    versionId: String(r2.version_id),
+    ontologyId: String(r2.ontology_id),
+    semver: String(r2.semver),
+    status: String(r2.status),
+    parentVersionId: r2.parent_version_id ? String(r2.parent_version_id) : null,
+    definition: safeJsonParse15(r2.definition_json, {
+      namespaceUri: "",
+      types: [],
+      predicates: []
+    }),
+    shaclShapesTtl: String(r2.shacl_shapes_ttl ?? ""),
+    contentHashSha256: String(r2.content_hash_sha256),
+    releaseNotes: String(r2.release_notes ?? ""),
+    publishedByUserId: r2.published_by_user_id ? String(r2.published_by_user_id) : null,
+    publishedAt: r2.published_at ? String(r2.published_at) : null,
+    rolledBackFromVersionId: r2.rolled_back_from_version_id ? String(r2.rolled_back_from_version_id) : null,
+    createdByUserId: r2.created_by_user_id ? String(r2.created_by_user_id) : null,
+    createdAt: String(r2.created_at)
+  };
+}
+function mapAuditRow2(r2) {
+  return {
+    auditId: String(r2.audit_id),
+    tenantScope: String(r2.tenant_scope),
+    ontologyId: r2.ontology_id ? String(r2.ontology_id) : null,
+    versionId: r2.version_id ? String(r2.version_id) : null,
+    action: String(r2.action),
+    actorType: String(r2.actor_type),
+    actorId: String(r2.actor_id),
+    previousVersionId: r2.previous_version_id ? String(r2.previous_version_id) : null,
+    newVersionId: r2.new_version_id ? String(r2.new_version_id) : null,
+    reason: String(r2.reason ?? ""),
+    metadata: safeJsonParse15(r2.metadata_json, {}),
+    createdAt: String(r2.created_at)
+  };
+}
+function mapPolicyRow2(r2) {
+  return {
+    policyId: String(r2.policy_id),
+    sourceKey: String(r2.source_key),
+    displayName: String(r2.display_name),
+    sourceCategory: String(r2.source_category),
+    tenantScope: String(r2.tenant_scope),
+    ownerName: String(r2.owner_name),
+    sourceUrl: r2.source_url ? String(r2.source_url) : null,
+    licenceId: String(r2.licence_id),
+    copyrightNotice: String(r2.copyright_notice ?? ""),
+    tosUrl: r2.tos_url ? String(r2.tos_url) : null,
+    tosReviewedAt: r2.tos_reviewed_at ? String(r2.tos_reviewed_at) : null,
+    robotsPolicy: String(r2.robots_policy),
+    privacyClassification: String(r2.privacy_classification),
+    legalBasis: String(r2.legal_basis),
+    retentionDays: Number(r2.retention_days),
+    deletionRequiredOnRevoke: Number(r2.deletion_required_on_revoke) === 1 || r2.deletion_required_on_revoke === true,
+    commercialReuseAllowed: Number(r2.commercial_reuse_allowed) === 1 || r2.commercial_reuse_allowed === true,
+    aiTrainingEligible: Number(r2.ai_training_eligible) === 1 || r2.ai_training_eligible === true,
+    rateLimitRps: Number(r2.rate_limit_rps),
+    requiredUserAgent: r2.required_user_agent ? String(r2.required_user_agent) : null,
+    isActive: Number(r2.is_active) === 1 || r2.is_active === true,
+    createdByUserId: r2.created_by_user_id ? String(r2.created_by_user_id) : null,
+    createdAt: String(r2.created_at),
+    updatedAt: String(r2.updated_at)
+  };
+}
+var OntologyStore = class {
+  constructor(options = {}) {
+    this.explicitSqlite = options.sqliteDb;
+    this.explicitPg = options.pgAdapter;
+  }
+  resolveBackend() {
+    if (this.explicitPg) return { driver: "postgres", db: this.explicitPg };
+    if (this.explicitSqlite) {
+      ensureSqliteGieSchema(this.explicitSqlite);
+      return { driver: "sqlite", db: this.explicitSqlite };
+    }
+    const pg3 = getPostgresAdapter();
+    if (pg3) return { driver: "postgres", db: pg3 };
+    const pDb = getDatabase();
+    const raw = pDb.rawDb ?? pDb.db;
+    if (!raw) {
+      throw new GieError("Database handle unavailable for Global Intelligence Engine.", 503, "DB_UNAVAILABLE");
+    }
+    ensureSqliteGieSchema(raw);
+    return { driver: "sqlite", db: raw };
+  }
+  async queryAll(sql, params = []) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      const res = await backend.db.executeQuery(toPgSql(sql), params);
+      return res.rows ?? [];
+    }
+    return backend.db.prepare(sql).all(...params);
+  }
+  async queryOne(sql, params = []) {
+    const rows = await this.queryAll(sql, params);
+    return rows[0] ?? null;
+  }
+  async execute(sql, params = []) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      await backend.db.executeQuery(toPgSql(sql), params);
+      return;
+    }
+    backend.db.prepare(sql).run(...params);
+  }
+  async runInTransaction(fn) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      return backend.db.runInTransaction(fn);
+    }
+    backend.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = await fn();
+      backend.db.exec("COMMIT");
+      return result;
+    } catch (err) {
+      try {
+        backend.db.exec("ROLLBACK");
+      } catch {
+      }
+      throw err;
+    }
+  }
+  // ---- Ontologies ----
+  async getOntologyById(ontologyId) {
+    const row = await this.queryOne(`SELECT * FROM gid_ontologies WHERE ontology_id = ?`, [ontologyId]);
+    return row ? mapOntologyRow(row) : null;
+  }
+  async getOntologyByNamespace(namespaceUri) {
+    const row = await this.queryOne(`SELECT * FROM gid_ontologies WHERE namespace_uri = ?`, [namespaceUri]);
+    return row ? mapOntologyRow(row) : null;
+  }
+  async listOntologiesForTenant(tenantScope, includeAllGlobal = true) {
+    if (includeAllGlobal) {
+      const rows2 = await this.queryAll(
+        `SELECT * FROM gid_ontologies WHERE (tenant_scope = 'global' OR tenant_scope = ?) AND is_active = 1 ORDER BY level ASC, ontology_id ASC`,
+        [tenantScope]
+      );
+      return rows2.map(mapOntologyRow);
+    }
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_ontologies WHERE tenant_scope = ? AND is_active = 1 ORDER BY ontology_id ASC`,
+      [tenantScope]
+    );
+    return rows.map(mapOntologyRow);
+  }
+  async insertOntology(rec) {
+    await this.execute(
+      `INSERT INTO gid_ontologies (
+        ontology_id, level, namespace_uri, domain_key, tenant_scope, parent_ontology_id,
+        display_name, description, active_version_id, is_active, created_by_user_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        rec.ontologyId,
+        rec.level,
+        rec.namespaceUri,
+        rec.domainKey,
+        rec.tenantScope,
+        rec.parentOntologyId,
+        rec.displayName,
+        rec.description,
+        rec.activeVersionId,
+        rec.isActive ? 1 : 0,
+        rec.createdByUserId,
+        rec.createdAt,
+        rec.updatedAt
+      ]
+    );
+  }
+  async setActiveVersion(ontologyId, versionId, updatedAt) {
+    await this.execute(
+      `UPDATE gid_ontologies SET active_version_id = ?, updated_at = ? WHERE ontology_id = ?`,
+      [versionId, updatedAt, ontologyId]
+    );
+  }
+  // ---- Versions ----
+  async getVersionById(versionId) {
+    const row = await this.queryOne(`SELECT * FROM gid_ontology_versions WHERE version_id = ?`, [versionId]);
+    return row ? mapVersionRow2(row) : null;
+  }
+  async getVersionBySemver(ontologyId, semver) {
+    const row = await this.queryOne(
+      `SELECT * FROM gid_ontology_versions WHERE ontology_id = ? AND semver = ?`,
+      [ontologyId, semver]
+    );
+    return row ? mapVersionRow2(row) : null;
+  }
+  async listVersions(ontologyId) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_ontology_versions WHERE ontology_id = ? ORDER BY created_at DESC`,
+      [ontologyId]
+    );
+    return rows.map(mapVersionRow2);
+  }
+  async insertVersion(v) {
+    await this.execute(
+      `INSERT INTO gid_ontology_versions (
+        version_id, ontology_id, semver, status, parent_version_id, definition_json,
+        shacl_shapes_ttl, content_hash_sha256, release_notes, published_by_user_id,
+        published_at, rolled_back_from_version_id, created_by_user_id, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        v.versionId,
+        v.ontologyId,
+        v.semver,
+        v.status,
+        v.parentVersionId,
+        JSON.stringify(v.definition),
+        v.shaclShapesTtl,
+        v.contentHashSha256,
+        v.releaseNotes,
+        v.publishedByUserId,
+        v.publishedAt,
+        v.rolledBackFromVersionId,
+        v.createdByUserId,
+        v.createdAt
+      ]
+    );
+  }
+  async markVersionPublished(params) {
+    await this.execute(
+      `UPDATE gid_ontology_versions
+       SET status = 'published', shacl_shapes_ttl = ?, content_hash_sha256 = ?, published_by_user_id = ?, published_at = ?
+       WHERE version_id = ? AND status = 'draft'`,
+      [
+        params.shaclShapesTtl,
+        params.contentHashSha256,
+        params.publishedByUserId,
+        params.publishedAt,
+        params.versionId
+      ]
+    );
+  }
+  async markVersionRolledBack(versionId, rolledBackFromVersionId) {
+    await this.execute(
+      `UPDATE gid_ontology_versions SET status = 'rolled_back', rolled_back_from_version_id = ? WHERE version_id = ?`,
+      [rolledBackFromVersionId, versionId]
+    );
+  }
+  async restoreVersionStatusPublished(versionId) {
+    await this.execute(
+      `UPDATE gid_ontology_versions SET status = 'published' WHERE version_id = ?`,
+      [versionId]
+    );
+  }
+  async indexVersionCatalog(v, createdAt) {
+    await this.execute(`DELETE FROM gid_ontology_types WHERE version_id = ?`, [v.versionId]);
+    await this.execute(`DELETE FROM gid_ontology_predicates WHERE version_id = ?`, [v.versionId]);
+    for (const t2 of v.definition.types) {
+      await this.execute(
+        `INSERT INTO gid_ontology_types (
+          type_row_id, ontology_id, version_id, type_key, uri, category,
+          parent_type_uri, label, description, properties_json, is_abstract, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          `gtype_${v.versionId}_${t2.typeKey}`,
+          v.ontologyId,
+          v.versionId,
+          t2.typeKey,
+          t2.uri,
+          t2.category,
+          t2.parentTypeUri,
+          t2.label,
+          t2.description,
+          JSON.stringify(t2.properties ?? []),
+          t2.isAbstract ? 1 : 0,
+          createdAt
+        ]
+      );
+    }
+    for (const p of v.definition.predicates) {
+      await this.execute(
+        `INSERT INTO gid_ontology_predicates (
+          predicate_row_id, ontology_id, version_id, predicate_key, uri, predicate_kind,
+          domain_uris_json, range_uris_json, cardinality, inverse_predicate_uri,
+          is_temporal, requires_verified_for_auto, label, description, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          `gpred_${v.versionId}_${p.predicateKey}`,
+          v.ontologyId,
+          v.versionId,
+          p.predicateKey,
+          p.uri,
+          p.predicateKind,
+          JSON.stringify(p.domainUris ?? []),
+          JSON.stringify(p.rangeUris ?? []),
+          p.cardinality,
+          p.inversePredicateUri ?? null,
+          p.isTemporal ? 1 : 0,
+          p.requiresVerifiedForAuto ? 1 : 0,
+          p.label,
+          p.description,
+          createdAt
+        ]
+      );
+    }
+  }
+  // ---- Audit trail (append-only) ----
+  async recordAudit(ev) {
+    await this.execute(
+      `INSERT INTO gid_ontology_audit_events (
+        audit_id, tenant_scope, ontology_id, version_id, action, actor_type, actor_id,
+        previous_version_id, new_version_id, reason, metadata_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        ev.auditId,
+        ev.tenantScope,
+        ev.ontologyId,
+        ev.versionId,
+        ev.action,
+        ev.actorType,
+        ev.actorId,
+        ev.previousVersionId,
+        ev.newVersionId,
+        ev.reason,
+        JSON.stringify(ev.metadata ?? {}),
+        ev.createdAt
+      ]
+    );
+  }
+  async listAuditEvents(ontologyId, tenantScope, limit = 50) {
+    const safeLimit = Math.max(1, Math.min(200, Math.trunc(limit)));
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_ontology_audit_events
+       WHERE ontology_id = ? AND (tenant_scope = 'global' OR tenant_scope = ?)
+       ORDER BY created_at DESC LIMIT ?`,
+      [ontologyId, tenantScope, safeLimit]
+    );
+    return rows.map(mapAuditRow2);
+  }
+  // ---- Source Rights Policies ----
+  async listSourcePolicies(tenantScope) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_source_policies
+       WHERE tenant_scope = 'global' OR tenant_scope = ?
+       ORDER BY tenant_scope ASC, source_key ASC`,
+      [tenantScope]
+    );
+    return rows.map(mapPolicyRow2);
+  }
+  async getSourcePolicyById(policyId) {
+    const row = await this.queryOne(`SELECT * FROM gid_source_policies WHERE policy_id = ?`, [policyId]);
+    return row ? mapPolicyRow2(row) : null;
+  }
+  async getSourcePolicyByKey(tenantScope, sourceKey) {
+    const row = await this.queryOne(
+      `SELECT * FROM gid_source_policies WHERE tenant_scope = ? AND source_key = ?`,
+      [tenantScope, sourceKey]
+    );
+    return row ? mapPolicyRow2(row) : null;
+  }
+  async insertSourcePolicy(p) {
+    await this.execute(
+      `INSERT INTO gid_source_policies (
+        policy_id, source_key, display_name, source_category, tenant_scope, owner_name,
+        source_url, licence_id, copyright_notice, tos_url, tos_reviewed_at, robots_policy,
+        privacy_classification, legal_basis, retention_days, deletion_required_on_revoke,
+        commercial_reuse_allowed, ai_training_eligible, rate_limit_rps, required_user_agent,
+        is_active, created_by_user_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        p.policyId,
+        p.sourceKey,
+        p.displayName,
+        p.sourceCategory,
+        p.tenantScope,
+        p.ownerName,
+        p.sourceUrl,
+        p.licenceId,
+        p.copyrightNotice,
+        p.tosUrl,
+        p.tosReviewedAt,
+        p.robotsPolicy,
+        p.privacyClassification,
+        p.legalBasis,
+        p.retentionDays,
+        p.deletionRequiredOnRevoke ? 1 : 0,
+        p.commercialReuseAllowed ? 1 : 0,
+        p.aiTrainingEligible ? 1 : 0,
+        p.rateLimitRps,
+        p.requiredUserAgent,
+        p.isActive ? 1 : 0,
+        p.createdByUserId,
+        p.createdAt,
+        p.updatedAt
+      ]
+    );
+  }
+  async updateSourcePolicy(policyId, fields, updatedAt) {
+    const current = await this.getSourcePolicyById(policyId);
+    if (!current) {
+      throw new GieError("Source policy not found.", 404, "POLICY_NOT_FOUND");
+    }
+    const merged = {
+      ...current,
+      ...fields,
+      policyId: current.policyId,
+      sourceKey: current.sourceKey,
+      tenantScope: current.tenantScope,
+      updatedAt
+    };
+    await this.execute(
+      `UPDATE gid_source_policies SET
+        display_name = ?, owner_name = ?, source_url = ?, licence_id = ?, copyright_notice = ?,
+        tos_url = ?, tos_reviewed_at = ?, robots_policy = ?, privacy_classification = ?,
+        legal_basis = ?, retention_days = ?, deletion_required_on_revoke = ?,
+        commercial_reuse_allowed = ?, ai_training_eligible = ?, rate_limit_rps = ?,
+        required_user_agent = ?, is_active = ?, updated_at = ?
+       WHERE policy_id = ?`,
+      [
+        merged.displayName,
+        merged.ownerName,
+        merged.sourceUrl,
+        merged.licenceId,
+        merged.copyrightNotice,
+        merged.tosUrl,
+        merged.tosReviewedAt,
+        merged.robotsPolicy,
+        merged.privacyClassification,
+        merged.legalBasis,
+        merged.retentionDays,
+        merged.deletionRequiredOnRevoke ? 1 : 0,
+        merged.commercialReuseAllowed ? 1 : 0,
+        merged.aiTrainingEligible ? 1 : 0,
+        merged.rateLimitRps,
+        merged.requiredUserAgent,
+        merged.isActive ? 1 : 0,
+        merged.updatedAt,
+        policyId
+      ]
+    );
+  }
+};
+
+// server/global-intelligence/ontologyService.ts
+import crypto70 from "node:crypto";
+
+// server/global-intelligence/ontologyValidator.ts
+import crypto69 from "node:crypto";
+import Ajv from "ajv";
+import addFormats from "ajv-formats";
+var SEMVER_REGEX = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/;
+var KEY_REGEX = /^[A-Za-z][A-Za-z0-9_]{1,63}$/;
+var ajv = new Ajv({ allErrors: true, strict: false });
+addFormats(ajv);
+function isValidSemver(semver) {
+  return SEMVER_REGEX.test(semver.trim());
+}
+function isValidHttpUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+function computeOntologyHash(definition) {
+  const canonical = JSON.stringify(definition, (_key, value) => {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const sorted = {};
+      for (const k of Object.keys(value).sort()) {
+        sorted[k] = value[k];
+      }
+      return sorted;
+    }
+    return value;
+  });
+  return crypto69.createHash("sha256").update(canonical, "utf8").digest("hex");
+}
+function expectedNamespacePrefix(level, tenantScope, domainKey) {
+  if (level === "core") {
+    return "urn:oz:core:";
+  }
+  if (level === "domain") {
+    return domainKey ? `urn:oz:domain:${domainKey}:` : "urn:oz:domain:";
+  }
+  const tenantId = tenantScope.startsWith("tenant:") ? tenantScope.slice(7) : tenantScope;
+  return `urn:oz:tenant:${tenantId}:ontology:`;
+}
+function validateNamespaceForLevel(level, tenantScope, domainKey, namespaceUri) {
+  const issues = [];
+  const trimmed = namespaceUri.trim();
+  const prefix = expectedNamespacePrefix(level, tenantScope, domainKey);
+  if (!trimmed.endsWith("#") && !trimmed.endsWith("/")) {
+    issues.push({
+      code: "NAMESPACE_TERMINATOR",
+      severity: "error",
+      path: "namespaceUri",
+      message: 'Ontology namespaceUri must end with "#" or "/".'
+    });
+  }
+  if (!trimmed.startsWith(prefix)) {
+    issues.push({
+      code: "NAMESPACE_ISOLATION_VIOLATION",
+      severity: "error",
+      path: "namespaceUri",
+      message: `Level "${level}" ontology namespaceUri must start with "${prefix}".`
+    });
+  }
+  if (level === "customer" && tenantScope === "global") {
+    issues.push({
+      code: "CUSTOMER_SCOPE_MUST_BE_TENANT",
+      severity: "error",
+      path: "tenantScope",
+      message: "Customer (L3) ontologies cannot use global tenant scope."
+    });
+  }
+  if ((level === "core" || level === "domain") && tenantScope !== "global") {
+    issues.push({
+      code: "CANONICAL_SCOPE_MUST_BE_GLOBAL",
+      severity: "error",
+      path: "tenantScope",
+      message: `Level "${level}" canonical ontologies must belong to global tenant scope.`
+    });
+  }
+  return issues;
+}
+function isSubtypeOf(childUri, ancestorUri, typesByUri) {
+  let cursor = childUri;
+  const visited = /* @__PURE__ */ new Set();
+  while (cursor) {
+    if (cursor === ancestorUri) return true;
+    if (visited.has(cursor)) return false;
+    visited.add(cursor);
+    cursor = typesByUri.get(cursor)?.parentTypeUri ?? null;
+  }
+  return false;
+}
+function validateOntologyDefinition(params) {
+  const issues = [];
+  const { level, tenantScope, domainKey, definition } = params;
+  const parentTypes = params.parentTypesByUri ?? /* @__PURE__ */ new Map();
+  const parentPredicates = params.parentPredicatesByUri ?? /* @__PURE__ */ new Map();
+  issues.push(...validateNamespaceForLevel(level, tenantScope, domainKey, definition.namespaceUri));
+  if (!Array.isArray(definition.types) || !Array.isArray(definition.predicates)) {
+    issues.push({
+      code: "INVALID_STRUCTURE",
+      severity: "error",
+      path: "definition",
+      message: "Ontology definition must include arrays for types and predicates."
+    });
+    return { valid: false, issues };
+  }
+  const localTypeKeys = /* @__PURE__ */ new Set();
+  const localTypeUris = /* @__PURE__ */ new Set();
+  const combinedTypes = new Map(parentTypes);
+  for (let i = 0; i < definition.types.length; i++) {
+    const t2 = definition.types[i];
+    const p = `types[${i}]`;
+    if (!KEY_REGEX.test(t2.typeKey)) {
+      issues.push({ code: "INVALID_TYPE_KEY", severity: "error", path: `${p}.typeKey`, message: `Invalid typeKey "${t2.typeKey}".` });
+    }
+    if (localTypeKeys.has(t2.typeKey)) {
+      issues.push({ code: "DUPLICATE_TYPE_KEY", severity: "error", path: `${p}.typeKey`, message: `Duplicate typeKey "${t2.typeKey}".` });
+    }
+    localTypeKeys.add(t2.typeKey);
+    if (!t2.uri.startsWith(definition.namespaceUri)) {
+      issues.push({
+        code: "TYPE_NAMESPACE_VIOLATION",
+        severity: "error",
+        path: `${p}.uri`,
+        message: `Type URI "${t2.uri}" must reside inside ontology namespace "${definition.namespaceUri}" (cannot redefine parent/other-tenant terms).`
+      });
+    }
+    if (localTypeUris.has(t2.uri) || parentTypes.has(t2.uri)) {
+      issues.push({
+        code: "TYPE_OVERRIDE_FORBIDDEN",
+        severity: "error",
+        path: `${p}.uri`,
+        message: `Type URI "${t2.uri}" already exists in this ontology or parent chain.`
+      });
+    }
+    localTypeUris.add(t2.uri);
+    combinedTypes.set(t2.uri, t2);
+    const propKeys = /* @__PURE__ */ new Set();
+    for (let j = 0; j < (t2.properties ?? []).length; j++) {
+      const prop = t2.properties[j];
+      if (!KEY_REGEX.test(prop.key)) {
+        issues.push({ code: "INVALID_PROPERTY_KEY", severity: "error", path: `${p}.properties[${j}].key`, message: `Invalid property key "${prop.key}".` });
+      }
+      if (propKeys.has(prop.key)) {
+        issues.push({ code: "DUPLICATE_PROPERTY_KEY", severity: "error", path: `${p}.properties[${j}].key`, message: `Duplicate property key "${prop.key}" on type "${t2.typeKey}".` });
+      }
+      propKeys.add(prop.key);
+      if (prop.dataType === "enum" && (!Array.isArray(prop.enumValues) || prop.enumValues.length === 0)) {
+        issues.push({ code: "ENUM_VALUES_REQUIRED", severity: "error", path: `${p}.properties[${j}].enumValues`, message: `Enum property "${prop.key}" must declare non-empty enumValues.` });
+      }
+      if (prop.pattern) {
+        try {
+          new RegExp(prop.pattern);
+        } catch {
+          issues.push({ code: "INVALID_PROPERTY_PATTERN", severity: "error", path: `${p}.properties[${j}].pattern`, message: `Invalid regex pattern on property "${prop.key}".` });
+        }
+      }
+    }
+  }
+  for (let i = 0; i < definition.types.length; i++) {
+    const t2 = definition.types[i];
+    const p = `types[${i}].parentTypeUri`;
+    if (level !== "core" && !t2.parentTypeUri) {
+      issues.push({
+        code: "MISSING_PARENT_ANCHOR",
+        severity: "error",
+        path: p,
+        message: `Level "${level}" type "${t2.typeKey}" must declare a parentTypeUri anchored to L1/L2 (prevents disconnected silos).`
+      });
+    }
+    if (t2.parentTypeUri && !combinedTypes.has(t2.parentTypeUri)) {
+      issues.push({
+        code: "UNKNOWN_PARENT_TYPE",
+        severity: "error",
+        path: p,
+        message: `Parent type "${t2.parentTypeUri}" for "${t2.typeKey}" does not exist in this ontology or parent chain.`
+      });
+    }
+    if (t2.parentTypeUri) {
+      const seen = /* @__PURE__ */ new Set([t2.uri]);
+      let cursor = t2.parentTypeUri;
+      while (cursor) {
+        if (seen.has(cursor)) {
+          issues.push({
+            code: "INHERITANCE_CYCLE",
+            severity: "error",
+            path: p,
+            message: `Inheritance cycle detected involving "${t2.uri}" and "${cursor}".`
+          });
+          break;
+        }
+        seen.add(cursor);
+        cursor = combinedTypes.get(cursor)?.parentTypeUri ?? null;
+      }
+      const parentDef = combinedTypes.get(t2.parentTypeUri);
+      if (parentDef && parentDef.category !== t2.category && !(parentDef.category === "domain_entity" && t2.category === "event")) {
+        issues.push({
+          code: "CATEGORY_MISMATCH",
+          severity: "error",
+          path: `types[${i}].category`,
+          message: `Type "${t2.typeKey}" (${t2.category}) cannot inherit from "${parentDef.typeKey}" (${parentDef.category}).`
+        });
+      }
+    }
+  }
+  const localPredKeys = /* @__PURE__ */ new Set();
+  const localPredUris = /* @__PURE__ */ new Set();
+  for (let i = 0; i < definition.predicates.length; i++) {
+    const pred = definition.predicates[i];
+    const p = `predicates[${i}]`;
+    if (!KEY_REGEX.test(pred.predicateKey)) {
+      issues.push({ code: "INVALID_PREDICATE_KEY", severity: "error", path: `${p}.predicateKey`, message: `Invalid predicateKey "${pred.predicateKey}".` });
+    }
+    if (localPredKeys.has(pred.predicateKey)) {
+      issues.push({ code: "DUPLICATE_PREDICATE_KEY", severity: "error", path: `${p}.predicateKey`, message: `Duplicate predicateKey "${pred.predicateKey}".` });
+    }
+    localPredKeys.add(pred.predicateKey);
+    if (!pred.uri.startsWith(definition.namespaceUri)) {
+      issues.push({
+        code: "PREDICATE_NAMESPACE_VIOLATION",
+        severity: "error",
+        path: `${p}.uri`,
+        message: `Predicate URI "${pred.uri}" must reside inside "${definition.namespaceUri}".`
+      });
+    }
+    if (localPredUris.has(pred.uri) || parentPredicates.has(pred.uri)) {
+      issues.push({
+        code: "PREDICATE_OVERRIDE_FORBIDDEN",
+        severity: "error",
+        path: `${p}.uri`,
+        message: `Predicate URI "${pred.uri}" already exists in this ontology or parent chain.`
+      });
+    }
+    localPredUris.add(pred.uri);
+    if (!pred.domainUris.length || !pred.rangeUris.length) {
+      issues.push({
+        code: "MISSING_DOMAIN_OR_RANGE",
+        severity: "error",
+        path: p,
+        message: `Predicate "${pred.predicateKey}" must declare non-empty domainUris and rangeUris.`
+      });
+    }
+    for (const dUri of pred.domainUris) {
+      const def = combinedTypes.get(dUri);
+      if (!def) {
+        issues.push({ code: "UNKNOWN_DOMAIN_URI", severity: "error", path: `${p}.domainUris`, message: `Unknown domain type "${dUri}" on predicate "${pred.predicateKey}".` });
+      } else if (pred.predicateKind === "epistemic" && def.category !== "epistemic_meta" && def.category !== "analytical_meta") {
+        issues.push({
+          code: "EPISTEMIC_DOMAIN_VIOLATION",
+          severity: "error",
+          path: `${p}.domainUris`,
+          message: `Epistemic predicate "${pred.predicateKey}" may only originate from epistemic_meta or analytical_meta types, not "${def.typeKey}" (${def.category}).`
+        });
+      }
+    }
+    for (const rUri of pred.rangeUris) {
+      const def = combinedTypes.get(rUri);
+      if (!def) {
+        issues.push({ code: "UNKNOWN_RANGE_URI", severity: "error", path: `${p}.rangeUris`, message: `Unknown range type "${rUri}" on predicate "${pred.predicateKey}".` });
+      } else if (pred.predicateKind === "epistemic" && def.category !== "epistemic_meta") {
+        issues.push({
+          code: "EPISTEMIC_RANGE_VIOLATION",
+          severity: "error",
+          path: `${p}.rangeUris`,
+          message: `Epistemic predicate "${pred.predicateKey}" may only target epistemic_meta types, not "${def.typeKey}" (${def.category}).`
+        });
+      }
+    }
+  }
+  return { valid: issues.every((iss) => iss.severity !== "error"), issues };
+}
+function validateInstanceAgainstOntology(chain, params) {
+  const typeDef = chain.typesByUri.get(params.typeUri);
+  if (!typeDef) {
+    return {
+      valid: false,
+      issues: [{ code: "UNKNOWN_TYPE", severity: "error", path: "typeUri", message: `Type "${params.typeUri}" not found in resolved ontology chain.` }]
+    };
+  }
+  if (typeDef.isAbstract) {
+    return {
+      valid: false,
+      issues: [{ code: "ABSTRACT_TYPE", severity: "error", path: "typeUri", message: `Type "${typeDef.typeKey}" is abstract and cannot be instantiated directly.` }]
+    };
+  }
+  const ancestors = [];
+  const visited = /* @__PURE__ */ new Set();
+  let cursor = typeDef;
+  while (cursor && !visited.has(cursor.uri)) {
+    visited.add(cursor.uri);
+    ancestors.unshift(cursor);
+    cursor = cursor.parentTypeUri ? chain.typesByUri.get(cursor.parentTypeUri) : void 0;
+  }
+  const schemaProps = {};
+  const required = /* @__PURE__ */ new Set();
+  for (const anc of ancestors) {
+    for (const prop of anc.properties ?? []) {
+      const def = {};
+      switch (prop.dataType) {
+        case "string":
+          def.type = "string";
+          break;
+        case "number":
+          def.type = "number";
+          break;
+        case "integer":
+          def.type = "integer";
+          break;
+        case "boolean":
+          def.type = "boolean";
+          break;
+        case "date":
+          def.type = "string";
+          def.format = "date";
+          break;
+        case "datetime":
+          def.type = "string";
+          def.format = "date-time";
+          break;
+        case "uri":
+          def.type = "string";
+          def.format = "uri";
+          break;
+        case "enum":
+          def.type = "string";
+          if (prop.enumValues?.length) def.enum = prop.enumValues;
+          break;
+        case "json":
+          def.type = ["object", "array", "string", "number", "boolean", "null"];
+          break;
+      }
+      if (typeof prop.min === "number") def.minimum = prop.min;
+      if (typeof prop.max === "number") def.maximum = prop.max;
+      if (prop.pattern) def.pattern = prop.pattern;
+      schemaProps[prop.key] = def;
+      if (prop.required) required.add(prop.key);
+    }
+  }
+  const schema = {
+    type: "object",
+    properties: schemaProps,
+    required: Array.from(required),
+    additionalProperties: false
+  };
+  const validate = ajv.compile(schema);
+  const ok = validate(params.properties ?? {});
+  if (ok) return { valid: true, issues: [] };
+  const issues = (validate.errors ?? []).map((err) => ({
+    code: `SCHEMA_${(err.keyword || "INVALID").toUpperCase()}`,
+    severity: "error",
+    path: err.instancePath || "properties",
+    message: err.message || "Schema validation failed."
+  }));
+  return { valid: false, issues };
+}
+function validateTripleSignature(chain, params) {
+  const pred = chain.predicatesByUri.get(params.predicateUri);
+  if (!pred) {
+    return {
+      valid: false,
+      issues: [{ code: "UNKNOWN_PREDICATE", severity: "error", path: "predicateUri", message: `Predicate "${params.predicateUri}" not found in resolved ontology chain.` }]
+    };
+  }
+  const issues = [];
+  if (!pred.domainUris.some((d) => isSubtypeOf(params.subjectTypeUri, d, chain.typesByUri))) {
+    issues.push({
+      code: "DOMAIN_CONSTRAINT_VIOLATION",
+      severity: "error",
+      path: "subjectTypeUri",
+      message: `Subject type "${params.subjectTypeUri}" is not valid for predicate "${pred.predicateKey}" (expected subtype of: ${pred.domainUris.join(", ")}).`
+    });
+  }
+  if (!pred.rangeUris.some((r2) => isSubtypeOf(params.objectTypeUri, r2, chain.typesByUri))) {
+    issues.push({
+      code: "RANGE_CONSTRAINT_VIOLATION",
+      severity: "error",
+      path: "objectTypeUri",
+      message: `Object type "${params.objectTypeUri}" is not valid for predicate "${pred.predicateKey}" (expected subtype of: ${pred.rangeUris.join(", ")}).`
+    });
+  }
+  return { valid: issues.length === 0, issues };
+}
+function escapeTtl(value) {
+  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, "\\n");
+}
+function generateShaclTurtle(definition, semver) {
+  const lines = [
+    "@prefix sh: <http://www.w3.org/ns/shacl#> .",
+    "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .",
+    "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .",
+    `@prefix oz: <${definition.namespaceUri}> .`,
+    `# OriginZero GIE-02 SHACL shapes (semver ${semver})`,
+    ""
+  ];
+  const xsdTypeMap = {
+    string: "xsd:string",
+    number: "xsd:decimal",
+    integer: "xsd:integer",
+    boolean: "xsd:boolean",
+    date: "xsd:date",
+    datetime: "xsd:dateTime",
+    uri: "xsd:anyURI",
+    enum: "xsd:string"
+  };
+  for (const t2 of definition.types) {
+    lines.push(`oz:${t2.typeKey}Shape a sh:NodeShape ;`);
+    lines.push(`  sh:targetClass <${t2.uri}> ;`);
+    lines.push(`  rdfs:label "${escapeTtl(t2.label)}" ;`);
+    for (const prop of t2.properties ?? []) {
+      const parts = [`sh:path oz:${prop.key}`];
+      const dt = xsdTypeMap[prop.dataType];
+      if (dt) parts.push(`sh:datatype ${dt}`);
+      if (prop.required) parts.push("sh:minCount 1");
+      if (typeof prop.min === "number") parts.push(`sh:minInclusive ${prop.min}`);
+      if (typeof prop.max === "number") parts.push(`sh:maxInclusive ${prop.max}`);
+      if (prop.pattern) parts.push(`sh:pattern "${escapeTtl(prop.pattern)}"`);
+      lines.push(`  sh:property [ ${parts.join(" ; ")} ] ;`);
+    }
+    lines.push("  .\n");
+  }
+  return lines.join("\n");
+}
+function exportOntologyJsonLd(chain) {
+  const { ontology, activeVersion } = chain;
+  return {
+    "@context": {
+      rdfs: "http://www.w3.org/2000/01/rdf-schema#",
+      owl: "http://www.w3.org/2002/07/owl#",
+      skos: "http://www.w3.org/2004/02/skos/core#",
+      prov: "http://www.w3.org/ns/prov#",
+      oz: activeVersion.definition.namespaceUri
+    },
+    "@id": activeVersion.definition.namespaceUri,
+    "@type": "owl:Ontology",
+    "rdfs:label": ontology.displayName,
+    "owl:versionInfo": activeVersion.semver,
+    "oz:ontologyId": ontology.ontologyId,
+    "oz:level": ontology.level,
+    "oz:contentHashSha256": activeVersion.contentHashSha256,
+    "@graph": [
+      ...activeVersion.definition.types.map((t2) => ({
+        "@id": t2.uri,
+        "@type": "owl:Class",
+        "rdfs:label": t2.label,
+        "rdfs:comment": t2.description,
+        ...t2.parentTypeUri ? { "rdfs:subClassOf": { "@id": t2.parentTypeUri } } : {},
+        "oz:category": t2.category
+      })),
+      ...activeVersion.definition.predicates.map((p) => ({
+        "@id": p.uri,
+        "@type": "owl:ObjectProperty",
+        "rdfs:label": p.label,
+        "rdfs:comment": p.description,
+        "oz:predicateKind": p.predicateKind,
+        "rdfs:domain": p.domainUris.map((u) => ({ "@id": u })),
+        "rdfs:range": p.rangeUris.map((u) => ({ "@id": u })),
+        "oz:isTemporal": p.isTemporal,
+        "oz:requiresVerifiedForAuto": p.requiresVerifiedForAuto
+      }))
+    ]
+  };
+}
+function exportOntologyTurtle(chain) {
+  const { ontology, activeVersion } = chain;
+  const lines = [
+    "@prefix owl: <http://www.w3.org/2002/07/owl#> .",
+    "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .",
+    `@prefix oz: <${activeVersion.definition.namespaceUri}> .`,
+    "",
+    `<${activeVersion.definition.namespaceUri}> a owl:Ontology ;`,
+    `  rdfs:label "${escapeTtl(ontology.displayName)}" ;`,
+    `  owl:versionInfo "${escapeTtl(activeVersion.semver)}" .`,
+    ""
+  ];
+  for (const t2 of activeVersion.definition.types) {
+    lines.push(`<${t2.uri}> a owl:Class ;`);
+    lines.push(`  rdfs:label "${escapeTtl(t2.label)}" ;`);
+    lines.push(`  rdfs:comment "${escapeTtl(t2.description)}" ;`);
+    if (t2.parentTypeUri) lines.push(`  rdfs:subClassOf <${t2.parentTypeUri}> ;`);
+    lines.push("  .\n");
+  }
+  for (const p of activeVersion.definition.predicates) {
+    lines.push(`<${p.uri}> a owl:ObjectProperty ;`);
+    lines.push(`  rdfs:label "${escapeTtl(p.label)}" ;`);
+    lines.push(`  rdfs:comment "${escapeTtl(p.description)}" ;`);
+    lines.push("  .\n");
+  }
+  return lines.join("\n");
+}
+function buildOntologySnippet(chain, requestedTypeUrisOrKeys) {
+  const allTypes = Array.from(chain.typesByUri.values());
+  let selectedTypes;
+  if (requestedTypeUrisOrKeys && requestedTypeUrisOrKeys.length > 0) {
+    const wanted = new Set(requestedTypeUrisOrKeys);
+    const chosen = /* @__PURE__ */ new Set();
+    for (const t2 of allTypes) {
+      if (wanted.has(t2.uri) || wanted.has(t2.typeKey)) {
+        let cursor = t2;
+        while (cursor && !chosen.has(cursor.uri)) {
+          chosen.add(cursor.uri);
+          cursor = cursor.parentTypeUri ? chain.typesByUri.get(cursor.parentTypeUri) : void 0;
+        }
+      }
+    }
+    selectedTypes = allTypes.filter((t2) => chosen.has(t2.uri));
+  } else {
+    selectedTypes = allTypes;
+  }
+  const selectedUriSet = new Set(selectedTypes.map((t2) => t2.uri));
+  const selectedPredicates = Array.from(chain.predicatesByUri.values()).filter((p) => {
+    if (!requestedTypeUrisOrKeys || requestedTypeUrisOrKeys.length === 0) return true;
+    return p.domainUris.some((d) => selectedUriSet.has(d)) || p.rangeUris.some((r2) => selectedUriSet.has(r2));
+  });
+  const versionTag = chain.chain.map((item) => `${item.ontology.ontologyId}@${item.version.semver}`).join("+");
+  return {
+    ontologyId: chain.ontology.ontologyId,
+    semver: chain.activeVersion.semver,
+    ontologyVersionTag: versionTag,
+    types: selectedTypes.map((t2) => ({
+      uri: t2.uri,
+      typeKey: t2.typeKey,
+      category: t2.category,
+      parentTypeUri: t2.parentTypeUri,
+      label: t2.label,
+      description: t2.description,
+      properties: (t2.properties ?? []).map((pr) => ({
+        key: pr.key,
+        dataType: pr.dataType,
+        required: Boolean(pr.required)
+      }))
+    })),
+    predicates: selectedPredicates.map((p) => ({
+      uri: p.uri,
+      predicateKey: p.predicateKey,
+      predicateKind: p.predicateKind,
+      domainUris: p.domainUris,
+      rangeUris: p.rangeUris,
+      cardinality: p.cardinality,
+      isTemporal: p.isTemporal,
+      requiresVerifiedForAuto: p.requiresVerifiedForAuto
+    }))
+  };
+}
+
+// server/global-intelligence/seedOntologies.ts
+var CORE_ONTOLOGY_ID = "core.v1";
+var CORE_NAMESPACE_URI = "urn:oz:core:v1#";
+var TECH_DOMAIN_ONTOLOGY_ID = "domain.technology";
+var TECH_NAMESPACE_URI = "urn:oz:domain:technology:v1#";
+var FINANCE_DOMAIN_ONTOLOGY_ID = "domain.finance";
+var FINANCE_NAMESPACE_URI = "urn:oz:domain:finance:v1#";
+var c = (term) => `${CORE_NAMESPACE_URI}${term}`;
+var t = (term) => `${TECH_NAMESPACE_URI}${term}`;
+var f = (term) => `${FINANCE_NAMESPACE_URI}${term}`;
+var CORE_V1_DEFINITION = {
+  namespaceUri: CORE_NAMESPACE_URI,
+  types: [
+    // Abstract roots keeping domain entities, epistemic meta-types, and signals strictly separate
+    {
+      typeKey: "Entity",
+      uri: c("Entity"),
+      category: "domain_entity",
+      parentTypeUri: null,
+      label: "Entity",
+      description: "Abstract root for real-world domain entities.",
+      isAbstract: true,
+      properties: [
+        { key: "canonicalName", label: "Canonical Name", dataType: "string", required: true },
+        { key: "aliases", label: "Aliases", dataType: "json" },
+        { key: "summary", label: "Summary", dataType: "string" }
+      ]
+    },
+    {
+      typeKey: "Organization",
+      uri: c("Organization"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Organization",
+      description: "Structured collective such as a company, agency, or research body.",
+      properties: [
+        { key: "legalName", label: "Legal Name", dataType: "string" },
+        { key: "jurisdiction", label: "Jurisdiction", dataType: "string" },
+        { key: "websiteUrl", label: "Website URL", dataType: "uri" }
+      ]
+    },
+    {
+      typeKey: "Company",
+      uri: c("Company"),
+      category: "domain_entity",
+      parentTypeUri: c("Organization"),
+      label: "Company",
+      description: "Commercial enterprise (subtype of Organization).",
+      properties: [
+        { key: "ticker", label: "Ticker Symbol", dataType: "string" },
+        { key: "lei", label: "Legal Entity Identifier", dataType: "string" }
+      ]
+    },
+    {
+      typeKey: "GovernmentBody",
+      uri: c("GovernmentBody"),
+      category: "domain_entity",
+      parentTypeUri: c("Organization"),
+      label: "Government Body",
+      description: "Public agency, ministry, court, or regulator.",
+      properties: [{ key: "countryCode", label: "Country Code", dataType: "string" }]
+    },
+    {
+      typeKey: "ResearchInstitution",
+      uri: c("ResearchInstitution"),
+      category: "domain_entity",
+      parentTypeUri: c("Organization"),
+      label: "Research Institution",
+      description: "University, laboratory, or scientific institute.",
+      properties: [{ key: "rorId", label: "ROR Identifier", dataType: "string" }]
+    },
+    {
+      typeKey: "NGO",
+      uri: c("NGO"),
+      category: "domain_entity",
+      parentTypeUri: c("Organization"),
+      label: "Non-Governmental Organization",
+      description: "Non-profit or standards consortium.",
+      properties: []
+    },
+    {
+      typeKey: "Person",
+      uri: c("Person"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Person",
+      description: "Public individual mentioned in authoritative records (no private surveillance).",
+      properties: [{ key: "publicRole", label: "Public Role", dataType: "string" }]
+    },
+    {
+      typeKey: "Product",
+      uri: c("Product"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Product",
+      description: "Commercial or open-source product, software, or device.",
+      properties: [{ key: "version", label: "Version", dataType: "string" }]
+    },
+    {
+      typeKey: "Service",
+      uri: c("Service"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Service",
+      description: "Hosted, managed, or professional service offering.",
+      properties: []
+    },
+    {
+      typeKey: "Technology",
+      uri: c("Technology"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Technology",
+      description: "Technical method, architecture, algorithm, or capability.",
+      properties: []
+    },
+    {
+      typeKey: "System",
+      uri: c("System"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "System",
+      description: "Composite operational, hardware, or software system.",
+      properties: []
+    },
+    {
+      typeKey: "Location",
+      uri: c("Location"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Location",
+      description: "Geographic region, jurisdiction, city, or facility site.",
+      properties: [{ key: "isoCountry", label: "ISO Country", dataType: "string" }]
+    },
+    {
+      typeKey: "Regulation",
+      uri: c("Regulation"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Regulation",
+      description: "Law, directive, compliance mandate, or formal standard.",
+      properties: [
+        { key: "identifier", label: "Identifier", dataType: "string" },
+        { key: "effectiveDate", label: "Effective Date", dataType: "date" }
+      ]
+    },
+    {
+      typeKey: "Dataset",
+      uri: c("Dataset"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Dataset",
+      description: "Structured or unstructured corpus used for analytics or AI.",
+      properties: [{ key: "licenceId", label: "Licence ID", dataType: "string" }]
+    },
+    {
+      typeKey: "Asset",
+      uri: c("Asset"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Asset",
+      description: "Financial, intellectual, physical, or digital asset.",
+      properties: []
+    },
+    {
+      typeKey: "Concept",
+      uri: c("Concept"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Concept",
+      description: "Domain topic, theme, or taxonomy node.",
+      properties: []
+    },
+    {
+      typeKey: "Material",
+      uri: c("Material"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Material",
+      description: "Physical raw material, chemical, or component input.",
+      properties: []
+    },
+    {
+      typeKey: "Metric",
+      uri: c("Metric"),
+      category: "domain_entity",
+      parentTypeUri: c("Entity"),
+      label: "Metric",
+      description: "Quantitative indicator with explicit unit and period.",
+      properties: [
+        { key: "value", label: "Value", dataType: "number", required: true },
+        { key: "unit", label: "Unit", dataType: "string", required: true },
+        { key: "period", label: "Reporting Period", dataType: "string" }
+      ]
+    },
+    // Events (modeled as first-class entities so deal dates, values, and rumors coexist)
+    {
+      typeKey: "Event",
+      uri: c("Event"),
+      category: "event",
+      parentTypeUri: c("Entity"),
+      label: "Event",
+      description: "Time-bounded occurrence involving one or more entities.",
+      properties: [
+        { key: "occurredAt", label: "Occurred At", dataType: "datetime" },
+        { key: "announcedAt", label: "Announced At", dataType: "datetime" },
+        { key: "eventStatus", label: "Event Status", dataType: "enum", enumValues: ["announced", "pending", "completed", "cancelled", "rumored"] }
+      ]
+    },
+    {
+      typeKey: "AcquisitionEvent",
+      uri: c("AcquisitionEvent"),
+      category: "event",
+      parentTypeUri: c("Event"),
+      label: "Acquisition Event",
+      description: "First-class M&A event capturing announcement, close, value, and regulatory state.",
+      properties: [
+        { key: "dealValueUsd", label: "Deal Value (USD)", dataType: "number", min: 0 },
+        { key: "closedAt", label: "Closed At", dataType: "datetime" }
+      ]
+    },
+    // Information artifact mapping to Raw Vault / TemporalSnapshot
+    {
+      typeKey: "Document",
+      uri: c("Document"),
+      category: "artifact",
+      parentTypeUri: null,
+      label: "Document",
+      description: "Captured artifact mapped to OriginZero Raw Vault or Temporal Snapshot.",
+      properties: [
+        { key: "sourceUri", label: "Source URI", dataType: "uri" },
+        { key: "contentHashSha256", label: "SHA-256 Hash", dataType: "string", required: true },
+        { key: "publishedAt", label: "Published At", dataType: "datetime" }
+      ]
+    },
+    // Epistemic & provenance meta-types (strictly separated from domain entities)
+    {
+      typeKey: "Source",
+      uri: c("Source"),
+      category: "epistemic_meta",
+      parentTypeUri: null,
+      label: "Source",
+      description: "Canonical origin registry entry with rights and reliability metadata.",
+      properties: [
+        { key: "sourceKey", label: "Source Key", dataType: "string", required: true },
+        { key: "sourceTier", label: "Source Tier", dataType: "string", required: true }
+      ]
+    },
+    {
+      typeKey: "Observation",
+      uri: c("Observation"),
+      category: "epistemic_meta",
+      parentTypeUri: null,
+      label: "Observation",
+      description: "Immutable capture linked to a TemporalSnapshot or Vault artifact version.",
+      properties: [
+        { key: "observedAt", label: "Observed At", dataType: "datetime", required: true },
+        { key: "contentHashSha256", label: "SHA-256 Hash", dataType: "string", required: true }
+      ]
+    },
+    {
+      typeKey: "Evidence",
+      uri: c("Evidence"),
+      category: "epistemic_meta",
+      parentTypeUri: null,
+      label: "Evidence",
+      description: "Immutable pointer to an exact excerpt, block, chunk, or table cell.",
+      properties: [
+        { key: "evidenceRecordId", label: "Evidence Record ID", dataType: "string", required: true },
+        { key: "exactQuote", label: "Exact Quote", dataType: "string" },
+        { key: "pageNumber", label: "Page Number", dataType: "integer", min: 1 }
+      ]
+    },
+    {
+      typeKey: "Claim",
+      uri: c("Claim"),
+      category: "epistemic_meta",
+      parentTypeUri: null,
+      label: "Claim",
+      description: "Falsifiable, attributed, bi-temporal assertion grounded in Evidence.",
+      properties: [
+        { key: "subjectUri", label: "Subject URI", dataType: "uri", required: true },
+        { key: "predicateUri", label: "Predicate URI", dataType: "uri", required: true },
+        { key: "claimText", label: "Claim Statement", dataType: "string", required: true },
+        { key: "confidenceScore", label: "Confidence Score", dataType: "number", required: true, min: 0, max: 1 },
+        { key: "validFrom", label: "Valid From", dataType: "datetime" },
+        { key: "validUntil", label: "Valid Until", dataType: "datetime" },
+        { key: "extractionMethod", label: "Extraction Method", dataType: "string", required: true }
+      ]
+    },
+    // Derived analytical meta-types
+    {
+      typeKey: "Trend",
+      uri: c("Trend"),
+      category: "analytical_meta",
+      parentTypeUri: null,
+      label: "Trend",
+      description: "Aggregated directional movement computed from time-windowed signals.",
+      properties: [
+        { key: "windowStart", label: "Window Start", dataType: "datetime", required: true },
+        { key: "windowEnd", label: "Window End", dataType: "datetime", required: true }
+      ]
+    },
+    {
+      typeKey: "Signal",
+      uri: c("Signal"),
+      category: "analytical_meta",
+      parentTypeUri: null,
+      label: "Signal",
+      description: "Privacy-preserving aggregate cohort signal (never individual profiling).",
+      properties: [
+        { key: "cohortSizeMin", label: "Minimum Cohort Size", dataType: "integer", required: true, min: 25 },
+        { key: "windowStart", label: "Window Start", dataType: "datetime", required: true },
+        { key: "windowEnd", label: "Window End", dataType: "datetime", required: true }
+      ]
+    }
+  ],
+  predicates: [
+    // Taxonomic / mereological
+    {
+      predicateKey: "IS_A",
+      uri: c("IS_A"),
+      predicateKind: "taxonomic",
+      domainUris: [c("Entity")],
+      rangeUris: [c("Entity")],
+      cardinality: "many_to_many",
+      isTemporal: false,
+      requiresVerifiedForAuto: false,
+      label: "is a",
+      description: "Taxonomic subtype relation."
+    },
+    {
+      predicateKey: "PART_OF",
+      uri: c("PART_OF"),
+      predicateKind: "taxonomic",
+      domainUris: [c("Entity")],
+      rangeUris: [c("Entity")],
+      cardinality: "many_to_one",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "part of",
+      description: "Mereological containment or structural ownership."
+    },
+    // Core domain predicates
+    {
+      predicateKey: "OWNS",
+      uri: c("OWNS"),
+      predicateKind: "domain",
+      domainUris: [c("Organization"), c("Person")],
+      rangeUris: [c("Asset"), c("Organization"), c("Product")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "owns",
+      description: "Legal or controlling ownership."
+    },
+    {
+      predicateKey: "EMPLOYS",
+      uri: c("EMPLOYS"),
+      predicateKind: "domain",
+      domainUris: [c("Organization")],
+      rangeUris: [c("Person")],
+      cardinality: "one_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "employs",
+      description: "Employment or executive affiliation."
+    },
+    {
+      predicateKey: "PRODUCES",
+      uri: c("PRODUCES"),
+      predicateKind: "domain",
+      domainUris: [c("Organization")],
+      rangeUris: [c("Product"), c("Service"), c("Dataset"), c("Material")],
+      cardinality: "one_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "produces",
+      description: "Creates, manufactures, or publishes."
+    },
+    {
+      predicateKey: "USES",
+      uri: c("USES"),
+      predicateKind: "domain",
+      domainUris: [c("Organization"), c("Product"), c("System")],
+      rangeUris: [c("Technology"), c("Product"), c("Service"), c("Material"), c("Dataset")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "uses",
+      description: "Utilizes a technology, material, product, or dataset."
+    },
+    {
+      predicateKey: "DEPENDS_ON",
+      uri: c("DEPENDS_ON"),
+      predicateKind: "domain",
+      domainUris: [c("Organization"), c("Product"), c("System"), c("Service")],
+      rangeUris: [c("Organization"), c("Product"), c("System"), c("Service"), c("Material")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "depends on",
+      description: "Operational or supply dependency."
+    },
+    {
+      predicateKey: "COMPETES_WITH",
+      uri: c("COMPETES_WITH"),
+      predicateKind: "domain",
+      domainUris: [c("Organization"), c("Product")],
+      rangeUris: [c("Organization"), c("Product")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "competes with",
+      description: "Market or product competition."
+    },
+    {
+      predicateKey: "PARTNERS_WITH",
+      uri: c("PARTNERS_WITH"),
+      predicateKind: "domain",
+      domainUris: [c("Organization")],
+      rangeUris: [c("Organization")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "partners with",
+      description: "Formal strategic partnership or joint venture."
+    },
+    {
+      predicateKey: "LOCATED_IN",
+      uri: c("LOCATED_IN"),
+      predicateKind: "domain",
+      domainUris: [c("Organization"), c("Event"), c("Asset")],
+      rangeUris: [c("Location")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "located in",
+      description: "Geographic presence or jurisdiction."
+    },
+    {
+      predicateKey: "REGULATED_BY",
+      uri: c("REGULATED_BY"),
+      predicateKind: "domain",
+      domainUris: [c("Organization"), c("Product"), c("Service"), c("Asset")],
+      rangeUris: [c("Regulation"), c("GovernmentBody")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: true,
+      label: "regulated by",
+      description: "Subject to regulatory authority or rule."
+    },
+    {
+      predicateKey: "AFFECTS",
+      uri: c("AFFECTS"),
+      predicateKind: "domain",
+      domainUris: [c("Event"), c("Regulation"), c("Technology")],
+      rangeUris: [c("Entity")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "affects",
+      description: "Observed or declared impact relation."
+    },
+    {
+      predicateKey: "CAUSES",
+      uri: c("CAUSES"),
+      predicateKind: "domain",
+      domainUris: [c("Event"), c("Entity")],
+      rangeUris: [c("Event"), c("Metric")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: true,
+      label: "causes",
+      description: "Causal claim; requires verified evidence (never conflate with correlation)."
+    },
+    {
+      predicateKey: "ACQUIRER",
+      uri: c("ACQUIRER"),
+      predicateKind: "domain",
+      domainUris: [c("AcquisitionEvent")],
+      rangeUris: [c("Organization")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "acquirer",
+      description: "Acquiring organization in an AcquisitionEvent."
+    },
+    {
+      predicateKey: "TARGET",
+      uri: c("TARGET"),
+      predicateKind: "domain",
+      domainUris: [c("AcquisitionEvent")],
+      rangeUris: [c("Organization"), c("Asset"), c("Product")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "target",
+      description: "Acquired target in an AcquisitionEvent."
+    },
+    {
+      predicateKey: "ACQUIRES",
+      uri: c("ACQUIRES"),
+      predicateKind: "domain",
+      domainUris: [c("Organization")],
+      rangeUris: [c("Organization"), c("Asset"), c("Product")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: true,
+      label: "acquires",
+      description: "Derived convenience predicate materialized only from verified AcquisitionEvents."
+    },
+    {
+      predicateKey: "CITES",
+      uri: c("CITES"),
+      predicateKind: "domain",
+      domainUris: [c("Document")],
+      rangeUris: [c("Document"), c("Dataset")],
+      cardinality: "many_to_many",
+      isTemporal: false,
+      requiresVerifiedForAuto: false,
+      label: "cites",
+      description: "Explicit bibliographic or source citation."
+    },
+    // Provenance predicates
+    {
+      predicateKey: "MENTIONS",
+      uri: c("MENTIONS"),
+      predicateKind: "provenance",
+      domainUris: [c("Observation"), c("Document")],
+      rangeUris: [c("Entity")],
+      cardinality: "many_to_many",
+      isTemporal: false,
+      requiresVerifiedForAuto: false,
+      label: "mentions",
+      description: "Observation or Document mentions a domain Entity."
+    },
+    {
+      predicateKey: "OBSERVED_FROM",
+      uri: c("OBSERVED_FROM"),
+      predicateKind: "provenance",
+      domainUris: [c("Observation")],
+      rangeUris: [c("Source"), c("Document")],
+      cardinality: "many_to_one",
+      isTemporal: false,
+      requiresVerifiedForAuto: false,
+      label: "observed from",
+      description: "Links Observation back to its canonical Source or Document."
+    },
+    // Epistemic claim-to-claim / evidence-to-claim predicates (strictly isolated!)
+    {
+      predicateKey: "SUPPORTS",
+      uri: c("SUPPORTS"),
+      predicateKind: "epistemic",
+      domainUris: [c("Claim"), c("Evidence")],
+      rangeUris: [c("Claim")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "supports",
+      description: "Evidence or Claim provides corroborating support for another Claim."
+    },
+    {
+      predicateKey: "CONTRADICTS",
+      uri: c("CONTRADICTS"),
+      predicateKind: "epistemic",
+      domainUris: [c("Claim"), c("Evidence")],
+      rangeUris: [c("Claim")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "contradicts",
+      description: "Evidence or Claim conflicts with another Claim; preserves both."
+    },
+    {
+      predicateKey: "DERIVES_FROM",
+      uri: c("DERIVES_FROM"),
+      predicateKind: "epistemic",
+      domainUris: [c("Claim"), c("Trend"), c("Signal")],
+      rangeUris: [c("Claim"), c("Evidence"), c("Observation")],
+      cardinality: "many_to_many",
+      isTemporal: false,
+      requiresVerifiedForAuto: false,
+      label: "derives from",
+      description: "Explicit lineage for inferred claims, trends, or aggregate signals."
+    },
+    {
+      predicateKey: "SUPERSEDES",
+      uri: c("SUPERSEDES"),
+      predicateKind: "epistemic",
+      domainUris: [c("Claim")],
+      rangeUris: [c("Claim")],
+      cardinality: "one_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: true,
+      label: "supersedes",
+      description: "Non-destructive temporal replacement of a prior Claim."
+    }
+  ],
+  externalAlignments: [
+    { localUri: c("Organization"), externalUri: "https://schema.org/Organization", relation: "closeMatch", standard: "Schema.org" },
+    { localUri: c("Person"), externalUri: "https://schema.org/Person", relation: "closeMatch", standard: "Schema.org" },
+    { localUri: c("Evidence"), externalUri: "http://www.w3.org/ns/prov#Entity", relation: "narrowMatch", standard: "PROV-O" }
+  ]
+};
+var TECH_DOMAIN_V1_DEFINITION = {
+  namespaceUri: TECH_NAMESPACE_URI,
+  types: [
+    {
+      typeKey: "SoftwarePackage",
+      uri: t("SoftwarePackage"),
+      category: "domain_entity",
+      parentTypeUri: c("Product"),
+      label: "Software Package",
+      description: "Versioned library, SDK, or application package.",
+      properties: [
+        { key: "ecosystem", label: "Ecosystem", dataType: "string" },
+        { key: "licenceSpdx", label: "SPDX Licence", dataType: "string" }
+      ]
+    },
+    {
+      typeKey: "AIModel",
+      uri: t("AIModel"),
+      category: "domain_entity",
+      parentTypeUri: c("System"),
+      label: "AI Model",
+      description: "Foundation, fine-tuned, or specialized machine learning model.",
+      properties: [
+        { key: "modality", label: "Modality", dataType: "string" },
+        { key: "weightsLicence", label: "Weights Licence", dataType: "string" }
+      ]
+    },
+    {
+      typeKey: "CloudService",
+      uri: t("CloudService"),
+      category: "domain_entity",
+      parentTypeUri: c("Service"),
+      label: "Cloud Service",
+      description: "Managed infrastructure or SaaS API offering.",
+      properties: []
+    },
+    {
+      typeKey: "HardwareChip",
+      uri: t("HardwareChip"),
+      category: "domain_entity",
+      parentTypeUri: c("Product"),
+      label: "Hardware Chip",
+      description: "Semiconductor, GPU, accelerator, or SoC.",
+      properties: []
+    },
+    {
+      typeKey: "ProtocolStandard",
+      uri: t("ProtocolStandard"),
+      category: "domain_entity",
+      parentTypeUri: c("Regulation"),
+      label: "Protocol Standard",
+      description: "Technical standard or specification (e.g., W3C, RFC, ISO).",
+      properties: []
+    },
+    {
+      typeKey: "OpenSourceRepo",
+      uri: t("OpenSourceRepo"),
+      category: "domain_entity",
+      parentTypeUri: c("Asset"),
+      label: "Open Source Repository",
+      description: "Public source repository with verifiable licence and releases.",
+      properties: [
+        { key: "repoUrl", label: "Repository URL", dataType: "uri", required: true },
+        { key: "licenceSpdx", label: "SPDX Licence", dataType: "string" }
+      ]
+    },
+    {
+      typeKey: "VulnerabilityCVE",
+      uri: t("VulnerabilityCVE"),
+      category: "event",
+      parentTypeUri: c("Event"),
+      label: "Vulnerability (CVE)",
+      description: "Disclosed software or hardware security vulnerability.",
+      properties: [
+        { key: "cveId", label: "CVE ID", dataType: "string", required: true, pattern: "^CVE-\\d{4}-\\d{4,}$" },
+        { key: "cvssScore", label: "CVSS Score", dataType: "number", min: 0, max: 10 }
+      ]
+    }
+  ],
+  predicates: [
+    {
+      predicateKey: "IMPLEMENTS_STANDARD",
+      uri: t("IMPLEMENTS_STANDARD"),
+      predicateKind: "domain",
+      domainUris: [t("SoftwarePackage"), t("CloudService"), t("ProtocolStandard")],
+      rangeUris: [t("ProtocolStandard")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "implements standard",
+      description: "Implements a technical protocol or standard."
+    },
+    {
+      predicateKey: "DEPENDS_ON_PACKAGE",
+      uri: t("DEPENDS_ON_PACKAGE"),
+      predicateKind: "domain",
+      domainUris: [t("SoftwarePackage"), t("OpenSourceRepo")],
+      rangeUris: [t("SoftwarePackage")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "depends on package",
+      description: "Declared runtime or build package dependency."
+    },
+    {
+      predicateKey: "VULNERABLE_TO",
+      uri: t("VULNERABLE_TO"),
+      predicateKind: "domain",
+      domainUris: [t("SoftwarePackage"), t("HardwareChip"), c("System")],
+      rangeUris: [t("VulnerabilityCVE")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: true,
+      label: "vulnerable to",
+      description: "Affected by disclosed CVE advisory."
+    },
+    {
+      predicateKey: "PATCHED_BY",
+      uri: t("PATCHED_BY"),
+      predicateKind: "domain",
+      domainUris: [t("VulnerabilityCVE")],
+      rangeUris: [t("SoftwarePackage")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: true,
+      label: "patched by",
+      description: "Remediated by target package release."
+    },
+    {
+      predicateKey: "TRAINED_ON_DATASET",
+      uri: t("TRAINED_ON_DATASET"),
+      predicateKind: "domain",
+      domainUris: [t("AIModel")],
+      rangeUris: [c("Dataset")],
+      cardinality: "many_to_many",
+      isTemporal: false,
+      requiresVerifiedForAuto: false,
+      label: "trained on dataset",
+      description: "Declared training corpus provenance."
+    },
+    {
+      predicateKey: "BENCHMARKED_ON",
+      uri: t("BENCHMARKED_ON"),
+      predicateKind: "domain",
+      domainUris: [t("AIModel"), t("SoftwarePackage"), t("HardwareChip")],
+      rangeUris: [c("Dataset"), c("Metric")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "benchmarked on",
+      description: "Evaluated on benchmark dataset or metric."
+    }
+  ],
+  externalAlignments: [
+    { localUri: t("OpenSourceRepo"), externalUri: "https://spdx.org/rdf/terms", relation: "closeMatch", standard: "SPDX" }
+  ]
+};
+var FINANCE_DOMAIN_V1_DEFINITION = {
+  namespaceUri: FINANCE_NAMESPACE_URI,
+  types: [
+    {
+      typeKey: "Issuer",
+      uri: f("Issuer"),
+      category: "domain_entity",
+      parentTypeUri: c("Company"),
+      label: "Issuer",
+      description: "Entity issuing regulated financial securities.",
+      properties: [{ key: "cik", label: "SEC CIK", dataType: "string" }]
+    },
+    {
+      typeKey: "Security",
+      uri: f("Security"),
+      category: "domain_entity",
+      parentTypeUri: c("Asset"),
+      label: "Security",
+      description: "Equity, bond, ETF, or regulated financial instrument.",
+      properties: [{ key: "isin", label: "ISIN", dataType: "string" }]
+    },
+    {
+      typeKey: "Filing",
+      uri: f("Filing"),
+      category: "artifact",
+      parentTypeUri: c("Document"),
+      label: "Regulatory Filing",
+      description: "Official disclosure such as Form 10-K, 10-Q, or 8-K.",
+      properties: [
+        { key: "formType", label: "Form Type", dataType: "string", required: true },
+        { key: "accessionNumber", label: "Accession Number", dataType: "string" }
+      ]
+    },
+    {
+      typeKey: "MacroIndicator",
+      uri: f("MacroIndicator"),
+      category: "domain_entity",
+      parentTypeUri: c("Metric"),
+      label: "Macro Indicator",
+      description: "Macroeconomic series (CPI, GDP, policy rate).",
+      properties: []
+    },
+    {
+      typeKey: "FundingRound",
+      uri: f("FundingRound"),
+      category: "event",
+      parentTypeUri: c("Event"),
+      label: "Funding Round",
+      description: "Private or public capital raise event.",
+      properties: [{ key: "amountUsd", label: "Amount (USD)", dataType: "number", min: 0 }]
+    },
+    {
+      typeKey: "EarningsReport",
+      uri: f("EarningsReport"),
+      category: "event",
+      parentTypeUri: c("Event"),
+      label: "Earnings Report",
+      description: "Quarterly or annual financial results release.",
+      properties: [{ key: "fiscalPeriod", label: "Fiscal Period", dataType: "string", required: true }]
+    },
+    {
+      typeKey: "Regulator",
+      uri: f("Regulator"),
+      category: "domain_entity",
+      parentTypeUri: c("GovernmentBody"),
+      label: "Financial Regulator",
+      description: "Supervising agency (e.g., SEC, ESMA, FCA).",
+      properties: []
+    }
+  ],
+  predicates: [
+    {
+      predicateKey: "ISSUED_BY",
+      uri: f("ISSUED_BY"),
+      predicateKind: "domain",
+      domainUris: [f("Security")],
+      rangeUris: [f("Issuer")],
+      cardinality: "many_to_one",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "issued by",
+      description: "Security issued by corporate or sovereign issuer."
+    },
+    {
+      predicateKey: "REPORTS_METRIC",
+      uri: f("REPORTS_METRIC"),
+      predicateKind: "domain",
+      domainUris: [f("Issuer"), f("EarningsReport"), f("Filing")],
+      rangeUris: [c("Metric")],
+      cardinality: "one_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "reports metric",
+      description: "Reports an attributed quantitative financial metric."
+    },
+    {
+      predicateKey: "EXPOSED_TO_RISK",
+      uri: f("EXPOSED_TO_RISK"),
+      predicateKind: "domain",
+      domainUris: [f("Issuer"), f("Security")],
+      rangeUris: [c("Concept"), c("Event"), c("Regulation")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      label: "exposed to risk",
+      description: "Disclosed risk factor exposure."
+    },
+    {
+      predicateKey: "HOLDS_STAKE_IN",
+      uri: f("HOLDS_STAKE_IN"),
+      predicateKind: "domain",
+      domainUris: [c("Organization")],
+      rangeUris: [f("Issuer"), c("Company")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: true,
+      label: "holds stake in",
+      description: "Reported equity or beneficial ownership stake."
+    },
+    {
+      predicateKey: "FILED_WITH",
+      uri: f("FILED_WITH"),
+      predicateKind: "domain",
+      domainUris: [f("Filing")],
+      rangeUris: [f("Regulator")],
+      cardinality: "many_to_one",
+      isTemporal: false,
+      requiresVerifiedForAuto: false,
+      label: "filed with",
+      description: "Submitted regulatory filing destination."
+    },
+    {
+      predicateKey: "AUDITED_BY",
+      uri: f("AUDITED_BY"),
+      predicateKind: "domain",
+      domainUris: [f("Issuer"), f("Filing")],
+      rangeUris: [c("Company")],
+      cardinality: "many_to_many",
+      isTemporal: true,
+      requiresVerifiedForAuto: true,
+      label: "audited by",
+      description: "External auditor recorded in filings."
+    }
+  ],
+  externalAlignments: [
+    { localUri: f("Issuer"), externalUri: "https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/BusinessEntities/Issuer", relation: "closeMatch", standard: "FIBO" }
+  ]
+};
+var DEFAULT_SOURCE_POLICIES = [
+  {
+    sourceKey: "sec_edgar",
+    displayName: "SEC EDGAR",
+    sourceCategory: "regulatory",
+    tenantScope: "global",
+    ownerName: "U.S. Securities and Exchange Commission",
+    sourceUrl: "https://data.sec.gov",
+    licenceId: "PUBLIC-DOMAIN-US-GOV",
+    copyrightNotice: "U.S. Government public disclosure data.",
+    tosUrl: "https://www.sec.gov/os/accessing-edgar-data",
+    tosReviewedAt: "2026-12-21T00:00:00Z",
+    robotsPolicy: "api_contract",
+    privacyClassification: "public_figures_only",
+    legalBasis: "public_domain",
+    retentionDays: 3650,
+    deletionRequiredOnRevoke: false,
+    commercialReuseAllowed: true,
+    aiTrainingEligible: true,
+    rateLimitRps: 10,
+    requiredUserAgent: "OriginZero-GIE (contact required before live polling)",
+    isActive: true
+  },
+  {
+    sourceKey: "openalex",
+    displayName: "OpenAlex Scholarly Metadata",
+    sourceCategory: "scientific",
+    tenantScope: "global",
+    ownerName: "OurResearch / OpenAlex",
+    sourceUrl: "https://api.openalex.org",
+    licenceId: "CC0-1.0",
+    copyrightNotice: "Metadata dedicated to the public domain under CC0 1.0.",
+    tosUrl: "https://docs.openalex.org",
+    tosReviewedAt: "2026-12-21T00:00:00Z",
+    robotsPolicy: "api_contract",
+    privacyClassification: "public_figures_only",
+    legalBasis: "open_licence",
+    retentionDays: 1825,
+    deletionRequiredOnRevoke: false,
+    commercialReuseAllowed: true,
+    aiTrainingEligible: true,
+    rateLimitRps: 5,
+    requiredUserAgent: null,
+    isActive: true
+  },
+  {
+    sourceKey: "crossref",
+    displayName: "Crossref Bibliographic Metadata",
+    sourceCategory: "scientific",
+    tenantScope: "global",
+    ownerName: "Crossref",
+    sourceUrl: "https://api.crossref.org",
+    licenceId: "CROSSREF-METADATA-OPEN",
+    copyrightNotice: "Metadata only; full-text publisher articles remain excluded.",
+    tosUrl: "https://www.crossref.org/documentation/retrieve-metadata/rest-api/",
+    tosReviewedAt: "2026-12-21T00:00:00Z",
+    robotsPolicy: "api_contract",
+    privacyClassification: "public_figures_only",
+    legalBasis: "open_licence",
+    retentionDays: 1825,
+    deletionRequiredOnRevoke: false,
+    commercialReuseAllowed: true,
+    aiTrainingEligible: false,
+    rateLimitRps: 5,
+    requiredUserAgent: null,
+    isActive: true
+  },
+  {
+    sourceKey: "pubmed_oa_metadata",
+    displayName: "PubMed / NCBI Metadata & Abstracts",
+    sourceCategory: "scientific",
+    tenantScope: "global",
+    ownerName: "U.S. National Library of Medicine",
+    sourceUrl: "https://eutils.ncbi.nlm.nih.gov",
+    licenceId: "PUBLIC-DOMAIN-NLM",
+    copyrightNotice: "Metadata & abstracts only; non-OA PMC full text excluded.",
+    tosUrl: "https://www.ncbi.nlm.nih.gov/home/about/policies/",
+    tosReviewedAt: "2026-12-21T00:00:00Z",
+    robotsPolicy: "api_contract",
+    privacyClassification: "public_figures_only",
+    legalBasis: "public_domain",
+    retentionDays: 1825,
+    deletionRequiredOnRevoke: false,
+    commercialReuseAllowed: true,
+    aiTrainingEligible: false,
+    rateLimitRps: 3,
+    requiredUserAgent: null,
+    isActive: true
+  },
+  {
+    sourceKey: "arxiv_metadata",
+    displayName: "arXiv Preprint Metadata",
+    sourceCategory: "scientific",
+    tenantScope: "global",
+    ownerName: "Cornell University / arXiv",
+    sourceUrl: "https://export.arxiv.org",
+    licenceId: "CC0-1.0",
+    copyrightNotice: "Metadata under CC0; per-article PDF licence required for full text.",
+    tosUrl: "https://info.arxiv.org/help/api/tou.html",
+    tosReviewedAt: "2026-12-21T00:00:00Z",
+    robotsPolicy: "api_contract",
+    privacyClassification: "public_figures_only",
+    legalBasis: "open_licence",
+    retentionDays: 1825,
+    deletionRequiredOnRevoke: false,
+    commercialReuseAllowed: true,
+    aiTrainingEligible: true,
+    rateLimitRps: 0.33,
+    requiredUserAgent: null,
+    isActive: true
+  },
+  {
+    sourceKey: "patentsview",
+    displayName: "USPTO PatentsView (PatentSearch API)",
+    sourceCategory: "regulatory",
+    tenantScope: "global",
+    ownerName: "U.S. Patent and Trademark Office",
+    sourceUrl: "https://search.patentsview.org",
+    licenceId: "PUBLIC-DOMAIN-USPTO",
+    copyrightNotice: "Public USPTO patent records; API key required.",
+    tosUrl: "https://patentsview.org/apis/api-faqs",
+    tosReviewedAt: "2026-12-21T00:00:00Z",
+    robotsPolicy: "api_contract",
+    privacyClassification: "public_figures_only",
+    legalBasis: "public_domain",
+    retentionDays: 3650,
+    deletionRequiredOnRevoke: false,
+    commercialReuseAllowed: true,
+    aiTrainingEligible: true,
+    rateLimitRps: 2,
+    requiredUserAgent: null,
+    isActive: true
+  }
+];
+
+// server/global-intelligence/ontologyService.ts
+function newId(prefix) {
+  return `${prefix}_${crypto70.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+function tenantScopeFor(tenantId) {
+  return `tenant:${tenantId}`;
+}
+function actorMeta(actor) {
+  if (actor.isPlatformAdmin && actor.authMode === "admin_key") {
+    return { actorType: "admin", actorId: actor.userId || "admin_key" };
+  }
+  if (actor.apiKeyId) {
+    return { actorType: "api_key", actorId: actor.apiKeyId };
+  }
+  return { actorType: actor.isPlatformAdmin ? "admin" : "user", actorId: actor.userId || "unknown" };
+}
+function isOrgAdminRole(actor) {
+  if (actor.isPlatformAdmin || actor.authMode === "admin_key" || actor.authMode === "preview_session") {
+    return true;
+  }
+  const role = (actor.orgRole || "").toLowerCase();
+  return role === "owner" || role === "admin";
+}
+var OntologyService = class {
+  constructor(store) {
+    this.seeded = false;
+    this.seedPromise = null;
+    this.store = store ?? new OntologyStore();
+  }
+  async ensureSeeded() {
+    if (this.seeded) return;
+    if (this.seedPromise) return this.seedPromise;
+    this.seedPromise = (async () => {
+      try {
+        await this.seedDefaultsInternal();
+        this.seeded = true;
+      } finally {
+        this.seedPromise = null;
+      }
+    })();
+    return this.seedPromise;
+  }
+  async seedCanonicalOntology(params) {
+    const existing = await this.store.getOntologyById(params.ontologyId);
+    if (existing) return;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    let parentTypes;
+    let parentPreds;
+    let parentVersionId = null;
+    if (params.parentOntologyId) {
+      const parentChain = await this.resolveChainInternal(params.parentOntologyId, "global");
+      parentTypes = parentChain.typesByUri;
+      parentPreds = parentChain.predicatesByUri;
+      parentVersionId = parentChain.activeVersion.versionId;
+    }
+    const validation = validateOntologyDefinition({
+      level: params.level,
+      tenantScope: "global",
+      domainKey: params.domainKey,
+      definition: params.definition,
+      parentTypesByUri: parentTypes,
+      parentPredicatesByUri: parentPreds
+    });
+    if (!validation.valid) {
+      throw new GieError(
+        `Canonical seed ontology "${params.ontologyId}" failed validation.`,
+        500,
+        "SEED_VALIDATION_FAILED",
+        validation.issues
+      );
+    }
+    const semver = "1.0.0";
+    const versionId = `gver_${params.ontologyId.replace(/[^a-zA-Z0-9]/g, "_")}_1_0_0`;
+    const hash = computeOntologyHash(params.definition);
+    const shacl = generateShaclTurtle(params.definition, semver);
+    await this.store.runInTransaction(async () => {
+      await this.store.insertOntology({
+        ontologyId: params.ontologyId,
+        level: params.level,
+        namespaceUri: params.definition.namespaceUri,
+        domainKey: params.domainKey,
+        tenantScope: "global",
+        parentOntologyId: params.parentOntologyId,
+        displayName: params.displayName,
+        description: params.description,
+        activeVersionId: null,
+        isActive: true,
+        createdByUserId: "system_seed",
+        createdAt: now,
+        updatedAt: now
+      });
+      const version = {
+        versionId,
+        ontologyId: params.ontologyId,
+        semver,
+        status: "published",
+        parentVersionId,
+        definition: params.definition,
+        shaclShapesTtl: shacl,
+        contentHashSha256: hash,
+        releaseNotes: "Initial GIE-02 canonical seed version.",
+        publishedByUserId: "system_seed",
+        publishedAt: now,
+        rolledBackFromVersionId: null,
+        createdByUserId: "system_seed",
+        createdAt: now
+      };
+      await this.store.insertVersion(version);
+      await this.store.indexVersionCatalog(version, now);
+      await this.store.setActiveVersion(params.ontologyId, versionId, now);
+      await this.store.recordAudit({
+        auditId: newId("gaud"),
+        tenantScope: "global",
+        ontologyId: params.ontologyId,
+        versionId,
+        action: "ontology.seeded_published",
+        actorType: "system_seed",
+        actorId: "gie02_seed",
+        previousVersionId: null,
+        newVersionId: versionId,
+        reason: "Canonical GIE-02 foundation seed.",
+        metadata: { semver, contentHashSha256: hash },
+        createdAt: now
+      });
+    });
+  }
+  async seedDefaultsInternal() {
+    await this.seedCanonicalOntology({
+      ontologyId: CORE_ONTOLOGY_ID,
+      level: "core",
+      domainKey: null,
+      parentOntologyId: null,
+      displayName: "OriginZero Global Core Ontology (L1)",
+      description: "Compact domain-neutral upper ontology separating domain entities, events, artifacts, epistemic meta-types, and analytical signals.",
+      definition: CORE_V1_DEFINITION
+    });
+    await this.seedCanonicalOntology({
+      ontologyId: TECH_DOMAIN_ONTOLOGY_ID,
+      level: "domain",
+      domainKey: "technology",
+      parentOntologyId: CORE_ONTOLOGY_ID,
+      displayName: "Technology Domain Ontology (L2)",
+      description: "Software, AI models, cloud services, standards, repos, and CVEs inheriting from Global Core.",
+      definition: TECH_DOMAIN_V1_DEFINITION
+    });
+    await this.seedCanonicalOntology({
+      ontologyId: FINANCE_DOMAIN_ONTOLOGY_ID,
+      level: "domain",
+      domainKey: "finance",
+      parentOntologyId: CORE_ONTOLOGY_ID,
+      displayName: "Finance Domain Ontology (L2)",
+      description: "Issuers, securities, regulatory filings, indicators, funding rounds, and earnings inheriting from Global Core.",
+      definition: FINANCE_DOMAIN_V1_DEFINITION
+    });
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    for (const policy of DEFAULT_SOURCE_POLICIES) {
+      const existing = await this.store.getSourcePolicyByKey("global", policy.sourceKey);
+      if (existing) continue;
+      await this.store.insertSourcePolicy({
+        ...policy,
+        policyId: `gpol_${policy.sourceKey}`,
+        createdByUserId: "system_seed",
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+  }
+  assertCanReadOntology(ont, actor) {
+    if (ont.tenantScope === "global") return;
+    const expected = tenantScopeFor(actor.tenantId);
+    if (ont.tenantScope !== expected) {
+      throw new GieError("Ontology not found.", 404, "ONTOLOGY_NOT_FOUND");
+    }
+  }
+  assertCanMutateOntology(ont, actor) {
+    if (ont.level === "core" || ont.level === "domain") {
+      if (!actor.isPlatformAdmin) {
+        throw new GieError(
+          "Platform administrator approval is required to modify Global Core or Domain ontologies.",
+          403,
+          "CANONICAL_ONTOLOGY_PROTECTED"
+        );
+      }
+      return;
+    }
+    const expected = tenantScopeFor(actor.tenantId);
+    if (ont.tenantScope !== expected) {
+      throw new GieError("Ontology not found.", 404, "ONTOLOGY_NOT_FOUND");
+    }
+    if (!isOrgAdminRole(actor)) {
+      throw new GieError(
+        "Organization owner or admin role is required to modify customer ontologies.",
+        403,
+        "INSUFFICIENT_ROLE"
+      );
+    }
+  }
+  async resolveChainInternal(ontologyId, callerTenantScope) {
+    const chain = [];
+    const seen = /* @__PURE__ */ new Set();
+    let cursorId = ontologyId;
+    while (cursorId) {
+      if (seen.has(cursorId)) {
+        throw new GieError(`Ontology parent cycle detected at "${cursorId}".`, 500, "ONTOLOGY_CHAIN_CYCLE");
+      }
+      seen.add(cursorId);
+      const ont = await this.store.getOntologyById(cursorId);
+      if (!ont) {
+        throw new GieError(`Ontology "${cursorId}" not found.`, 404, "ONTOLOGY_NOT_FOUND");
+      }
+      if (ont.tenantScope !== "global" && ont.tenantScope !== callerTenantScope) {
+        throw new GieError("Ontology not found.", 404, "ONTOLOGY_NOT_FOUND");
+      }
+      if (!ont.activeVersionId) {
+        throw new GieError(`Ontology "${ont.ontologyId}" has no published active version.`, 409, "NO_ACTIVE_VERSION");
+      }
+      const ver = await this.store.getVersionById(ont.activeVersionId);
+      if (!ver) {
+        throw new GieError(`Active version "${ont.activeVersionId}" missing for "${ont.ontologyId}".`, 500, "VERSION_MISSING");
+      }
+      chain.unshift({ ontology: ont, version: ver });
+      cursorId = ont.parentOntologyId;
+    }
+    const typesByUri = /* @__PURE__ */ new Map();
+    const predicatesByUri = /* @__PURE__ */ new Map();
+    for (const item of chain) {
+      for (const t2 of item.version.definition.types) {
+        typesByUri.set(t2.uri, t2);
+      }
+      for (const p of item.version.definition.predicates) {
+        predicatesByUri.set(p.uri, p);
+      }
+    }
+    const leaf = chain[chain.length - 1];
+    return {
+      ontology: leaf.ontology,
+      activeVersion: leaf.version,
+      chain,
+      typesByUri,
+      predicatesByUri
+    };
+  }
+  // ---- Read Operations ----
+  async resolveOntologyChain(ontologyId, actor) {
+    await this.ensureSeeded();
+    return this.resolveChainInternal(ontologyId, tenantScopeFor(actor.tenantId));
+  }
+  async listOntologies(actor) {
+    await this.ensureSeeded();
+    return this.store.listOntologiesForTenant(tenantScopeFor(actor.tenantId), true);
+  }
+  async getOntologyWithActiveVersion(ontologyId, actor) {
+    await this.ensureSeeded();
+    const ont = await this.store.getOntologyById(ontologyId);
+    if (!ont) throw new GieError("Ontology not found.", 404, "ONTOLOGY_NOT_FOUND");
+    this.assertCanReadOntology(ont, actor);
+    if (!ont.activeVersionId) {
+      return { ontology: ont, activeVersion: null, inheritedOntologies: [] };
+    }
+    const chain = await this.resolveChainInternal(ontologyId, tenantScopeFor(actor.tenantId));
+    return {
+      ontology: chain.ontology,
+      activeVersion: chain.activeVersion,
+      inheritedOntologies: chain.chain.slice(0, -1).map((item) => ({
+        ontologyId: item.ontology.ontologyId,
+        level: item.ontology.level,
+        semver: item.version.semver
+      }))
+    };
+  }
+  async listVersions(ontologyId, actor) {
+    await this.ensureSeeded();
+    const ont = await this.store.getOntologyById(ontologyId);
+    if (!ont) throw new GieError("Ontology not found.", 404, "ONTOLOGY_NOT_FOUND");
+    this.assertCanReadOntology(ont, actor);
+    return this.store.listVersions(ontologyId);
+  }
+  async getVersion(ontologyId, versionId, actor) {
+    await this.ensureSeeded();
+    const ont = await this.store.getOntologyById(ontologyId);
+    if (!ont) throw new GieError("Ontology not found.", 404, "ONTOLOGY_NOT_FOUND");
+    this.assertCanReadOntology(ont, actor);
+    const ver = await this.store.getVersionById(versionId);
+    if (!ver || ver.ontologyId !== ontologyId) {
+      throw new GieError("Ontology version not found.", 404, "VERSION_NOT_FOUND");
+    }
+    return ver;
+  }
+  async exportOntology(ontologyId, format, actor) {
+    await this.ensureSeeded();
+    const chain = await this.resolveChainInternal(ontologyId, tenantScopeFor(actor.tenantId));
+    if (format === "jsonld") {
+      return { contentType: "application/ld+json", body: exportOntologyJsonLd(chain) };
+    }
+    if (format === "shacl") {
+      return { contentType: "text/turtle", body: chain.activeVersion.shaclShapesTtl };
+    }
+    return { contentType: "text/turtle", body: exportOntologyTurtle(chain) };
+  }
+  async buildSnippet(ontologyId, typeUrisOrKeys, actor) {
+    await this.ensureSeeded();
+    const chain = await this.resolveChainInternal(ontologyId, tenantScopeFor(actor.tenantId));
+    return buildOntologySnippet(chain, typeUrisOrKeys);
+  }
+  async validateInstance(ontologyId, params, actor) {
+    await this.ensureSeeded();
+    const chain = await this.resolveChainInternal(ontologyId, tenantScopeFor(actor.tenantId));
+    const instance = validateInstanceAgainstOntology(chain, {
+      typeUri: params.typeUri,
+      properties: params.properties
+    });
+    if (params.tripleCheck) {
+      return {
+        instance,
+        triple: validateTripleSignature(chain, params.tripleCheck)
+      };
+    }
+    return { instance };
+  }
+  async listAuditEvents(ontologyId, actor, limit = 50) {
+    await this.ensureSeeded();
+    const ont = await this.store.getOntologyById(ontologyId);
+    if (!ont) throw new GieError("Ontology not found.", 404, "ONTOLOGY_NOT_FOUND");
+    this.assertCanReadOntology(ont, actor);
+    return this.store.listAuditEvents(ontologyId, tenantScopeFor(actor.tenantId), limit);
+  }
+  // ---- Write Operations (Governed, Versioned, Auditable) ----
+  async createOntology(input, actor) {
+    await this.ensureSeeded();
+    if (input.level === "core" || input.level === "domain") {
+      if (!actor.isPlatformAdmin) {
+        throw new GieError(
+          "Platform administrator privileges required to create Global Core or Domain ontologies.",
+          403,
+          "CANONICAL_ONTOLOGY_PROTECTED"
+        );
+      }
+    } else if (!isOrgAdminRole(actor)) {
+      throw new GieError(
+        "Organization owner or admin role is required to create a customer ontology.",
+        403,
+        "INSUFFICIENT_ROLE"
+      );
+    }
+    const tenantScope = input.level === "customer" ? tenantScopeFor(actor.tenantId) : "global";
+    const domainKey = input.level === "domain" ? input.domainKey?.trim().toLowerCase() || null : null;
+    if (input.level === "domain" && !domainKey) {
+      throw new GieError("domainKey is required for Level 2 domain ontologies.", 400, "VALIDATION_ERROR");
+    }
+    const expectedParent = input.parentOntologyId?.trim() || (input.level === "core" ? null : CORE_ONTOLOGY_ID);
+    if (expectedParent) {
+      const parentOnt = await this.store.getOntologyById(expectedParent);
+      if (!parentOnt) {
+        throw new GieError(`Parent ontology "${expectedParent}" not found.`, 404, "PARENT_NOT_FOUND");
+      }
+      if (parentOnt.tenantScope !== "global" && parentOnt.tenantScope !== tenantScope) {
+        throw new GieError("Cannot inherit from another tenant ontology.", 403, "CROSS_TENANT_INHERITANCE_FORBIDDEN");
+      }
+    }
+    const nsIssues = validateOntologyDefinition({
+      level: input.level,
+      tenantScope,
+      domainKey,
+      definition: { namespaceUri: input.namespaceUri, types: [], predicates: [] }
+    }).issues.filter((i) => i.code.includes("NAMESPACE") || i.code.includes("SCOPE"));
+    if (nsIssues.length > 0) {
+      throw new GieError("Ontology namespace or scope violates L1/L2/L3 isolation rules.", 400, "NAMESPACE_VIOLATION", nsIssues);
+    }
+    const existingId = await this.store.getOntologyById(input.ontologyId);
+    if (existingId) {
+      throw new GieError(`Ontology "${input.ontologyId}" already exists.`, 409, "ONTOLOGY_EXISTS");
+    }
+    const existingNs = await this.store.getOntologyByNamespace(input.namespaceUri);
+    if (existingNs) {
+      throw new GieError(`Namespace "${input.namespaceUri}" is already registered.`, 409, "NAMESPACE_EXISTS");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const rec = {
+      ontologyId: input.ontologyId,
+      level: input.level,
+      namespaceUri: input.namespaceUri,
+      domainKey,
+      tenantScope,
+      parentOntologyId: expectedParent,
+      displayName: input.displayName.trim(),
+      description: (input.description ?? "").trim(),
+      activeVersionId: null,
+      isActive: true,
+      createdByUserId: actor.userId,
+      createdAt: now,
+      updatedAt: now
+    };
+    const meta = actorMeta(actor);
+    await this.store.runInTransaction(async () => {
+      await this.store.insertOntology(rec);
+      await this.store.recordAudit({
+        auditId: newId("gaud"),
+        tenantScope,
+        ontologyId: rec.ontologyId,
+        versionId: null,
+        action: "ontology.created",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        previousVersionId: null,
+        newVersionId: null,
+        reason: `Created ${rec.level} ontology.`,
+        metadata: { namespaceUri: rec.namespaceUri, parentOntologyId: rec.parentOntologyId },
+        createdAt: now
+      });
+    });
+    try {
+      await getDatabase().recordAuditLog({
+        auditId: newId("aud"),
+        orgId: actor.tenantId,
+        userId: actor.userId,
+        action: "gie.ontology_created",
+        resourceType: "gid_ontology",
+        resourceId: rec.ontologyId,
+        metadata: { level: rec.level, tenantScope: rec.tenantScope }
+      });
+    } catch {
+    }
+    return rec;
+  }
+  async createDraftVersion(ontologyId, input, actor) {
+    await this.ensureSeeded();
+    const ont = await this.store.getOntologyById(ontologyId);
+    if (!ont) throw new GieError("Ontology not found.", 404, "ONTOLOGY_NOT_FOUND");
+    this.assertCanMutateOntology(ont, actor);
+    if (input.automatedProposal && (ont.level === "core" || ont.level === "domain")) {
+      throw new GieError(
+        "Automatic unverified modifications to canonical Global Core or Domain ontologies are prohibited.",
+        403,
+        "AUTO_MUTATION_FORBIDDEN"
+      );
+    }
+    if (!isValidSemver(input.semver)) {
+      throw new GieError(`Invalid semver "${input.semver}". Expected e.g. 1.1.0.`, 400, "INVALID_SEMVER");
+    }
+    if (input.definition.namespaceUri !== ont.namespaceUri) {
+      throw new GieError(
+        `Definition namespaceUri must match ontology namespace "${ont.namespaceUri}".`,
+        400,
+        "NAMESPACE_MISMATCH"
+      );
+    }
+    const existing = await this.store.getVersionBySemver(ontologyId, input.semver);
+    if (existing) {
+      throw new GieError(`Version "${input.semver}" already exists (versions are immutable).`, 409, "VERSION_EXISTS");
+    }
+    let parentTypes;
+    let parentPreds;
+    let parentVersionId = null;
+    if (ont.parentOntologyId) {
+      const parentChain = await this.resolveChainInternal(ont.parentOntologyId, ont.tenantScope);
+      parentTypes = parentChain.typesByUri;
+      parentPreds = parentChain.predicatesByUri;
+      parentVersionId = parentChain.activeVersion.versionId;
+    }
+    const validation = validateOntologyDefinition({
+      level: ont.level,
+      tenantScope: ont.tenantScope,
+      domainKey: ont.domainKey,
+      definition: input.definition,
+      parentTypesByUri: parentTypes,
+      parentPredicatesByUri: parentPreds
+    });
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const version = {
+      versionId: newId("gver"),
+      ontologyId,
+      semver: input.semver.trim(),
+      status: "draft",
+      parentVersionId,
+      definition: input.definition,
+      shaclShapesTtl: validation.valid ? generateShaclTurtle(input.definition, input.semver.trim()) : "",
+      contentHashSha256: computeOntologyHash(input.definition),
+      releaseNotes: input.releaseNotes.trim(),
+      publishedByUserId: null,
+      publishedAt: null,
+      rolledBackFromVersionId: null,
+      createdByUserId: actor.userId,
+      createdAt: now
+    };
+    const meta = actorMeta(actor);
+    await this.store.runInTransaction(async () => {
+      await this.store.insertVersion(version);
+      await this.store.recordAudit({
+        auditId: newId("gaud"),
+        tenantScope: ont.tenantScope,
+        ontologyId,
+        versionId: version.versionId,
+        action: "ontology.draft_created",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        previousVersionId: ont.activeVersionId,
+        newVersionId: version.versionId,
+        reason: version.releaseNotes || "Draft created.",
+        metadata: { semver: version.semver, valid: validation.valid, issueCount: validation.issues.length },
+        createdAt: now
+      });
+    });
+    return { version, validation };
+  }
+  async publishVersion(ontologyId, versionId, params, actor) {
+    await this.ensureSeeded();
+    const ont = await this.store.getOntologyById(ontologyId);
+    if (!ont) throw new GieError("Ontology not found.", 404, "ONTOLOGY_NOT_FOUND");
+    this.assertCanMutateOntology(ont, actor);
+    const ver = await this.store.getVersionById(versionId);
+    if (!ver || ver.ontologyId !== ontologyId) {
+      throw new GieError("Ontology version not found.", 404, "VERSION_NOT_FOUND");
+    }
+    if (ver.status !== "draft") {
+      throw new GieError(
+        `Version "${ver.semver}" is already "${ver.status}" and cannot be re-published (use rollback to switch active version).`,
+        409,
+        "VERSION_IMMUTABLE"
+      );
+    }
+    if ((ont.level === "core" || ont.level === "domain") && params.manualReviewConfirmed !== true) {
+      throw new GieError(
+        "Explicit manualReviewConfirmed=true is required to publish canonical Global Core or Domain ontologies.",
+        400,
+        "MANUAL_REVIEW_REQUIRED"
+      );
+    }
+    let parentTypes;
+    let parentPreds;
+    if (ont.parentOntologyId) {
+      const parentChain = await this.resolveChainInternal(ont.parentOntologyId, ont.tenantScope);
+      parentTypes = parentChain.typesByUri;
+      parentPreds = parentChain.predicatesByUri;
+    }
+    const validation = validateOntologyDefinition({
+      level: ont.level,
+      tenantScope: ont.tenantScope,
+      domainKey: ont.domainKey,
+      definition: ver.definition,
+      parentTypesByUri: parentTypes,
+      parentPredicatesByUri: parentPreds
+    });
+    if (!validation.valid) {
+      throw new GieError(
+        "Ontology draft failed validation and cannot be published.",
+        422,
+        "ONTOLOGY_VALIDATION_FAILED",
+        validation.issues
+      );
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const shacl = generateShaclTurtle(ver.definition, ver.semver);
+    const hash = computeOntologyHash(ver.definition);
+    const prevVersionId = ont.activeVersionId;
+    const meta = actorMeta(actor);
+    await this.store.runInTransaction(async () => {
+      await this.store.markVersionPublished({
+        versionId: ver.versionId,
+        shaclShapesTtl: shacl,
+        contentHashSha256: hash,
+        publishedByUserId: actor.userId ?? meta.actorId,
+        publishedAt: now
+      });
+      await this.store.indexVersionCatalog(ver, now);
+      await this.store.setActiveVersion(ontologyId, ver.versionId, now);
+      await this.store.recordAudit({
+        auditId: newId("gaud"),
+        tenantScope: ont.tenantScope,
+        ontologyId,
+        versionId: ver.versionId,
+        action: "ontology.version_published",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        previousVersionId: prevVersionId,
+        newVersionId: ver.versionId,
+        reason: params.releaseNotes?.trim() || ver.releaseNotes || "Published validated version.",
+        metadata: { semver: ver.semver, contentHashSha256: hash, manualReviewConfirmed: Boolean(params.manualReviewConfirmed) },
+        createdAt: now
+      });
+    });
+    const updatedOnt = await this.store.getOntologyById(ontologyId);
+    const updatedVer = await this.store.getVersionById(versionId);
+    return { ontology: updatedOnt, version: updatedVer };
+  }
+  async rollbackToVersion(ontologyId, targetVersionId, reason, actor) {
+    await this.ensureSeeded();
+    const ont = await this.store.getOntologyById(ontologyId);
+    if (!ont) throw new GieError("Ontology not found.", 404, "ONTOLOGY_NOT_FOUND");
+    this.assertCanMutateOntology(ont, actor);
+    const trimmedReason = reason.trim();
+    if (trimmedReason.length < 5) {
+      throw new GieError("A rollback reason (minimum 5 characters) is required.", 400, "ROLLBACK_REASON_REQUIRED");
+    }
+    const target = await this.store.getVersionById(targetVersionId);
+    if (!target || target.ontologyId !== ontologyId) {
+      throw new GieError("Target rollback version not found.", 404, "VERSION_NOT_FOUND");
+    }
+    if (target.status === "draft") {
+      throw new GieError("Cannot roll back to an unpublished draft version.", 409, "CANNOT_ROLLBACK_TO_DRAFT");
+    }
+    if (ont.activeVersionId === targetVersionId) {
+      throw new GieError("Target version is already active.", 409, "ALREADY_ACTIVE");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const prevVersionId = ont.activeVersionId;
+    const meta = actorMeta(actor);
+    await this.store.runInTransaction(async () => {
+      if (prevVersionId) {
+        await this.store.markVersionRolledBack(prevVersionId, targetVersionId);
+      }
+      await this.store.restoreVersionStatusPublished(targetVersionId);
+      await this.store.setActiveVersion(ontologyId, targetVersionId, now);
+      await this.store.recordAudit({
+        auditId: newId("gaud"),
+        tenantScope: ont.tenantScope,
+        ontologyId,
+        versionId: targetVersionId,
+        action: "ontology.rolled_back",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        previousVersionId: prevVersionId,
+        newVersionId: targetVersionId,
+        reason: trimmedReason,
+        metadata: { targetSemver: target.semver },
+        createdAt: now
+      });
+    });
+    const updatedOnt = await this.store.getOntologyById(ontologyId);
+    const activeVersion = await this.store.getVersionById(targetVersionId);
+    return { ontology: updatedOnt, previousVersionId: prevVersionId, activeVersion };
+  }
+  // ---- Source Rights & Policy Registry ----
+  async listSourcePolicies(actor) {
+    await this.ensureSeeded();
+    return this.store.listSourcePolicies(tenantScopeFor(actor.tenantId));
+  }
+  async getSourcePolicy(policyId, actor) {
+    await this.ensureSeeded();
+    const policy = await this.store.getSourcePolicyById(policyId);
+    if (!policy) throw new GieError("Source policy not found.", 404, "POLICY_NOT_FOUND");
+    if (policy.tenantScope !== "global" && policy.tenantScope !== tenantScopeFor(actor.tenantId)) {
+      throw new GieError("Source policy not found.", 404, "POLICY_NOT_FOUND");
+    }
+    return policy;
+  }
+  async createSourcePolicy(input, actor) {
+    await this.ensureSeeded();
+    const isGlobal = input.scope === "global";
+    if (isGlobal && !actor.isPlatformAdmin) {
+      throw new GieError("Platform admin privileges required for global source policies.", 403, "ADMIN_REQUIRED");
+    }
+    if (!isGlobal && !isOrgAdminRole(actor)) {
+      throw new GieError("Organization owner or admin role required for tenant source policies.", 403, "INSUFFICIENT_ROLE");
+    }
+    if (input.sourceUrl && !isValidHttpUrl(input.sourceUrl)) {
+      throw new GieError("sourceUrl must be a valid http or https URL.", 400, "INVALID_URL");
+    }
+    if (input.tosUrl && !isValidHttpUrl(input.tosUrl)) {
+      throw new GieError("tosUrl must be a valid http or https URL.", 400, "INVALID_URL");
+    }
+    const tenantScope = isGlobal ? "global" : tenantScopeFor(actor.tenantId);
+    const existing = await this.store.getSourcePolicyByKey(tenantScope, input.sourceKey);
+    if (existing) {
+      throw new GieError(`Source policy "${input.sourceKey}" already exists in this scope.`, 409, "POLICY_EXISTS");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const rec = {
+      policyId: newId("gpol"),
+      sourceKey: input.sourceKey,
+      displayName: input.displayName,
+      sourceCategory: input.sourceCategory,
+      tenantScope,
+      ownerName: input.ownerName,
+      sourceUrl: input.sourceUrl ?? null,
+      licenceId: input.licenceId,
+      copyrightNotice: input.copyrightNotice ?? "",
+      tosUrl: input.tosUrl ?? null,
+      tosReviewedAt: input.tosReviewedAt ?? null,
+      robotsPolicy: input.robotsPolicy,
+      privacyClassification: input.privacyClassification,
+      legalBasis: input.legalBasis,
+      retentionDays: input.retentionDays,
+      deletionRequiredOnRevoke: input.deletionRequiredOnRevoke,
+      commercialReuseAllowed: input.commercialReuseAllowed,
+      aiTrainingEligible: input.aiTrainingEligible,
+      rateLimitRps: input.rateLimitRps,
+      requiredUserAgent: input.requiredUserAgent ?? null,
+      isActive: input.isActive,
+      createdByUserId: actor.userId,
+      createdAt: now,
+      updatedAt: now
+    };
+    await this.store.insertSourcePolicy(rec);
+    return rec;
+  }
+  async updateSourcePolicy(policyId, patch, actor) {
+    await this.ensureSeeded();
+    const current = await this.getSourcePolicy(policyId, actor);
+    if (current.tenantScope === "global" && !actor.isPlatformAdmin) {
+      throw new GieError("Platform admin privileges required to update global source policies.", 403, "ADMIN_REQUIRED");
+    }
+    if (current.tenantScope !== "global" && !isOrgAdminRole(actor)) {
+      throw new GieError("Organization owner or admin role required.", 403, "INSUFFICIENT_ROLE");
+    }
+    if (patch.sourceUrl && !isValidHttpUrl(patch.sourceUrl)) {
+      throw new GieError("sourceUrl must be a valid http or https URL.", 400, "INVALID_URL");
+    }
+    if (patch.tosUrl && !isValidHttpUrl(patch.tosUrl)) {
+      throw new GieError("tosUrl must be a valid http or https URL.", 400, "INVALID_URL");
+    }
+    await this.store.updateSourcePolicy(policyId, patch, (/* @__PURE__ */ new Date()).toISOString());
+    return await this.store.getSourcePolicyById(policyId);
+  }
+};
+
+// server/global-intelligence/routes.ts
+import express18 from "express";
+import { z as z10 } from "zod";
+
+// server/global-intelligence/entity-resolution/entityRoutes.ts
+import express15 from "express";
+import { z as z7 } from "zod";
+function wrapAsync2(fn) {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch((err) => {
+      if (err instanceof GieError) {
+        return res.status(err.statusCode).json({
+          error: err.message,
+          code: err.code,
+          ...err.details !== void 0 ? { details: err.details } : {}
+        });
+      }
+      if (err instanceof z7.ZodError) {
+        return res.status(400).json({
+          error: "Invalid request payload.",
+          code: "VALIDATION_ERROR",
+          details: err.issues
+        });
+      }
+      return next(err);
+    });
+  };
+}
+async function resolveActor(req) {
+  const tenant = req.tenant;
+  if (!tenant) {
+    throw new GieError("Authentication required.", 401, "UNAUTHORIZED");
+  }
+  let isPlatformAdmin = tenant.authMode === "admin_key";
+  if (!isPlatformAdmin && tenant.authMode === "customer_session" && tenant.userId) {
+    const user = await getDatabase().getUserById(tenant.userId);
+    if (user && user.role === "admin") {
+      isPlatformAdmin = true;
+    }
+  }
+  return {
+    tenantId: tenant.orgId || tenant.tenantId,
+    userId: tenant.userId ?? null,
+    apiKeyId: tenant.apiKeyId ?? null,
+    authMode: tenant.authMode,
+    orgRole: tenant.orgRole ?? null,
+    isPlatformAdmin
+  };
+}
+var identifierInputSchema = z7.object({
+  namespace: z7.string().min(2).max(64),
+  value: z7.string().min(1).max(256),
+  isVerified: z7.boolean().optional(),
+  sourceRef: z7.string().max(256).nullable().optional(),
+  confidence: z7.number().min(0).max(1).optional()
+});
+var aliasKindEnum = z7.enum([
+  "canonical",
+  "legal_name",
+  "acronym",
+  "abbreviation",
+  "historical",
+  "transliteration",
+  "localized",
+  "alternative",
+  "brand"
+]);
+var relationHintSchema = z7.object({
+  predicateKey: z7.string().min(1).max(80),
+  targetEntityId: z7.string().max(128).optional(),
+  targetName: z7.string().max(256).optional(),
+  verified: z7.boolean().optional(),
+  sourceRef: z7.string().max(256).optional()
+});
+var normalizeSchema = z7.object({
+  name: z7.string().min(1).max(512),
+  language: z7.string().max(16).optional()
+});
+var recognizeSchema = z7.object({
+  sourceDocumentId: z7.string().min(1).max(200),
+  blockId: z7.string().max(128).nullable().optional(),
+  text: z7.string().min(1).max(1e5),
+  language: z7.string().max(16).optional(),
+  ontologyId: z7.string().max(80).optional(),
+  persist: z7.boolean().optional(),
+  maxMentions: z7.number().int().min(1).max(500).optional(),
+  knownLexicon: z7.array(
+    z7.object({
+      label: z7.string().min(2).max(160),
+      typeUriOrKey: z7.string().min(2).max(300),
+      language: z7.string().max(16).optional()
+    })
+  ).max(500).optional()
+});
+var createEntitySchema = z7.object({
+  scope: z7.enum(["tenant", "global"]).optional(),
+  entityTypeUri: z7.string().min(5).max(300),
+  canonicalName: z7.string().min(1).max(300),
+  ontologyId: z7.string().max(80).optional(),
+  language: z7.string().max(16).optional(),
+  description: z7.string().max(2e3).optional(),
+  aliases: z7.array(
+    z7.object({
+      text: z7.string().min(1).max(300),
+      aliasKind: aliasKindEnum.optional(),
+      language: z7.string().max(16).optional(),
+      sourceRef: z7.string().max(256).optional()
+    })
+  ).max(100).optional(),
+  identifiers: z7.array(identifierInputSchema).max(50).optional(),
+  contextProfile: z7.object({
+    domainKeywords: z7.array(z7.string().max(80)).max(100).optional(),
+    jurisdictions: z7.array(z7.string().max(64)).max(30).optional(),
+    countries: z7.array(z7.string().max(64)).max(30).optional(),
+    industries: z7.array(z7.string().max(80)).max(30).optional(),
+    summary: z7.string().max(1e3).optional(),
+    sourceDocumentIds: z7.array(z7.string().max(200)).max(100).optional()
+  }).optional(),
+  attributes: z7.record(z7.string(), z7.unknown()).optional(),
+  knownRelations: z7.array(relationHintSchema).max(100).optional()
+});
+var resolveSchema = z7.object({
+  name: z7.string().min(1).max(512),
+  mentionId: z7.string().max(128).nullable().optional(),
+  language: z7.string().max(16).optional(),
+  proposedTypeUri: z7.string().max(300).nullable().optional(),
+  ontologyId: z7.string().max(80).optional(),
+  includeGlobal: z7.boolean().optional(),
+  identifiers: z7.array(identifierInputSchema).max(30).optional(),
+  contextText: z7.string().max(4e3).optional(),
+  contextKeywords: z7.array(z7.string().max(80)).max(80).optional(),
+  country: z7.string().max(64).optional(),
+  relationHints: z7.array(relationHintSchema).max(50).optional(),
+  persist: z7.boolean().optional(),
+  autoQueueReview: z7.boolean().optional(),
+  maxCandidates: z7.number().int().min(1).max(100).optional()
+});
+var addAliasSchema = z7.object({
+  aliasText: z7.string().min(1).max(300),
+  aliasKind: aliasKindEnum.optional(),
+  language: z7.string().max(16).optional(),
+  sourceRef: z7.string().max(256).optional(),
+  confidence: z7.number().min(0).max(1).optional()
+});
+var mergeSchema = z7.object({
+  survivingEntityId: z7.string().min(3).max(128),
+  absorbedEntityId: z7.string().min(3).max(128),
+  reason: z7.string().min(5).max(1e3)
+});
+var reverseMergeSchema = z7.object({
+  reason: z7.string().min(5).max(1e3)
+});
+var splitSchema = z7.object({
+  newCanonicalName: z7.string().min(1).max(300),
+  newEntityTypeUri: z7.string().min(5).max(300).optional(),
+  moveAliasIds: z7.array(z7.string().max(128)).max(100).optional(),
+  moveIdentifierIds: z7.array(z7.string().max(128)).max(50).optional(),
+  reason: z7.string().min(5).max(1e3),
+  ontologyId: z7.string().max(80).optional()
+});
+var requestReviewSchema = z7.object({
+  reviewKind: z7.enum(["resolution_disambiguation", "identifier_conflict", "merge_approval", "split_request"]),
+  resolutionId: z7.string().max(128).nullable().optional(),
+  mentionId: z7.string().max(128).nullable().optional(),
+  primaryEntityId: z7.string().max(128).nullable().optional(),
+  candidateEntityId: z7.string().max(128).nullable().optional(),
+  reason: z7.string().min(5).max(1e3),
+  evidence: z7.record(z7.string(), z7.unknown()).optional()
+});
+var decideReviewSchema = z7.object({
+  status: z7.enum(["approved", "rejected", "deferred"]),
+  notes: z7.string().max(2e3).default("")
+});
+function createEntityRouter(entityService) {
+  const router = express15.Router();
+  router.post(
+    "/normalize",
+    wrapAsync2(async (req, res) => {
+      await resolveActor(req);
+      const parsed = normalizeSchema.parse(req.body ?? {});
+      const normalized = entityService.normalizeMention(parsed.name, parsed.language);
+      return res.json({ normalized });
+    })
+  );
+  router.post(
+    "/recognize",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const parsed = recognizeSchema.parse(req.body ?? {});
+      const mentions = await entityService.recognizeMentions(parsed, actor);
+      return res.status(201).json({ mentions, count: mentions.length });
+    })
+  );
+  router.get(
+    "/mentions",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const docId = String(req.query.sourceDocumentId || "").trim();
+      if (!docId) {
+        throw new GieError("sourceDocumentId query parameter is required.", 400, "VALIDATION_ERROR");
+      }
+      const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200));
+      const mentions = await entityService.listDocumentMentions(docId, actor, limit);
+      return res.json({ mentions });
+    })
+  );
+  router.post(
+    "/candidates",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const parsed = resolveSchema.parse(req.body ?? {});
+      const result = await entityService.searchCandidates(parsed, actor);
+      return res.json(result);
+    })
+  );
+  router.post(
+    "/resolve",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const parsed = resolveSchema.parse(req.body ?? {});
+      const resolution = await entityService.resolveEntity(parsed, actor);
+      return res.json({ resolution });
+    })
+  );
+  router.get(
+    "/resolutions/:resolutionId",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const resolution = await entityService.getResolution(req.params.resolutionId, actor);
+      return res.json({ resolution });
+    })
+  );
+  router.get(
+    "/reviews",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const rawStatus = req.query.status ? String(req.query.status) : void 0;
+      const validStatus = rawStatus && ["pending", "approved", "rejected", "deferred"].includes(rawStatus) ? rawStatus : void 0;
+      const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+      const reviews = await entityService.listReviews(actor, validStatus, limit);
+      return res.json({ reviews });
+    })
+  );
+  router.post(
+    "/reviews",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const parsed = requestReviewSchema.parse(req.body ?? {});
+      const review = await entityService.requestReview(parsed, actor);
+      return res.status(201).json({ review });
+    })
+  );
+  router.post(
+    "/reviews/:reviewId/decide",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const parsed = decideReviewSchema.parse(req.body ?? {});
+      const review = await entityService.decideReview(req.params.reviewId, parsed, actor);
+      return res.json({ review });
+    })
+  );
+  router.post(
+    "/merge",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const parsed = mergeSchema.parse(req.body ?? {});
+      const mergeEvent = await entityService.mergeEntities(parsed, actor);
+      return res.status(201).json({ mergeEvent });
+    })
+  );
+  router.post(
+    "/merges/:mergeId/reverse",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const parsed = reverseMergeSchema.parse(req.body ?? {});
+      const result = await entityService.reverseMerge(req.params.mergeId, parsed.reason, actor);
+      return res.json(result);
+    })
+  );
+  router.get(
+    "/",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+      const includeGlobal = req.query.includeGlobal !== "false";
+      const entityTypeUri = req.query.entityTypeUri ? String(req.query.entityTypeUri) : void 0;
+      const entities = await entityService.listEntities(actor, { includeGlobal, entityTypeUri, limit });
+      return res.json({ entities });
+    })
+  );
+  router.post(
+    "/",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const parsed = createEntitySchema.parse(req.body ?? {});
+      const entity = await entityService.createEntity(parsed, actor);
+      return res.status(201).json({ entity });
+    })
+  );
+  router.get(
+    "/:entityId",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const entity = await entityService.getEntityProfile(req.params.entityId, actor);
+      return res.json({ entity });
+    })
+  );
+  router.get(
+    "/:entityId/aliases",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const profile = await entityService.getEntityProfile(req.params.entityId, actor);
+      return res.json({ aliases: profile.aliases });
+    })
+  );
+  router.post(
+    "/:entityId/aliases",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const parsed = addAliasSchema.parse(req.body ?? {});
+      const alias = await entityService.addAlias(req.params.entityId, parsed, actor);
+      return res.status(201).json({ alias });
+    })
+  );
+  router.post(
+    "/:entityId/identifiers",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const parsed = identifierInputSchema.parse(req.body ?? {});
+      const identifier = await entityService.addIdentifier(req.params.entityId, parsed, actor);
+      return res.status(201).json({ identifier });
+    })
+  );
+  router.post(
+    "/:entityId/split",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const parsed = splitSchema.parse(req.body ?? {});
+      const result = await entityService.splitEntity(req.params.entityId, parsed, actor);
+      return res.status(201).json(result);
+    })
+  );
+  router.get(
+    "/:entityId/history",
+    wrapAsync2(async (req, res) => {
+      const actor = await resolveActor(req);
+      const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+      const history = await entityService.getIdentityHistory(req.params.entityId, actor, limit);
+      return res.json({ history });
+    })
+  );
+  return router;
+}
+
+// server/global-intelligence/relationships/relationshipRoutes.ts
+import express16 from "express";
+import { z as z8 } from "zod";
+
+// server/global-intelligence/relationships/ontologyExtension.ts
+var RELATIONSHIP_EXT_ONTOLOGY_ID = "domain.relationships";
+var RELATIONSHIP_EXT_NAMESPACE_URI = "urn:oz:domain:relationships:v1#";
+var c2 = (term) => `${CORE_NAMESPACE_URI}${term}`;
+var r = (term) => `${RELATIONSHIP_EXT_NAMESPACE_URI}${term}`;
+var RELATIONSHIP_EXTENSION_V1_DEFINITION = {
+  namespaceUri: RELATIONSHIP_EXT_NAMESPACE_URI,
+  types: [
+    {
+      typeKey: "Patent",
+      uri: r("Patent"),
+      category: "artifact",
+      parentTypeUri: c2("Document"),
+      label: "Patent",
+      description: "Granted or published patent filing describing a technical invention.",
+      properties: [
+        { key: "patentNumber", label: "Patent Number", dataType: "string" },
+        { key: "jurisdiction", label: "Jurisdiction", dataType: "string" }
+      ]
+    },
+    {
+      typeKey: "Project",
+      uri: r("Project"),
+      category: "domain_entity",
+      parentTypeUri: c2("Entity"),
+      label: "Project",
+      description: "Research, commercial, or open-source initiative funded or operated by organizations.",
+      properties: [{ key: "projectCode", label: "Project Code", dataType: "string" }]
+    }
+  ],
+  predicates: [
+    {
+      predicateKey: "FOUNDED",
+      uri: r("FOUNDED"),
+      predicateKind: "domain",
+      domainUris: [c2("Person"), c2("Organization")],
+      rangeUris: [c2("Organization"), r("Project")],
+      cardinality: "many_to_many",
+      inversePredicateUri: r("FOUNDED_BY"),
+      directionality: "directed",
+      isSymmetric: false,
+      isTransitive: false,
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      evidenceRequired: true,
+      allowedProperties: [{ key: "role", label: "Role", dataType: "string" }],
+      label: "founded",
+      description: "Indicates that a person or organization founded an organization or project."
+    },
+    {
+      predicateKey: "FOUNDED_BY",
+      uri: r("FOUNDED_BY"),
+      predicateKind: "domain",
+      domainUris: [c2("Organization"), r("Project")],
+      rangeUris: [c2("Person"), c2("Organization")],
+      cardinality: "many_to_many",
+      inversePredicateUri: r("FOUNDED"),
+      directionality: "directed",
+      isSymmetric: false,
+      isTransitive: false,
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      evidenceRequired: true,
+      label: "founded by",
+      description: "Inverse of FOUNDED."
+    },
+    {
+      predicateKey: "MANUFACTURES",
+      uri: r("MANUFACTURES"),
+      predicateKind: "domain",
+      domainUris: [c2("Organization")],
+      rangeUris: [c2("Product"), c2("Material"), c2("System")],
+      cardinality: "one_to_many",
+      directionality: "directed",
+      isSymmetric: false,
+      isTransitive: false,
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      evidenceRequired: true,
+      allowedProperties: [
+        { key: "facility", label: "Facility", dataType: "string" },
+        { key: "capacity", label: "Capacity", dataType: "string" }
+      ],
+      label: "manufactures",
+      description: "Indicates that an organization manufactures a physical product, material, or system."
+    },
+    {
+      predicateKey: "SUPPLIES",
+      uri: r("SUPPLIES"),
+      predicateKind: "domain",
+      domainUris: [c2("Organization")],
+      rangeUris: [c2("Organization"), c2("Product"), c2("System")],
+      cardinality: "many_to_many",
+      inversePredicateUri: r("SUPPLIED_BY"),
+      directionality: "directed",
+      isSymmetric: false,
+      isTransitive: false,
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      evidenceRequired: true,
+      allowedProperties: [{ key: "component", label: "Component Supplied", dataType: "string" }],
+      label: "supplies",
+      description: "Commercial supply-chain relationship."
+    },
+    {
+      predicateKey: "SUPPLIED_BY",
+      uri: r("SUPPLIED_BY"),
+      predicateKind: "domain",
+      domainUris: [c2("Organization"), c2("Product"), c2("System")],
+      rangeUris: [c2("Organization")],
+      cardinality: "many_to_many",
+      inversePredicateUri: r("SUPPLIES"),
+      directionality: "directed",
+      isSymmetric: false,
+      isTransitive: false,
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      evidenceRequired: true,
+      label: "supplied by",
+      description: "Inverse of SUPPLIES."
+    },
+    {
+      predicateKey: "FUNDED",
+      uri: r("FUNDED"),
+      predicateKind: "domain",
+      domainUris: [c2("Organization"), c2("Person")],
+      rangeUris: [c2("Organization"), r("Project"), c2("ResearchInstitution")],
+      cardinality: "many_to_many",
+      directionality: "directed",
+      isSymmetric: false,
+      isTransitive: false,
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      evidenceRequired: true,
+      allowedProperties: [
+        { key: "amountUsd", label: "Amount (USD)", dataType: "number", min: 0 },
+        { key: "program", label: "Grant or Round", dataType: "string" }
+      ],
+      label: "funded",
+      description: "Financial backing or grant relationship."
+    },
+    {
+      predicateKey: "COMPATIBLE_WITH",
+      uri: r("COMPATIBLE_WITH"),
+      predicateKind: "domain",
+      domainUris: [c2("Product"), c2("System"), c2("Technology"), c2("Material")],
+      rangeUris: [c2("Product"), c2("System"), c2("Technology"), c2("Material")],
+      cardinality: "many_to_many",
+      directionality: "symmetric",
+      isSymmetric: true,
+      isTransitive: false,
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      evidenceRequired: true,
+      allowedProperties: [{ key: "standard", label: "Compatibility Standard", dataType: "string" }],
+      label: "compatible with",
+      description: "Symmetric interoperability or compatibility between products, systems, or components."
+    },
+    {
+      predicateKey: "DESCRIBES",
+      uri: r("DESCRIBES"),
+      predicateKind: "domain",
+      domainUris: [c2("Document"), r("Patent")],
+      rangeUris: [c2("Technology"), c2("Product"), c2("Concept"), c2("System"), c2("Material")],
+      cardinality: "many_to_many",
+      directionality: "directed",
+      isSymmetric: false,
+      isTransitive: false,
+      isTemporal: false,
+      requiresVerifiedForAuto: false,
+      evidenceRequired: true,
+      label: "describes",
+      description: "Document or patent formally describes a technology, product, or concept."
+    },
+    {
+      predicateKey: "OCCURRED_IN",
+      uri: r("OCCURRED_IN"),
+      predicateKind: "domain",
+      domainUris: [c2("Event")],
+      rangeUris: [c2("Location")],
+      cardinality: "many_to_many",
+      directionality: "directed",
+      isSymmetric: false,
+      isTransitive: false,
+      isTemporal: true,
+      requiresVerifiedForAuto: false,
+      evidenceRequired: true,
+      label: "occurred in",
+      description: "Associates an event with the location where it took place."
+    },
+    {
+      predicateKey: "ACQUIRED_BY",
+      uri: r("ACQUIRED_BY"),
+      predicateKind: "domain",
+      domainUris: [c2("Organization"), c2("Asset"), c2("Product")],
+      rangeUris: [c2("Organization")],
+      cardinality: "many_to_many",
+      inversePredicateUri: c2("ACQUIRES"),
+      directionality: "directed",
+      isSymmetric: false,
+      isTransitive: false,
+      isTemporal: true,
+      requiresVerifiedForAuto: true,
+      evidenceRequired: true,
+      label: "acquired by",
+      description: "Inverse of core ACQUIRES; requires verified evidence for automatic confirmation."
+    }
+  ]
+};
+async function installRelationshipOntologyExtension(ontologyService, adminActor) {
+  await ontologyService.ensureSeeded();
+  const existing = await ontologyService.store.getOntologyById(RELATIONSHIP_EXT_ONTOLOGY_ID);
+  if (existing && existing.activeVersionId) {
+    const ver = await ontologyService.store.getVersionById(existing.activeVersionId);
+    if (ver) {
+      return { ontologyId: existing.ontologyId, versionId: ver.versionId, semver: ver.semver };
+    }
+  }
+  if (!existing) {
+    await ontologyService.createOntology(
+      {
+        ontologyId: RELATIONSHIP_EXT_ONTOLOGY_ID,
+        level: "domain",
+        domainKey: "relationships",
+        namespaceUri: RELATIONSHIP_EXT_NAMESPACE_URI,
+        parentOntologyId: CORE_ONTOLOGY_ID,
+        displayName: "Relationship Semantics Ontology (L2)",
+        description: "Governed GIE-04 predicate extension adding FOUNDED, MANUFACTURES, SUPPLIES, FUNDED, COMPATIBLE_WITH (symmetric), DESCRIBES, OCCURRED_IN, and inverse predicates."
+      },
+      adminActor
+    );
+  }
+  const { version, validation } = await ontologyService.createDraftVersion(
+    RELATIONSHIP_EXT_ONTOLOGY_ID,
+    {
+      semver: "1.0.0",
+      definition: RELATIONSHIP_EXTENSION_V1_DEFINITION,
+      releaseNotes: "Governed GIE-04 relationship predicates extension.",
+      automatedProposal: false
+    },
+    adminActor
+  );
+  if (!validation.valid) {
+    throw new Error(`Relationship ontology extension failed validation: ${JSON.stringify(validation.issues)}`);
+  }
+  const published = await ontologyService.publishVersion(
+    RELATIONSHIP_EXT_ONTOLOGY_ID,
+    version.versionId,
+    { manualReviewConfirmed: true, releaseNotes: "Published governed GIE-04 relationship extension." },
+    adminActor
+  );
+  return {
+    ontologyId: published.ontology.ontologyId,
+    versionId: published.version.versionId,
+    semver: published.version.semver
+  };
+}
+
+// server/global-intelligence/relationships/relationshipConfig.ts
+var DEFAULT_RELATIONSHIP_CONFIG = {
+  probabilityCalibrated: false,
+  minExtractionConfidenceForAuto: 0.72,
+  minEntityLinkingConfidenceForAuto: 0.8,
+  minEvidenceQualityForAuto: 0.65,
+  minIndependentSourcesForCorroborated: 2,
+  weakSourceTiers: ["weak_unverified"],
+  highImpactPredicateKeys: ["ACQUIRES", "ACQUIRED_BY", "CAUSES", "REGULATED_BY", "VULNERABLE_TO", "SUPERSEDES", "HOLDS_STAKE_IN", "AUDITED_BY"],
+  budgets: {
+    maxDepth: 4,
+    maxNodes: 150,
+    maxRelationships: 300,
+    queryTimeoutMs: 2500,
+    defaultPageLimit: 50
+  }
+};
+var RELIABILITY_TIER_SCORE = {
+  primary_regulatory: 0.96,
+  peer_reviewed: 0.92,
+  authoritative_api: 0.88,
+  standard: 0.62,
+  weak_unverified: 0.28
+};
+var HARD_GRAPH_LIMITS = {
+  absoluteMaxDepth: 5,
+  absoluteMaxNodes: 250,
+  absoluteMaxRelationships: 500,
+  absoluteMaxTimeoutMs: 5e3,
+  absoluteMaxPageLimit: 200
+};
+function clampGraphBudget(req) {
+  const d = DEFAULT_RELATIONSHIP_CONFIG.budgets;
+  return {
+    maxDepth: Math.min(HARD_GRAPH_LIMITS.absoluteMaxDepth, Math.max(1, Math.trunc(req.maxDepth ?? d.maxDepth))),
+    maxNodes: Math.min(HARD_GRAPH_LIMITS.absoluteMaxNodes, Math.max(1, Math.trunc(req.maxNodes ?? d.maxNodes))),
+    maxRelationships: Math.min(
+      HARD_GRAPH_LIMITS.absoluteMaxRelationships,
+      Math.max(1, Math.trunc(req.maxRelationships ?? d.maxRelationships))
+    ),
+    queryTimeoutMs: Math.min(
+      HARD_GRAPH_LIMITS.absoluteMaxTimeoutMs,
+      Math.max(50, Math.trunc(req.timeoutMs ?? d.queryTimeoutMs))
+    )
+  };
+}
+
+// server/global-intelligence/relationships/relationshipRoutes.ts
+function wrapAsync3(fn) {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch((err) => {
+      if (err instanceof GieError) {
+        return res.status(err.statusCode).json({
+          error: err.message,
+          code: err.code,
+          ...err.details !== void 0 ? { details: err.details } : {}
+        });
+      }
+      if (err instanceof z8.ZodError) {
+        return res.status(400).json({
+          error: "Invalid request payload.",
+          code: "VALIDATION_ERROR",
+          details: err.issues
+        });
+      }
+      return next(err);
+    });
+  };
+}
+async function resolveActor2(req) {
+  const tenant = req.tenant;
+  if (!tenant) {
+    throw new GieError("Authentication required.", 401, "UNAUTHORIZED");
+  }
+  let isPlatformAdmin = tenant.authMode === "admin_key";
+  if (!isPlatformAdmin && tenant.authMode === "customer_session" && tenant.userId) {
+    const user = await getDatabase().getUserById(tenant.userId);
+    if (user && user.role === "admin") {
+      isPlatformAdmin = true;
+    }
+  }
+  return {
+    tenantId: tenant.orgId || tenant.tenantId,
+    userId: tenant.userId ?? null,
+    apiKeyId: tenant.apiKeyId ?? null,
+    authMode: tenant.authMode,
+    orgRole: tenant.orgRole ?? null,
+    isPlatformAdmin
+  };
+}
+var sourceRightsSchema = z8.object({
+  licenceId: z8.string().max(120).optional(),
+  commercialReuseAllowed: z8.boolean().optional(),
+  aiTrainingEligible: z8.boolean().optional(),
+  retentionDays: z8.number().int().min(1).max(36500).optional(),
+  sourceUrl: z8.string().max(500).nullable().optional(),
+  copyrightNotice: z8.string().max(1e3).optional(),
+  consentScope: z8.string().max(240).optional()
+});
+var provenanceSchema = z8.object({
+  sourceId: z8.string().min(1).max(200),
+  sourceGroupKey: z8.string().max(200).optional(),
+  sourceDocumentId: z8.string().min(1).max(200),
+  rawArtifactId: z8.string().max(200).nullable().optional(),
+  rawArtifactVersionId: z8.string().max(200).nullable().optional(),
+  evidenceRecordId: z8.string().max(200).nullable().optional(),
+  temporalSnapshotId: z8.string().max(200).nullable().optional(),
+  sourceReliabilityTier: z8.enum(["primary_regulatory", "peer_reviewed", "authoritative_api", "standard", "weak_unverified"]).optional(),
+  sourceRights: sourceRightsSchema.optional(),
+  observedAt: z8.string().max(64).optional()
+});
+var extractSchema = z8.object({
+  text: z8.string().min(1).max(1e5),
+  provenance: provenanceSchema,
+  ontologyId: z8.string().max(80).optional(),
+  language: z8.string().max(16).optional(),
+  maxMentions: z8.number().int().min(1).max(200).optional(),
+  autoAccept: z8.boolean().optional(),
+  entityHints: z8.array(
+    z8.object({
+      name: z8.string().min(1).max(300),
+      entityId: z8.string().max(128).optional(),
+      typeUri: z8.string().max(300).optional()
+    })
+  ).max(200).optional()
+});
+var structuredRelationshipSchema = z8.object({
+  relationship: z8.object({
+    subjectName: z8.string().max(300).optional(),
+    subjectEntityId: z8.string().max(128).optional(),
+    subjectTypeUri: z8.string().max(300).optional(),
+    predicateKeyOrUri: z8.string().min(1).max(300),
+    objectName: z8.string().max(300).optional(),
+    objectEntityId: z8.string().max(128).optional(),
+    objectTypeUri: z8.string().max(300).optional(),
+    exactQuote: z8.string().max(4e3),
+    properties: z8.record(z8.string(), z8.unknown()).optional(),
+    validFrom: z8.string().max(64).nullable().optional(),
+    validUntil: z8.string().max(64).nullable().optional(),
+    polarity: z8.enum(["supports", "contradicts"]).optional(),
+    evidenceKind: z8.enum(["direct", "indirect", "structured_api", "inferred"]).optional(),
+    isInference: z8.boolean().optional(),
+    extractionConfidence: z8.number().min(0).max(1).optional(),
+    charStart: z8.number().int().min(0).nullable().optional(),
+    charEnd: z8.number().int().min(0).nullable().optional(),
+    blockId: z8.string().max(128).nullable().optional(),
+    language: z8.string().max(16).optional()
+  }),
+  provenance: provenanceSchema,
+  ontologyId: z8.string().max(80).optional(),
+  autoAccept: z8.boolean().optional()
+});
+var endRelationshipSchema = z8.object({
+  validUntil: z8.string().min(4).max(64),
+  reason: z8.string().min(3).max(1e3),
+  provenance: provenanceSchema.optional(),
+  exactQuote: z8.string().max(4e3).optional()
+});
+var contradictSchema = z8.object({
+  reason: z8.string().min(3).max(1e3),
+  exactQuote: z8.string().min(1).max(4e3),
+  provenance: provenanceSchema
+});
+var decideReviewSchema2 = z8.object({
+  decision: z8.enum(["approved", "rejected", "deferred"]),
+  notes: z8.string().max(2e3).default("")
+});
+var traverseSchema = z8.object({
+  rootEntityId: z8.string().min(3).max(128),
+  targetEntityId: z8.string().min(3).max(128).optional(),
+  direction: z8.enum(["outgoing", "incoming", "both"]).optional(),
+  predicateKeys: z8.array(z8.string().min(1).max(80)).max(50).optional(),
+  predicateUris: z8.array(z8.string().min(5).max(300)).max(50).optional(),
+  verificationStatuses: z8.array(z8.enum(["unverified", "corroborated", "verified", "contested", "deprecated"])).max(5).optional(),
+  includeDeprecated: z8.boolean().optional(),
+  asOf: z8.string().max(64).optional(),
+  windowStart: z8.string().max(64).optional(),
+  windowEnd: z8.string().max(64).optional(),
+  includeEvidence: z8.boolean().optional(),
+  includeGlobal: z8.boolean().optional(),
+  maxDepth: z8.number().int().min(1).max(HARD_GRAPH_LIMITS.absoluteMaxDepth).optional(),
+  maxNodes: z8.number().int().min(1).max(HARD_GRAPH_LIMITS.absoluteMaxNodes).optional(),
+  maxRelationships: z8.number().int().min(1).max(HARD_GRAPH_LIMITS.absoluteMaxRelationships).optional(),
+  timeoutMs: z8.number().int().min(50).max(HARD_GRAPH_LIMITS.absoluteMaxTimeoutMs).optional()
+});
+function createRelationshipRouter(service) {
+  const router = express16.Router();
+  router.post(
+    "/extract",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const parsed = extractSchema.parse(req.body ?? {});
+      const result = await service.extractFromText(parsed, actor);
+      return res.status(201).json(result);
+    })
+  );
+  router.post(
+    "/structured",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const parsed = structuredRelationshipSchema.parse(req.body ?? {});
+      const result = await service.ingestStructuredRelationship(parsed, actor);
+      return res.status(201).json(result);
+    })
+  );
+  router.post(
+    "/extension/install",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const installed = await installRelationshipOntologyExtension(service.ontologyService, actor);
+      return res.status(201).json({ installed });
+    })
+  );
+  router.get(
+    "/candidates",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const rawStatus = req.query.status ? String(req.query.status) : void 0;
+      const validStatuses = [
+        "pending",
+        "accepted",
+        "needs_review",
+        "rejected",
+        "unknown_predicate"
+      ];
+      const status = rawStatus && validStatuses.includes(rawStatus) ? rawStatus : void 0;
+      const limit = Math.min(HARD_GRAPH_LIMITS.absoluteMaxPageLimit, Math.max(1, Number(req.query.limit) || 50));
+      const candidates = await service.listCandidates(actor, status, limit);
+      return res.json({ candidates });
+    })
+  );
+  router.get(
+    "/reviews",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const rawStatus = req.query.status ? String(req.query.status) : void 0;
+      const validStatuses = ["pending", "approved", "rejected", "deferred"];
+      const status = rawStatus && validStatuses.includes(rawStatus) ? rawStatus : void 0;
+      const limit = Math.min(HARD_GRAPH_LIMITS.absoluteMaxPageLimit, Math.max(1, Number(req.query.limit) || 50));
+      const reviews = await service.listReviews(actor, status, limit);
+      return res.json({ reviews });
+    })
+  );
+  router.post(
+    "/reviews/:reviewId/decide",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const parsed = decideReviewSchema2.parse(req.body ?? {});
+      const result = await service.decideReview(req.params.reviewId, parsed, actor);
+      return res.json(result);
+    })
+  );
+  router.get(
+    "/entity/:entityId",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const rawDir = String(req.query.direction || "both").toLowerCase();
+      const direction = rawDir === "outgoing" || rawDir === "incoming" ? rawDir : "both";
+      const rawPreds = req.query.predicateKeys ? String(req.query.predicateKeys) : "";
+      const predicateKeys = rawPreds ? rawPreds.split(",").map((p) => p.trim()).filter(Boolean).slice(0, 50) : void 0;
+      const asOf = req.query.asOf ? String(req.query.asOf) : void 0;
+      const includeEvidence = req.query.includeEvidence === "true";
+      const includeDeprecated = req.query.includeDeprecated === "true";
+      const limit = Math.min(HARD_GRAPH_LIMITS.absoluteMaxPageLimit, Math.max(1, Number(req.query.limit) || 50));
+      const offset = Math.max(0, Number(req.query.offset) || 0);
+      const relationships = await service.getEntityRelationships(
+        req.params.entityId,
+        direction,
+        { predicateKeys, asOf, includeEvidence, includeDeprecated, limit, offset },
+        actor
+      );
+      return res.json({ relationships, count: relationships.length });
+    })
+  );
+  router.get(
+    "/:assertionId",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const assertion = await service.getRelationshipProfile(req.params.assertionId, actor);
+      return res.json({ assertion });
+    })
+  );
+  router.get(
+    "/:assertionId/evidence",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const profile = await service.getRelationshipProfile(req.params.assertionId, actor);
+      return res.json({
+        assertionId: profile.assertionId,
+        evidence: profile.evidence,
+        observations: profile.observations
+      });
+    })
+  );
+  router.get(
+    "/:assertionId/history",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const limit = Math.min(HARD_GRAPH_LIMITS.absoluteMaxPageLimit, Math.max(1, Number(req.query.limit) || 100));
+      const history = await service.getRelationshipHistory(req.params.assertionId, actor, limit);
+      return res.json({ history });
+    })
+  );
+  router.post(
+    "/:assertionId/end",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const parsed = endRelationshipSchema.parse(req.body ?? {});
+      const assertion = await service.endRelationship(req.params.assertionId, parsed, actor);
+      return res.json({ assertion });
+    })
+  );
+  router.post(
+    "/:assertionId/contradict",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const parsed = contradictSchema.parse(req.body ?? {});
+      const result = await service.flagContradiction(req.params.assertionId, parsed, actor);
+      return res.status(201).json(result);
+    })
+  );
+  return router;
+}
+function createGraphRouter(service) {
+  const router = express16.Router();
+  router.post(
+    "/traverse",
+    wrapAsync3(async (req, res) => {
+      const actor = await resolveActor2(req);
+      const parsed = traverseSchema.parse(req.body ?? {});
+      const result = await service.traverseGraph(
+        {
+          ...parsed,
+          verificationStatuses: parsed.verificationStatuses
+        },
+        actor
+      );
+      return res.json(result);
+    })
+  );
+  return router;
+}
+
+// server/global-intelligence/verification/verificationRoutes.ts
+import express17 from "express";
+import { z as z9 } from "zod";
+
+// server/global-intelligence/verification/config.ts
+var VERIFICATION_ALGORITHM_VERSION = "gie05-verification-v1.0.0";
+var VERIFICATION_LIMITS = {
+  maxQuoteChars: 4e3,
+  maxWordingChars: 4e3,
+  maxEvidencePerClaim: 50,
+  maxClaimsPerBatch: 100,
+  maxReasoningInputClaims: 100,
+  maxReasoningDerivationsPerRun: 50,
+  maxReviewNotesChars: 2e3
+};
+var DEFAULT_VERIFICATION_CONFIG = {
+  probabilityCalibrated: false,
+  minSourceQualityForSupported: 0.55,
+  minIndependentSourcesForCorroborated: 2,
+  minIndependentSourcesForAutoVerified: 2,
+  minSourceQualityForAutoVerified: 0.72,
+  minEntityResolutionForAutoVerified: 0.85,
+  minExtractionForAutoVerified: 0.8,
+  numericRelativeTolerance: 0.02,
+  // 2% tolerance avoids rounding false conflicts
+  highImpactPredicateKeys: [
+    "ACQUIRES",
+    "ACQUIRED_BY",
+    "CAUSES",
+    "REGULATED_BY",
+    "VULNERABLE_TO",
+    "SUPERSEDES",
+    "HOLDS_STAKE_IN",
+    "AUDITED_BY",
+    "TREATS",
+    "CONTRAINDICATED_FOR"
+  ],
+  exclusiveSingleValuePredicates: [
+    "FOUNDED_YEAR",
+    "FOUNDED_IN",
+    "CEO",
+    "HAS_CEO",
+    "PRICE",
+    "PRODUCT_PRICE",
+    "REVENUE",
+    "HEADQUARTERED_IN",
+    "STOCK_PRICE"
+  ],
+  weights: {
+    sourceQuality: 0.3,
+    evidenceDirectness: 0.2,
+    extraction: 0.15,
+    entityResolution: 0.15,
+    corroboration: 0.2,
+    contradictionPenaltyMax: 0.45
+  }
+};
+var DEFAULT_FRESHNESS_POLICIES = {
+  company_registration: {
+    policyKey: "company_registration",
+    label: "Company Registration & Founding",
+    recentVerificationDays: 365,
+    expirationDays: null,
+    historicallyStable: true,
+    notes: "Relatively stable legal identity or founding attribute; verify annually."
+  },
+  executive_role: {
+    policyKey: "executive_role",
+    label: "Executive Leadership / CEO",
+    recentVerificationDays: 90,
+    expirationDays: 540,
+    historicallyStable: false,
+    notes: "Leadership roles change over time; re-verify quarterly."
+  },
+  stock_price: {
+    policyKey: "stock_price",
+    label: "Market / Stock Price",
+    recentVerificationDays: 1,
+    expirationDays: 7,
+    historicallyStable: false,
+    notes: "Highly volatile market figure; stale rapidly without recent timestamp."
+  },
+  product_price: {
+    policyKey: "product_price",
+    label: "Product Pricing",
+    recentVerificationDays: 30,
+    expirationDays: 180,
+    historicallyStable: false,
+    notes: "Pricing can change frequently; flag older observations as stale or expired."
+  },
+  product_availability: {
+    policyKey: "product_availability",
+    label: "Product Availability",
+    recentVerificationDays: 14,
+    expirationDays: 90,
+    historicallyStable: false,
+    notes: "Availability shifts frequently based on inventory and lifecycle."
+  },
+  scientific_publication: {
+    policyKey: "scientific_publication",
+    label: "Scientific Publication",
+    recentVerificationDays: 730,
+    expirationDays: null,
+    historicallyStable: true,
+    notes: "Historically stable publication record, though conclusions may later be challenged."
+  },
+  supplier_relationship: {
+    policyKey: "supplier_relationship",
+    label: "Supplier / Commercial Relationship",
+    recentVerificationDays: 180,
+    expirationDays: 730,
+    historicallyStable: false,
+    notes: "Commercial supply chains evolve; periodically confirm current validity."
+  },
+  financial_metric: {
+    policyKey: "financial_metric",
+    label: "Financial Metric / Filing",
+    recentVerificationDays: 120,
+    expirationDays: null,
+    historicallyStable: true,
+    notes: "Period-scoped financial metrics remain historically valid for their reported period."
+  },
+  general: {
+    policyKey: "general",
+    label: "General Claim",
+    recentVerificationDays: 180,
+    expirationDays: 730,
+    historicallyStable: false,
+    notes: "Default balanced freshness policy."
+  }
+};
+function resolveFreshnessPolicyKey(claimCategory, predicateKey) {
+  const cat = (claimCategory || "").trim().toLowerCase();
+  if (cat && DEFAULT_FRESHNESS_POLICIES[cat]) return cat;
+  const pred = (predicateKey || "").trim().toUpperCase();
+  if (pred.includes("STOCK_PRICE") || pred === "SHARE_PRICE") return "stock_price";
+  if (pred.includes("PRICE") || pred === "COSTS") return "product_price";
+  if (pred.includes("AVAILABILITY") || pred === "IN_STOCK") return "product_availability";
+  if (pred.includes("CEO") || pred.includes("EXECUTIVE") || pred === "LED_BY") return "executive_role";
+  if (pred.includes("FOUNDED") || pred.includes("REGISTERED") || pred === "INCORPORATED_IN") {
+    return "company_registration";
+  }
+  if (pred.includes("SUPPL") || pred.includes("MANUFACTURES") || pred.includes("PARTNERS_WITH")) {
+    return "supplier_relationship";
+  }
+  if (pred.includes("REVENUE") || pred.includes("METRIC") || pred.includes("FUNDED")) {
+    return "financial_metric";
+  }
+  if (pred.includes("CITES") || pred.includes("PUBLISH") || pred.includes("DESCRIBES")) {
+    return "scientific_publication";
+  }
+  return "general";
+}
+
+// server/global-intelligence/verification/verificationRoutes.ts
+function wrapAsync4(fn) {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch((err) => {
+      if (err instanceof GieError) {
+        return res.status(err.statusCode).json({
+          error: err.message,
+          code: err.code,
+          ...err.details !== void 0 ? { details: err.details } : {}
+        });
+      }
+      if (err instanceof z9.ZodError) {
+        return res.status(400).json({
+          error: "Invalid request payload.",
+          code: "VALIDATION_ERROR",
+          details: err.issues
+        });
+      }
+      return next(err);
+    });
+  };
+}
+async function resolveActor3(req) {
+  const tenant = req.tenant;
+  if (!tenant) {
+    throw new GieError("Authentication required.", 401, "UNAUTHORIZED");
+  }
+  let isPlatformAdmin = tenant.authMode === "admin_key";
+  if (!isPlatformAdmin && tenant.authMode === "customer_session" && tenant.userId) {
+    const user = await getDatabase().getUserById(tenant.userId);
+    if (user && user.role === "admin") {
+      isPlatformAdmin = true;
+    }
+  }
+  return {
+    tenantId: tenant.orgId || tenant.tenantId,
+    userId: tenant.userId ?? null,
+    apiKeyId: tenant.apiKeyId ?? null,
+    authMode: tenant.authMode,
+    orgRole: tenant.orgRole ?? null,
+    isPlatformAdmin
+  };
+}
+var rightsSchema = z9.object({
+  licenceId: z9.string().max(120).optional(),
+  commercialReuseAllowed: z9.boolean().optional(),
+  aiTrainingEligible: z9.boolean().optional(),
+  retentionDays: z9.number().int().min(1).max(36500).optional(),
+  sourceUrl: z9.string().max(500).nullable().optional(),
+  copyrightNotice: z9.string().max(1e3).optional(),
+  consentScope: z9.string().max(240).optional()
+});
+var evidenceInputSchema = z9.object({
+  sourceId: z9.string().min(1).max(200),
+  sourceGroupKey: z9.string().max(200).optional(),
+  sourceDocumentId: z9.string().min(1).max(200),
+  sourceOrganization: z9.string().max(200).nullable().optional(),
+  sourceRole: z9.enum(["primary", "secondary", "aggregator", "syndicated", "user_generated", "internal_customer"]).optional(),
+  isOriginalPublication: z9.boolean().optional(),
+  originSourceId: z9.string().max(200).nullable().optional(),
+  derivedFromSourceIds: z9.array(z9.string().max(200)).max(20).optional(),
+  rawArtifactId: z9.string().max(200).nullable().optional(),
+  rawArtifactVersionId: z9.string().max(200).nullable().optional(),
+  evidenceRecordId: z9.string().max(200).nullable().optional(),
+  temporalSnapshotId: z9.string().max(200).nullable().optional(),
+  relationshipEvidenceId: z9.string().max(200).nullable().optional(),
+  exactQuote: z9.string().max(VERIFICATION_LIMITS.maxQuoteChars),
+  charStart: z9.number().int().min(0).nullable().optional(),
+  charEnd: z9.number().int().min(0).nullable().optional(),
+  evidenceDirectness: z9.enum(["direct", "indirect", "structured_api", "inferred"]).optional(),
+  polarity: z9.enum(["supports", "contradicts"]).optional(),
+  publishedAt: z9.string().max(64).nullable().optional(),
+  observedAt: z9.string().max(64).optional(),
+  reportedPeriod: z9.string().max(64).nullable().optional(),
+  isAudited: z9.boolean().nullable().optional(),
+  isEstimate: z9.boolean().nullable().optional(),
+  geographicScope: z9.string().max(120).nullable().optional(),
+  definitionNote: z9.string().max(500).nullable().optional(),
+  hasConflictOfInterest: z9.boolean().optional(),
+  conflictOfInterestNote: z9.string().max(500).nullable().optional(),
+  historicalAccuracyScore: z9.number().min(0).max(1).nullable().optional(),
+  transparencyScore: z9.number().min(0).max(1).nullable().optional(),
+  sourceRights: rightsSchema.optional(),
+  sourceMetadata: z9.record(z9.string(), z9.unknown()).optional()
+});
+var submitClaimSchema = z9.object({
+  claimType: z9.enum(["entity_to_entity", "entity_to_value"]).optional(),
+  epistemicKind: z9.enum(["direct_observation", "logical_derivation", "probabilistic_inference", "unverified_hypothesis"]).optional(),
+  subjectEntityId: z9.string().max(128).nullable().optional(),
+  subjectName: z9.string().max(300).optional(),
+  subjectTypeUri: z9.string().max(300).nullable().optional(),
+  predicateKey: z9.string().min(1).max(120),
+  predicateUri: z9.string().max(300).nullable().optional(),
+  objectKind: z9.enum(["entity", "literal"]).optional(),
+  objectEntityId: z9.string().max(128).nullable().optional(),
+  objectName: z9.string().max(300).optional(),
+  objectTypeUri: z9.string().max(300).nullable().optional(),
+  literalValueText: z9.string().max(1e3).nullable().optional(),
+  literalNumericValue: z9.number().nullable().optional(),
+  literalUnit: z9.string().max(64).nullable().optional(),
+  literalCurrency: z9.string().max(16).nullable().optional(),
+  literalDataType: z9.string().max(64).nullable().optional(),
+  qualifierScope: z9.object({
+    geographicScope: z9.string().max(120).nullable().optional(),
+    reportedPeriod: z9.string().max(64).nullable().optional(),
+    isEstimate: z9.boolean().optional(),
+    isAudited: z9.boolean().optional(),
+    definitionNote: z9.string().max(500).nullable().optional(),
+    contextDomain: z9.string().max(120).nullable().optional(),
+    isSelfReported: z9.boolean().optional()
+  }).optional(),
+  originalWording: z9.string().min(1).max(VERIFICATION_LIMITS.maxWordingChars),
+  domainKey: z9.string().max(80).optional(),
+  claimCategory: z9.string().max(80).optional(),
+  impactLevel: z9.enum(["low", "standard", "high", "critical"]).optional(),
+  ontologyId: z9.string().max(80).optional(),
+  extractionMethod: z9.string().max(120).optional(),
+  extractionVersion: z9.string().max(80).optional(),
+  extractionConfidence: z9.number().min(0).max(1).optional(),
+  validFrom: z9.string().max(64).nullable().optional(),
+  validUntil: z9.string().max(64).nullable().optional(),
+  sourceRelationshipId: z9.string().max(128).nullable().optional(),
+  llmSelfDeclaredVerified: z9.boolean().optional(),
+  evidence: z9.array(evidenceInputSchema).max(VERIFICATION_LIMITS.maxEvidencePerClaim).default([])
+});
+var reassessSchema = z9.object({
+  additionalEvidence: z9.array(evidenceInputSchema).max(VERIFICATION_LIMITS.maxEvidencePerClaim).optional(),
+  reason: z9.string().max(1e3).optional()
+});
+var reasoningSchema = z9.object({
+  claimIds: z9.array(z9.string().max(128)).max(VERIFICATION_LIMITS.maxReasoningInputClaims).optional(),
+  ruleIds: z9.array(z9.string().max(120)).max(20).optional(),
+  ontologyId: z9.string().max(80).optional(),
+  includeRelationshipsForEntityId: z9.string().max(128).optional(),
+  maxDerivations: z9.number().int().min(1).max(VERIFICATION_LIMITS.maxReasoningDerivationsPerRun).optional()
+});
+var requestReviewSchema2 = z9.object({
+  reviewKind: z9.enum([
+    "conflicting_evidence",
+    "high_impact_claim",
+    "weak_source_quality",
+    "uncertain_entity_identity",
+    "high_risk_inference",
+    "ambiguous_temporal",
+    "insufficient_evidence"
+  ]),
+  reason: z9.string().min(3).max(VERIFICATION_LIMITS.maxReviewNotesChars)
+});
+var decideReviewSchema3 = z9.object({
+  decision: z9.enum(["approved", "rejected", "deferred"]),
+  reason: z9.string().min(3).max(VERIFICATION_LIMITS.maxReviewNotesChars)
+});
+var validClaimStatuses = [
+  "UNASSESSED",
+  "INSUFFICIENT_EVIDENCE",
+  "SUPPORTED",
+  "CORROBORATED",
+  "VERIFIED",
+  "CONTESTED",
+  "CONTRADICTED",
+  "OUTDATED",
+  "HISTORICAL",
+  "INFERRED",
+  "REJECTED",
+  "HUMAN_REVIEW_REQUIRED"
+];
+function createVerificationRouter(service) {
+  const router = express17.Router();
+  router.post(
+    "/claims",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const parsed = submitClaimSchema.parse(req.body ?? {});
+      const result = await service.submitAndAssessClaim(parsed, actor);
+      return res.status(201).json(result);
+    })
+  );
+  router.get(
+    "/claims",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const rawStatus = req.query.status ? String(req.query.status) : void 0;
+      const status = rawStatus && validClaimStatuses.includes(rawStatus) ? rawStatus : void 0;
+      const predicateKey = req.query.predicateKey ? String(req.query.predicateKey) : void 0;
+      const subjectEntityId = req.query.subjectEntityId ? String(req.query.subjectEntityId) : void 0;
+      const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+      const claims = await service.listClaims(actor, { status, predicateKey, subjectEntityId, limit });
+      return res.json({ claims, count: claims.length });
+    })
+  );
+  router.get(
+    "/claims/:claimId",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const claim = await service.getClaimDetail(req.params.claimId, actor);
+      return res.json({ claim });
+    })
+  );
+  router.get(
+    "/claims/:claimId/evidence",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const detail = await service.getClaimDetail(req.params.claimId, actor);
+      return res.json({
+        claimId: detail.claimId,
+        supportingEvidence: detail.supportingEvidence,
+        contradictingEvidence: detail.contradictingEvidence
+      });
+    })
+  );
+  router.get(
+    "/claims/:claimId/contradictions",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const detail = await service.getClaimDetail(req.params.claimId, actor);
+      return res.json({ claimId: detail.claimId, contradictions: detail.contradictions });
+    })
+  );
+  router.post(
+    "/claims/:claimId/verify",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const parsed = reassessSchema.parse(req.body ?? {});
+      const result = await service.reassessClaim(req.params.claimId, parsed, actor);
+      return res.json(result);
+    })
+  );
+  router.get(
+    "/claims/:claimId/history",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+      const history = await service.getClaimHistory(req.params.claimId, actor, limit);
+      return res.json({ history });
+    })
+  );
+  router.get(
+    "/claims/:claimId/freshness",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const freshness = await service.getClaimFreshness(req.params.claimId, actor);
+      return res.json({ freshness });
+    })
+  );
+  router.post(
+    "/claims/:claimId/reviews",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const parsed = requestReviewSchema2.parse(req.body ?? {});
+      const review = await service.requestReview(req.params.claimId, parsed, actor);
+      return res.status(201).json({ review });
+    })
+  );
+  router.get(
+    "/sources",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const sourceId = req.query.sourceId ? String(req.query.sourceId) : void 0;
+      const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+      const sourceAssessments = await service.listSourceAssessments(actor, sourceId, limit);
+      return res.json({ sourceAssessments });
+    })
+  );
+  router.get(
+    "/contradictions",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const onlyTrue = req.query.onlyTrue === "true";
+      const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+      const contradictions = await service.listContradictions(actor, onlyTrue, limit);
+      return res.json({ contradictions });
+    })
+  );
+  router.post(
+    "/reasoning/derive",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const parsed = reasoningSchema.parse(req.body ?? {});
+      const result = await service.runReasoning(parsed, actor);
+      return res.status(201).json(result);
+    })
+  );
+  router.get(
+    "/reasoning/derivations",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+      const derivations = await service.listDerivations(actor, limit);
+      return res.json({ derivations });
+    })
+  );
+  router.get(
+    "/reviews",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const rawStatus = req.query.status ? String(req.query.status) : void 0;
+      const valid = ["pending", "approved", "rejected", "deferred"];
+      const status = rawStatus && valid.includes(rawStatus) ? rawStatus : void 0;
+      const claimId = req.query.claimId ? String(req.query.claimId) : void 0;
+      const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+      const reviews = await service.listReviews(actor, { claimId, status, limit });
+      return res.json({ reviews });
+    })
+  );
+  router.post(
+    "/reviews/:reviewId/decide",
+    wrapAsync4(async (req, res) => {
+      const actor = await resolveActor3(req);
+      const parsed = decideReviewSchema3.parse(req.body ?? {});
+      const result = await service.decideReview(req.params.reviewId, parsed, actor);
+      return res.json(result);
+    })
+  );
+  return router;
+}
+
+// server/global-intelligence/routes.ts
+function wrapAsync5(fn) {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch((err) => {
+      if (err instanceof GieError) {
+        return res.status(err.statusCode).json({
+          error: err.message,
+          code: err.code,
+          ...err.details !== void 0 ? { details: err.details } : {}
+        });
+      }
+      if (err instanceof z10.ZodError) {
+        return res.status(400).json({
+          error: "Invalid request payload.",
+          code: "VALIDATION_ERROR",
+          details: err.issues
+        });
+      }
+      return next(err);
+    });
+  };
+}
+async function resolveActor4(req) {
+  const tenant = req.tenant;
+  if (!tenant) {
+    throw new GieError("Authentication required.", 401, "UNAUTHORIZED");
+  }
+  let isPlatformAdmin = tenant.authMode === "admin_key";
+  if (!isPlatformAdmin && tenant.authMode === "customer_session" && tenant.userId) {
+    const user = await getDatabase().getUserById(tenant.userId);
+    if (user && user.role === "admin") {
+      isPlatformAdmin = true;
+    }
+  }
+  return {
+    tenantId: tenant.orgId || tenant.tenantId,
+    userId: tenant.userId ?? null,
+    apiKeyId: tenant.apiKeyId ?? null,
+    authMode: tenant.authMode,
+    orgRole: tenant.orgRole ?? null,
+    isPlatformAdmin
+  };
+}
+var propertySchema = z10.object({
+  key: z10.string().min(2).max(64),
+  label: z10.string().min(1).max(120),
+  dataType: z10.enum(["string", "number", "integer", "boolean", "date", "datetime", "uri", "json", "enum"]),
+  required: z10.boolean().optional(),
+  description: z10.string().max(500).optional(),
+  enumValues: z10.array(z10.string().min(1)).optional(),
+  pattern: z10.string().max(256).optional(),
+  min: z10.number().optional(),
+  max: z10.number().optional()
+});
+var typeDefSchema = z10.object({
+  typeKey: z10.string().min(2).max(64),
+  uri: z10.string().min(5).max(300),
+  category: z10.enum(["domain_entity", "event", "artifact", "epistemic_meta", "analytical_meta"]),
+  parentTypeUri: z10.string().min(5).max(300).nullable(),
+  label: z10.string().min(1).max(120),
+  description: z10.string().max(1e3),
+  isAbstract: z10.boolean().optional(),
+  properties: z10.array(propertySchema).default([])
+});
+var predicateDefSchema = z10.object({
+  predicateKey: z10.string().min(2).max(64),
+  uri: z10.string().min(5).max(300),
+  predicateKind: z10.enum(["domain", "taxonomic", "epistemic", "provenance"]),
+  domainUris: z10.array(z10.string().min(5).max(300)).min(1),
+  rangeUris: z10.array(z10.string().min(5).max(300)).min(1),
+  cardinality: z10.enum(["one_to_one", "one_to_many", "many_to_one", "many_to_many"]),
+  inversePredicateUri: z10.string().min(5).max(300).nullable().optional(),
+  isTemporal: z10.boolean(),
+  requiresVerifiedForAuto: z10.boolean(),
+  label: z10.string().min(1).max(120),
+  description: z10.string().max(1e3)
+});
+var definitionSchema = z10.object({
+  namespaceUri: z10.string().min(8).max(240),
+  types: z10.array(typeDefSchema),
+  predicates: z10.array(predicateDefSchema),
+  externalAlignments: z10.array(
+    z10.object({
+      localUri: z10.string(),
+      externalUri: z10.string(),
+      relation: z10.enum(["exactMatch", "closeMatch", "narrowMatch", "broadMatch"]),
+      standard: z10.string()
+    })
+  ).optional()
+});
+var createOntologySchema = z10.object({
+  ontologyId: z10.string().regex(/^[a-z0-9][a-z0-9._-]{2,63}$/),
+  level: z10.enum(["core", "domain", "customer"]),
+  namespaceUri: z10.string().min(8).max(240),
+  domainKey: z10.string().regex(/^[a-z][a-z0-9_-]{1,31}$/).nullable().optional(),
+  parentOntologyId: z10.string().min(2).max(64).nullable().optional(),
+  displayName: z10.string().min(2).max(140),
+  description: z10.string().max(1e3).optional()
+});
+var createDraftSchema = z10.object({
+  semver: z10.string().min(5).max(32),
+  definition: definitionSchema,
+  releaseNotes: z10.string().max(2e3).default(""),
+  automatedProposal: z10.boolean().optional()
+});
+var publishSchema = z10.object({
+  releaseNotes: z10.string().max(2e3).optional(),
+  manualReviewConfirmed: z10.boolean().optional()
+});
+var rollbackSchema = z10.object({
+  targetVersionId: z10.string().min(3).max(128),
+  reason: z10.string().min(5).max(1e3)
+});
+var sourcePolicyCreateSchema = z10.object({
+  scope: z10.enum(["global", "tenant"]).optional(),
+  sourceKey: z10.string().regex(/^[a-z0-9][a-z0-9._-]{1,63}$/),
+  displayName: z10.string().min(2).max(140),
+  sourceCategory: z10.enum(["regulatory", "scientific", "open_web", "archive", "customer_connector", "upload"]),
+  ownerName: z10.string().min(2).max(160),
+  sourceUrl: z10.string().max(500).nullable().optional(),
+  licenceId: z10.string().min(2).max(120),
+  copyrightNotice: z10.string().max(1e3).optional(),
+  tosUrl: z10.string().max(500).nullable().optional(),
+  tosReviewedAt: z10.string().nullable().optional(),
+  robotsPolicy: z10.enum(["strict_respect", "api_contract", "customer_authorized", "not_applicable"]).default("strict_respect"),
+  privacyClassification: z10.enum(["none", "public_figures_only", "potential_pii_redact", "prohibited"]).default("potential_pii_redact"),
+  legalBasis: z10.enum(["public_domain", "open_licence", "contractual_consent", "customer_controller"]),
+  retentionDays: z10.number().int().min(1).max(36500).default(365),
+  deletionRequiredOnRevoke: z10.boolean().default(true),
+  commercialReuseAllowed: z10.boolean().default(false),
+  aiTrainingEligible: z10.boolean().default(false),
+  rateLimitRps: z10.number().positive().max(1e3).default(1),
+  requiredUserAgent: z10.string().max(240).nullable().optional(),
+  isActive: z10.boolean().default(true)
+});
+function createGieRouter(service, options = {}) {
+  const router = express18.Router();
+  const checkEnabled = (_req, res, next) => {
+    const enabled = options.featureEnabledOverride ? options.featureEnabledOverride() : isGieEnabled();
+    if (!enabled) {
+      return res.status(503).json({
+        error: "Global Intelligence Engine (GIE) is disabled. Set ORIGINZERO_GIE_ENABLED=true to enable.",
+        code: "GIE_DISABLED"
+      });
+    }
+    return next();
+  };
+  router.get("/status", (_req, res) => {
+    const summary = getGieConfigSummary();
+    if (options.featureEnabledOverride) {
+      summary.enabled = options.featureEnabledOverride();
+    }
+    return res.json(summary);
+  });
+  router.use(checkEnabled);
+  router.get(
+    "/ontologies",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const ontologies = await service.listOntologies(actor);
+      return res.json({ ontologies });
+    })
+  );
+  router.post(
+    "/ontologies",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const parsed = createOntologySchema.parse(req.body ?? {});
+      const ontology = await service.createOntology(parsed, actor);
+      return res.status(201).json({ ontology });
+    })
+  );
+  router.get(
+    "/ontologies/:ontologyId",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const result = await service.getOntologyWithActiveVersion(req.params.ontologyId, actor);
+      return res.json(result);
+    })
+  );
+  router.get(
+    "/ontologies/:ontologyId/versions",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const versions = await service.listVersions(req.params.ontologyId, actor);
+      return res.json({ versions });
+    })
+  );
+  router.get(
+    "/ontologies/:ontologyId/versions/:versionId",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const version = await service.getVersion(req.params.ontologyId, req.params.versionId, actor);
+      return res.json({ version });
+    })
+  );
+  router.post(
+    "/ontologies/:ontologyId/versions",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const parsed = createDraftSchema.parse(req.body ?? {});
+      const result = await service.createDraftVersion(
+        req.params.ontologyId,
+        {
+          semver: parsed.semver,
+          definition: parsed.definition,
+          releaseNotes: parsed.releaseNotes,
+          automatedProposal: parsed.automatedProposal
+        },
+        actor
+      );
+      return res.status(201).json(result);
+    })
+  );
+  router.post(
+    "/ontologies/:ontologyId/versions/:versionId/publish",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const parsed = publishSchema.parse(req.body ?? {});
+      const result = await service.publishVersion(
+        req.params.ontologyId,
+        req.params.versionId,
+        parsed,
+        actor
+      );
+      return res.json(result);
+    })
+  );
+  router.post(
+    "/ontologies/:ontologyId/rollback",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const parsed = rollbackSchema.parse(req.body ?? {});
+      const result = await service.rollbackToVersion(
+        req.params.ontologyId,
+        parsed.targetVersionId,
+        parsed.reason,
+        actor
+      );
+      return res.json(result);
+    })
+  );
+  router.get(
+    "/ontologies/:ontologyId/audit",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const limit = Number(req.query.limit) || 50;
+      const events = await service.listAuditEvents(req.params.ontologyId, actor, limit);
+      return res.json({ events });
+    })
+  );
+  router.get(
+    "/ontologies/:ontologyId/export",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const rawFmt = String(req.query.format || "jsonld").toLowerCase();
+      const format = rawFmt === "turtle" || rawFmt === "ttl" ? "turtle" : rawFmt === "shacl" ? "shacl" : "jsonld";
+      const exported = await service.exportOntology(req.params.ontologyId, format, actor);
+      res.setHeader("Content-Type", exported.contentType);
+      if (typeof exported.body === "string") {
+        return res.send(exported.body);
+      }
+      return res.json(exported.body);
+    })
+  );
+  router.post(
+    "/ontologies/:ontologyId/snippet",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const bodySchema = z10.object({ types: z10.array(z10.string().min(1)).optional() });
+      const parsed = bodySchema.parse(req.body ?? {});
+      const snippet = await service.buildSnippet(req.params.ontologyId, parsed.types, actor);
+      return res.json({ snippet });
+    })
+  );
+  router.post(
+    "/ontologies/:ontologyId/validate-instance",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const bodySchema = z10.object({
+        typeUri: z10.string().min(5),
+        properties: z10.record(z10.string(), z10.unknown()).default({}),
+        tripleCheck: z10.object({
+          subjectTypeUri: z10.string().min(5),
+          predicateUri: z10.string().min(5),
+          objectTypeUri: z10.string().min(5)
+        }).optional()
+      });
+      const parsed = bodySchema.parse(req.body ?? {});
+      const result = await service.validateInstance(req.params.ontologyId, parsed, actor);
+      return res.json(result);
+    })
+  );
+  router.get(
+    "/sources/policies",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const policies = await service.listSourcePolicies(actor);
+      return res.json({ policies });
+    })
+  );
+  router.get(
+    "/sources/policies/:policyId",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const policy = await service.getSourcePolicy(req.params.policyId, actor);
+      return res.json({ policy });
+    })
+  );
+  router.post(
+    "/sources/policies",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const parsed = sourcePolicyCreateSchema.parse(req.body ?? {});
+      const policy = await service.createSourcePolicy(
+        {
+          ...parsed,
+          copyrightNotice: parsed.copyrightNotice ?? "",
+          sourceUrl: parsed.sourceUrl ?? null,
+          tosUrl: parsed.tosUrl ?? null,
+          tosReviewedAt: parsed.tosReviewedAt ?? null,
+          requiredUserAgent: parsed.requiredUserAgent ?? null
+        },
+        actor
+      );
+      return res.status(201).json({ policy });
+    })
+  );
+  router.patch(
+    "/sources/policies/:policyId",
+    wrapAsync5(async (req, res) => {
+      const actor = await resolveActor4(req);
+      const patchSchema = sourcePolicyCreateSchema.partial().omit({ sourceKey: true, scope: true });
+      const parsed = patchSchema.parse(req.body ?? {});
+      const policy = await service.updateSourcePolicy(req.params.policyId, parsed, actor);
+      return res.json({ policy });
+    })
+  );
+  if (options.entityService) {
+    router.use("/entities", createEntityRouter(options.entityService));
+  }
+  if (options.relationshipService) {
+    router.use("/relationships", createRelationshipRouter(options.relationshipService));
+    router.use("/graph", createGraphRouter(options.relationshipService));
+  }
+  if (options.verificationService) {
+    router.use("/verification", createVerificationRouter(options.verificationService));
+  }
+  return router;
+}
+
+// server/global-intelligence/entity-resolution/config.ts
+var DEFAULT_RESOLUTION_CONFIG = {
+  profileName: "gie03-precision-default-v1",
+  probabilityCalibrated: false,
+  exactMatchScore: 0.97,
+  highConfidenceScore: 0.85,
+  possibleMatchScore: 0.55,
+  ambiguityMargin: 0.08,
+  maxCandidates: 50,
+  maxBlockingKeys: 24,
+  // Conservative negative prior (~1 in 150 random pairs match)
+  priorLogOdds: -4.2,
+  weights: {
+    verifiedIdExact: 9,
+    unverifiedIdExact: 5.5,
+    conflictingIdPenalty: -8.5,
+    exactNormalizedName: 3.4,
+    highLexical: 2.4,
+    mediumLexical: 1,
+    lowLexicalPenalty: -2.2,
+    aliasExact: 2.8,
+    acronymAgreement: 1.2,
+    transliterationAgreement: 1.6,
+    contextMatch: 2.2,
+    contextConflictPenalty: -3.2,
+    countryMatch: 1.2,
+    countryConflictPenalty: -2.6,
+    semanticHigh: 1.6,
+    semanticMedium: 0.7,
+    ontologyExact: 1.1,
+    ontologyHierarchy: 0.6,
+    ontologySiblingPenalty: -1.4,
+    ontologyIncompatiblePenalty: -6,
+    graphRelationPerShared: 1.1,
+    graphRelationCap: 2.8,
+    attributeConflictPenalty: -3.5
+  },
+  // Mandatory precision safeguards: never auto-merge on name or embedding alone
+  allowAutoMergeOnNameAlone: false,
+  allowAutoMergeOnEmbeddingAlone: false,
+  semanticHighThreshold: 0.86,
+  semanticMediumThreshold: 0.72,
+  lexicalHighThreshold: 0.88,
+  lexicalMediumThreshold: 0.72
+};
+function mergeResolutionConfig(overrides) {
+  if (!overrides) return DEFAULT_RESOLUTION_CONFIG;
+  return {
+    ...DEFAULT_RESOLUTION_CONFIG,
+    ...overrides,
+    weights: {
+      ...DEFAULT_RESOLUTION_CONFIG.weights,
+      ...overrides.weights ?? {}
+    }
+  };
+}
+function logOddsToScore(logOdds) {
+  if (!Number.isFinite(logOdds)) return logOdds > 0 ? 1 : 0;
+  if (logOdds >= 0) {
+    const z12 = Math.exp(-logOdds);
+    return Number((1 / (1 + z12)).toFixed(6));
+  }
+  const z11 = Math.exp(logOdds);
+  return Number((z11 / (1 + z11)).toFixed(6));
+}
+
+// server/global-intelligence/entity-resolution/normalization.ts
+var ARABIC_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+var HANGUL_RE = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/;
+var CJK_RE = /[\u4E00-\u9FFF\u3040-\u30FF]/;
+var CYRILLIC_RE = /[\u0400-\u04FF]/;
+var LATIN_ACCENT_FR_RE = /[àâçéèêëîïôùûüÿœæ]/i;
+var LEGAL_SUFFIX_TOKENS = /* @__PURE__ */ new Set([
+  // English / International
+  "inc",
+  "incorporated",
+  "corp",
+  "corporation",
+  "co",
+  "company",
+  "ltd",
+  "limited",
+  "llc",
+  "llp",
+  "lp",
+  "plc",
+  "holdings",
+  "holding",
+  "group",
+  // French / European
+  "sa",
+  "sas",
+  "sasu",
+  "sarl",
+  "eurl",
+  "sca",
+  "snc",
+  "societe",
+  "anonyme",
+  "gmbh",
+  "ag",
+  "kg",
+  "se",
+  "nv",
+  "bv",
+  "spa",
+  "srl",
+  "ab",
+  "oy",
+  "as",
+  "a/s",
+  "sl",
+  // Asia
+  "kk",
+  "kabushiki",
+  "kaisha",
+  "pte",
+  "bhd",
+  "sdn",
+  "tbk",
+  // Arabic legal forms (normalized Latin & Arabic transliterated/native)
+  "\u0634 \u0645 \u0645",
+  "\u0634 \u0645 \u0639",
+  "\u0630 \u0645 \u0645"
+]);
+var ARABIC_LEGAL_PHRASES = [
+  "\u0634\u0631\u0643\u0629 \u0645\u0633\u0627\u0647\u0645\u0629 \u0639\u0627\u0645\u0629",
+  "\u0634\u0631\u0643\u0629 \u0645\u0633\u0627\u0647\u0645\u0629",
+  "\u0630\u0627\u062A \u0645\u0633\u0624\u0648\u0644\u064A\u0629 \u0645\u062D\u062F\u0648\u062F\u0629",
+  "\u0634\u0631\u0643\u0629 \u0630\u0627\u062A \u0645\u0633\u0624\u0648\u0644\u064A\u0629 \u0645\u062D\u062F\u0648\u062F\u0629",
+  "\u0634\u0631\u0643\u0629",
+  "\u0645\u062C\u0645\u0648\u0639\u0629",
+  "\u0645\u0624\u0633\u0633\u0629",
+  "\u0627\u0644\u0642\u0627\u0628\u0636\u0629"
+];
+var FRENCH_STOP_PREFIXES = ["societe ", "compagnie ", "etablissements ", "groupe "];
+var ARABIC_TRANSLIT_MAP = {
+  "\u0627": "a",
+  "\u0623": "a",
+  "\u0625": "i",
+  "\u0622": "a",
+  "\u0671": "a",
+  "\u0628": "b",
+  "\u062A": "t",
+  "\u062B": "th",
+  "\u062C": "j",
+  "\u062D": "h",
+  "\u062E": "kh",
+  "\u062F": "d",
+  "\u0630": "dh",
+  "\u0631": "r",
+  "\u0632": "z",
+  "\u0633": "s",
+  "\u0634": "sh",
+  "\u0635": "s",
+  "\u0636": "d",
+  "\u0637": "t",
+  "\u0638": "z",
+  "\u0639": "a",
+  "\u063A": "gh",
+  "\u0641": "f",
+  "\u0642": "q",
+  "\u0643": "k",
+  "\u0644": "l",
+  "\u0645": "m",
+  "\u0646": "n",
+  "\u0647": "h",
+  "\u0629": "a",
+  "\u0648": "w",
+  "\u0624": "w",
+  "\u064A": "y",
+  "\u0649": "a",
+  "\u0626": "y",
+  "\u0621": ""
+};
+var HANGUL_INITIALS = [
+  "g",
+  "kk",
+  "n",
+  "d",
+  "tt",
+  "r",
+  "m",
+  "b",
+  "pp",
+  "s",
+  "ss",
+  "",
+  "j",
+  "jj",
+  "ch",
+  "k",
+  "t",
+  "p",
+  "h"
+];
+var HANGUL_MEDIALS = [
+  "a",
+  "ae",
+  "ya",
+  "yae",
+  "eo",
+  "e",
+  "yeo",
+  "ye",
+  "o",
+  "wa",
+  "wae",
+  "oe",
+  "yo",
+  "u",
+  "wo",
+  "we",
+  "wi",
+  "yu",
+  "eu",
+  "ui",
+  "i"
+];
+var HANGUL_FINALS = [
+  "",
+  "k",
+  "k",
+  "k",
+  "n",
+  "n",
+  "n",
+  "t",
+  "l",
+  "k",
+  "m",
+  "p",
+  "l",
+  "l",
+  "p",
+  "l",
+  "m",
+  "p",
+  "p",
+  "t",
+  "t",
+  "ng",
+  "t",
+  "t",
+  "k",
+  "t",
+  "p",
+  "h"
+];
+var KOREAN_LEGAL_TOKENS = ["\uC8FC\uC2DD\uD68C\uC0AC", "(\uC8FC)", "\u321C", "\uC720\uD55C\uD68C\uC0AC", "\uBC95\uC778"];
+var ACRONYM_STOPWORDS = /* @__PURE__ */ new Set(["of", "the", "and", "for", "in", "de", "du", "la", "le", "et", "des", "von", "der", "die", "al", "el"]);
+function detectScript(text) {
+  if (ARABIC_RE.test(text)) return "Arab";
+  if (HANGUL_RE.test(text)) return "Hang";
+  if (CJK_RE.test(text)) return "Hani";
+  if (CYRILLIC_RE.test(text)) return "Cyrl";
+  return "Latn";
+}
+function detectLanguageHint(text, explicitLang) {
+  if (explicitLang && explicitLang.trim() && explicitLang.trim().toLowerCase() !== "und") {
+    return explicitLang.trim().toLowerCase().slice(0, 12);
+  }
+  const script = detectScript(text);
+  if (script === "Arab") return "ar";
+  if (script === "Hang") return "ko";
+  if (script === "Hani") return "zh";
+  if (script === "Cyrl") return "ru";
+  if (LATIN_ACCENT_FR_RE.test(text) || /\b(société|groupe|compagnie|s\.?a\.?s\.?|s\.?a\.?r\.?l\.?|d'|l')\b/i.test(text)) {
+    return "fr";
+  }
+  return "en";
+}
+function transliterateArabic(text) {
+  const cleaned = text.replace(/[\u064B-\u065F\u0670\u0640]/g, "").trim();
+  let out = "";
+  for (const ch of cleaned) {
+    if (ch in ARABIC_TRANSLIT_MAP) {
+      out += ARABIC_TRANSLIT_MAP[ch];
+    } else if (/[a-zA-Z0-9\s]/.test(ch)) {
+      out += ch.toLowerCase();
+    } else {
+      out += " ";
+    }
+  }
+  return out.replace(/\b(al|el)\s+/g, "al").replace(/([a-z])\1{2,}/g, "$1$1").replace(/\s+/g, " ").trim();
+}
+function romanizeHangul(text) {
+  let out = "";
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    if (code >= 44032 && code <= 55203) {
+      const sIndex = code - 44032;
+      const initial = Math.floor(sIndex / (21 * 28));
+      const medial = Math.floor(sIndex % (21 * 28) / 28);
+      const final = sIndex % 28;
+      out += HANGUL_INITIALS[initial] + HANGUL_MEDIALS[medial] + HANGUL_FINALS[final];
+    } else if (/[a-zA-Z0-9\s]/.test(ch)) {
+      out += ch.toLowerCase();
+    } else {
+      out += " ";
+    }
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+function stripDiacritics(input) {
+  return input.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/œ/gi, "oe").replace(/æ/gi, "ae").replace(/ß/g, "ss").normalize("NFC");
+}
+function normalizeArabicOrthography(input) {
+  return input.replace(/[أإآٱ]/g, "\u0627").replace(/ة\b/g, "\u0647").replace(/ى/g, "\u064A").replace(/ؤ/g, "\u0648").replace(/ئ/g, "\u064A");
+}
+function computeAcronym(tokens) {
+  const significant = tokens.filter((t2) => t2.length > 0 && !ACRONYM_STOPWORDS.has(t2));
+  if (significant.length < 2 || significant.length > 7) return null;
+  if (!significant.every((t2) => /^[a-z0-9]/i.test(t2))) return null;
+  const acr = significant.map((t2) => t2[0]).join("");
+  return acr.length >= 2 ? acr.toLowerCase() : null;
+}
+function normalizeEntityName2(raw, explicitLang) {
+  const original = String(raw ?? "");
+  const steps = [];
+  const pushStep = (rule, before, after) => {
+    if (before !== after) {
+      steps.push({ rule, before, after });
+    }
+  };
+  let cur = original.normalize("NFKC");
+  pushStep("unicode_nfkc", original, cur);
+  const detectedScript = detectScript(cur);
+  const detectedLanguage = detectLanguageHint(cur, explicitLang);
+  if (detectedScript === "Hang") {
+    const before = cur;
+    for (const marker of KOREAN_LEGAL_TOKENS) {
+      cur = cur.split(marker).join(" ");
+    }
+    pushStep("korean_legal_marker_strip", before, cur);
+  }
+  {
+    const before = cur;
+    cur = cur.replace(/\b([A-Za-z])\.(?=[A-Za-z]\.)/g, "$1").replace(/\.([A-Za-z])\b/g, "$1");
+    pushStep("dotted_abbreviation_compact", before, cur);
+  }
+  {
+    const before = cur;
+    cur = stripDiacritics(cur.toLowerCase());
+    pushStep("case_and_diacritic_fold", before, cur);
+  }
+  if (detectedScript === "Arab") {
+    const before = cur;
+    cur = normalizeArabicOrthography(cur);
+    pushStep("arabic_orthography_fold", before, cur);
+  }
+  {
+    const before = cur;
+    cur = cur.replace(/&/g, " and ").replace(/[\u2018\u2019'`]/g, " ").replace(/[^\p{L}\p{N}\s]+/gu, " ").replace(/\s+/g, " ").trim();
+    pushStep("punctuation_and_whitespace", before, cur);
+  }
+  const strictNormalized = cur;
+  const removedSuffixes = [];
+  if (detectedScript === "Arab") {
+    let arCur = cur;
+    for (const phrase of ARABIC_LEGAL_PHRASES) {
+      const normPhrase = normalizeArabicOrthography(stripDiacritics(phrase));
+      if (arCur.startsWith(`${normPhrase} `)) {
+        removedSuffixes.push(phrase);
+        arCur = arCur.slice(normPhrase.length).trim();
+      } else if (arCur.endsWith(` ${normPhrase}`)) {
+        removedSuffixes.push(phrase);
+        arCur = arCur.slice(0, -normPhrase.length).trim();
+      }
+    }
+    if (arCur.length > 0 && arCur !== cur) {
+      pushStep("arabic_legal_strip", cur, arCur);
+      cur = arCur;
+    }
+  }
+  if (detectedLanguage === "fr") {
+    for (const pref of FRENCH_STOP_PREFIXES) {
+      if (cur.startsWith(pref) && cur.length > pref.length + 2) {
+        const before = cur;
+        cur = cur.slice(pref.length).trim();
+        removedSuffixes.push(pref.trim());
+        pushStep("french_legal_prefix_strip", before, cur);
+      }
+    }
+  }
+  const rawTokens = cur.split(" ").filter(Boolean);
+  const coreTokens = [...rawTokens];
+  while (coreTokens.length > 1) {
+    const last = coreTokens[coreTokens.length - 1];
+    if (LEGAL_SUFFIX_TOKENS.has(last)) {
+      removedSuffixes.push(coreTokens.pop());
+    } else if (coreTokens.length >= 3 && coreTokens[coreTokens.length - 2] === "co" && last === "ltd") {
+      removedSuffixes.push(coreTokens.pop(), coreTokens.pop());
+    } else {
+      break;
+    }
+  }
+  const normalized = coreTokens.join(" ").trim() || strictNormalized;
+  pushStep("legal_suffix_strip", cur, normalized);
+  let transliteration = null;
+  if (detectedScript === "Arab") {
+    transliteration = transliterateArabic(normalized);
+  } else if (detectedScript === "Hang") {
+    transliteration = romanizeHangul(normalized);
+  }
+  const acronym = detectedScript === "Latn" ? computeAcronym(coreTokens) : null;
+  return {
+    original,
+    normalized,
+    strictNormalized,
+    coreTokens,
+    removedSuffixes,
+    acronym,
+    detectedScript,
+    detectedLanguage,
+    transliteration,
+    steps
+  };
+}
+function normalizeExternalIdentifier(namespace, rawValue) {
+  const ns = String(namespace ?? "").trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "_");
+  const raw = String(rawValue ?? "").trim();
+  let val = raw.normalize("NFKC").trim();
+  switch (ns) {
+    case "lei":
+      val = val.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+      break;
+    case "wikidata":
+    case "qid":
+      val = val.replace(/^https?:\/\/(www\.)?wikidata\.org\/(wiki|entity)\//i, "").toUpperCase();
+      break;
+    case "openalex":
+      val = val.replace(/^https?:\/\/(api\.)?openalex\.org\//i, "").toUpperCase();
+      break;
+    case "ror":
+      val = val.replace(/^https?:\/\/ror\.org\//i, "").toLowerCase();
+      break;
+    case "sec_cik":
+    case "cik": {
+      const digits = val.replace(/\D/g, "");
+      val = digits ? digits.padStart(10, "0") : val.toUpperCase();
+      break;
+    }
+    case "doi":
+      val = val.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "").toLowerCase();
+      break;
+    case "pmid":
+      val = val.replace(/^pmid:\s*/i, "").replace(/\D/g, "");
+      break;
+    case "arxiv":
+      val = val.replace(/^arxiv:\s*/i, "").replace(/v\d+$/i, "").toLowerCase();
+      break;
+    case "github_repo":
+    case "github":
+      val = val.replace(/^https?:\/\/(www\.)?github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "").toLowerCase();
+      break;
+    case "npm":
+    case "pypi":
+    case "package":
+      val = val.toLowerCase().replace(/\s+/g, "");
+      break;
+    case "isin":
+    case "cve":
+      val = val.toUpperCase().replace(/\s+/g, "");
+      break;
+    case "mpn":
+    case "gtin":
+    case "ean":
+    case "upc":
+      val = val.toUpperCase().replace(/[\s\-_]+/g, "");
+      break;
+    default:
+      val = val.toLowerCase().replace(/\s+/g, " ");
+      break;
+  }
+  return { namespace: ns, rawValue: raw, normalizedValue: val };
+}
+function buildTransliterationSkeleton(text) {
+  return stripDiacritics(text.toLowerCase()).replace(/[^a-z0-9\s]/g, " ").replace(/\b(al|el)\s+/g, "al").replace(/ph/g, "f").replace(/ck/g, "k").replace(/([a-z])\1+/g, "$1").replace(/[aeiou]/g, "").replace(/\s+/g, "").trim();
+}
+
+// server/global-intelligence/entity-resolution/lexicalSimilarity.ts
+function jaroWinklerSimilarity(a, b) {
+  if (a === b) return a.length === 0 ? 1 : 1;
+  if (!a.length || !b.length) return 0;
+  const maxDist = Math.max(0, Math.floor(Math.max(a.length, b.length) / 2) - 1);
+  const aMatch = new Uint8Array(a.length);
+  const bMatch = new Uint8Array(b.length);
+  let matches = 0;
+  for (let i = 0; i < a.length; i++) {
+    const start = Math.max(0, i - maxDist);
+    const end = Math.min(i + maxDist + 1, b.length);
+    for (let j = start; j < end; j++) {
+      if (bMatch[j]) continue;
+      if (a[i] !== b[j]) continue;
+      aMatch[i] = 1;
+      bMatch[j] = 1;
+      matches++;
+      break;
+    }
+  }
+  if (matches === 0) return 0;
+  let k = 0;
+  let transpositions = 0;
+  for (let i = 0; i < a.length; i++) {
+    if (!aMatch[i]) continue;
+    while (!bMatch[k]) k++;
+    if (a[i] !== b[k]) transpositions++;
+    k++;
+  }
+  const jaro = (matches / a.length + matches / b.length + (matches - transpositions / 2) / matches) / 3;
+  let prefix = 0;
+  const maxPrefix = Math.min(4, a.length, b.length);
+  for (let i = 0; i < maxPrefix; i++) {
+    if (a[i] === b[i]) prefix++;
+    else break;
+  }
+  return Math.min(1, jaro + prefix * 0.1 * (1 - jaro));
+}
+function levenshteinDistance(a, b) {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  const s = a.length > 160 ? a.slice(0, 160) : a;
+  const t2 = b.length > 160 ? b.slice(0, 160) : b;
+  let prev = new Uint16Array(t2.length + 1);
+  let curr = new Uint16Array(t2.length + 1);
+  for (let j = 0; j <= t2.length; j++) prev[j] = j;
+  for (let i = 1; i <= s.length; i++) {
+    curr[0] = i;
+    const ch = s.charCodeAt(i - 1);
+    for (let j = 1; j <= t2.length; j++) {
+      const cost = ch === t2.charCodeAt(j - 1) ? 0 : 1;
+      const del = prev[j] + 1;
+      const ins = curr[j - 1] + 1;
+      const sub = prev[j - 1] + cost;
+      curr[j] = del < ins ? del < sub ? del : sub : ins < sub ? ins : sub;
+    }
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return prev[t2.length];
+}
+function levenshteinRatio(a, b) {
+  if (a === b) return 1;
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen === 0) return 1;
+  return Math.max(0, 1 - levenshteinDistance(a, b) / maxLen);
+}
+function tokenSortRatio(a, b) {
+  const sa = a.split(/\s+/).filter(Boolean).sort().join(" ");
+  const sb = b.split(/\s+/).filter(Boolean).sort().join(" ");
+  return levenshteinRatio(sa, sb);
+}
+function tokenSetRatio(a, b) {
+  const ta = new Set(a.split(/\s+/).filter(Boolean));
+  const tb = new Set(b.split(/\s+/).filter(Boolean));
+  if (ta.size === 0 || tb.size === 0) return 0;
+  const intersection = [];
+  const diffA = [];
+  const diffB = [];
+  for (const tok of ta) {
+    if (tb.has(tok)) intersection.push(tok);
+    else diffA.push(tok);
+  }
+  for (const tok of tb) {
+    if (!ta.has(tok)) diffB.push(tok);
+  }
+  intersection.sort();
+  diffA.sort();
+  diffB.sort();
+  const interStr = intersection.join(" ");
+  const combA = [interStr, ...diffA].filter(Boolean).join(" ");
+  const combB = [interStr, ...diffB].filter(Boolean).join(" ");
+  if (!interStr) {
+    return levenshteinRatio(combA, combB);
+  }
+  return Math.max(
+    levenshteinRatio(interStr, combA),
+    levenshteinRatio(interStr, combB),
+    levenshteinRatio(combA, combB)
+  );
+}
+function charTrigrams(text) {
+  const padded = ` ${text.replace(/\s+/g, " ").trim()} `;
+  const set = /* @__PURE__ */ new Set();
+  if (padded.length < 3) {
+    if (padded.trim()) set.add(padded.trim());
+    return set;
+  }
+  for (let i = 0; i <= padded.length - 3; i++) {
+    set.add(padded.slice(i, i + 3));
+  }
+  return set;
+}
+function trigramJaccard(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const ga = charTrigrams(a);
+  const gb = charTrigrams(b);
+  if (ga.size === 0 || gb.size === 0) return 0;
+  let inter = 0;
+  for (const g of ga) {
+    if (gb.has(g)) inter++;
+  }
+  const union = ga.size + gb.size - inter;
+  return union === 0 ? 0 : inter / union;
+}
+function computeLexicalScores(a, b) {
+  if (!a || !b) {
+    return {
+      combined: 0,
+      jaroWinkler: 0,
+      levenshteinRatio: 0,
+      tokenSortRatio: 0,
+      tokenSetRatio: 0,
+      trigramJaccard: 0
+    };
+  }
+  if (a === b) {
+    return {
+      combined: 1,
+      jaroWinkler: 1,
+      levenshteinRatio: 1,
+      tokenSortRatio: 1,
+      tokenSetRatio: 1,
+      trigramJaccard: 1
+    };
+  }
+  const jw = jaroWinklerSimilarity(a, b);
+  const lev = levenshteinRatio(a, b);
+  const tSort = tokenSortRatio(a, b);
+  const tSet = tokenSetRatio(a, b);
+  const tri = trigramJaccard(a, b);
+  const combined = Number(
+    Math.min(1, 0.3 * jw + 0.25 * lev + 0.2 * tSort + 0.1 * tSet + 0.15 * tri).toFixed(4)
+  );
+  return {
+    combined,
+    jaroWinkler: Number(jw.toFixed(4)),
+    levenshteinRatio: Number(lev.toFixed(4)),
+    tokenSortRatio: Number(tSort.toFixed(4)),
+    tokenSetRatio: Number(tSet.toFixed(4)),
+    trigramJaccard: Number(tri.toFixed(4))
+  };
+}
+function generateBlockingKeys(rawText, options = {}) {
+  const maxKeys = options.maxKeys ?? 24;
+  const norm = normalizeEntityName2(rawText, options.explicitLang);
+  const keys = /* @__PURE__ */ new Map();
+  const add = (blockKind, rawKey) => {
+    const blockKey = rawKey.trim().toLowerCase();
+    if (!blockKey || blockKey.length < 2 || keys.size >= maxKeys) return;
+    keys.set(`${blockKind}:${blockKey}`, { blockKind, blockKey });
+  };
+  const compact = norm.normalized.replace(/\s+/g, "");
+  if (compact.length >= 2) {
+    add("prefix", compact.slice(0, 3));
+    if (compact.length >= 5) {
+      add("prefix", compact.slice(0, 5));
+    }
+  }
+  for (const tok of norm.coreTokens) {
+    if (tok.length >= 2) {
+      add("token", tok);
+    }
+  }
+  if (norm.acronym && norm.acronym.length >= 2) {
+    add("acronym", norm.acronym);
+  }
+  if (compact.length >= 2 && compact.length <= 6 && !norm.normalized.includes(" ")) {
+    add("acronym", compact);
+  }
+  if (norm.transliteration) {
+    const tCompact = norm.transliteration.replace(/\s+/g, "");
+    if (tCompact.length >= 3) {
+      add("translit", tCompact.slice(0, 6));
+      const skel = buildTransliterationSkeleton(norm.transliteration);
+      if (skel.length >= 3) add("translit", skel.slice(0, 8));
+    }
+    for (const tok of norm.transliteration.split(/\s+/).filter((t2) => t2.length >= 3)) {
+      add("token", tok);
+    }
+  } else if (norm.detectedScript === "Latn" && norm.normalized.length >= 3) {
+    const skel = buildTransliterationSkeleton(norm.normalized);
+    if (skel.length >= 3) add("translit", skel.slice(0, 8));
+  }
+  const tris = Array.from(charTrigrams(norm.normalized)).map((g) => g.trim()).filter((g) => g.length === 3);
+  for (const tri of tris.slice(0, 8)) {
+    add("trigram", tri);
+  }
+  return Array.from(keys.values());
+}
+
+// server/global-intelligence/entity-resolution/entityRecognizer.ts
+import crypto71 from "node:crypto";
+var RECOGNIZER_ALGORITHM_VERSION = "gie03-deterministic-ner-v1.0.0";
+var IDENTIFIER_PATTERNS = [
+  {
+    namespace: "cve",
+    regex: /\b(CVE-\d{4}-\d{4,7})\b/gi,
+    defaultTypeKeys: ["VulnerabilityCVE", "Event"]
+  },
+  {
+    namespace: "doi",
+    regex: /\b(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)(10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+)\b/gi,
+    defaultTypeKeys: ["Document", "Dataset", "Concept"],
+    valueGroup: 1
+  },
+  {
+    namespace: "arxiv",
+    regex: /\barXiv:\s*(\d{4}\.\d{4,5}(?:v\d+)?)\b/gi,
+    defaultTypeKeys: ["Document", "Concept"],
+    valueGroup: 1
+  },
+  {
+    namespace: "pmid",
+    regex: /\bPMID:\s*(\d{5,10})\b/gi,
+    defaultTypeKeys: ["Document"],
+    valueGroup: 1
+  },
+  {
+    namespace: "lei",
+    regex: /\bLEI[:\s]+([A-Z0-9]{18}\d{2})\b/g,
+    defaultTypeKeys: ["Company", "Issuer", "Organization"],
+    valueGroup: 1
+  },
+  {
+    namespace: "wikidata",
+    regex: /\b(?:wikidata[:\s]+|https?:\/\/(?:www\.)?wikidata\.org\/(?:wiki|entity)\/)(Q\d{2,10})\b/gi,
+    defaultTypeKeys: ["Organization", "Entity"],
+    valueGroup: 1
+  },
+  {
+    namespace: "sec_cik",
+    regex: /\bCIK[:\s#]+(\d{1,10})\b/gi,
+    defaultTypeKeys: ["Issuer", "Company", "Organization"],
+    valueGroup: 1
+  },
+  {
+    namespace: "isin",
+    regex: /\bISIN[:\s]+([A-Z]{2}[A-Z0-9]{9}\d)\b/g,
+    defaultTypeKeys: ["Security", "Asset"],
+    valueGroup: 1
+  },
+  {
+    namespace: "github_repo",
+    regex: /\bhttps?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?(?=[/\s),.;]|$)/gi,
+    defaultTypeKeys: ["OpenSourceRepo", "SoftwarePackage", "Product"],
+    valueGroup: 1
+  }
+];
+var ORG_SUFFIX_REGEX = /\b([A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ0-9&'’.-]+(?:\s+(?:[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ0-9&'’.-]+|of|and|for|the|de|du|la|le|&)){0,6}\s+(?:Inc\.?|Incorporated|Corp\.?|Corporation|Ltd\.?|Limited|LLC|LLP|PLC|GmbH|AG|S\.?A\.?S\.?|S\.?A\.?R\.?L\.?|S\.?A\.?|N\.?V\.?|B\.?V\.?|K\.?K\.?|Holdings|Group|Technologies|Systems|Semiconductor|Pharmaceuticals|Bank|Financial|Motors|Aerospace|University|Institute|Laboratory|Foundation|Ministry|Commission|Agency|Authority|Regulator))/g;
+var ARABIC_ORG_REGEX = /(?:شركة|مجموعة|مؤسسة|بنك|جامعة|معهد|هيئة|وزارة)\s+[\u0600-\u06FF0-9\s]{2,48}?(?=[،.;:\n!?()]|\s+(?:في|من|على|عن|إلى|التي|الذي|وقد|حيث|و|أو)\b|$)/g;
+var KOREAN_ORG_REGEX = /(?:주식회사\s*[\uAC00-\uD7AFA-Za-z0-9]{2,20}|[\uAC00-\uD7AFA-Za-z0-9]{2,20}\s*(?:주식회사|\(주\)|㈜|전자|자동차|은행|대학교|연구소|그룹))/g;
+var FRENCH_ORG_PREFIX_REGEX = /\b((?:Société|Groupe|Compagnie|Banque|Ministère|Institut|Université|Agence)\s+(?:d['’]|de\s+la\s+|de\s+|des\s+|du\s+)?[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ0-9&'’.-]+(?:\s+[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ0-9&'’.-]+){0,4})/g;
+var FORM_FILING_REGEX = /\b(Form\s+(?:10-K|10-Q|8-K|20-F|S-1|DEF\s+14A))\b/gi;
+var REGULATION_REGEX = /\b(GDPR|CCPA|HIPAA|SOX|EU\s+AI\s+Act|DORA|MiFID\s+II|Basel\s+III|RFC\s+\d{3,5}|ISO\/IEC\s+\d{4,6})\b/g;
+var PERSON_TITLE_REGEX = /\b(?:CEO|CFO|CTO|COO|Chair(?:man|woman|person)?|President|Founder|Director|Professor|Dr\.|Prof\.|Mr\.|Ms\.|M\.|Mme)\s+([A-ZÀ-ÖØ-Ý][a-zà-öø-ÿ'-]+\s+[A-ZÀ-ÖØ-Ý][a-zà-öø-ÿ'-]+(?:\s+[A-ZÀ-ÖØ-Ý][a-zà-öø-ÿ'-]+)?)\b/g;
+var ACRONYM_DEF_REGEX = /\(([A-Z][A-Z0-9]{1,7})\)/g;
+var CAPITALIZED_SPAN_REGEX = /\b([A-ZÀ-ÖØ-Ý][a-zà-öø-ÿ0-9]+(?:\s+[A-ZÀ-ÖØ-Ý][a-zà-öø-ÿ0-9]+){1,3})\b/g;
+var STOP_PHRASES = /* @__PURE__ */ new Set([
+  "the",
+  "this",
+  "that",
+  "these",
+  "those",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+  "united nations",
+  "chief executive officer",
+  "new york",
+  "san francisco",
+  "section",
+  "table",
+  "figure"
+]);
+function resolveTypeUriFromChain(chain, candidateKeys) {
+  for (const key of candidateKeys) {
+    if (chain.typesByUri.has(key)) return key;
+    for (const def of chain.typesByUri.values()) {
+      if (def.typeKey.toLowerCase() === key.toLowerCase() && !def.isAbstract) {
+        return def.uri;
+      }
+    }
+  }
+  for (const def of chain.typesByUri.values()) {
+    if (def.category === "domain_entity" && !def.isAbstract) {
+      return def.uri;
+    }
+  }
+  return null;
+}
+function classifyOrganizationSubtype(name, chain) {
+  const lower = name.toLowerCase();
+  if (/(university|institute|laboratory|연구소|대학교|جامعة|معهد|institut|université)/.test(lower)) {
+    return resolveTypeUriFromChain(chain, ["ResearchInstitution", "Organization"]);
+  }
+  if (/(ministry|commission|agency|authority|regulator|وزارة|هيئة|ministère|agence)/.test(lower)) {
+    return resolveTypeUriFromChain(chain, ["Regulator", "GovernmentBody", "Organization"]);
+  }
+  if (/(foundation|consortium|ngo|association)/.test(lower)) {
+    return resolveTypeUriFromChain(chain, ["NGO", "Organization"]);
+  }
+  if (/(inc|corp|ltd|llc|llp|plc|gmbh|ag|s\.?a|sas|sarl|k\.?k|motors|bank|semiconductor|technologies|holdings|شركة|주식회사|\(주\)|㈜|전자|자동차)/.test(lower)) {
+    return resolveTypeUriFromChain(chain, ["Company", "Issuer", "Organization"]);
+  }
+  return resolveTypeUriFromChain(chain, ["Organization", "Company"]);
+}
+function extractContextWindow(text, start, end, radius) {
+  const left = Math.max(0, start - radius);
+  const right = Math.min(text.length, end + radius);
+  return text.slice(left, right).replace(/\s+/g, " ").trim();
+}
+function newMentionId() {
+  return `gmen_${crypto71.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+function extractStructuredIdentifiers(text) {
+  const results = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const pat of IDENTIFIER_PATTERNS) {
+    pat.regex.lastIndex = 0;
+    let m;
+    while ((m = pat.regex.exec(text)) !== null) {
+      const rawVal = pat.valueGroup ? m[pat.valueGroup] : m[0];
+      if (!rawVal) continue;
+      const innerOffset = pat.valueGroup ? m[0].indexOf(rawVal) : 0;
+      const start = m.index + Math.max(0, innerOffset);
+      const end = start + rawVal.length;
+      const norm = normalizeExternalIdentifier(pat.namespace, rawVal);
+      const key = `${norm.namespace}:${norm.normalizedValue}:${start}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push({
+        namespace: norm.namespace,
+        rawValue: norm.rawValue,
+        normalizedValue: norm.normalizedValue,
+        start,
+        end
+      });
+    }
+  }
+  return results;
+}
+function recognizeEntityMentions(input) {
+  const rawText = String(input.text ?? "");
+  if (!rawText.trim()) return [];
+  const text = rawText.length > 1e5 ? rawText.slice(0, 1e5) : rawText;
+  const maxMentions = Math.min(500, Math.max(1, input.maxMentions ?? 200));
+  const ctxRadius = Math.min(400, Math.max(40, input.contextWindowChars ?? 160));
+  const now = input.recognizedAt ?? (/* @__PURE__ */ new Date()).toISOString();
+  const docLang = detectLanguageHint(text, input.language);
+  const identifiers = extractStructuredIdentifiers(text);
+  const mentions = [];
+  const occupiedSpans = [];
+  const overlapsExisting = (start, end) => occupiedSpans.some((s) => start < s.end && end > s.start);
+  const pushMention = (params) => {
+    if (mentions.length >= maxMentions) return;
+    if (!params.proposedTypeUri) return;
+    const cleaned = params.mentionText.trim();
+    if (cleaned.length < 2) return;
+    const norm = normalizeEntityName2(cleaned, params.language ?? docLang);
+    if (!norm.normalized || STOP_PHRASES.has(norm.normalized)) return;
+    const spanKey = `${params.start}:${params.end}:${norm.normalized}`;
+    if (occupiedSpans.some((s) => s.key === spanKey)) return;
+    const nearbyIds = params.linkedIds ?? identifiers.filter((id) => id.start >= params.start - 40 && id.end <= params.end + 80);
+    mentions.push({
+      mentionId: newMentionId(),
+      tenantScope: input.tenantScope,
+      mentionText: cleaned,
+      normalizedMention: norm.normalized,
+      proposedTypeUri: params.proposedTypeUri,
+      sourceDocumentId: input.sourceDocumentId,
+      blockId: input.blockId ?? null,
+      charStart: params.start,
+      charEnd: params.end,
+      contextWindow: extractContextWindow(text, params.start, params.end, ctxRadius),
+      language: params.language ?? norm.detectedLanguage,
+      script: detectScript(cleaned),
+      extractionMethod: params.extractionMethod,
+      algorithmVersion: RECOGNIZER_ALGORITHM_VERSION,
+      confidence: Number(Math.min(1, Math.max(0.05, params.confidence)).toFixed(4)),
+      ontologyId: input.ontologyChain.ontology.ontologyId,
+      ontologyVersionId: input.ontologyChain.activeVersion.versionId,
+      extractedIdentifiers: nearbyIds,
+      resolutionId: null,
+      resolvedEntityId: null,
+      status: "unconfirmed",
+      recognizedAt: now,
+      createdAt: now
+    });
+    occupiedSpans.push({ start: params.start, end: params.end, key: spanKey });
+  };
+  if (input.knownLexicon && input.knownLexicon.length > 0) {
+    const sorted = [...input.knownLexicon].sort((a, b) => b.label.length - a.label.length);
+    const lowerText = text.toLowerCase();
+    for (const item of sorted) {
+      const target = item.label.trim();
+      if (target.length < 2) continue;
+      const needle = target.toLowerCase();
+      let idx = 0;
+      while ((idx = lowerText.indexOf(needle, idx)) !== -1 && mentions.length < maxMentions) {
+        const end = idx + target.length;
+        const leftChar = idx > 0 ? text[idx - 1] : " ";
+        const rightChar = end < text.length ? text[end] : " ";
+        const isBoundary = !/[\p{L}\p{N}]/u.test(leftChar) && !/[\p{L}\p{N}]/u.test(rightChar);
+        if (isBoundary && !overlapsExisting(idx, end)) {
+          const typeUri = resolveTypeUriFromChain(input.ontologyChain, [item.typeUriOrKey]);
+          pushMention({
+            mentionText: text.slice(idx, end),
+            start: idx,
+            end,
+            proposedTypeUri: typeUri,
+            extractionMethod: "lexicon_match",
+            confidence: 0.78,
+            language: item.language
+          });
+        }
+        idx = end;
+      }
+    }
+  }
+  for (const id of identifiers) {
+    const patDef = IDENTIFIER_PATTERNS.find((p) => p.namespace === id.namespace);
+    const typeUri = resolveTypeUriFromChain(input.ontologyChain, patDef?.defaultTypeKeys ?? ["Entity"]);
+    pushMention({
+      mentionText: id.rawValue,
+      start: id.start,
+      end: id.end,
+      proposedTypeUri: typeUri,
+      extractionMethod: `identifier_pattern:${id.namespace}`,
+      confidence: 0.92,
+      linkedIds: [id]
+    });
+  }
+  for (const [regex, keys, method, conf] of [
+    [FORM_FILING_REGEX, ["Filing", "Document"], "pattern:regulatory_filing", 0.86],
+    [REGULATION_REGEX, ["ProtocolStandard", "Regulation"], "pattern:regulation_or_standard", 0.85]
+  ]) {
+    regex.lastIndex = 0;
+    let m;
+    while ((m = regex.exec(text)) !== null) {
+      if (overlapsExisting(m.index, m.index + m[0].length)) continue;
+      pushMention({
+        mentionText: m[0],
+        start: m.index,
+        end: m.index + m[0].length,
+        proposedTypeUri: resolveTypeUriFromChain(input.ontologyChain, [...keys]),
+        extractionMethod: method,
+        confidence: conf
+      });
+    }
+  }
+  for (const regex of [ORG_SUFFIX_REGEX, FRENCH_ORG_PREFIX_REGEX, ARABIC_ORG_REGEX, KOREAN_ORG_REGEX]) {
+    regex.lastIndex = 0;
+    let m;
+    while ((m = regex.exec(text)) !== null) {
+      const span = (m[1] ?? m[0]).trim();
+      const offset = m.index + m[0].indexOf(span);
+      const end = offset + span.length;
+      if (overlapsExisting(offset, end)) continue;
+      pushMention({
+        mentionText: span,
+        start: offset,
+        end,
+        proposedTypeUri: classifyOrganizationSubtype(span, input.ontologyChain),
+        extractionMethod: "pattern:organization_multilingual",
+        confidence: 0.8
+      });
+    }
+  }
+  PERSON_TITLE_REGEX.lastIndex = 0;
+  let pm;
+  while ((pm = PERSON_TITLE_REGEX.exec(text)) !== null) {
+    const personName = pm[1].trim();
+    const offset = pm.index + pm[0].indexOf(personName);
+    const end = offset + personName.length;
+    if (overlapsExisting(offset, end)) continue;
+    pushMention({
+      mentionText: personName,
+      start: offset,
+      end,
+      proposedTypeUri: resolveTypeUriFromChain(input.ontologyChain, ["Person"]),
+      extractionMethod: "pattern:person_with_role_title",
+      confidence: 0.72
+    });
+  }
+  ACRONYM_DEF_REGEX.lastIndex = 0;
+  let am;
+  while ((am = ACRONYM_DEF_REGEX.exec(text)) !== null) {
+    const acr = am[1];
+    const offset = am.index + 1;
+    const end = offset + acr.length;
+    if (overlapsExisting(offset, end)) continue;
+    pushMention({
+      mentionText: acr,
+      start: offset,
+      end,
+      proposedTypeUri: resolveTypeUriFromChain(input.ontologyChain, ["Organization", "Technology", "Concept"]),
+      extractionMethod: "pattern:parenthetical_acronym",
+      confidence: 0.62
+    });
+  }
+  CAPITALIZED_SPAN_REGEX.lastIndex = 0;
+  let cm;
+  while ((cm = CAPITALIZED_SPAN_REGEX.exec(text)) !== null) {
+    const span = cm[1].trim();
+    const offset = cm.index;
+    const end = offset + span.length;
+    if (overlapsExisting(offset, end)) continue;
+    const norm = normalizeEntityName2(span, docLang);
+    if (STOP_PHRASES.has(norm.normalized)) continue;
+    if (span.split(/\s+/).length < 2) continue;
+    pushMention({
+      mentionText: span,
+      start: offset,
+      end,
+      proposedTypeUri: resolveTypeUriFromChain(input.ontologyChain, ["Organization", "Product", "Technology", "Location"]),
+      extractionMethod: "heuristic:capitalized_span",
+      confidence: 0.45
+    });
+  }
+  return mentions.sort((a, b) => (a.charStart ?? 0) - (b.charStart ?? 0));
+}
+
+// server/global-intelligence/entity-resolution/resolutionPipeline.ts
+var CONTEXT_STOPWORDS = /* @__PURE__ */ new Set([
+  "the",
+  "and",
+  "for",
+  "with",
+  "from",
+  "that",
+  "this",
+  "are",
+  "was",
+  "were",
+  "has",
+  "have",
+  "had",
+  "its",
+  "their",
+  "into",
+  "over",
+  "after",
+  "before",
+  "about",
+  "under",
+  "between",
+  "been",
+  "being",
+  "will",
+  "would",
+  "could",
+  "should",
+  "also",
+  "more",
+  "most",
+  "other",
+  "inc",
+  "corp",
+  "ltd",
+  "llc",
+  "company",
+  "group",
+  "based",
+  "new",
+  "said",
+  "one",
+  "two"
+]);
+function tokenizeContext(text) {
+  const out = /* @__PURE__ */ new Set();
+  const cleaned = text.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}\s]+/gu, " ");
+  for (const tok of cleaned.split(/\s+/)) {
+    if (tok.length >= 3 && !CONTEXT_STOPWORDS.has(tok)) {
+      out.add(tok);
+    }
+  }
+  return out;
+}
+function evaluateOntologyCompatibility(proposedTypeUri, candidateTypeUri, chain) {
+  if (!proposedTypeUri) {
+    return { compatible: true, relation: "unknown" };
+  }
+  if (proposedTypeUri === candidateTypeUri) {
+    return { compatible: true, relation: "exact" };
+  }
+  const getAncestors = (uri) => {
+    const ancestors = [];
+    const seen = /* @__PURE__ */ new Set();
+    let cur = uri;
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      const def = chain.typesByUri.get(cur);
+      if (!def) break;
+      if (def.parentTypeUri) {
+        ancestors.push(def.parentTypeUri);
+      }
+      cur = def.parentTypeUri;
+    }
+    return ancestors;
+  };
+  const propDef = chain.typesByUri.get(proposedTypeUri);
+  const candDef = chain.typesByUri.get(candidateTypeUri);
+  if (!propDef || !candDef) {
+    return { compatible: true, relation: "unknown" };
+  }
+  if (propDef.category !== candDef.category) {
+    return { compatible: false, relation: "incompatible" };
+  }
+  const propAnc = getAncestors(proposedTypeUri);
+  const candAnc = getAncestors(candidateTypeUri);
+  if (propAnc.includes(candidateTypeUri)) {
+    return { compatible: true, relation: "subtype" };
+  }
+  if (candAnc.includes(proposedTypeUri)) {
+    return { compatible: true, relation: "supertype" };
+  }
+  const rootOf = (uri, ancs) => {
+    const meaningful = [uri, ...ancs].filter((u) => {
+      const d = chain.typesByUri.get(u);
+      return d && !d.isAbstract;
+    });
+    return meaningful[meaningful.length - 1] ?? uri;
+  };
+  const propRoot = rootOf(proposedTypeUri, propAnc);
+  const candRoot = rootOf(candidateTypeUri, candAnc);
+  if (propRoot === candRoot) {
+    return { compatible: false, relation: "sibling" };
+  }
+  return { compatible: false, relation: "incompatible" };
+}
+function normalizeCountryCode(raw) {
+  if (!raw) return null;
+  const c3 = raw.trim().toLowerCase();
+  if (!c3) return null;
+  const map = {
+    usa: "us",
+    "united states": "us",
+    "u.s.": "us",
+    "u.s.a.": "us",
+    uk: "gb",
+    "united kingdom": "gb",
+    britain: "gb",
+    france: "fr",
+    germany: "de",
+    japan: "jp",
+    korea: "kr",
+    "south korea": "kr",
+    uae: "ae",
+    "united arab emirates": "ae",
+    "saudi arabia": "sa",
+    qatar: "qa",
+    china: "cn",
+    canada: "ca",
+    switzerland: "ch",
+    netherlands: "nl"
+  };
+  return map[c3] ?? c3;
+}
+function scoreCandidate(input, normalizedInput, normalizedInputIds, candidate, retrievalSources, ontologyChain, config = DEFAULT_RESOLUTION_CONFIG) {
+  const evidenceLines = [];
+  const blockReasons = [];
+  const w = config.weights;
+  let logOdds = config.priorLogOdds;
+  let exactVerifiedIdMatch = false;
+  let exactUnverifiedIdMatch = false;
+  const conflictingIdNamespaces = [];
+  if (normalizedInputIds.length > 0 && candidate.identifiers.length > 0) {
+    const candByNs = /* @__PURE__ */ new Map();
+    for (const cid of candidate.identifiers) {
+      const list = candByNs.get(cid.namespace) ?? [];
+      list.push(cid);
+      candByNs.set(cid.namespace, list);
+    }
+    for (const iid of normalizedInputIds) {
+      const existing = candByNs.get(iid.namespace);
+      if (!existing || existing.length === 0) continue;
+      const matched = existing.find((e) => e.normalizedValue === iid.normalizedValue);
+      if (matched) {
+        if (iid.isVerified || matched.isVerified) {
+          exactVerifiedIdMatch = true;
+          evidenceLines.push(`Exact verified identifier agreement (${iid.namespace}:${iid.normalizedValue}).`);
+        } else {
+          exactUnverifiedIdMatch = true;
+          evidenceLines.push(`Identifier agreement (${iid.namespace}:${iid.normalizedValue}, unverified).`);
+        }
+      } else {
+        if (!conflictingIdNamespaces.includes(iid.namespace)) {
+          conflictingIdNamespaces.push(iid.namespace);
+          evidenceLines.push(
+            `CONFLICTING identifier in namespace "${iid.namespace}": input "${iid.normalizedValue}" vs candidate "${existing.map((e) => e.normalizedValue).join(", ")}".`
+          );
+        }
+      }
+    }
+  }
+  if (conflictingIdNamespaces.length > 0) {
+    logOdds += w.conflictingIdPenalty;
+    blockReasons.push(`Conflicting external identifiers in namespace(s): ${conflictingIdNamespaces.join(", ")}.`);
+  } else if (exactVerifiedIdMatch) {
+    logOdds += w.verifiedIdExact;
+  } else if (exactUnverifiedIdMatch) {
+    logOdds += w.unverifiedIdExact;
+  }
+  const canonicalLex = computeLexicalScores(normalizedInput.normalized, candidate.normalizedName);
+  let bestAliasSimilarity = 0;
+  let matchedAliasText = null;
+  let matchedAliasKind = null;
+  let acronymAgreement = false;
+  let transliterationAgreement = false;
+  const inputSkeleton = buildTransliterationSkeleton(
+    normalizedInput.transliteration ?? normalizedInput.normalized
+  );
+  for (const alias of candidate.aliases) {
+    const lex = computeLexicalScores(normalizedInput.normalized, alias.normalizedAlias);
+    if (lex.combined > bestAliasSimilarity) {
+      bestAliasSimilarity = lex.combined;
+      matchedAliasText = alias.aliasText;
+      matchedAliasKind = alias.aliasKind;
+    }
+    const aliasNorm = normalizeEntityName2(alias.aliasText, alias.language);
+    if (normalizedInput.detectedScript !== aliasNorm.detectedScript && inputSkeleton.length >= 3) {
+      const aliasTarget = aliasNorm.transliteration ?? aliasNorm.normalized;
+      const aliasSkeleton = buildTransliterationSkeleton(aliasTarget);
+      if (aliasSkeleton.length >= 3 && inputSkeleton === aliasSkeleton) {
+        transliterationAgreement = true;
+        matchedAliasText = alias.aliasText;
+        matchedAliasKind = "transliteration";
+      }
+    }
+  }
+  if (!transliterationAgreement && normalizedInput.detectedScript !== candidate.script && inputSkeleton.length >= 3) {
+    const candNorm = normalizeEntityName2(candidate.canonicalName, candidate.language);
+    const candTarget = candNorm.transliteration ?? candNorm.normalized;
+    const candSkeleton = buildTransliterationSkeleton(candTarget);
+    if (candSkeleton.length >= 3 && inputSkeleton === candSkeleton) {
+      transliterationAgreement = true;
+      matchedAliasText = candidate.canonicalName;
+      matchedAliasKind = "transliteration";
+    }
+  }
+  const candNormForAcr = normalizeEntityName2(candidate.canonicalName, candidate.language);
+  const inputCompact = normalizedInput.normalized.replace(/\s+/g, "");
+  const candCompact = candidate.normalizedName.replace(/\s+/g, "");
+  if (normalizedInput.acronym && normalizedInput.acronym === candCompact || candNormForAcr.acronym && candNormForAcr.acronym === inputCompact || candidate.aliases.some(
+    (a) => a.aliasKind === "acronym" && a.normalizedAlias.replace(/\s+/g, "") === inputCompact
+  )) {
+    acronymAgreement = true;
+    evidenceLines.push("Acronym agreement detected.");
+  }
+  const bestLexScore = Math.max(canonicalLex.combined, bestAliasSimilarity);
+  const exactNormalizedCanonical = normalizedInput.normalized === candidate.normalizedName;
+  const exactAlias = bestAliasSimilarity >= 0.999 && matchedAliasText !== null;
+  if (exactNormalizedCanonical) {
+    logOdds += w.exactNormalizedName;
+    evidenceLines.push(`Exact normalized canonical name match ("${candidate.canonicalName}").`);
+  } else if (exactAlias) {
+    logOdds += w.aliasExact;
+    evidenceLines.push(`Exact alias agreement ("${matchedAliasText}", kind=${matchedAliasKind}).`);
+  } else if (bestLexScore >= config.lexicalHighThreshold) {
+    logOdds += w.highLexical;
+    evidenceLines.push(`High lexical similarity (${bestLexScore.toFixed(3)}).`);
+  } else if (bestLexScore >= config.lexicalMediumThreshold) {
+    logOdds += w.mediumLexical;
+    evidenceLines.push(`Moderate lexical similarity (${bestLexScore.toFixed(3)}).`);
+  } else if (!exactVerifiedIdMatch && !exactUnverifiedIdMatch && !acronymAgreement && !transliterationAgreement) {
+    logOdds += w.lowLexicalPenalty;
+  }
+  if (acronymAgreement) logOdds += w.acronymAgreement;
+  if (transliterationAgreement) {
+    logOdds += w.transliterationAgreement;
+    evidenceLines.push(`Cross-script transliteration/romanization agreement ("${matchedAliasText}").`);
+  }
+  const inputCtxTokens = tokenizeContext(
+    [input.contextText ?? "", ...input.contextKeywords ?? []].join(" ")
+  );
+  const candCtxTokens = tokenizeContext(
+    [
+      candidate.description ?? "",
+      ...candidate.contextProfile.domainKeywords ?? [],
+      ...candidate.contextProfile.industries ?? []
+    ].join(" ")
+  );
+  const matchedContextTerms = [];
+  for (const tok of inputCtxTokens) {
+    if (candCtxTokens.has(tok)) matchedContextTerms.push(tok);
+  }
+  const contextOverlapScore = inputCtxTokens.size > 0 && candCtxTokens.size > 0 ? Number((matchedContextTerms.length / Math.min(inputCtxTokens.size, candCtxTokens.size)).toFixed(4)) : 0;
+  let contextConflictPenalty = 0;
+  if (matchedContextTerms.length > 0) {
+    const scaled = Math.min(1, matchedContextTerms.length / 2) * w.contextMatch;
+    logOdds += scaled;
+    evidenceLines.push(`Supporting context keywords: ${matchedContextTerms.slice(0, 6).join(", ")}.`);
+  } else if (inputCtxTokens.size >= 2 && candCtxTokens.size >= 2) {
+    contextConflictPenalty = w.contextConflictPenalty;
+    logOdds += contextConflictPenalty;
+    evidenceLines.push("Context terms do not overlap with candidate profile (homonym caution).");
+  }
+  let countryAgreement = "unknown";
+  const inputCountry = normalizeCountryCode(input.country);
+  const candCountries = (candidate.contextProfile.countries ?? []).concat(candidate.contextProfile.jurisdictions ?? []).map((c3) => normalizeCountryCode(c3)).filter((c3) => Boolean(c3));
+  if (inputCountry && candCountries.length > 0) {
+    if (candCountries.includes(inputCountry)) {
+      countryAgreement = "match";
+      logOdds += w.countryMatch;
+      evidenceLines.push(`Matching country/jurisdiction (${inputCountry.toUpperCase()}).`);
+    } else {
+      countryAgreement = "conflict";
+      logOdds += w.countryConflictPenalty;
+      evidenceLines.push(`Conflicting country/jurisdiction: input "${inputCountry.toUpperCase()}" vs candidate "${candCountries.map((c3) => c3.toUpperCase()).join(", ")}".`);
+    }
+  }
+  let semanticSimilarity = null;
+  let semanticModelUsed = null;
+  if (input.embeddingVector && input.embeddingVector.length > 0 && candidate.embeddingVector && candidate.embeddingVector.length === input.embeddingVector.length && (!input.embeddingModel || !candidate.embeddingModel || input.embeddingModel === candidate.embeddingModel) && (!input.embeddingVersion || !candidate.embeddingVersion || input.embeddingVersion === candidate.embeddingVersion)) {
+    semanticSimilarity = Number(cosineSimilarity(input.embeddingVector, candidate.embeddingVector).toFixed(4));
+    semanticModelUsed = candidate.embeddingModel ?? input.embeddingModel ?? "injected";
+    if (semanticSimilarity >= config.semanticHighThreshold) {
+      logOdds += w.semanticHigh;
+      evidenceLines.push(`High semantic embedding similarity (${semanticSimilarity.toFixed(3)}, ${semanticModelUsed}).`);
+    } else if (semanticSimilarity >= config.semanticMediumThreshold) {
+      logOdds += w.semanticMedium;
+      evidenceLines.push(`Moderate semantic embedding similarity (${semanticSimilarity.toFixed(3)}).`);
+    }
+  }
+  const ontCheck = evaluateOntologyCompatibility(input.proposedTypeUri, candidate.entityTypeUri, ontologyChain);
+  if (ontCheck.relation === "exact") {
+    logOdds += w.ontologyExact;
+    evidenceLines.push("Exact ontology type compatibility.");
+  } else if (ontCheck.relation === "subtype" || ontCheck.relation === "supertype") {
+    logOdds += w.ontologyHierarchy;
+    evidenceLines.push(`Ontology hierarchy compatibility (${ontCheck.relation}).`);
+  } else if (ontCheck.relation === "sibling") {
+    logOdds += w.ontologySiblingPenalty;
+    evidenceLines.push("Ontology type mismatch between sibling classes (requires human review).");
+    blockReasons.push("Ontology type is a sibling class rather than exact or ancestor/subtype.");
+  } else if (ontCheck.relation === "incompatible") {
+    logOdds += w.ontologyIncompatiblePenalty;
+    evidenceLines.push("Incompatible ontology types \u2014 automatic merge blocked.");
+    blockReasons.push(`Incompatible ontology types (${input.proposedTypeUri} vs ${candidate.entityTypeUri}).`);
+  }
+  let graphSharedRelations = 0;
+  const graphConflictingAttributes = [];
+  if (input.relationHints && input.relationHints.length > 0 && candidate.knownRelations.length > 0) {
+    for (const h of input.relationHints) {
+      const hit = candidate.knownRelations.find(
+        (kr) => kr.predicateKey === h.predicateKey && (h.targetEntityId && kr.targetEntityId === h.targetEntityId || h.targetName && kr.targetName && normalizeEntityName2(h.targetName).normalized === normalizeEntityName2(kr.targetName).normalized)
+      );
+      if (hit) {
+        graphSharedRelations++;
+      }
+    }
+    if (graphSharedRelations > 0) {
+      const boost = Math.min(w.graphRelationCap, graphSharedRelations * w.graphRelationPerShared);
+      logOdds += boost;
+      evidenceLines.push(`Graph corroboration: ${graphSharedRelations} shared relationship(s).`);
+    }
+  }
+  if (conflictingIdNamespaces.length > 0) {
+    graphConflictingAttributes.push(...conflictingIdNamespaces.map((ns) => `identifier:${ns}`));
+  }
+  if (countryAgreement === "conflict") {
+    graphConflictingAttributes.push("country");
+  }
+  const calibratedScore = logOddsToScore(logOdds);
+  const hasStrongCorroboration = exactVerifiedIdMatch || exactUnverifiedIdMatch || matchedContextTerms.length > 0 || countryAgreement === "match" || graphSharedRelations > 0;
+  if (!config.allowAutoMergeOnNameAlone && !hasStrongCorroboration) {
+    if (exactNormalizedCanonical || exactAlias || bestLexScore >= config.lexicalHighThreshold) {
+      blockReasons.push("Name/alias similarity alone without corroborating identifier, context, country, or graph evidence.");
+    }
+  }
+  if (!config.allowAutoMergeOnEmbeddingAlone && !hasStrongCorroboration && semanticSimilarity !== null && semanticSimilarity >= config.semanticMediumThreshold) {
+    blockReasons.push("Semantic embedding similarity alone cannot authorize automatic merging.");
+  }
+  return {
+    entityId: candidate.entityId,
+    canonicalName: candidate.canonicalName,
+    entityTypeUri: candidate.entityTypeUri,
+    status: candidate.status,
+    retrievalSources,
+    signals: {
+      exactVerifiedIdMatch,
+      exactUnverifiedIdMatch,
+      conflictingIdNamespaces,
+      canonicalNameSimilarity: canonicalLex.combined,
+      bestAliasSimilarity,
+      matchedAliasText,
+      matchedAliasKind,
+      acronymAgreement,
+      transliterationAgreement,
+      lexicalScore: bestLexScore,
+      jaroWinkler: canonicalLex.jaroWinkler,
+      levenshteinRatio: canonicalLex.levenshteinRatio,
+      tokenSortRatio: canonicalLex.tokenSortRatio,
+      tokenSetRatio: canonicalLex.tokenSetRatio,
+      trigramJaccard: canonicalLex.trigramJaccard,
+      contextOverlapScore,
+      contextConflictPenalty,
+      matchedContextTerms: matchedContextTerms.slice(0, 12),
+      countryAgreement,
+      semanticSimilarity,
+      semanticModelUsed,
+      ontologyCompatible: ontCheck.compatible,
+      ontologyRelation: ontCheck.relation,
+      graphSharedRelations,
+      graphConflictingAttributes,
+      logOdds: Number(logOdds.toFixed(4)),
+      calibratedScore,
+      probabilityCalibrated: config.probabilityCalibrated
+    },
+    evidenceLines,
+    blockedFromAutoMerge: blockReasons.length > 0,
+    blockReasons
+  };
+}
+function decideResolution(scoredCandidates, config = DEFAULT_RESOLUTION_CONFIG) {
+  if (scoredCandidates.length === 0) {
+    return {
+      decision: "NO_MATCH",
+      selected: null,
+      explanation: ["No candidate entities met blocking or identifier retrieval criteria."]
+    };
+  }
+  const ranked = [...scoredCandidates].sort((a, b) => {
+    if (a.signals.exactVerifiedIdMatch !== b.signals.exactVerifiedIdMatch) {
+      return a.signals.exactVerifiedIdMatch ? -1 : 1;
+    }
+    return b.signals.calibratedScore - a.signals.calibratedScore;
+  });
+  const top = ranked[0];
+  const runnerUp = ranked[1] ?? null;
+  if (top.signals.conflictingIdNamespaces.length > 0) {
+    return {
+      decision: "CONFLICTING_IDENTIFIERS",
+      selected: top,
+      explanation: [
+        `Candidate "${top.canonicalName}" has conflicting external identifier(s) in namespace(s): ${top.signals.conflictingIdNamespaces.join(", ")}.`,
+        "Automatic merge halted; routed for human investigation.",
+        ...top.evidenceLines
+      ]
+    };
+  }
+  const conflictCandidate = ranked.find(
+    (c3) => c3.signals.conflictingIdNamespaces.length > 0 && (c3.signals.canonicalNameSimilarity >= 0.85 || c3.signals.bestAliasSimilarity >= 0.85)
+  );
+  if (conflictCandidate && !top.signals.exactVerifiedIdMatch) {
+    return {
+      decision: "CONFLICTING_IDENTIFIERS",
+      selected: conflictCandidate,
+      explanation: [
+        `Name-matching candidate "${conflictCandidate.canonicalName}" conflicts on namespace-qualified identifier(s): ${conflictCandidate.signals.conflictingIdNamespaces.join(", ")}.`,
+        "Automatic merge halted; routed for human investigation.",
+        ...conflictCandidate.evidenceLines
+      ]
+    };
+  }
+  if (runnerUp && !top.signals.exactVerifiedIdMatch && top.signals.calibratedScore >= config.possibleMatchScore && runnerUp.signals.calibratedScore >= config.possibleMatchScore && Math.abs(top.signals.calibratedScore - runnerUp.signals.calibratedScore) <= config.ambiguityMargin) {
+    return {
+      decision: "AMBIGUOUS",
+      selected: null,
+      explanation: [
+        `Top candidates "${top.canonicalName}" (${top.signals.calibratedScore.toFixed(3)}) and "${runnerUp.canonicalName}" (${runnerUp.signals.calibratedScore.toFixed(3)}) are within the ambiguity margin (${config.ambiguityMargin}).`,
+        "Additional context or human review is required."
+      ]
+    };
+  }
+  if (top.signals.exactVerifiedIdMatch && top.signals.ontologyCompatible && top.signals.calibratedScore >= config.exactMatchScore && !top.blockedFromAutoMerge) {
+    return {
+      decision: "EXACT_MATCH",
+      selected: top,
+      explanation: [
+        `Exact match confirmed with "${top.canonicalName}" (score=${top.signals.calibratedScore.toFixed(3)}, calibrated=${config.probabilityCalibrated}).`,
+        ...top.evidenceLines
+      ]
+    };
+  }
+  if (top.signals.calibratedScore >= config.highConfidenceScore && !top.blockedFromAutoMerge) {
+    return {
+      decision: "HIGH_CONFIDENCE_MATCH",
+      selected: top,
+      explanation: [
+        `High-confidence match with "${top.canonicalName}" (score=${top.signals.calibratedScore.toFixed(3)}, calibrated=${config.probabilityCalibrated}).`,
+        ...top.evidenceLines
+      ]
+    };
+  }
+  if (top.signals.calibratedScore >= config.possibleMatchScore && top.blockedFromAutoMerge) {
+    return {
+      decision: "HUMAN_REVIEW_REQUIRED",
+      selected: top,
+      explanation: [
+        `Candidate "${top.canonicalName}" scored ${top.signals.calibratedScore.toFixed(3)} but automatic matching was blocked.`,
+        ...top.blockReasons,
+        ...top.evidenceLines
+      ]
+    };
+  }
+  if (top.signals.calibratedScore >= config.possibleMatchScore) {
+    return {
+      decision: "POSSIBLE_MATCH",
+      selected: top,
+      explanation: [
+        `Possible match with "${top.canonicalName}" (score=${top.signals.calibratedScore.toFixed(3)}). Not sufficient for automatic merge.`,
+        ...top.evidenceLines
+      ]
+    };
+  }
+  if (top.signals.transliterationAgreement) {
+    return {
+      decision: "HUMAN_REVIEW_REQUIRED",
+      selected: top,
+      explanation: [
+        `Cross-script transliteration candidate "${top.canonicalName}" surfaced; automatic merge forbidden without verification.`,
+        ...top.evidenceLines
+      ]
+    };
+  }
+  return {
+    decision: "NO_MATCH",
+    selected: null,
+    explanation: [
+      `Top candidate "${top.canonicalName}" scored ${top.signals.calibratedScore.toFixed(3)} (below threshold ${config.possibleMatchScore}).`,
+      ...top.evidenceLines
+    ]
+  };
+}
+function prepareInputIdentifiers(identifiers) {
+  if (!identifiers || identifiers.length === 0) return [];
+  return identifiers.filter((i) => i && i.namespace && i.value).map((i) => {
+    const norm = normalizeExternalIdentifier(i.namespace, i.value);
+    return {
+      namespace: norm.namespace,
+      rawValue: norm.rawValue,
+      normalizedValue: norm.normalizedValue,
+      isVerified: Boolean(i.isVerified)
+    };
+  });
+}
+
+// server/global-intelligence/entity-resolution/entityStore.ts
+import crypto72 from "node:crypto";
+var SQLITE_GIE_ENTITIES_UP_SQL = `
+CREATE TABLE IF NOT EXISTS gid_entities (
+  entity_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  entity_type_uri TEXT NOT NULL,
+  canonical_name TEXT NOT NULL,
+  normalized_name TEXT NOT NULL,
+  language TEXT NOT NULL DEFAULT 'und',
+  script TEXT NOT NULL DEFAULT 'Latn',
+  description TEXT NOT NULL DEFAULT '',
+  ontology_id TEXT NOT NULL,
+  ontology_version_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'merged', 'deprecated', 'pending_review')),
+  merged_into_entity_id TEXT,
+  context_profile_json TEXT NOT NULL DEFAULT '{}',
+  attributes_json TEXT NOT NULL DEFAULT '{}',
+  known_relations_json TEXT NOT NULL DEFAULT '[]',
+  embedding_json TEXT,
+  embedding_model TEXT,
+  embedding_version TEXT,
+  embedding_dim INTEGER,
+  first_observed_at TEXT NOT NULL,
+  last_observed_at TEXT NOT NULL,
+  created_by_user_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_entities_scope_type ON gid_entities(tenant_scope, entity_type_uri, status);
+CREATE INDEX IF NOT EXISTS idx_gid_entities_scope_norm ON gid_entities(tenant_scope, normalized_name, status);
+CREATE INDEX IF NOT EXISTS idx_gid_entities_merged_into ON gid_entities(merged_into_entity_id);
+
+CREATE TABLE IF NOT EXISTS gid_entity_aliases (
+  alias_id TEXT PRIMARY KEY,
+  entity_id TEXT NOT NULL REFERENCES gid_entities(entity_id) ON DELETE CASCADE,
+  tenant_scope TEXT NOT NULL,
+  alias_text TEXT NOT NULL,
+  normalized_alias TEXT NOT NULL,
+  alias_kind TEXT NOT NULL DEFAULT 'alternative' CHECK (alias_kind IN ('canonical', 'legal_name', 'acronym', 'abbreviation', 'historical', 'transliteration', 'localized', 'alternative', 'brand')),
+  language TEXT NOT NULL DEFAULT 'und',
+  script TEXT NOT NULL DEFAULT 'Latn',
+  is_primary INTEGER NOT NULL DEFAULT 0,
+  source_ref TEXT,
+  confidence REAL NOT NULL DEFAULT 1.0,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gid_entity_aliases_unique ON gid_entity_aliases(entity_id, normalized_alias, alias_kind, language);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_aliases_lookup ON gid_entity_aliases(tenant_scope, normalized_alias);
+
+CREATE TABLE IF NOT EXISTS gid_entity_identifiers (
+  identifier_id TEXT PRIMARY KEY,
+  entity_id TEXT NOT NULL REFERENCES gid_entities(entity_id) ON DELETE CASCADE,
+  tenant_scope TEXT NOT NULL,
+  namespace TEXT NOT NULL,
+  raw_value TEXT NOT NULL,
+  normalized_value TEXT NOT NULL,
+  is_verified INTEGER NOT NULL DEFAULT 0,
+  source_ref TEXT,
+  confidence REAL NOT NULL DEFAULT 1.0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gid_entity_identifiers_scope_ns_val ON gid_entity_identifiers(tenant_scope, namespace, normalized_value, entity_id);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_identifiers_lookup ON gid_entity_identifiers(tenant_scope, namespace, normalized_value);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_identifiers_entity ON gid_entity_identifiers(entity_id);
+
+CREATE TABLE IF NOT EXISTS gid_entity_blocks (
+  block_row_id TEXT PRIMARY KEY,
+  entity_id TEXT NOT NULL REFERENCES gid_entities(entity_id) ON DELETE CASCADE,
+  tenant_scope TEXT NOT NULL,
+  block_kind TEXT NOT NULL CHECK (block_kind IN ('prefix', 'token', 'acronym', 'trigram', 'translit')),
+  block_key TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gid_entity_blocks_unique ON gid_entity_blocks(entity_id, block_kind, block_key);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_blocks_lookup ON gid_entity_blocks(tenant_scope, block_kind, block_key);
+
+CREATE TABLE IF NOT EXISTS gid_entity_mentions (
+  mention_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  mention_text TEXT NOT NULL,
+  normalized_mention TEXT NOT NULL,
+  proposed_type_uri TEXT NOT NULL,
+  source_document_id TEXT NOT NULL,
+  block_id TEXT,
+  char_start INTEGER,
+  char_end INTEGER,
+  context_window TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT 'und',
+  script TEXT NOT NULL DEFAULT 'Latn',
+  extraction_method TEXT NOT NULL,
+  algorithm_version TEXT NOT NULL,
+  confidence REAL NOT NULL,
+  ontology_id TEXT NOT NULL,
+  ontology_version_id TEXT NOT NULL,
+  extracted_identifiers_json TEXT NOT NULL DEFAULT '[]',
+  resolution_id TEXT,
+  resolved_entity_id TEXT,
+  status TEXT NOT NULL DEFAULT 'unconfirmed' CHECK (status IN ('unconfirmed', 'resolved', 'needs_review', 'rejected')),
+  recognized_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_mentions_doc ON gid_entity_mentions(tenant_scope, source_document_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_mentions_norm ON gid_entity_mentions(tenant_scope, normalized_mention);
+
+CREATE TABLE IF NOT EXISTS gid_entity_resolutions (
+  resolution_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  mention_id TEXT,
+  input_name TEXT NOT NULL,
+  normalized_input TEXT NOT NULL,
+  proposed_type_uri TEXT,
+  decision TEXT NOT NULL CHECK (decision IN (
+    'EXACT_MATCH',
+    'HIGH_CONFIDENCE_MATCH',
+    'POSSIBLE_MATCH',
+    'NO_MATCH',
+    'AMBIGUOUS',
+    'CONFLICTING_IDENTIFIERS',
+    'HUMAN_REVIEW_REQUIRED'
+  )),
+  selected_entity_id TEXT,
+  score REAL NOT NULL,
+  log_odds REAL NOT NULL,
+  threshold_profile TEXT NOT NULL,
+  ontology_id TEXT NOT NULL,
+  ontology_version_id TEXT NOT NULL,
+  signals_json TEXT NOT NULL DEFAULT '{}',
+  candidates_json TEXT NOT NULL DEFAULT '[]',
+  explanation_json TEXT NOT NULL DEFAULT '[]',
+  latency_ms REAL NOT NULL DEFAULT 0,
+  created_by_user_id TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_resolutions_scope ON gid_entity_resolutions(tenant_scope, decision, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_resolutions_entity ON gid_entity_resolutions(tenant_scope, selected_entity_id);
+
+CREATE TABLE IF NOT EXISTS gid_entity_merge_events (
+  merge_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  operation_kind TEXT NOT NULL CHECK (operation_kind IN ('merge', 'split')),
+  surviving_entity_id TEXT NOT NULL,
+  absorbed_entity_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'reversed')),
+  reason TEXT NOT NULL,
+  actor_type TEXT NOT NULL,
+  actor_id TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL DEFAULT '{}',
+  reversed_at TEXT,
+  reversed_by_actor_id TEXT,
+  reversal_reason TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_merges_scope ON gid_entity_merge_events(tenant_scope, surviving_entity_id, status);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_merges_absorbed ON gid_entity_merge_events(tenant_scope, absorbed_entity_id);
+
+CREATE TABLE IF NOT EXISTS gid_entity_identity_history (
+  history_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  actor_type TEXT NOT NULL,
+  actor_id TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  previous_state_json TEXT,
+  new_state_json TEXT,
+  related_entity_id TEXT,
+  merge_id TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_history_entity ON gid_entity_identity_history(tenant_scope, entity_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS gid_entity_review_queue (
+  review_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  review_kind TEXT NOT NULL CHECK (review_kind IN ('resolution_disambiguation', 'identifier_conflict', 'merge_approval', 'split_request')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'deferred')),
+  resolution_id TEXT,
+  mention_id TEXT,
+  primary_entity_id TEXT,
+  candidate_entity_id TEXT,
+  reason TEXT NOT NULL,
+  evidence_json TEXT NOT NULL DEFAULT '{}',
+  requested_by_user_id TEXT,
+  decided_by_user_id TEXT,
+  decision_notes TEXT,
+  decided_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_entity_reviews_status ON gid_entity_review_queue(tenant_scope, status, created_at DESC);
+`;
+var initializedSqliteDbs4 = /* @__PURE__ */ new WeakSet();
+function ensureSqliteEntitySchema(db) {
+  if (initializedSqliteDbs4.has(db)) return;
+  db.exec(SQLITE_GIE_ENTITIES_UP_SQL);
+  initializedSqliteDbs4.add(db);
+}
+function toPgSql2(sql) {
+  let idx = 0;
+  return sql.replace(/\?/g, () => `$${++idx}`);
+}
+function safeJson2(raw, fallback) {
+  if (typeof raw !== "string") return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+function mapEntityRow2(r2) {
+  return {
+    entityId: String(r2.entity_id),
+    tenantScope: String(r2.tenant_scope),
+    entityTypeUri: String(r2.entity_type_uri),
+    canonicalName: String(r2.canonical_name),
+    normalizedName: String(r2.normalized_name),
+    language: String(r2.language ?? "und"),
+    script: String(r2.script ?? "Latn"),
+    description: String(r2.description ?? ""),
+    ontologyId: String(r2.ontology_id),
+    ontologyVersionId: String(r2.ontology_version_id),
+    status: String(r2.status),
+    mergedIntoEntityId: r2.merged_into_entity_id ? String(r2.merged_into_entity_id) : null,
+    contextProfile: safeJson2(r2.context_profile_json, {}),
+    attributes: safeJson2(r2.attributes_json, {}),
+    knownRelations: safeJson2(r2.known_relations_json, []),
+    embeddingVector: r2.embedding_json ? safeJson2(r2.embedding_json, null) : null,
+    embeddingModel: r2.embedding_model ? String(r2.embedding_model) : null,
+    embeddingVersion: r2.embedding_version ? String(r2.embedding_version) : null,
+    embeddingDim: r2.embedding_dim !== null && r2.embedding_dim !== void 0 ? Number(r2.embedding_dim) : null,
+    firstObservedAt: String(r2.first_observed_at),
+    lastObservedAt: String(r2.last_observed_at),
+    createdByUserId: r2.created_by_user_id ? String(r2.created_by_user_id) : null,
+    createdAt: String(r2.created_at),
+    updatedAt: String(r2.updated_at)
+  };
+}
+function mapAliasRow(r2) {
+  return {
+    aliasId: String(r2.alias_id),
+    entityId: String(r2.entity_id),
+    tenantScope: String(r2.tenant_scope),
+    aliasText: String(r2.alias_text),
+    normalizedAlias: String(r2.normalized_alias),
+    aliasKind: String(r2.alias_kind),
+    language: String(r2.language ?? "und"),
+    script: String(r2.script ?? "Latn"),
+    isPrimary: Number(r2.is_primary) === 1 || r2.is_primary === true,
+    sourceRef: r2.source_ref ? String(r2.source_ref) : null,
+    confidence: Number(r2.confidence ?? 1),
+    createdAt: String(r2.created_at)
+  };
+}
+function mapIdentifierRow(r2) {
+  return {
+    identifierId: String(r2.identifier_id),
+    entityId: String(r2.entity_id),
+    tenantScope: String(r2.tenant_scope),
+    namespace: String(r2.namespace),
+    rawValue: String(r2.raw_value),
+    normalizedValue: String(r2.normalized_value),
+    isVerified: Number(r2.is_verified) === 1 || r2.is_verified === true,
+    sourceRef: r2.source_ref ? String(r2.source_ref) : null,
+    confidence: Number(r2.confidence ?? 1),
+    createdAt: String(r2.created_at),
+    updatedAt: String(r2.updated_at)
+  };
+}
+function mapMentionRow(r2) {
+  return {
+    mentionId: String(r2.mention_id),
+    tenantScope: String(r2.tenant_scope),
+    mentionText: String(r2.mention_text),
+    normalizedMention: String(r2.normalized_mention),
+    proposedTypeUri: String(r2.proposed_type_uri),
+    sourceDocumentId: String(r2.source_document_id),
+    blockId: r2.block_id ? String(r2.block_id) : null,
+    charStart: r2.char_start !== null && r2.char_start !== void 0 ? Number(r2.char_start) : null,
+    charEnd: r2.char_end !== null && r2.char_end !== void 0 ? Number(r2.char_end) : null,
+    contextWindow: String(r2.context_window ?? ""),
+    language: String(r2.language ?? "und"),
+    script: String(r2.script ?? "Latn"),
+    extractionMethod: String(r2.extraction_method),
+    algorithmVersion: String(r2.algorithm_version),
+    confidence: Number(r2.confidence),
+    ontologyId: String(r2.ontology_id),
+    ontologyVersionId: String(r2.ontology_version_id),
+    extractedIdentifiers: safeJson2(r2.extracted_identifiers_json, []),
+    resolutionId: r2.resolution_id ? String(r2.resolution_id) : null,
+    resolvedEntityId: r2.resolved_entity_id ? String(r2.resolved_entity_id) : null,
+    status: String(r2.status),
+    recognizedAt: String(r2.recognized_at),
+    createdAt: String(r2.created_at)
+  };
+}
+function mapResolutionRow(r2) {
+  const candidates = safeJson2(r2.candidates_json, []);
+  const selectedId = r2.selected_entity_id ? String(r2.selected_entity_id) : null;
+  const selectedCand = selectedId ? candidates.find((c3) => c3.entityId === selectedId) : null;
+  return {
+    resolutionId: String(r2.resolution_id),
+    tenantScope: String(r2.tenant_scope),
+    mentionId: r2.mention_id ? String(r2.mention_id) : null,
+    inputName: String(r2.input_name),
+    normalizedInput: String(r2.normalized_input),
+    proposedTypeUri: r2.proposed_type_uri ? String(r2.proposed_type_uri) : null,
+    decision: String(r2.decision),
+    selectedEntityId: selectedId,
+    selectedEntityName: selectedCand?.canonicalName ?? null,
+    score: Number(r2.score),
+    logOdds: Number(r2.log_odds),
+    thresholdProfile: String(r2.threshold_profile),
+    ontologyId: String(r2.ontology_id),
+    ontologyVersionId: String(r2.ontology_version_id),
+    signals: r2.signals_json ? safeJson2(r2.signals_json, null) : null,
+    candidates,
+    explanation: safeJson2(r2.explanation_json, []),
+    latencyMs: Number(r2.latency_ms ?? 0),
+    candidateRetrievalMs: 0,
+    createdByUserId: r2.created_by_user_id ? String(r2.created_by_user_id) : null,
+    createdAt: String(r2.created_at)
+  };
+}
+function mapMergeRow(r2) {
+  return {
+    mergeId: String(r2.merge_id),
+    tenantScope: String(r2.tenant_scope),
+    operationKind: String(r2.operation_kind),
+    survivingEntityId: String(r2.surviving_entity_id),
+    absorbedEntityId: String(r2.absorbed_entity_id),
+    status: String(r2.status),
+    reason: String(r2.reason),
+    actorType: String(r2.actor_type),
+    actorId: String(r2.actor_id),
+    snapshot: safeJson2(r2.snapshot_json, {}),
+    reversedAt: r2.reversed_at ? String(r2.reversed_at) : null,
+    reversedByActorId: r2.reversed_by_actor_id ? String(r2.reversed_by_actor_id) : null,
+    reversalReason: r2.reversal_reason ? String(r2.reversal_reason) : null,
+    createdAt: String(r2.created_at)
+  };
+}
+function mapHistoryRow(r2) {
+  return {
+    historyId: String(r2.history_id),
+    tenantScope: String(r2.tenant_scope),
+    entityId: String(r2.entity_id),
+    eventType: String(r2.event_type),
+    actorType: String(r2.actor_type),
+    actorId: String(r2.actor_id),
+    reason: String(r2.reason ?? ""),
+    previousState: r2.previous_state_json ? safeJson2(r2.previous_state_json, null) : null,
+    newState: r2.new_state_json ? safeJson2(r2.new_state_json, null) : null,
+    relatedEntityId: r2.related_entity_id ? String(r2.related_entity_id) : null,
+    mergeId: r2.merge_id ? String(r2.merge_id) : null,
+    createdAt: String(r2.created_at)
+  };
+}
+function mapReviewRow(r2) {
+  return {
+    reviewId: String(r2.review_id),
+    tenantScope: String(r2.tenant_scope),
+    reviewKind: String(r2.review_kind),
+    status: String(r2.status),
+    resolutionId: r2.resolution_id ? String(r2.resolution_id) : null,
+    mentionId: r2.mention_id ? String(r2.mention_id) : null,
+    primaryEntityId: r2.primary_entity_id ? String(r2.primary_entity_id) : null,
+    candidateEntityId: r2.candidate_entity_id ? String(r2.candidate_entity_id) : null,
+    reason: String(r2.reason),
+    evidence: safeJson2(r2.evidence_json, {}),
+    requestedByUserId: r2.requested_by_user_id ? String(r2.requested_by_user_id) : null,
+    decidedByUserId: r2.decided_by_user_id ? String(r2.decided_by_user_id) : null,
+    decisionNotes: r2.decision_notes ? String(r2.decision_notes) : null,
+    decidedAt: r2.decided_at ? String(r2.decided_at) : null,
+    createdAt: String(r2.created_at),
+    updatedAt: String(r2.updated_at)
+  };
+}
+var EntityStore = class {
+  constructor(options = {}) {
+    this.explicitSqlite = options.sqliteDb;
+    this.explicitPg = options.pgAdapter;
+  }
+  resolveBackend() {
+    if (this.explicitPg) return { driver: "postgres", db: this.explicitPg };
+    if (this.explicitSqlite) {
+      ensureSqliteEntitySchema(this.explicitSqlite);
+      return { driver: "sqlite", db: this.explicitSqlite };
+    }
+    const pg3 = getPostgresAdapter();
+    if (pg3) return { driver: "postgres", db: pg3 };
+    const pDb = getDatabase();
+    const raw = pDb.rawDb ?? pDb.db;
+    if (!raw) {
+      throw new GieError("Database handle unavailable for Global Intelligence Engine.", 503, "DB_UNAVAILABLE");
+    }
+    ensureSqliteEntitySchema(raw);
+    return { driver: "sqlite", db: raw };
+  }
+  async queryAll(sql, params = []) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      const res = await backend.db.executeQuery(toPgSql2(sql), params);
+      return res.rows ?? [];
+    }
+    return backend.db.prepare(sql).all(...params);
+  }
+  async queryOne(sql, params = []) {
+    const rows = await this.queryAll(sql, params);
+    return rows[0] ?? null;
+  }
+  async execute(sql, params = []) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      await backend.db.executeQuery(toPgSql2(sql), params);
+      return;
+    }
+    backend.db.prepare(sql).run(...params);
+  }
+  async runInTransaction(fn) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      return backend.db.runInTransaction(fn);
+    }
+    backend.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = await fn();
+      backend.db.exec("COMMIT");
+      return result;
+    } catch (err) {
+      try {
+        backend.db.exec("ROLLBACK");
+      } catch {
+      }
+      throw err;
+    }
+  }
+  // ---- Entities ----
+  async insertEntity(e) {
+    await this.execute(
+      `INSERT INTO gid_entities (
+        entity_id, tenant_scope, entity_type_uri, canonical_name, normalized_name,
+        language, script, description, ontology_id, ontology_version_id, status,
+        merged_into_entity_id, context_profile_json, attributes_json, known_relations_json,
+        embedding_json, embedding_model, embedding_version, embedding_dim,
+        first_observed_at, last_observed_at, created_by_user_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        e.entityId,
+        e.tenantScope,
+        e.entityTypeUri,
+        e.canonicalName,
+        e.normalizedName,
+        e.language,
+        e.script,
+        e.description,
+        e.ontologyId,
+        e.ontologyVersionId,
+        e.status,
+        e.mergedIntoEntityId,
+        JSON.stringify(e.contextProfile ?? {}),
+        JSON.stringify(e.attributes ?? {}),
+        JSON.stringify(e.knownRelations ?? []),
+        e.embeddingVector ? JSON.stringify(e.embeddingVector) : null,
+        e.embeddingModel,
+        e.embeddingVersion,
+        e.embeddingDim,
+        e.firstObservedAt,
+        e.lastObservedAt,
+        e.createdByUserId,
+        e.createdAt,
+        e.updatedAt
+      ]
+    );
+  }
+  async getEntityById(entityId) {
+    const row = await this.queryOne(`SELECT * FROM gid_entities WHERE entity_id = ?`, [entityId]);
+    return row ? mapEntityRow2(row) : null;
+  }
+  async getEntitiesByIds(entityIds, tenantScope, includeGlobal = false) {
+    if (entityIds.length === 0) return [];
+    const unique = Array.from(new Set(entityIds));
+    const placeholders = unique.map(() => "?").join(", ");
+    const sql = includeGlobal ? `SELECT * FROM gid_entities WHERE entity_id IN (${placeholders}) AND (tenant_scope = ? OR tenant_scope = 'global')` : `SELECT * FROM gid_entities WHERE entity_id IN (${placeholders}) AND tenant_scope = ?`;
+    const rows = await this.queryAll(sql, [...unique, tenantScope]);
+    return rows.map(mapEntityRow2);
+  }
+  async getEntityProfilesByIds(entityIds, tenantScope, includeGlobal = false) {
+    const entities = await this.getEntitiesByIds(entityIds, tenantScope, includeGlobal);
+    if (entities.length === 0) return [];
+    const foundIds = entities.map((e) => e.entityId);
+    const placeholders = foundIds.map(() => "?").join(", ");
+    const [aliasRows, idRows] = await Promise.all([
+      this.queryAll(`SELECT * FROM gid_entity_aliases WHERE entity_id IN (${placeholders})`, foundIds),
+      this.queryAll(`SELECT * FROM gid_entity_identifiers WHERE entity_id IN (${placeholders})`, foundIds)
+    ]);
+    const aliasesByEntity = /* @__PURE__ */ new Map();
+    for (const r2 of aliasRows) {
+      const a = mapAliasRow(r2);
+      const list = aliasesByEntity.get(a.entityId) ?? [];
+      list.push(a);
+      aliasesByEntity.set(a.entityId, list);
+    }
+    const idsByEntity = /* @__PURE__ */ new Map();
+    for (const r2 of idRows) {
+      const id = mapIdentifierRow(r2);
+      const list = idsByEntity.get(id.entityId) ?? [];
+      list.push(id);
+      idsByEntity.set(id.entityId, list);
+    }
+    return entities.map((e) => ({
+      ...e,
+      aliases: aliasesByEntity.get(e.entityId) ?? [],
+      identifiers: idsByEntity.get(e.entityId) ?? []
+    }));
+  }
+  async listEntities(tenantScope, opts = {}) {
+    const limit = Math.min(200, Math.max(1, opts.limit ?? 50));
+    const where = [];
+    const params = [];
+    if (opts.includeGlobal) {
+      where.push(`(tenant_scope = ? OR tenant_scope = 'global')`);
+      params.push(tenantScope);
+    } else {
+      where.push(`tenant_scope = ?`);
+      params.push(tenantScope);
+    }
+    if (opts.entityTypeUri) {
+      where.push(`entity_type_uri = ?`);
+      params.push(opts.entityTypeUri);
+    }
+    if (opts.status) {
+      where.push(`status = ?`);
+      params.push(opts.status);
+    }
+    params.push(limit);
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_entities WHERE ${where.join(" AND ")} ORDER BY updated_at DESC LIMIT ?`,
+      params
+    );
+    return rows.map(mapEntityRow2);
+  }
+  async updateEntityStatus(entityId, status, mergedIntoEntityId, updatedAt) {
+    await this.execute(
+      `UPDATE gid_entities SET status = ?, merged_into_entity_id = ?, updated_at = ? WHERE entity_id = ?`,
+      [status, mergedIntoEntityId, updatedAt, entityId]
+    );
+  }
+  async updateEntityMergeFields(entityId, contextProfile, knownRelations, updatedAt) {
+    await this.execute(
+      `UPDATE gid_entities SET context_profile_json = ?, known_relations_json = ?, last_observed_at = ?, updated_at = ? WHERE entity_id = ?`,
+      [JSON.stringify(contextProfile), JSON.stringify(knownRelations), updatedAt, updatedAt, entityId]
+    );
+  }
+  // ---- Aliases ----
+  async insertAlias(a) {
+    await this.execute(
+      `INSERT INTO gid_entity_aliases (
+        alias_id, entity_id, tenant_scope, alias_text, normalized_alias, alias_kind,
+        language, script, is_primary, source_ref, confidence, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        a.aliasId,
+        a.entityId,
+        a.tenantScope,
+        a.aliasText,
+        a.normalizedAlias,
+        a.aliasKind,
+        a.language,
+        a.script,
+        a.isPrimary ? 1 : 0,
+        a.sourceRef,
+        a.confidence,
+        a.createdAt
+      ]
+    );
+  }
+  async listAliases(entityId) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_entity_aliases WHERE entity_id = ? ORDER BY is_primary DESC, created_at ASC`,
+      [entityId]
+    );
+    return rows.map(mapAliasRow);
+  }
+  async deleteAliasesByIds(aliasIds) {
+    if (aliasIds.length === 0) return;
+    const placeholders = aliasIds.map(() => "?").join(", ");
+    await this.execute(`DELETE FROM gid_entity_aliases WHERE alias_id IN (${placeholders})`, aliasIds);
+  }
+  // ---- External Identifiers ----
+  async insertIdentifier(id) {
+    await this.execute(
+      `INSERT INTO gid_entity_identifiers (
+        identifier_id, entity_id, tenant_scope, namespace, raw_value, normalized_value,
+        is_verified, source_ref, confidence, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id.identifierId,
+        id.entityId,
+        id.tenantScope,
+        id.namespace,
+        id.rawValue,
+        id.normalizedValue,
+        id.isVerified ? 1 : 0,
+        id.sourceRef,
+        id.confidence,
+        id.createdAt,
+        id.updatedAt
+      ]
+    );
+  }
+  async listIdentifiers(entityId) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_entity_identifiers WHERE entity_id = ? ORDER BY is_verified DESC, namespace ASC`,
+      [entityId]
+    );
+    return rows.map(mapIdentifierRow);
+  }
+  async deleteIdentifiersByIds(identifierIds) {
+    if (identifierIds.length === 0) return;
+    const placeholders = identifierIds.map(() => "?").join(", ");
+    await this.execute(`DELETE FROM gid_entity_identifiers WHERE identifier_id IN (${placeholders})`, identifierIds);
+  }
+  // ---- Blocking Keys ----
+  async upsertBlockingKeys(entityId, tenantScope, entries, createdAt) {
+    for (const entry of entries) {
+      const digest = crypto72.createHash("sha256").update(`${entityId}:${entry.blockKind}:${entry.blockKey}`).digest("hex").slice(0, 24);
+      const id = `gblk_${digest}`;
+      const existing = await this.queryOne(
+        `SELECT block_row_id FROM gid_entity_blocks WHERE entity_id = ? AND block_kind = ? AND block_key = ?`,
+        [entityId, entry.blockKind, entry.blockKey]
+      );
+      if (existing) continue;
+      await this.execute(
+        `INSERT INTO gid_entity_blocks (block_row_id, entity_id, tenant_scope, block_kind, block_key, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [id, entityId, tenantScope, entry.blockKind, entry.blockKey, createdAt]
+      );
+    }
+  }
+  /**
+   * Bounded candidate retrieval across:
+   * 1. Exact namespace-qualified identifiers
+   * 2. Exact normalized canonical name
+   * 3. Exact normalized alias
+   * 4. Indexed blocking keys (prefix / token / acronym / translit / trigram)
+   *
+   * Strictly scoped to `tenantScope` (plus `global` only when explicitly requested).
+   * Never performs an unbounded full-table scan.
+   */
+  async findCandidateEntityIds(params) {
+    const scopeClause = params.includeGlobal ? `(tenant_scope = ? OR tenant_scope = 'global')` : `tenant_scope = ?`;
+    const scopeArgs = [params.tenantScope];
+    const sourcesByEntity = /* @__PURE__ */ new Map();
+    const addHit = (entityId, source) => {
+      let set = sourcesByEntity.get(entityId);
+      if (!set) {
+        if (sourcesByEntity.size >= params.maxCandidates) return;
+        set = /* @__PURE__ */ new Set();
+        sourcesByEntity.set(entityId, set);
+      }
+      set.add(source);
+    };
+    for (const id of params.identifiers.slice(0, 10)) {
+      const rows = await this.queryAll(
+        `SELECT DISTINCT entity_id FROM gid_entity_identifiers
+         WHERE ${scopeClause} AND namespace = ? AND normalized_value = ? LIMIT ?`,
+        [...scopeArgs, id.namespace, id.normalizedValue, params.maxCandidates]
+      );
+      for (const r2 of rows) addHit(String(r2.entity_id), `id:${id.namespace}`);
+    }
+    if (params.normalizedName) {
+      const rows = await this.queryAll(
+        `SELECT entity_id FROM gid_entities
+         WHERE ${scopeClause} AND normalized_name = ? AND status = 'active' LIMIT ?`,
+        [...scopeArgs, params.normalizedName, params.maxCandidates]
+      );
+      for (const r2 of rows) addHit(String(r2.entity_id), "exact_name");
+    }
+    if (params.normalizedName) {
+      const rows = await this.queryAll(
+        `SELECT DISTINCT entity_id FROM gid_entity_aliases
+         WHERE ${scopeClause} AND normalized_alias = ? LIMIT ?`,
+        [...scopeArgs, params.normalizedName, params.maxCandidates]
+      );
+      for (const r2 of rows) addHit(String(r2.entity_id), "exact_alias");
+    }
+    if (params.blockingKeys.length > 0 && sourcesByEntity.size < params.maxCandidates) {
+      const orClauses = params.blockingKeys.map(() => `(block_kind = ? AND block_key = ?)`).join(" OR ");
+      const blockArgs = [];
+      for (const bk of params.blockingKeys) {
+        blockArgs.push(bk.blockKind, bk.blockKey);
+      }
+      const rows = await this.queryAll(
+        `SELECT entity_id, COUNT(*) AS hit_count
+         FROM gid_entity_blocks
+         WHERE ${scopeClause} AND (${orClauses})
+         GROUP BY entity_id
+         ORDER BY hit_count DESC
+         LIMIT ?`,
+        [...scopeArgs, ...blockArgs, params.maxCandidates]
+      );
+      for (const r2 of rows) addHit(String(r2.entity_id), `block:${Number(r2.hit_count)}`);
+    }
+    const result = /* @__PURE__ */ new Map();
+    for (const [eid, set] of sourcesByEntity) {
+      result.set(eid, Array.from(set));
+    }
+    return result;
+  }
+  // ---- Mentions ----
+  async insertMention(m) {
+    await this.execute(
+      `INSERT INTO gid_entity_mentions (
+        mention_id, tenant_scope, mention_text, normalized_mention, proposed_type_uri,
+        source_document_id, block_id, char_start, char_end, context_window,
+        language, script, extraction_method, algorithm_version, confidence,
+        ontology_id, ontology_version_id, extracted_identifiers_json,
+        resolution_id, resolved_entity_id, status, recognized_at, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        m.mentionId,
+        m.tenantScope,
+        m.mentionText,
+        m.normalizedMention,
+        m.proposedTypeUri,
+        m.sourceDocumentId,
+        m.blockId,
+        m.charStart,
+        m.charEnd,
+        m.contextWindow,
+        m.language,
+        m.script,
+        m.extractionMethod,
+        m.algorithmVersion,
+        m.confidence,
+        m.ontologyId,
+        m.ontologyVersionId,
+        JSON.stringify(m.extractedIdentifiers ?? []),
+        m.resolutionId,
+        m.resolvedEntityId,
+        m.status,
+        m.recognizedAt,
+        m.createdAt
+      ]
+    );
+  }
+  async getMentionById(mentionId) {
+    const row = await this.queryOne(`SELECT * FROM gid_entity_mentions WHERE mention_id = ?`, [mentionId]);
+    return row ? mapMentionRow(row) : null;
+  }
+  async listMentionsByDocument(tenantScope, sourceDocumentId, limit = 200) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_entity_mentions WHERE tenant_scope = ? AND source_document_id = ? ORDER BY char_start ASC LIMIT ?`,
+      [tenantScope, sourceDocumentId, Math.min(500, Math.max(1, limit))]
+    );
+    return rows.map(mapMentionRow);
+  }
+  async linkMentionResolution(mentionId, resolutionId, resolvedEntityId, status) {
+    await this.execute(
+      `UPDATE gid_entity_mentions SET resolution_id = ?, resolved_entity_id = ?, status = ? WHERE mention_id = ?`,
+      [resolutionId, resolvedEntityId, status, mentionId]
+    );
+  }
+  // ---- Resolutions ----
+  async insertResolution(res) {
+    await this.execute(
+      `INSERT INTO gid_entity_resolutions (
+        resolution_id, tenant_scope, mention_id, input_name, normalized_input,
+        proposed_type_uri, decision, selected_entity_id, score, log_odds,
+        threshold_profile, ontology_id, ontology_version_id, signals_json,
+        candidates_json, explanation_json, latency_ms, created_by_user_id, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        res.resolutionId,
+        res.tenantScope,
+        res.mentionId,
+        res.inputName,
+        res.normalizedInput,
+        res.proposedTypeUri,
+        res.decision,
+        res.selectedEntityId,
+        res.score,
+        res.logOdds,
+        res.thresholdProfile,
+        res.ontologyId,
+        res.ontologyVersionId,
+        JSON.stringify(res.signals ?? null),
+        JSON.stringify(res.candidates ?? []),
+        JSON.stringify(res.explanation ?? []),
+        res.latencyMs,
+        res.createdByUserId,
+        res.createdAt
+      ]
+    );
+  }
+  async getResolutionById(resolutionId) {
+    const row = await this.queryOne(`SELECT * FROM gid_entity_resolutions WHERE resolution_id = ?`, [resolutionId]);
+    return row ? mapResolutionRow(row) : null;
+  }
+  // ---- Merge / Split Events ----
+  async insertMergeEvent(m) {
+    await this.execute(
+      `INSERT INTO gid_entity_merge_events (
+        merge_id, tenant_scope, operation_kind, surviving_entity_id, absorbed_entity_id,
+        status, reason, actor_type, actor_id, snapshot_json, reversed_at,
+        reversed_by_actor_id, reversal_reason, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        m.mergeId,
+        m.tenantScope,
+        m.operationKind,
+        m.survivingEntityId,
+        m.absorbedEntityId,
+        m.status,
+        m.reason,
+        m.actorType,
+        m.actorId,
+        JSON.stringify(m.snapshot),
+        m.reversedAt,
+        m.reversedByActorId,
+        m.reversalReason,
+        m.createdAt
+      ]
+    );
+  }
+  async getMergeEventById(mergeId) {
+    const row = await this.queryOne(`SELECT * FROM gid_entity_merge_events WHERE merge_id = ?`, [mergeId]);
+    return row ? mapMergeRow(row) : null;
+  }
+  async listActiveMergesForEntity(tenantScope, entityId) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_entity_merge_events
+       WHERE tenant_scope = ? AND (surviving_entity_id = ? OR absorbed_entity_id = ?) AND status = 'active'
+       ORDER BY created_at DESC`,
+      [tenantScope, entityId, entityId]
+    );
+    return rows.map(mapMergeRow);
+  }
+  async markMergeReversed(mergeId, reversedAt, reversedByActorId, reversalReason) {
+    await this.execute(
+      `UPDATE gid_entity_merge_events
+       SET status = 'reversed', reversed_at = ?, reversed_by_actor_id = ?, reversal_reason = ?
+       WHERE merge_id = ?`,
+      [reversedAt, reversedByActorId, reversalReason, mergeId]
+    );
+  }
+  // ---- Identity History ----
+  async recordIdentityHistory(h) {
+    await this.execute(
+      `INSERT INTO gid_entity_identity_history (
+        history_id, tenant_scope, entity_id, event_type, actor_type, actor_id,
+        reason, previous_state_json, new_state_json, related_entity_id, merge_id, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        h.historyId,
+        h.tenantScope,
+        h.entityId,
+        h.eventType,
+        h.actorType,
+        h.actorId,
+        h.reason,
+        h.previousState ? JSON.stringify(h.previousState) : null,
+        h.newState ? JSON.stringify(h.newState) : null,
+        h.relatedEntityId,
+        h.mergeId,
+        h.createdAt
+      ]
+    );
+  }
+  async listIdentityHistory(tenantScope, entityId, limit = 100) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_entity_identity_history
+       WHERE tenant_scope = ? AND entity_id = ?
+       ORDER BY created_at DESC LIMIT ?`,
+      [tenantScope, entityId, Math.min(200, Math.max(1, limit))]
+    );
+    return rows.map(mapHistoryRow);
+  }
+  // ---- Review Queue ----
+  async insertReview(r2) {
+    await this.execute(
+      `INSERT INTO gid_entity_review_queue (
+        review_id, tenant_scope, review_kind, status, resolution_id, mention_id,
+        primary_entity_id, candidate_entity_id, reason, evidence_json,
+        requested_by_user_id, decided_by_user_id, decision_notes, decided_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        r2.reviewId,
+        r2.tenantScope,
+        r2.reviewKind,
+        r2.status,
+        r2.resolutionId,
+        r2.mentionId,
+        r2.primaryEntityId,
+        r2.candidateEntityId,
+        r2.reason,
+        JSON.stringify(r2.evidence ?? {}),
+        r2.requestedByUserId,
+        r2.decidedByUserId,
+        r2.decisionNotes,
+        r2.decidedAt,
+        r2.createdAt,
+        r2.updatedAt
+      ]
+    );
+  }
+  async getReviewById(reviewId) {
+    const row = await this.queryOne(`SELECT * FROM gid_entity_review_queue WHERE review_id = ?`, [reviewId]);
+    return row ? mapReviewRow(row) : null;
+  }
+  async listReviews(tenantScope, status, limit = 50) {
+    const cap = Math.min(200, Math.max(1, limit));
+    if (status) {
+      const rows2 = await this.queryAll(
+        `SELECT * FROM gid_entity_review_queue WHERE tenant_scope = ? AND status = ? ORDER BY created_at DESC LIMIT ?`,
+        [tenantScope, status, cap]
+      );
+      return rows2.map(mapReviewRow);
+    }
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_entity_review_queue WHERE tenant_scope = ? ORDER BY created_at DESC LIMIT ?`,
+      [tenantScope, cap]
+    );
+    return rows.map(mapReviewRow);
+  }
+  async decideReview(reviewId, status, decidedByUserId, decisionNotes, now) {
+    await this.execute(
+      `UPDATE gid_entity_review_queue
+       SET status = ?, decided_by_user_id = ?, decision_notes = ?, decided_at = ?, updated_at = ?
+       WHERE review_id = ?`,
+      [status, decidedByUserId, decisionNotes, now, now, reviewId]
+    );
+  }
+};
+
+// server/global-intelligence/entity-resolution/entityService.ts
+import crypto73 from "node:crypto";
+function newId2(prefix) {
+  return `${prefix}_${crypto73.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+function tenantScopeFor2(tenantId) {
+  return `tenant:${tenantId}`;
+}
+function actorMeta2(actor) {
+  if (actor.isPlatformAdmin && actor.authMode === "admin_key") {
+    return { actorType: "admin", actorId: actor.userId || "admin_key" };
+  }
+  if (actor.apiKeyId) return { actorType: "api_key", actorId: actor.apiKeyId };
+  return { actorType: actor.isPlatformAdmin ? "admin" : "user", actorId: actor.userId || "unknown" };
+}
+function isOrgAdminRole2(actor) {
+  if (actor.isPlatformAdmin || actor.authMode === "admin_key" || actor.authMode === "preview_session") {
+    return true;
+  }
+  const role = (actor.orgRole || "").toLowerCase();
+  return role === "owner" || role === "admin";
+}
+var EntityService = class {
+  constructor(options) {
+    this.store = options.store ?? new EntityStore();
+    this.ontologyService = options.ontologyService;
+    this.thresholdConfig = options.thresholdConfig ?? DEFAULT_RESOLUTION_CONFIG;
+    this.embeddingService = options.embeddingService ?? null;
+  }
+  assertCanReadEntity(entity, actor) {
+    if (entity.tenantScope === "global") return;
+    if (entity.tenantScope !== tenantScopeFor2(actor.tenantId)) {
+      throw new GieError("Entity not found.", 404, "ENTITY_NOT_FOUND");
+    }
+  }
+  assertCanMutateScope(scope, actor) {
+    if (scope === "global") {
+      if (!actor.isPlatformAdmin) {
+        throw new GieError(
+          "Platform administrator privileges required to modify global entities.",
+          403,
+          "GLOBAL_ENTITY_PROTECTED"
+        );
+      }
+      return;
+    }
+    if (scope !== tenantScopeFor2(actor.tenantId)) {
+      throw new GieError("Entity not found.", 404, "ENTITY_NOT_FOUND");
+    }
+  }
+  // ---- Normalization ----
+  normalizeMention(name, language) {
+    return normalizeEntityName2(name, language);
+  }
+  // ---- Entity Recognition ----
+  async recognizeMentions(input, actor) {
+    const ontologyId = input.ontologyId?.trim() || CORE_ONTOLOGY_ID;
+    const chain = await this.ontologyService.resolveOntologyChain(ontologyId, actor);
+    const tenantScope = tenantScopeFor2(actor.tenantId);
+    const mentions = recognizeEntityMentions({
+      tenantScope,
+      sourceDocumentId: input.sourceDocumentId,
+      blockId: input.blockId ?? null,
+      text: input.text,
+      language: input.language,
+      ontologyChain: chain,
+      maxMentions: input.maxMentions,
+      knownLexicon: input.knownLexicon
+    });
+    if (input.persist !== false && mentions.length > 0) {
+      await this.store.runInTransaction(async () => {
+        for (const m of mentions) {
+          await this.store.insertMention(m);
+        }
+      });
+    }
+    return mentions;
+  }
+  async listDocumentMentions(sourceDocumentId, actor, limit = 200) {
+    return this.store.listMentionsByDocument(tenantScopeFor2(actor.tenantId), sourceDocumentId, limit);
+  }
+  // ---- Entity Creation & Profile Management ----
+  async createEntity(input, actor) {
+    const isGlobal = input.scope === "global";
+    if (isGlobal && !actor.isPlatformAdmin) {
+      throw new GieError("Platform admin privileges required to create global entities.", 403, "GLOBAL_ENTITY_PROTECTED");
+    }
+    const tenantScope = isGlobal ? "global" : tenantScopeFor2(actor.tenantId);
+    const ontologyId = input.ontologyId?.trim() || CORE_ONTOLOGY_ID;
+    const chain = await this.ontologyService.resolveOntologyChain(ontologyId, actor);
+    if (!chain.typesByUri.has(input.entityTypeUri)) {
+      throw new GieError(
+        `Entity type "${input.entityTypeUri}" is not defined in ontology "${ontologyId}".`,
+        400,
+        "UNKNOWN_ENTITY_TYPE"
+      );
+    }
+    const norm = normalizeEntityName2(input.canonicalName, input.language);
+    if (!norm.normalized) {
+      throw new GieError("Canonical name cannot be empty after normalization.", 400, "INVALID_NAME");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const entityId = newId2("gent");
+    const entity = {
+      entityId,
+      tenantScope,
+      entityTypeUri: input.entityTypeUri,
+      canonicalName: input.canonicalName.trim(),
+      normalizedName: norm.normalized,
+      language: input.language?.trim() || norm.detectedLanguage,
+      script: norm.detectedScript,
+      description: (input.description ?? "").trim(),
+      ontologyId: chain.ontology.ontologyId,
+      ontologyVersionId: chain.activeVersion.versionId,
+      status: "active",
+      mergedIntoEntityId: null,
+      contextProfile: input.contextProfile ?? {},
+      attributes: input.attributes ?? {},
+      knownRelations: input.knownRelations ?? [],
+      embeddingVector: input.embeddingVector ?? null,
+      embeddingModel: input.embeddingModel ?? null,
+      embeddingVersion: input.embeddingVersion ?? null,
+      embeddingDim: input.embeddingVector ? input.embeddingVector.length : null,
+      firstObservedAt: now,
+      lastObservedAt: now,
+      createdByUserId: actor.userId,
+      createdAt: now,
+      updatedAt: now
+    };
+    const aliasesToCreate = [
+      {
+        aliasId: newId2("gali"),
+        entityId,
+        tenantScope,
+        aliasText: entity.canonicalName,
+        normalizedAlias: norm.normalized,
+        aliasKind: "canonical",
+        language: entity.language,
+        script: entity.script,
+        isPrimary: true,
+        sourceRef: "entity_creation",
+        confidence: 1,
+        createdAt: now
+      }
+    ];
+    const aliasDedup = /* @__PURE__ */ new Set([`${norm.normalized}:canonical:${entity.language}`]);
+    for (const a of input.aliases ?? []) {
+      const aNorm = normalizeEntityName2(a.text, a.language ?? entity.language);
+      if (!aNorm.normalized) continue;
+      const kind = a.aliasKind ?? "alternative";
+      const lang = a.language?.trim() || aNorm.detectedLanguage;
+      const key = `${aNorm.normalized}:${kind}:${lang}`;
+      if (aliasDedup.has(key)) continue;
+      aliasDedup.add(key);
+      aliasesToCreate.push({
+        aliasId: newId2("gali"),
+        entityId,
+        tenantScope,
+        aliasText: a.text.trim(),
+        normalizedAlias: aNorm.normalized,
+        aliasKind: kind,
+        language: lang,
+        script: aNorm.detectedScript,
+        isPrimary: false,
+        sourceRef: a.sourceRef ?? null,
+        confidence: 0.95,
+        createdAt: now
+      });
+    }
+    const identifiersToCreate = [];
+    const idDedup = /* @__PURE__ */ new Set();
+    for (const rawId of input.identifiers ?? []) {
+      const nId = normalizeExternalIdentifier(rawId.namespace, rawId.value);
+      if (!nId.normalizedValue) continue;
+      const key = `${nId.namespace}:${nId.normalizedValue}`;
+      if (idDedup.has(key)) continue;
+      idDedup.add(key);
+      identifiersToCreate.push({
+        identifierId: newId2("gidn"),
+        entityId,
+        tenantScope,
+        namespace: nId.namespace,
+        rawValue: nId.rawValue,
+        normalizedValue: nId.normalizedValue,
+        isVerified: Boolean(rawId.isVerified),
+        sourceRef: rawId.sourceRef ?? null,
+        confidence: Math.min(1, Math.max(0, rawId.confidence ?? 1)),
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+    const blockingMap = /* @__PURE__ */ new Map();
+    for (const bk of generateBlockingKeys(entity.canonicalName, {
+      maxKeys: this.thresholdConfig.maxBlockingKeys,
+      explicitLang: entity.language
+    })) {
+      blockingMap.set(`${bk.blockKind}:${bk.blockKey}`, bk);
+    }
+    for (const a of aliasesToCreate) {
+      if (a.aliasKind === "canonical") continue;
+      for (const bk of generateBlockingKeys(a.aliasText, { maxKeys: 10, explicitLang: a.language })) {
+        blockingMap.set(`${bk.blockKind}:${bk.blockKey}`, bk);
+      }
+    }
+    const meta = actorMeta2(actor);
+    await this.store.runInTransaction(async () => {
+      await this.store.insertEntity(entity);
+      for (const a of aliasesToCreate) {
+        await this.store.insertAlias(a);
+      }
+      for (const id of identifiersToCreate) {
+        await this.store.insertIdentifier(id);
+      }
+      await this.store.upsertBlockingKeys(entityId, tenantScope, Array.from(blockingMap.values()), now);
+      await this.store.recordIdentityHistory({
+        historyId: newId2("ghis"),
+        tenantScope,
+        entityId,
+        eventType: "entity.created",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason: "Created entity identity record.",
+        previousState: null,
+        newState: {
+          canonicalName: entity.canonicalName,
+          entityTypeUri: entity.entityTypeUri,
+          aliasCount: aliasesToCreate.length,
+          identifierCount: identifiersToCreate.length
+        },
+        relatedEntityId: null,
+        mergeId: null,
+        createdAt: now
+      });
+    });
+    return { ...entity, aliases: aliasesToCreate, identifiers: identifiersToCreate };
+  }
+  async getEntityProfile(entityId, actor) {
+    const entity = await this.store.getEntityById(entityId);
+    if (!entity) throw new GieError("Entity not found.", 404, "ENTITY_NOT_FOUND");
+    this.assertCanReadEntity(entity, actor);
+    const [aliases, identifiers] = await Promise.all([
+      this.store.listAliases(entityId),
+      this.store.listIdentifiers(entityId)
+    ]);
+    return { ...entity, aliases, identifiers };
+  }
+  async listEntities(actor, opts = {}) {
+    return this.store.listEntities(tenantScopeFor2(actor.tenantId), {
+      includeGlobal: opts.includeGlobal ?? true,
+      entityTypeUri: opts.entityTypeUri,
+      status: opts.status,
+      limit: opts.limit
+    });
+  }
+  async addAlias(entityId, input, actor) {
+    const entity = await this.store.getEntityById(entityId);
+    if (!entity) throw new GieError("Entity not found.", 404, "ENTITY_NOT_FOUND");
+    this.assertCanMutateScope(entity.tenantScope, actor);
+    const norm = normalizeEntityName2(input.aliasText, input.language);
+    if (!norm.normalized) throw new GieError("Alias text cannot be empty.", 400, "INVALID_ALIAS");
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const alias = {
+      aliasId: newId2("gali"),
+      entityId,
+      tenantScope: entity.tenantScope,
+      aliasText: input.aliasText.trim(),
+      normalizedAlias: norm.normalized,
+      aliasKind: input.aliasKind ?? "alternative",
+      language: input.language?.trim() || norm.detectedLanguage,
+      script: norm.detectedScript,
+      isPrimary: false,
+      sourceRef: input.sourceRef ?? null,
+      confidence: Math.min(1, Math.max(0, input.confidence ?? 0.9)),
+      createdAt: now
+    };
+    const meta = actorMeta2(actor);
+    await this.store.runInTransaction(async () => {
+      await this.store.insertAlias(alias);
+      await this.store.upsertBlockingKeys(
+        entityId,
+        entity.tenantScope,
+        generateBlockingKeys(alias.aliasText, { maxKeys: 12, explicitLang: alias.language }),
+        now
+      );
+      await this.store.recordIdentityHistory({
+        historyId: newId2("ghis"),
+        tenantScope: entity.tenantScope,
+        entityId,
+        eventType: "entity.alias_added",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason: `Added ${alias.aliasKind} alias.`,
+        previousState: null,
+        newState: { aliasId: alias.aliasId, aliasText: alias.aliasText, aliasKind: alias.aliasKind, language: alias.language },
+        relatedEntityId: null,
+        mergeId: null,
+        createdAt: now
+      });
+    });
+    return alias;
+  }
+  async addIdentifier(entityId, input, actor) {
+    const entity = await this.store.getEntityById(entityId);
+    if (!entity) throw new GieError("Entity not found.", 404, "ENTITY_NOT_FOUND");
+    this.assertCanMutateScope(entity.tenantScope, actor);
+    const norm = normalizeExternalIdentifier(input.namespace, input.value);
+    if (!norm.namespace || !norm.normalizedValue) {
+      throw new GieError("Namespace and value are required for external identifiers.", 400, "INVALID_IDENTIFIER");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const rec = {
+      identifierId: newId2("gidn"),
+      entityId,
+      tenantScope: entity.tenantScope,
+      namespace: norm.namespace,
+      rawValue: norm.rawValue,
+      normalizedValue: norm.normalizedValue,
+      isVerified: Boolean(input.isVerified),
+      sourceRef: input.sourceRef ?? null,
+      confidence: Math.min(1, Math.max(0, input.confidence ?? 1)),
+      createdAt: now,
+      updatedAt: now
+    };
+    const meta = actorMeta2(actor);
+    await this.store.runInTransaction(async () => {
+      await this.store.insertIdentifier(rec);
+      await this.store.recordIdentityHistory({
+        historyId: newId2("ghis"),
+        tenantScope: entity.tenantScope,
+        entityId,
+        eventType: "entity.identifier_added",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason: `Added namespace-qualified identifier ${rec.namespace}:${rec.normalizedValue}.`,
+        previousState: null,
+        newState: { identifierId: rec.identifierId, namespace: rec.namespace, normalizedValue: rec.normalizedValue, isVerified: rec.isVerified },
+        relatedEntityId: null,
+        mergeId: null,
+        createdAt: now
+      });
+    });
+    return rec;
+  }
+  // ---- Candidate Search & Full Resolution Pipeline (Stages A–I) ----
+  async searchCandidates(input, actor) {
+    const start = performance.now();
+    const config = mergeResolutionConfig({
+      ...this.thresholdConfig,
+      ...input.thresholdOverrides ?? {},
+      weights: { ...this.thresholdConfig.weights, ...input.thresholdOverrides?.weights ?? {} }
+    });
+    const maxCandidates = Math.min(100, Math.max(1, input.maxCandidates ?? config.maxCandidates));
+    const ontologyId = input.ontologyId?.trim() || CORE_ONTOLOGY_ID;
+    const chain = await this.ontologyService.resolveOntologyChain(ontologyId, actor);
+    const tenantScope = tenantScopeFor2(actor.tenantId);
+    const norm = normalizeEntityName2(input.name, input.language);
+    const normIds = prepareInputIdentifiers(input.identifiers);
+    const blockingKeys = generateBlockingKeys(input.name, {
+      maxKeys: config.maxBlockingKeys,
+      explicitLang: input.language
+    });
+    const idSources = await this.store.findCandidateEntityIds({
+      tenantScope,
+      includeGlobal: input.includeGlobal ?? true,
+      normalizedName: norm.normalized,
+      identifiers: normIds.map((i) => ({ namespace: i.namespace, normalizedValue: i.normalizedValue })),
+      blockingKeys,
+      maxCandidates
+    });
+    const profiles = await this.store.getEntityProfilesByIds(
+      Array.from(idSources.keys()),
+      tenantScope,
+      input.includeGlobal ?? true
+    );
+    const retrievalMs = Number((performance.now() - start).toFixed(3));
+    let effectiveInput = input;
+    if (!input.embeddingVector && this.embeddingService && this.embeddingService.isAvailable()) {
+      try {
+        const queryText = [input.name, input.contextText ?? ""].filter(Boolean).join(" \u2014 ").slice(0, 1e3);
+        const emb = await this.embeddingService.embedQueryText(queryText);
+        const info = this.embeddingService.getProviderInfo();
+        if (emb?.vector) {
+          effectiveInput = {
+            ...input,
+            embeddingVector: emb.vector,
+            embeddingModel: info.modelName,
+            embeddingVersion: info.modelVersion
+          };
+        }
+      } catch {
+      }
+    }
+    const scored = [];
+    for (const profile of profiles) {
+      if (profile.status === "merged" && profile.mergedIntoEntityId) {
+        continue;
+      }
+      if (profile.status === "deprecated") continue;
+      scored.push(
+        scoreCandidate(
+          effectiveInput,
+          norm,
+          normIds,
+          profile,
+          idSources.get(profile.entityId) ?? [],
+          chain,
+          config
+        )
+      );
+    }
+    scored.sort((a, b) => b.signals.calibratedScore - a.signals.calibratedScore);
+    return { candidates: scored, retrievalMs };
+  }
+  async resolveEntity(input, actor) {
+    const start = performance.now();
+    const config = mergeResolutionConfig({
+      ...this.thresholdConfig,
+      ...input.thresholdOverrides ?? {},
+      weights: { ...this.thresholdConfig.weights, ...input.thresholdOverrides?.weights ?? {} }
+    });
+    const ontologyId = input.ontologyId?.trim() || CORE_ONTOLOGY_ID;
+    const chain = await this.ontologyService.resolveOntologyChain(ontologyId, actor);
+    const tenantScope = tenantScopeFor2(actor.tenantId);
+    const { candidates, retrievalMs } = await this.searchCandidates(
+      { ...input, ontologyId },
+      actor
+    );
+    const { decision, selected, explanation } = decideResolution(candidates, config);
+    const norm = normalizeEntityName2(input.name, input.language);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const latencyMs = Number((performance.now() - start).toFixed(3));
+    const result = {
+      resolutionId: newId2("gres"),
+      tenantScope,
+      mentionId: input.mentionId ?? null,
+      inputName: input.name,
+      normalizedInput: norm.normalized,
+      proposedTypeUri: input.proposedTypeUri ?? null,
+      decision,
+      selectedEntityId: selected?.entityId ?? null,
+      selectedEntityName: selected?.canonicalName ?? null,
+      score: selected?.signals.calibratedScore ?? 0,
+      logOdds: selected?.signals.logOdds ?? config.priorLogOdds,
+      thresholdProfile: config.profileName,
+      ontologyId: chain.ontology.ontologyId,
+      ontologyVersionId: chain.activeVersion.versionId,
+      signals: selected?.signals ?? null,
+      candidates: candidates.slice(0, 10),
+      explanation,
+      latencyMs,
+      candidateRetrievalMs: retrievalMs,
+      createdByUserId: actor.userId,
+      createdAt: now
+    };
+    if (input.persist !== false) {
+      await this.store.runInTransaction(async () => {
+        await this.store.insertResolution(result);
+        if (input.mentionId) {
+          const mention = await this.store.getMentionById(input.mentionId);
+          if (mention && mention.tenantScope === tenantScope) {
+            const mentionStatus = decision === "EXACT_MATCH" || decision === "HIGH_CONFIDENCE_MATCH" ? "resolved" : decision === "NO_MATCH" ? "unconfirmed" : "needs_review";
+            await this.store.linkMentionResolution(
+              input.mentionId,
+              result.resolutionId,
+              mentionStatus === "resolved" ? result.selectedEntityId : null,
+              mentionStatus
+            );
+          }
+        }
+        if (input.autoQueueReview !== false && (decision === "CONFLICTING_IDENTIFIERS" || decision === "AMBIGUOUS" || decision === "HUMAN_REVIEW_REQUIRED")) {
+          const reviewKind = decision === "CONFLICTING_IDENTIFIERS" ? "identifier_conflict" : "resolution_disambiguation";
+          await this.store.insertReview({
+            reviewId: newId2("grev"),
+            tenantScope,
+            reviewKind,
+            status: "pending",
+            resolutionId: result.resolutionId,
+            mentionId: result.mentionId,
+            primaryEntityId: result.selectedEntityId,
+            candidateEntityId: candidates[1]?.entityId ?? null,
+            reason: explanation[0] ?? `Decision ${decision} requires human review.`,
+            evidence: { decision, score: result.score, explanation },
+            requestedByUserId: actor.userId,
+            decidedByUserId: null,
+            decisionNotes: null,
+            decidedAt: null,
+            createdAt: now,
+            updatedAt: now
+          });
+        }
+      });
+    }
+    return result;
+  }
+  async getResolution(resolutionId, actor) {
+    const res = await this.store.getResolutionById(resolutionId);
+    if (!res || res.tenantScope !== tenantScopeFor2(actor.tenantId)) {
+      throw new GieError("Resolution record not found.", 404, "RESOLUTION_NOT_FOUND");
+    }
+    return res;
+  }
+  // ---- Review Queue ----
+  async requestReview(input, actor) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const rec = {
+      reviewId: newId2("grev"),
+      tenantScope: tenantScopeFor2(actor.tenantId),
+      reviewKind: input.reviewKind,
+      status: "pending",
+      resolutionId: input.resolutionId ?? null,
+      mentionId: input.mentionId ?? null,
+      primaryEntityId: input.primaryEntityId ?? null,
+      candidateEntityId: input.candidateEntityId ?? null,
+      reason: input.reason.trim(),
+      evidence: input.evidence ?? {},
+      requestedByUserId: actor.userId,
+      decidedByUserId: null,
+      decisionNotes: null,
+      decidedAt: null,
+      createdAt: now,
+      updatedAt: now
+    };
+    await this.store.insertReview(rec);
+    return rec;
+  }
+  async listReviews(actor, status, limit = 50) {
+    return this.store.listReviews(tenantScopeFor2(actor.tenantId), status, limit);
+  }
+  async decideReview(reviewId, input, actor) {
+    if (!isOrgAdminRole2(actor)) {
+      throw new GieError("Organization owner or admin role is required to decide entity reviews.", 403, "INSUFFICIENT_ROLE");
+    }
+    const existing = await this.store.getReviewById(reviewId);
+    if (!existing || existing.tenantScope !== tenantScopeFor2(actor.tenantId)) {
+      throw new GieError("Review item not found.", 404, "REVIEW_NOT_FOUND");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    await this.store.decideReview(reviewId, input.status, actor.userId ?? "unknown", input.notes.trim(), now);
+    return await this.store.getReviewById(reviewId);
+  }
+  // ---- Governed, Reversible Entity Merge & Split ----
+  async mergeEntities(input, actor) {
+    if (!isOrgAdminRole2(actor)) {
+      throw new GieError("Organization owner or admin role is required to merge entities.", 403, "INSUFFICIENT_ROLE");
+    }
+    const reason = input.reason.trim();
+    if (reason.length < 5) {
+      throw new GieError("A merge reason (minimum 5 characters) is required.", 400, "MERGE_REASON_REQUIRED");
+    }
+    if (input.survivingEntityId === input.absorbedEntityId) {
+      throw new GieError("Cannot merge an entity into itself.", 400, "SELF_MERGE_FORBIDDEN");
+    }
+    const survivor = await this.store.getEntityById(input.survivingEntityId);
+    const absorbed = await this.store.getEntityById(input.absorbedEntityId);
+    if (!survivor || !absorbed) {
+      throw new GieError("One or both entities not found.", 404, "ENTITY_NOT_FOUND");
+    }
+    if (survivor.tenantScope !== absorbed.tenantScope) {
+      throw new GieError("Cross-tenant or tenant-to-global entity merging is strictly forbidden.", 403, "CROSS_TENANT_MERGE_FORBIDDEN");
+    }
+    this.assertCanMutateScope(survivor.tenantScope, actor);
+    if (survivor.status === "merged") {
+      throw new GieError("Surviving entity is already merged into another entity.", 409, "SURVIVOR_ALREADY_MERGED");
+    }
+    if (absorbed.status === "merged") {
+      throw new GieError("Absorbed entity is already merged.", 409, "ABSORBED_ALREADY_MERGED");
+    }
+    const [survivorAliases, absorbedAliases, survivorIds, absorbedIds] = await Promise.all([
+      this.store.listAliases(survivor.entityId),
+      this.store.listAliases(absorbed.entityId),
+      this.store.listIdentifiers(survivor.entityId),
+      this.store.listIdentifiers(absorbed.entityId)
+    ]);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const mergeId = newId2("gmrg");
+    const meta = actorMeta2(actor);
+    const copiedAliasIds = [];
+    const copiedIdentifierIds = [];
+    const existingAliasKeys = new Set(
+      survivorAliases.map((a) => `${a.normalizedAlias}:${a.aliasKind}:${a.language}`)
+    );
+    const existingIdKeys = new Set(survivorIds.map((i) => `${i.namespace}:${i.normalizedValue}`));
+    const snapshot = {
+      absorbedEntity: absorbed,
+      absorbedAliasIds: absorbedAliases.map((a) => a.aliasId),
+      absorbedIdentifierIds: absorbedIds.map((i) => i.identifierId),
+      copiedAliasIds,
+      copiedIdentifierIds,
+      previousSurvivingRelations: survivor.knownRelations,
+      previousSurvivingContext: survivor.contextProfile,
+      previousSurvivingUpdatedAt: survivor.updatedAt
+    };
+    const mergedContext = {
+      domainKeywords: Array.from(
+        /* @__PURE__ */ new Set([...survivor.contextProfile.domainKeywords ?? [], ...absorbed.contextProfile.domainKeywords ?? []])
+      ),
+      jurisdictions: Array.from(
+        /* @__PURE__ */ new Set([...survivor.contextProfile.jurisdictions ?? [], ...absorbed.contextProfile.jurisdictions ?? []])
+      ),
+      countries: Array.from(
+        /* @__PURE__ */ new Set([...survivor.contextProfile.countries ?? [], ...absorbed.contextProfile.countries ?? []])
+      ),
+      industries: Array.from(
+        /* @__PURE__ */ new Set([...survivor.contextProfile.industries ?? [], ...absorbed.contextProfile.industries ?? []])
+      ),
+      summary: survivor.contextProfile.summary || absorbed.contextProfile.summary,
+      sourceDocumentIds: Array.from(
+        /* @__PURE__ */ new Set([...survivor.contextProfile.sourceDocumentIds ?? [], ...absorbed.contextProfile.sourceDocumentIds ?? []])
+      )
+    };
+    const relationKeys = new Set(
+      survivor.knownRelations.map((r2) => `${r2.predicateKey}:${r2.targetEntityId ?? r2.targetName ?? ""}`)
+    );
+    const mergedRelations = [...survivor.knownRelations];
+    for (const r2 of absorbed.knownRelations) {
+      const k = `${r2.predicateKey}:${r2.targetEntityId ?? r2.targetName ?? ""}`;
+      if (!relationKeys.has(k)) {
+        relationKeys.add(k);
+        mergedRelations.push(r2);
+      }
+    }
+    const mergeEvent = {
+      mergeId,
+      tenantScope: survivor.tenantScope,
+      operationKind: "merge",
+      survivingEntityId: survivor.entityId,
+      absorbedEntityId: absorbed.entityId,
+      status: "active",
+      reason,
+      actorType: meta.actorType,
+      actorId: meta.actorId,
+      snapshot,
+      reversedAt: null,
+      reversedByActorId: null,
+      reversalReason: null,
+      createdAt: now
+    };
+    await this.store.runInTransaction(async () => {
+      await this.store.updateEntityStatus(absorbed.entityId, "merged", survivor.entityId, now);
+      for (const a of absorbedAliases) {
+        const aliasKind = a.aliasKind === "canonical" ? "historical" : a.aliasKind;
+        const key = `${a.normalizedAlias}:${aliasKind}:${a.language}`;
+        if (existingAliasKeys.has(key)) continue;
+        existingAliasKeys.add(key);
+        const newAliasId = newId2("gali");
+        copiedAliasIds.push(newAliasId);
+        await this.store.insertAlias({
+          ...a,
+          aliasId: newAliasId,
+          entityId: survivor.entityId,
+          aliasKind,
+          isPrimary: false,
+          sourceRef: `merge:${mergeId}`,
+          createdAt: now
+        });
+        await this.store.upsertBlockingKeys(
+          survivor.entityId,
+          survivor.tenantScope,
+          generateBlockingKeys(a.aliasText, { maxKeys: 8, explicitLang: a.language }),
+          now
+        );
+      }
+      for (const id of absorbedIds) {
+        const key = `${id.namespace}:${id.normalizedValue}`;
+        if (existingIdKeys.has(key)) continue;
+        existingIdKeys.add(key);
+        const newIdentifierId = newId2("gidn");
+        copiedIdentifierIds.push(newIdentifierId);
+        await this.store.insertIdentifier({
+          ...id,
+          identifierId: newIdentifierId,
+          entityId: survivor.entityId,
+          sourceRef: `merge:${mergeId}`,
+          createdAt: now,
+          updatedAt: now
+        });
+      }
+      await this.store.updateEntityMergeFields(survivor.entityId, mergedContext, mergedRelations, now);
+      mergeEvent.snapshot = { ...snapshot, copiedAliasIds, copiedIdentifierIds };
+      await this.store.insertMergeEvent(mergeEvent);
+      await this.store.recordIdentityHistory({
+        historyId: newId2("ghis"),
+        tenantScope: survivor.tenantScope,
+        entityId: survivor.entityId,
+        eventType: "entity.merged_in",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason,
+        previousState: { relationCount: survivor.knownRelations.length },
+        newState: { absorbedEntityId: absorbed.entityId, copiedAliasCount: copiedAliasIds.length, copiedIdentifierCount: copiedIdentifierIds.length },
+        relatedEntityId: absorbed.entityId,
+        mergeId,
+        createdAt: now
+      });
+      await this.store.recordIdentityHistory({
+        historyId: newId2("ghis"),
+        tenantScope: absorbed.tenantScope,
+        entityId: absorbed.entityId,
+        eventType: "entity.merged_into",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason,
+        previousState: { status: absorbed.status },
+        newState: { status: "merged", mergedIntoEntityId: survivor.entityId },
+        relatedEntityId: survivor.entityId,
+        mergeId,
+        createdAt: now
+      });
+    });
+    return mergeEvent;
+  }
+  async reverseMerge(mergeId, reason, actor) {
+    if (!isOrgAdminRole2(actor)) {
+      throw new GieError("Organization owner or admin role is required to reverse a merge.", 403, "INSUFFICIENT_ROLE");
+    }
+    const trimmed = reason.trim();
+    if (trimmed.length < 5) {
+      throw new GieError("A reversal reason (minimum 5 characters) is required.", 400, "REVERSAL_REASON_REQUIRED");
+    }
+    const evt = await this.store.getMergeEventById(mergeId);
+    if (!evt || evt.tenantScope !== tenantScopeFor2(actor.tenantId)) {
+      if (!evt || !(evt.tenantScope === "global" && actor.isPlatformAdmin)) {
+        throw new GieError("Merge event not found.", 404, "MERGE_NOT_FOUND");
+      }
+    }
+    if (evt.status === "reversed") {
+      throw new GieError("Merge event has already been reversed.", 409, "MERGE_ALREADY_REVERSED");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const meta = actorMeta2(actor);
+    await this.store.runInTransaction(async () => {
+      await this.store.updateEntityStatus(evt.absorbedEntityId, "active", null, now);
+      if (evt.snapshot.copiedAliasIds?.length) {
+        await this.store.deleteAliasesByIds(evt.snapshot.copiedAliasIds);
+      }
+      if (evt.snapshot.copiedIdentifierIds?.length) {
+        await this.store.deleteIdentifiersByIds(evt.snapshot.copiedIdentifierIds);
+      }
+      await this.store.updateEntityMergeFields(
+        evt.survivingEntityId,
+        evt.snapshot.previousSurvivingContext ?? {},
+        evt.snapshot.previousSurvivingRelations ?? [],
+        now
+      );
+      await this.store.markMergeReversed(mergeId, now, meta.actorId, trimmed);
+      await this.store.recordIdentityHistory({
+        historyId: newId2("ghis"),
+        tenantScope: evt.tenantScope,
+        entityId: evt.absorbedEntityId,
+        eventType: "entity.merge_reversed_restored",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason: trimmed,
+        previousState: { status: "merged", mergedIntoEntityId: evt.survivingEntityId },
+        newState: { status: "active", mergedIntoEntityId: null },
+        relatedEntityId: evt.survivingEntityId,
+        mergeId,
+        createdAt: now
+      });
+      await this.store.recordIdentityHistory({
+        historyId: newId2("ghis"),
+        tenantScope: evt.tenantScope,
+        entityId: evt.survivingEntityId,
+        eventType: "entity.merge_reversed_detached",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason: trimmed,
+        previousState: null,
+        newState: { removedAliasCount: evt.snapshot.copiedAliasIds?.length ?? 0, removedIdentifierCount: evt.snapshot.copiedIdentifierIds?.length ?? 0 },
+        relatedEntityId: evt.absorbedEntityId,
+        mergeId,
+        createdAt: now
+      });
+    });
+    const updated = await this.store.getMergeEventById(mergeId);
+    return {
+      mergeEvent: updated,
+      restoredEntityId: evt.absorbedEntityId,
+      survivingEntityId: evt.survivingEntityId
+    };
+  }
+  /**
+   * Splits an entity by detaching specified aliases/identifiers into a new
+   * canonical entity (or restoring a prior merged entity when `mergeId` is provided).
+   */
+  async splitEntity(entityId, input, actor) {
+    if (!isOrgAdminRole2(actor)) {
+      throw new GieError("Organization owner or admin role is required to split entities.", 403, "INSUFFICIENT_ROLE");
+    }
+    const reason = input.reason.trim();
+    if (reason.length < 5) {
+      throw new GieError("A split reason (minimum 5 characters) is required.", 400, "SPLIT_REASON_REQUIRED");
+    }
+    const original = await this.store.getEntityById(entityId);
+    if (!original) throw new GieError("Entity not found.", 404, "ENTITY_NOT_FOUND");
+    this.assertCanMutateScope(original.tenantScope, actor);
+    const newEntity = await this.createEntity(
+      {
+        scope: original.tenantScope === "global" ? "global" : "tenant",
+        canonicalName: input.newCanonicalName,
+        entityTypeUri: input.newEntityTypeUri ?? original.entityTypeUri,
+        ontologyId: input.ontologyId ?? original.ontologyId,
+        description: `Split from entity ${original.entityId}: ${reason}`
+      },
+      actor
+    );
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const splitEventId = newId2("gspl");
+    const meta = actorMeta2(actor);
+    const movedAliases = [];
+    const movedIds = [];
+    const origAliases = await this.store.listAliases(original.entityId);
+    const origIds = await this.store.listIdentifiers(original.entityId);
+    await this.store.runInTransaction(async () => {
+      for (const aId of input.moveAliasIds ?? []) {
+        const a = origAliases.find((x) => x.aliasId === aId);
+        if (!a) continue;
+        await this.store.insertAlias({
+          ...a,
+          aliasId: newId2("gali"),
+          entityId: newEntity.entityId,
+          isPrimary: false,
+          sourceRef: `split:${splitEventId}`,
+          createdAt: now
+        });
+        await this.store.deleteAliasesByIds([a.aliasId]);
+        movedAliases.push(aId);
+      }
+      for (const iId of input.moveIdentifierIds ?? []) {
+        const id = origIds.find((x) => x.identifierId === iId);
+        if (!id) continue;
+        await this.store.insertIdentifier({
+          ...id,
+          identifierId: newId2("gidn"),
+          entityId: newEntity.entityId,
+          sourceRef: `split:${splitEventId}`,
+          createdAt: now,
+          updatedAt: now
+        });
+        await this.store.deleteIdentifiersByIds([id.identifierId]);
+        movedIds.push(iId);
+      }
+      await this.store.insertMergeEvent({
+        mergeId: splitEventId,
+        tenantScope: original.tenantScope,
+        operationKind: "split",
+        survivingEntityId: original.entityId,
+        absorbedEntityId: newEntity.entityId,
+        status: "active",
+        reason,
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        snapshot: {
+          absorbedEntity: original,
+          absorbedAliasIds: movedAliases,
+          absorbedIdentifierIds: movedIds,
+          copiedAliasIds: [],
+          copiedIdentifierIds: [],
+          previousSurvivingRelations: original.knownRelations,
+          previousSurvivingContext: original.contextProfile,
+          previousSurvivingUpdatedAt: original.updatedAt
+        },
+        reversedAt: null,
+        reversedByActorId: null,
+        reversalReason: null,
+        createdAt: now
+      });
+      await this.store.recordIdentityHistory({
+        historyId: newId2("ghis"),
+        tenantScope: original.tenantScope,
+        entityId: original.entityId,
+        eventType: "entity.split_source",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason,
+        previousState: null,
+        newState: { newEntityId: newEntity.entityId, movedAliases, movedIds },
+        relatedEntityId: newEntity.entityId,
+        mergeId: splitEventId,
+        createdAt: now
+      });
+      await this.store.recordIdentityHistory({
+        historyId: newId2("ghis"),
+        tenantScope: newEntity.tenantScope,
+        entityId: newEntity.entityId,
+        eventType: "entity.split_created",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason,
+        previousState: null,
+        newState: { sourceEntityId: original.entityId, movedAliases, movedIds },
+        relatedEntityId: original.entityId,
+        mergeId: splitEventId,
+        createdAt: now
+      });
+    });
+    const refreshedNew = await this.getEntityProfile(newEntity.entityId, actor);
+    return { originalEntityId: original.entityId, newEntity: refreshedNew, splitEventId };
+  }
+  async getIdentityHistory(entityId, actor, limit = 100) {
+    const entity = await this.store.getEntityById(entityId);
+    if (!entity) throw new GieError("Entity not found.", 404, "ENTITY_NOT_FOUND");
+    this.assertCanReadEntity(entity, actor);
+    return this.store.listIdentityHistory(entity.tenantScope, entityId, limit);
+  }
+};
+
+// server/global-intelligence/relationships/relationshipValidator.ts
+import crypto74 from "node:crypto";
+function resolvePredicateFromChain(chain, predicateKeyOrUri) {
+  const trimmed = String(predicateKeyOrUri ?? "").trim();
+  if (!trimmed) return null;
+  const direct = chain.predicatesByUri.get(trimmed);
+  if (direct) return direct;
+  const upper = trimmed.toUpperCase();
+  for (const pred of chain.predicatesByUri.values()) {
+    if (pred.predicateKey.toUpperCase() === upper) return pred;
+  }
+  return null;
+}
+function validatePropertyValue(prop, val) {
+  const path14 = `properties.${prop.key}`;
+  switch (prop.dataType) {
+    case "string":
+      if (typeof val !== "string") {
+        return { code: "INVALID_PROPERTY_TYPE", severity: "error", path: path14, message: `Property "${prop.key}" must be a string.` };
+      }
+      if (prop.pattern && !new RegExp(prop.pattern).test(val)) {
+        return { code: "INVALID_PROPERTY_PATTERN", severity: "error", path: path14, message: `Property "${prop.key}" does not match required pattern.` };
+      }
+      return null;
+    case "number":
+      if (typeof val !== "number" || !Number.isFinite(val)) {
+        return { code: "INVALID_PROPERTY_TYPE", severity: "error", path: path14, message: `Property "${prop.key}" must be a finite number.` };
+      }
+      if (typeof prop.min === "number" && val < prop.min) {
+        return { code: "PROPERTY_BELOW_MIN", severity: "error", path: path14, message: `Property "${prop.key}" must be >= ${prop.min}.` };
+      }
+      if (typeof prop.max === "number" && val > prop.max) {
+        return { code: "PROPERTY_ABOVE_MAX", severity: "error", path: path14, message: `Property "${prop.key}" must be <= ${prop.max}.` };
+      }
+      return null;
+    case "integer":
+      if (typeof val !== "number" || !Number.isInteger(val)) {
+        return { code: "INVALID_PROPERTY_TYPE", severity: "error", path: path14, message: `Property "${prop.key}" must be an integer.` };
+      }
+      return null;
+    case "boolean":
+      if (typeof val !== "boolean") {
+        return { code: "INVALID_PROPERTY_TYPE", severity: "error", path: path14, message: `Property "${prop.key}" must be a boolean.` };
+      }
+      return null;
+    case "date":
+    case "datetime":
+      if (typeof val !== "string" || Number.isNaN(Date.parse(val))) {
+        return { code: "INVALID_PROPERTY_TYPE", severity: "error", path: path14, message: `Property "${prop.key}" must be a valid ISO date/datetime string.` };
+      }
+      return null;
+    case "uri":
+      if (typeof val !== "string" || !/^https?:\/\//i.test(val)) {
+        return { code: "INVALID_PROPERTY_TYPE", severity: "error", path: path14, message: `Property "${prop.key}" must be a valid http(s) URI.` };
+      }
+      return null;
+    case "enum":
+      if (typeof val !== "string" || prop.enumValues && !prop.enumValues.includes(val)) {
+        return { code: "INVALID_PROPERTY_ENUM", severity: "error", path: path14, message: `Property "${prop.key}" must be one of: ${(prop.enumValues ?? []).join(", ")}.` };
+      }
+      return null;
+    case "json":
+      return null;
+  }
+}
+function isPredicateSymmetric(pred) {
+  return Boolean(pred.isSymmetric || pred.directionality === "symmetric");
+}
+function computeAssertionKey(subjectEntityId, predicateUri, objectEntityId, symmetric) {
+  const [s, o] = symmetric && subjectEntityId > objectEntityId ? [objectEntityId, subjectEntityId] : [subjectEntityId, objectEntityId];
+  return crypto74.createHash("sha256").update(`${s}|${predicateUri}|${o}`).digest("hex").slice(0, 32);
+}
+function computeContentFingerprint(quote, subjectText, predicateKey, objectText) {
+  const norm = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}\s]+/gu, " ").replace(/\s+/g, " ").trim();
+  const payload = `${norm(subjectText)}|${norm(predicateKey)}|${norm(objectText)}|${norm(quote)}`;
+  return crypto74.createHash("sha256").update(payload, "utf8").digest("hex");
+}
+function validateRelationshipCandidate(params) {
+  const issues = [];
+  const pred = resolvePredicateFromChain(params.chain, params.predicateKeyOrUri);
+  if (!pred) {
+    return {
+      valid: false,
+      predicate: null,
+      unknownPredicate: true,
+      issues: [
+        {
+          code: "UNKNOWN_PREDICATE",
+          severity: "error",
+          path: "predicate",
+          message: `Predicate "${params.predicateKeyOrUri}" is not registered in ontology "${params.chain.ontology.ontologyId}". Unknown predicates remain proposals pending review.`
+        }
+      ],
+      canonicalSubjectId: params.subjectEntityId,
+      canonicalObjectId: params.objectEntityId,
+      isSymmetric: false,
+      isTransitive: false,
+      inversePredicateUri: null,
+      temporalConsistent: true
+    };
+  }
+  if (!params.subjectEntityId || !params.objectEntityId) {
+    issues.push({
+      code: "UNRESOLVED_ENTITY",
+      severity: "error",
+      path: !params.subjectEntityId ? "subjectEntityId" : "objectEntityId",
+      message: "Both subject and object must be resolved to GIE-03 entity identities before acceptance."
+    });
+  }
+  if (params.subjectTypeUri && params.objectTypeUri) {
+    const tripleCheck = validateTripleSignature(params.chain, {
+      subjectTypeUri: params.subjectTypeUri,
+      predicateUri: pred.uri,
+      objectTypeUri: params.objectTypeUri
+    });
+    if (!tripleCheck.valid) {
+      issues.push(...tripleCheck.issues);
+    }
+  } else {
+    issues.push({
+      code: "MISSING_ENTITY_TYPE",
+      severity: "error",
+      path: "entityTypes",
+      message: "Entity types are required to verify domain and range constraints."
+    });
+  }
+  const props = params.properties ?? {};
+  const propKeys = Object.keys(props);
+  if (propKeys.length > 0 && pred.allowedProperties) {
+    const byKey = new Map(pred.allowedProperties.map((p) => [p.key, p]));
+    for (const k of propKeys) {
+      const def = byKey.get(k);
+      if (!def) {
+        issues.push({
+          code: "UNKNOWN_PROPERTY",
+          severity: "warning",
+          path: `properties.${k}`,
+          message: `Property "${k}" is not declared on predicate "${pred.predicateKey}".`
+        });
+        continue;
+      }
+      const err = validatePropertyValue(def, props[k]);
+      if (err) issues.push(err);
+    }
+    for (const def of pred.allowedProperties) {
+      if (def.required && !(def.key in props)) {
+        issues.push({
+          code: "REQUIRED_PROPERTY_MISSING",
+          severity: "error",
+          path: `properties.${def.key}`,
+          message: `Required property "${def.key}" missing on predicate "${pred.predicateKey}".`
+        });
+      }
+    }
+  }
+  let temporalConsistent = true;
+  let fromMs = null;
+  let untilMs = null;
+  if (params.validFrom) {
+    fromMs = Date.parse(params.validFrom);
+    if (Number.isNaN(fromMs)) {
+      temporalConsistent = false;
+      issues.push({ code: "INVALID_VALID_FROM", severity: "error", path: "validFrom", message: `Invalid validFrom timestamp "${params.validFrom}".` });
+    }
+  }
+  if (params.validUntil) {
+    untilMs = Date.parse(params.validUntil);
+    if (Number.isNaN(untilMs)) {
+      temporalConsistent = false;
+      issues.push({ code: "INVALID_VALID_UNTIL", severity: "error", path: "validUntil", message: `Invalid validUntil timestamp "${params.validUntil}".` });
+    }
+  }
+  if (fromMs !== null && untilMs !== null && fromMs > untilMs) {
+    temporalConsistent = false;
+    issues.push({
+      code: "TEMPORAL_RANGE_INVALID",
+      severity: "error",
+      path: "validUntil",
+      message: `validFrom (${params.validFrom}) must not be after validUntil (${params.validUntil}).`
+    });
+  }
+  const symmetric = isPredicateSymmetric(pred);
+  let canonicalSubjectId = params.subjectEntityId;
+  let canonicalObjectId = params.objectEntityId;
+  if (symmetric && canonicalSubjectId && canonicalObjectId && canonicalSubjectId > canonicalObjectId) {
+    [canonicalSubjectId, canonicalObjectId] = [canonicalObjectId, canonicalSubjectId];
+  }
+  const hasError = issues.some((i) => i.severity === "error");
+  return {
+    valid: !hasError,
+    predicate: pred,
+    unknownPredicate: false,
+    issues,
+    canonicalSubjectId,
+    canonicalObjectId,
+    isSymmetric: symmetric,
+    isTransitive: Boolean(pred.isTransitive),
+    inversePredicateUri: pred.inversePredicateUri ?? null,
+    temporalConsistent
+  };
+}
+
+// server/global-intelligence/relationships/relationshipExtractor.ts
+var RELATIONSHIP_EXTRACTOR_VERSION = "gie04-deterministic-re-v1.0.0";
+var YEAR_REGEX = /\b(?:in|since|from|en|منذ|في)\s+((?:19|20)\d{2})\b/i;
+var UNTIL_YEAR_REGEX = /\b(?:until|through|to|jusqu'en|حتى)\s+((?:19|20)\d{2})\b/i;
+var HEDGE_REGEX = /\b(might|may|could|allegedly|rumored|rumoured|reportedly|possibly|suggests|implies|could have|peut-être|يحتمل|ربما)\b/i;
+var NEGATION_REGEX = /\b(never|not|did not|didn't|no longer|denied|failed to|cancelled|canceled|ne\s+.+\s+pas|لم)\b/i;
+var ENTITY_SPAN = `([A-Z\xC0-\xD6\xD8-\xDD][A-Za-z\xC0-\xD6\xD8-\xF6\xF8-\xFF0-9&'.-]*(?:\\s+(?:[A-Z\xC0-\xD6\xD8-\xDD][A-Za-z\xC0-\xD6\xD8-\xF6\xF8-\xFF0-9&'.-]*|Inc\\.?|Corp\\.?|Ltd\\.?|LLC|SE|S\\.A\\.?|SAS|GmbH|AG|Co\\.?|of|and|&)){0,5})`;
+var AR_SPAN = `([\\u0600-\\u06FF][\\u0600-\\u06FF0-9\\s]{1,38}?)`;
+var AR_OBJ_SPAN = `([\\u0600-\\u06FF][\\u0600-\\u06FF0-9\\s]{1,42}?)`;
+var AR_OBJ_GREEDY = `([\\u0600-\\u06FF][\\u0600-\\u06FF0-9\\s]{1,42})`;
+var KO_SPAN = `([\\uAC00-\\uD7AFA-Za-z0-9]{2,20}(?:\\s+(?:\uC8FC\uC2DD\uD68C\uC0AC|\uC804\uC790|\uC790\uB3D9\uCC28|\uADF8\uB8F9))?)`;
+var PATTERN_RULES = [
+  // English (base forms like acquire/supply require a hedging modal guard to avoid noun false positives, handled via HEDGE_REGEX)
+  { predicateKey: "FOUNDED", regex: new RegExp(`${ENTITY_SPAN}\\s+(founded|co-founded|established)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.86 },
+  { predicateKey: "ACQUIRES", regex: new RegExp(`${ENTITY_SPAN}\\s+(acquired|bought|agrees to acquire|acquires|(?:might|may|could)\\s+acquire)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.84 },
+  { predicateKey: "MANUFACTURES", regex: new RegExp(`${ENTITY_SPAN}\\s+(manufactures|manufactured|builds|produces|(?:might|may|could)\\s+manufacture)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.83 },
+  { predicateKey: "SUPPLIES", regex: new RegExp(`${ENTITY_SPAN}\\s+(supplies|supplied|provides components to|(?:might|may|could)\\s+supply)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.82 },
+  { predicateKey: "FUNDED", regex: new RegExp(`${ENTITY_SPAN}\\s+(funded|invested in|backs|backed|financed|(?:might|may|could)\\s+fund)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.82 },
+  { predicateKey: "DEPENDS_ON", regex: new RegExp(`${ENTITY_SPAN}\\s+(depends on|relies on)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.82 },
+  { predicateKey: "COMPATIBLE_WITH", regex: new RegExp(`${ENTITY_SPAN}\\s+(is compatible with|works with|interoperates with)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.84 },
+  { predicateKey: "CITES", regex: new RegExp(`${ENTITY_SPAN}\\s+(cites|cited|references)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.84 },
+  { predicateKey: "DESCRIBES", regex: new RegExp(`${ENTITY_SPAN}\\s+(describes|described|discloses)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.8 },
+  { predicateKey: "OCCURRED_IN", regex: new RegExp(`${ENTITY_SPAN}\\s+(occurred in|took place in|happened in)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.82 },
+  { predicateKey: "LOCATED_IN", regex: new RegExp(`${ENTITY_SPAN}\\s+(is located in|is headquartered in|is based in)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.83 },
+  { predicateKey: "PART_OF", regex: new RegExp(`${ENTITY_SPAN}\\s+(is part of|is a subsidiary of|belongs to)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.82 },
+  { predicateKey: "PARTNERS_WITH", regex: new RegExp(`${ENTITY_SPAN}\\s+(partners with|partnered with|collaborates with)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.78 },
+  { predicateKey: "OWNS", regex: new RegExp(`${ENTITY_SPAN}\\s+(owns|owned)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.8 },
+  // Intentionally ambiguous/weak verb -> routed for human review
+  { predicateKey: "AFFECTS", regex: new RegExp(`${ENTITY_SPAN}\\s+(is linked to|is associated with|is related to|may be tied to)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.5, isInference: true, ambiguous: true },
+  // French
+  { predicateKey: "ACQUIRES", regex: new RegExp(`${ENTITY_SPAN}\\s+(a acquis|acquiert)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.84 },
+  { predicateKey: "FOUNDED", regex: new RegExp(`${ENTITY_SPAN}\\s+(a fond\xE9|fonda)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.85 },
+  { predicateKey: "MANUFACTURES", regex: new RegExp(`${ENTITY_SPAN}\\s+(fabrique|produit)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.82 },
+  { predicateKey: "SUPPLIES", regex: new RegExp(`${ENTITY_SPAN}\\s+(fournit)\\s+${ENTITY_SPAN}`, "g"), confidence: 0.8 },
+  // Arabic (greedy object up to temporal preposition or sentence end)
+  { predicateKey: "ACQUIRES", regex: new RegExp(`${AR_SPAN}\\s+(\u0627\u0633\u062A\u062D\u0648\u0630\u062A \u0639\u0644\u0649|\u0627\u0633\u062A\u062D\u0648\u0630 \u0639\u0644\u0649)\\s+(?:${AR_OBJ_SPAN}(?=\\s+(?:\u0641\u064A|\u0645\u0646\u0630|\u062D\u062A\u0649)\\s+(?:19|20)\\d{2}|[.!\u061F\u060C,;]|$)|${AR_OBJ_GREEDY})`, "g"), confidence: 0.82 },
+  { predicateKey: "FOUNDED", regex: new RegExp(`${AR_SPAN}\\s+(\u0623\u0633\u0633\u062A|\u0623\u0633\u0633)\\s+(?:${AR_OBJ_SPAN}(?=\\s+(?:\u0641\u064A|\u0645\u0646\u0630|\u062D\u062A\u0649)\\s+(?:19|20)\\d{2}|[.!\u061F\u060C,;]|$)|${AR_OBJ_GREEDY})`, "g"), confidence: 0.82 },
+  { predicateKey: "SUPPLIES", regex: new RegExp(`${AR_SPAN}\\s+(\u062A\u0632\u0648\u062F|\u064A\u0632\u0648\u062F)\\s+(?:${AR_OBJ_SPAN}(?=\\s+(?:\u0641\u064A|\u0645\u0646\u0630|\u062D\u062A\u0649)\\s+(?:19|20)\\d{2}|[.!\u061F\u060C,;]|$)|${AR_OBJ_GREEDY})`, "g"), confidence: 0.78 },
+  // Korean
+  { predicateKey: "ACQUIRES", regex: new RegExp(`${KO_SPAN}(?:\uC774|\uAC00|\uC740|\uB294)\\s+${KO_SPAN}(?:\uC744|\uB97C)\\s+(\uC778\uC218\uD588\uB2E4|\uC778\uC218\uD558\uC600\uB2E4)`, "g"), confidence: 0.82 },
+  { predicateKey: "MANUFACTURES", regex: new RegExp(`${KO_SPAN}(?:\uC774|\uAC00|\uC740|\uB294)\\s+${KO_SPAN}(?:\uC744|\uB97C)\\s+(\uC81C\uC870\uD55C\uB2E4|\uC0DD\uC0B0\uD55C\uB2E4)`, "g"), confidence: 0.82 }
+];
+function stripTrailingPunct(s) {
+  return s.replace(/[\s,.;:!?()]+$/g, "").replace(/^[\s,.;:!?()]+/g, "").trim();
+}
+function splitSentencesWithOffsets(text) {
+  const out = [];
+  const re = /[^.!?\n؛。]+[.!?\n؛。]?/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const raw = m[0];
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const lead = raw.indexOf(trimmed);
+    const start = m.index + Math.max(0, lead);
+    out.push({ sentence: trimmed, start, end: start + trimmed.length });
+  }
+  return out;
+}
+function extractTemporalYears(sentence) {
+  const fromM = YEAR_REGEX.exec(sentence);
+  const untilM = UNTIL_YEAR_REGEX.exec(sentence);
+  return {
+    validFrom: fromM ? `${fromM[1]}-01-01T00:00:00.000Z` : null,
+    validUntil: untilM ? `${untilM[1]}-12-31T23:59:59.000Z` : null
+  };
+}
+function sanitizeQuoteText(text) {
+  return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
+}
+function extractRelationshipMentionsFromText(rawText, options = {}) {
+  const text = String(rawText ?? "").slice(0, 1e5);
+  if (!text.trim()) return [];
+  const maxMentions = Math.min(200, Math.max(1, options.maxMentions ?? 100));
+  const docLang = detectLanguageHint(text, options.language);
+  const results = [];
+  const seenSpanKeys = /* @__PURE__ */ new Set();
+  for (const { sentence, start: sentStart } of splitSentencesWithOffsets(text)) {
+    if (results.length >= maxMentions) break;
+    const safeSentence = sanitizeQuoteText(sentence);
+    if (!safeSentence) continue;
+    const { validFrom, validUntil } = extractTemporalYears(safeSentence);
+    const hedged = HEDGE_REGEX.test(safeSentence);
+    const negated = NEGATION_REGEX.test(safeSentence);
+    for (const rule of PATTERN_RULES) {
+      if (results.length >= maxMentions) break;
+      rule.regex.lastIndex = 0;
+      let m;
+      while ((m = rule.regex.exec(safeSentence)) !== null && results.length < maxMentions) {
+        const isKoreanPattern = m[3] && /^(인수했다|인수하였다|제조한다|생산한다)$/.test(m[3]);
+        const subjectText = stripTrailingPunct(m[1] ?? "");
+        const predicateText = stripTrailingPunct(isKoreanPattern ? m[3] : m[2] ?? "");
+        const objectText = stripTrailingPunct(isKoreanPattern ? m[2] : m[3] ?? m[4] ?? "");
+        if (subjectText.length < 2 || objectText.length < 2) continue;
+        if (subjectText.toLowerCase() === objectText.toLowerCase()) continue;
+        const charStart = sentStart + m.index;
+        const charEnd = charStart + m[0].length;
+        const key = `${rule.predicateKey}:${subjectText.toLowerCase()}:${objectText.toLowerCase()}:${charStart}`;
+        if (seenSpanKeys.has(key)) continue;
+        seenSpanKeys.add(key);
+        const isInference = Boolean(rule.isInference || hedged);
+        const confidence = hedged ? Math.max(0.25, rule.confidence - 0.3) : rule.confidence;
+        const exactQuote = safeSentence.slice(0, 600);
+        results.push({
+          subjectText,
+          predicateKey: rule.predicateKey,
+          predicateText,
+          objectText,
+          exactQuote,
+          charStart,
+          charEnd,
+          language: detectLanguageHint(safeSentence, docLang),
+          extractionMethod: rule.ambiguous ? "pattern:ambiguous_relation" : isInference ? "pattern:hedged_inference" : "pattern:deterministic_rule",
+          extractionConfidence: Number(confidence.toFixed(4)),
+          evidenceKind: isInference ? "inferred" : "direct",
+          polarity: negated ? "contradicts" : "supports",
+          isInference,
+          validFrom,
+          validUntil,
+          ambiguous: Boolean(rule.ambiguous || hedged)
+        });
+      }
+    }
+  }
+  return results;
+}
+
+// server/global-intelligence/relationships/relationshipStore.ts
+var SQLITE_GIE_RELATIONSHIPS_UP_SQL = `
+CREATE TABLE IF NOT EXISTS gid_relationship_mentions (
+  mention_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  source_group_key TEXT NOT NULL,
+  source_document_id TEXT NOT NULL,
+  raw_artifact_id TEXT,
+  raw_artifact_version_id TEXT,
+  temporal_snapshot_id TEXT,
+  block_id TEXT,
+  char_start INTEGER,
+  char_end INTEGER,
+  exact_quote TEXT NOT NULL,
+  subject_text TEXT NOT NULL,
+  predicate_text TEXT NOT NULL,
+  object_text TEXT NOT NULL,
+  subject_entity_id TEXT,
+  object_entity_id TEXT,
+  subject_linking_confidence REAL,
+  object_linking_confidence REAL,
+  language TEXT NOT NULL DEFAULT 'und',
+  script TEXT NOT NULL DEFAULT 'Latn',
+  extraction_method TEXT NOT NULL,
+  algorithm_version TEXT NOT NULL,
+  extraction_confidence REAL NOT NULL,
+  content_fingerprint_sha256 TEXT NOT NULL,
+  source_rights_json TEXT NOT NULL DEFAULT '{}',
+  is_inference INTEGER NOT NULL DEFAULT 0,
+  observed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_mentions_doc ON gid_relationship_mentions(tenant_scope, source_document_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_mentions_fp ON gid_relationship_mentions(tenant_scope, content_fingerprint_sha256);
+
+CREATE TABLE IF NOT EXISTS gid_relationship_candidates (
+  candidate_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  mention_id TEXT NOT NULL REFERENCES gid_relationship_mentions(mention_id) ON DELETE CASCADE,
+  subject_entity_id TEXT,
+  object_entity_id TEXT,
+  subject_type_uri TEXT,
+  object_type_uri TEXT,
+  predicate_uri TEXT,
+  proposed_predicate_key TEXT NOT NULL,
+  ontology_id TEXT NOT NULL,
+  ontology_version_id TEXT NOT NULL,
+  candidate_kind TEXT NOT NULL DEFAULT 'direct' CHECK (candidate_kind IN ('direct', 'inferred', 'structured')),
+  extraction_confidence REAL NOT NULL,
+  entity_linking_confidence REAL NOT NULL,
+  evidence_quality REAL NOT NULL,
+  overall_assessment TEXT NOT NULL CHECK (overall_assessment IN ('strong_support', 'moderate_support', 'weak_support', 'insufficient_evidence', 'conflicting')),
+  probability_calibrated INTEGER NOT NULL DEFAULT 0,
+  validation_valid INTEGER NOT NULL DEFAULT 0,
+  validation_issues_json TEXT NOT NULL DEFAULT '[]',
+  properties_json TEXT NOT NULL DEFAULT '{}',
+  valid_from TEXT,
+  valid_until TEXT,
+  observed_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'needs_review', 'rejected', 'unknown_predicate')),
+  assertion_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_candidates_status ON gid_relationship_candidates(tenant_scope, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_candidates_subject ON gid_relationship_candidates(tenant_scope, subject_entity_id);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_candidates_object ON gid_relationship_candidates(tenant_scope, object_entity_id);
+
+CREATE TABLE IF NOT EXISTS gid_relationship_assertions (
+  assertion_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  assertion_key TEXT NOT NULL,
+  subject_entity_id TEXT NOT NULL,
+  predicate_uri TEXT NOT NULL,
+  predicate_key TEXT NOT NULL,
+  object_entity_id TEXT NOT NULL,
+  is_symmetric INTEGER NOT NULL DEFAULT 0,
+  is_transitive INTEGER NOT NULL DEFAULT 0,
+  inverse_predicate_uri TEXT,
+  ontology_id TEXT NOT NULL,
+  ontology_version_id TEXT NOT NULL,
+  assertion_kind TEXT NOT NULL DEFAULT 'direct' CHECK (assertion_kind IN ('direct', 'inferred', 'derived_inverse')),
+  verification_status TEXT NOT NULL DEFAULT 'unverified' CHECK (verification_status IN ('unverified', 'corroborated', 'verified', 'contested', 'deprecated')),
+  extraction_confidence REAL NOT NULL,
+  entity_linking_confidence REAL NOT NULL,
+  evidence_quality REAL NOT NULL,
+  overall_assessment TEXT NOT NULL CHECK (overall_assessment IN ('strong_support', 'moderate_support', 'weak_support', 'insufficient_evidence', 'conflicting')),
+  probability_calibrated INTEGER NOT NULL DEFAULT 0,
+  observed_at TEXT NOT NULL,
+  valid_from TEXT,
+  valid_until TEXT,
+  first_observed_at TEXT NOT NULL,
+  last_observed_at TEXT NOT NULL,
+  last_verified_at TEXT,
+  independent_corroboration_count INTEGER NOT NULL DEFAULT 0,
+  total_observation_count INTEGER NOT NULL DEFAULT 0,
+  contradiction_count INTEGER NOT NULL DEFAULT 0,
+  properties_json TEXT NOT NULL DEFAULT '{}',
+  signals_json TEXT NOT NULL DEFAULT '{}',
+  created_by_user_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gid_rel_assertions_key ON gid_relationship_assertions(tenant_scope, assertion_key);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_assertions_out ON gid_relationship_assertions(tenant_scope, subject_entity_id, predicate_uri, verification_status);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_assertions_in ON gid_relationship_assertions(tenant_scope, object_entity_id, predicate_uri, verification_status);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_assertions_temporal ON gid_relationship_assertions(tenant_scope, valid_from, valid_until);
+
+CREATE TABLE IF NOT EXISTS gid_relationship_evidence (
+  evidence_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  assertion_id TEXT NOT NULL REFERENCES gid_relationship_assertions(assertion_id) ON DELETE CASCADE,
+  mention_id TEXT,
+  source_id TEXT NOT NULL,
+  source_group_key TEXT NOT NULL,
+  source_document_id TEXT NOT NULL,
+  raw_artifact_id TEXT,
+  raw_artifact_version_id TEXT,
+  evidence_record_id TEXT,
+  temporal_snapshot_id TEXT,
+  exact_quote TEXT NOT NULL,
+  char_start INTEGER,
+  char_end INTEGER,
+  evidence_kind TEXT NOT NULL DEFAULT 'direct' CHECK (evidence_kind IN ('direct', 'indirect', 'structured_api', 'inferred')),
+  polarity TEXT NOT NULL DEFAULT 'supports' CHECK (polarity IN ('supports', 'contradicts')),
+  source_reliability_tier TEXT NOT NULL DEFAULT 'standard' CHECK (source_reliability_tier IN ('primary_regulatory', 'peer_reviewed', 'authoritative_api', 'standard', 'weak_unverified')),
+  extraction_method TEXT NOT NULL,
+  algorithm_version TEXT NOT NULL,
+  source_rights_json TEXT NOT NULL DEFAULT '{}',
+  content_fingerprint_sha256 TEXT NOT NULL,
+  observed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_evidence_assertion ON gid_relationship_evidence(tenant_scope, assertion_id, polarity);
+
+CREATE TABLE IF NOT EXISTS gid_relationship_observations (
+  observation_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  assertion_id TEXT NOT NULL REFERENCES gid_relationship_assertions(assertion_id) ON DELETE CASCADE,
+  evidence_id TEXT NOT NULL REFERENCES gid_relationship_evidence(evidence_id) ON DELETE CASCADE,
+  source_id TEXT NOT NULL,
+  source_group_key TEXT NOT NULL,
+  content_fingerprint_sha256 TEXT NOT NULL,
+  polarity TEXT NOT NULL DEFAULT 'supports' CHECK (polarity IN ('supports', 'contradicts')),
+  is_independent INTEGER NOT NULL DEFAULT 1,
+  dedup_reason TEXT,
+  valid_from TEXT,
+  valid_until TEXT,
+  observed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_observations_assertion ON gid_relationship_observations(tenant_scope, assertion_id, observed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_observations_dedup ON gid_relationship_observations(tenant_scope, assertion_id, content_fingerprint_sha256);
+
+CREATE TABLE IF NOT EXISTS gid_relationship_properties (
+  property_row_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  assertion_id TEXT NOT NULL REFERENCES gid_relationship_assertions(assertion_id) ON DELETE CASCADE,
+  property_key TEXT NOT NULL,
+  data_type TEXT NOT NULL,
+  value_json TEXT NOT NULL,
+  source_evidence_id TEXT,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gid_rel_properties_unique ON gid_relationship_properties(assertion_id, property_key);
+
+CREATE TABLE IF NOT EXISTS gid_relationship_history (
+  history_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  assertion_id TEXT,
+  candidate_id TEXT,
+  event_type TEXT NOT NULL,
+  actor_type TEXT NOT NULL,
+  actor_id TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  previous_status TEXT,
+  new_status TEXT,
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_history_assertion ON gid_relationship_history(tenant_scope, assertion_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS gid_relationship_review_queue (
+  review_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  review_kind TEXT NOT NULL CHECK (review_kind IN (
+    'ambiguous_predicate',
+    'unknown_predicate',
+    'ontology_violation',
+    'conflicting_evidence',
+    'weak_source_support',
+    'temporal_uncertainty',
+    'duplicate_suspect',
+    'high_impact_assertion',
+    'unsupported_inference'
+  )),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'deferred')),
+  candidate_id TEXT,
+  assertion_id TEXT,
+  reason TEXT NOT NULL,
+  evidence_json TEXT NOT NULL DEFAULT '{}',
+  requested_by_user_id TEXT,
+  decided_by_user_id TEXT,
+  decision_notes TEXT,
+  decided_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gid_rel_reviews_status ON gid_relationship_review_queue(tenant_scope, status, created_at DESC);
+`;
+var initializedSqliteDbs5 = /* @__PURE__ */ new WeakSet();
+function ensureSqliteRelSchema(db) {
+  if (initializedSqliteDbs5.has(db)) return;
+  db.exec(SQLITE_GIE_RELATIONSHIPS_UP_SQL);
+  initializedSqliteDbs5.add(db);
+}
+function toPgSql3(sql) {
+  let idx = 0;
+  return sql.replace(/\?/g, () => `$${++idx}`);
+}
+function safeJson3(raw, fallback) {
+  if (typeof raw !== "string") return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+function mapMention(r2) {
+  return {
+    mentionId: String(r2.mention_id),
+    tenantScope: String(r2.tenant_scope),
+    sourceId: String(r2.source_id),
+    sourceGroupKey: String(r2.source_group_key),
+    sourceDocumentId: String(r2.source_document_id),
+    rawArtifactId: r2.raw_artifact_id ? String(r2.raw_artifact_id) : null,
+    rawArtifactVersionId: r2.raw_artifact_version_id ? String(r2.raw_artifact_version_id) : null,
+    temporalSnapshotId: r2.temporal_snapshot_id ? String(r2.temporal_snapshot_id) : null,
+    blockId: r2.block_id ? String(r2.block_id) : null,
+    charStart: r2.char_start !== null && r2.char_start !== void 0 ? Number(r2.char_start) : null,
+    charEnd: r2.char_end !== null && r2.char_end !== void 0 ? Number(r2.char_end) : null,
+    exactQuote: String(r2.exact_quote),
+    subjectText: String(r2.subject_text),
+    predicateText: String(r2.predicate_text),
+    objectText: String(r2.object_text),
+    subjectEntityId: r2.subject_entity_id ? String(r2.subject_entity_id) : null,
+    objectEntityId: r2.object_entity_id ? String(r2.object_entity_id) : null,
+    subjectLinkingConfidence: r2.subject_linking_confidence !== null && r2.subject_linking_confidence !== void 0 ? Number(r2.subject_linking_confidence) : null,
+    objectLinkingConfidence: r2.object_linking_confidence !== null && r2.object_linking_confidence !== void 0 ? Number(r2.object_linking_confidence) : null,
+    language: String(r2.language ?? "und"),
+    script: String(r2.script ?? "Latn"),
+    extractionMethod: String(r2.extraction_method),
+    algorithmVersion: String(r2.algorithm_version),
+    extractionConfidence: Number(r2.extraction_confidence),
+    contentFingerprintSha256: String(r2.content_fingerprint_sha256),
+    sourceRights: safeJson3(r2.source_rights_json, {}),
+    isInference: Number(r2.is_inference) === 1 || r2.is_inference === true,
+    observedAt: String(r2.observed_at),
+    createdAt: String(r2.created_at)
+  };
+}
+function mapCandidate(r2) {
+  return {
+    candidateId: String(r2.candidate_id),
+    tenantScope: String(r2.tenant_scope),
+    mentionId: String(r2.mention_id),
+    subjectEntityId: r2.subject_entity_id ? String(r2.subject_entity_id) : null,
+    objectEntityId: r2.object_entity_id ? String(r2.object_entity_id) : null,
+    subjectTypeUri: r2.subject_type_uri ? String(r2.subject_type_uri) : null,
+    objectTypeUri: r2.object_type_uri ? String(r2.object_type_uri) : null,
+    predicateUri: r2.predicate_uri ? String(r2.predicate_uri) : null,
+    proposedPredicateKey: String(r2.proposed_predicate_key),
+    ontologyId: String(r2.ontology_id),
+    ontologyVersionId: String(r2.ontology_version_id),
+    candidateKind: String(r2.candidate_kind),
+    extractionConfidence: Number(r2.extraction_confidence),
+    entityLinkingConfidence: Number(r2.entity_linking_confidence),
+    evidenceQuality: Number(r2.evidence_quality),
+    overallAssessment: String(r2.overall_assessment),
+    probabilityCalibrated: Number(r2.probability_calibrated) === 1 || r2.probability_calibrated === true,
+    validationValid: Number(r2.validation_valid) === 1 || r2.validation_valid === true,
+    validationIssues: safeJson3(r2.validation_issues_json, []),
+    properties: safeJson3(r2.properties_json, {}),
+    validFrom: r2.valid_from ? String(r2.valid_from) : null,
+    validUntil: r2.valid_until ? String(r2.valid_until) : null,
+    observedAt: String(r2.observed_at),
+    status: String(r2.status),
+    assertionId: r2.assertion_id ? String(r2.assertion_id) : null,
+    createdAt: String(r2.created_at),
+    updatedAt: String(r2.updated_at)
+  };
+}
+function mapAssertion(r2) {
+  return {
+    assertionId: String(r2.assertion_id),
+    tenantScope: String(r2.tenant_scope),
+    assertionKey: String(r2.assertion_key),
+    subjectEntityId: String(r2.subject_entity_id),
+    predicateUri: String(r2.predicate_uri),
+    predicateKey: String(r2.predicate_key),
+    objectEntityId: String(r2.object_entity_id),
+    isSymmetric: Number(r2.is_symmetric) === 1 || r2.is_symmetric === true,
+    isTransitive: Number(r2.is_transitive) === 1 || r2.is_transitive === true,
+    inversePredicateUri: r2.inverse_predicate_uri ? String(r2.inverse_predicate_uri) : null,
+    ontologyId: String(r2.ontology_id),
+    ontologyVersionId: String(r2.ontology_version_id),
+    assertionKind: String(r2.assertion_kind),
+    verificationStatus: String(r2.verification_status),
+    extractionConfidence: Number(r2.extraction_confidence),
+    entityLinkingConfidence: Number(r2.entity_linking_confidence),
+    evidenceQuality: Number(r2.evidence_quality),
+    overallAssessment: String(r2.overall_assessment),
+    probabilityCalibrated: Number(r2.probability_calibrated) === 1 || r2.probability_calibrated === true,
+    observedAt: String(r2.observed_at),
+    validFrom: r2.valid_from ? String(r2.valid_from) : null,
+    validUntil: r2.valid_until ? String(r2.valid_until) : null,
+    firstObservedAt: String(r2.first_observed_at),
+    lastObservedAt: String(r2.last_observed_at),
+    lastVerifiedAt: r2.last_verified_at ? String(r2.last_verified_at) : null,
+    independentCorroborationCount: Number(r2.independent_corroboration_count ?? 0),
+    totalObservationCount: Number(r2.total_observation_count ?? 0),
+    contradictionCount: Number(r2.contradiction_count ?? 0),
+    properties: safeJson3(r2.properties_json, {}),
+    signals: safeJson3(r2.signals_json, {}),
+    createdByUserId: r2.created_by_user_id ? String(r2.created_by_user_id) : null,
+    createdAt: String(r2.created_at),
+    updatedAt: String(r2.updated_at)
+  };
+}
+function mapEvidence(r2) {
+  return {
+    evidenceId: String(r2.evidence_id),
+    tenantScope: String(r2.tenant_scope),
+    assertionId: String(r2.assertion_id),
+    mentionId: r2.mention_id ? String(r2.mention_id) : null,
+    sourceId: String(r2.source_id),
+    sourceGroupKey: String(r2.source_group_key),
+    sourceDocumentId: String(r2.source_document_id),
+    rawArtifactId: r2.raw_artifact_id ? String(r2.raw_artifact_id) : null,
+    rawArtifactVersionId: r2.raw_artifact_version_id ? String(r2.raw_artifact_version_id) : null,
+    evidenceRecordId: r2.evidence_record_id ? String(r2.evidence_record_id) : null,
+    temporalSnapshotId: r2.temporal_snapshot_id ? String(r2.temporal_snapshot_id) : null,
+    exactQuote: String(r2.exact_quote),
+    charStart: r2.char_start !== null && r2.char_start !== void 0 ? Number(r2.char_start) : null,
+    charEnd: r2.char_end !== null && r2.char_end !== void 0 ? Number(r2.char_end) : null,
+    evidenceKind: String(r2.evidence_kind),
+    polarity: String(r2.polarity),
+    sourceReliabilityTier: String(r2.source_reliability_tier),
+    extractionMethod: String(r2.extraction_method),
+    algorithmVersion: String(r2.algorithm_version),
+    sourceRights: safeJson3(r2.source_rights_json, {}),
+    contentFingerprintSha256: String(r2.content_fingerprint_sha256),
+    observedAt: String(r2.observed_at),
+    createdAt: String(r2.created_at)
+  };
+}
+function mapObservation(r2) {
+  return {
+    observationId: String(r2.observation_id),
+    tenantScope: String(r2.tenant_scope),
+    assertionId: String(r2.assertion_id),
+    evidenceId: String(r2.evidence_id),
+    sourceId: String(r2.source_id),
+    sourceGroupKey: String(r2.source_group_key),
+    contentFingerprintSha256: String(r2.content_fingerprint_sha256),
+    polarity: String(r2.polarity),
+    isIndependent: Number(r2.is_independent) === 1 || r2.is_independent === true,
+    dedupReason: r2.dedup_reason ? String(r2.dedup_reason) : null,
+    validFrom: r2.valid_from ? String(r2.valid_from) : null,
+    validUntil: r2.valid_until ? String(r2.valid_until) : null,
+    observedAt: String(r2.observed_at),
+    createdAt: String(r2.created_at)
+  };
+}
+function mapProperty(r2) {
+  return {
+    propertyRowId: String(r2.property_row_id),
+    tenantScope: String(r2.tenant_scope),
+    assertionId: String(r2.assertion_id),
+    propertyKey: String(r2.property_key),
+    dataType: String(r2.data_type),
+    value: safeJson3(r2.value_json, null),
+    sourceEvidenceId: r2.source_evidence_id ? String(r2.source_evidence_id) : null,
+    updatedAt: String(r2.updated_at)
+  };
+}
+function mapHistory(r2) {
+  return {
+    historyId: String(r2.history_id),
+    tenantScope: String(r2.tenant_scope),
+    assertionId: r2.assertion_id ? String(r2.assertion_id) : null,
+    candidateId: r2.candidate_id ? String(r2.candidate_id) : null,
+    eventType: String(r2.event_type),
+    actorType: String(r2.actor_type),
+    actorId: String(r2.actor_id),
+    reason: String(r2.reason ?? ""),
+    previousStatus: r2.previous_status ? String(r2.previous_status) : null,
+    newStatus: r2.new_status ? String(r2.new_status) : null,
+    metadata: safeJson3(r2.metadata_json, {}),
+    createdAt: String(r2.created_at)
+  };
+}
+function mapReview(r2) {
+  return {
+    reviewId: String(r2.review_id),
+    tenantScope: String(r2.tenant_scope),
+    reviewKind: String(r2.review_kind),
+    status: String(r2.status),
+    candidateId: r2.candidate_id ? String(r2.candidate_id) : null,
+    assertionId: r2.assertion_id ? String(r2.assertion_id) : null,
+    reason: String(r2.reason),
+    evidence: safeJson3(r2.evidence_json, {}),
+    requestedByUserId: r2.requested_by_user_id ? String(r2.requested_by_user_id) : null,
+    decidedByUserId: r2.decided_by_user_id ? String(r2.decided_by_user_id) : null,
+    decisionNotes: r2.decision_notes ? String(r2.decision_notes) : null,
+    decidedAt: r2.decided_at ? String(r2.decided_at) : null,
+    createdAt: String(r2.created_at),
+    updatedAt: String(r2.updated_at)
+  };
+}
+var RelationshipStore = class {
+  constructor(options = {}) {
+    this.explicitSqlite = options.sqliteDb;
+    this.explicitPg = options.pgAdapter;
+  }
+  resolveBackend() {
+    if (this.explicitPg) return { driver: "postgres", db: this.explicitPg };
+    if (this.explicitSqlite) {
+      ensureSqliteRelSchema(this.explicitSqlite);
+      return { driver: "sqlite", db: this.explicitSqlite };
+    }
+    const pg3 = getPostgresAdapter();
+    if (pg3) return { driver: "postgres", db: pg3 };
+    const pDb = getDatabase();
+    const raw = pDb.rawDb ?? pDb.db;
+    if (!raw) {
+      throw new GieError("Database handle unavailable for Global Intelligence Engine.", 503, "DB_UNAVAILABLE");
+    }
+    ensureSqliteRelSchema(raw);
+    return { driver: "sqlite", db: raw };
+  }
+  async queryAll(sql, params = []) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      const res = await backend.db.executeQuery(toPgSql3(sql), params);
+      return res.rows ?? [];
+    }
+    return backend.db.prepare(sql).all(...params);
+  }
+  async queryOne(sql, params = []) {
+    const rows = await this.queryAll(sql, params);
+    return rows[0] ?? null;
+  }
+  async execute(sql, params = []) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      await backend.db.executeQuery(toPgSql3(sql), params);
+      return;
+    }
+    backend.db.prepare(sql).run(...params);
+  }
+  async runInTransaction(fn) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      return backend.db.runInTransaction(fn);
+    }
+    backend.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = await fn();
+      backend.db.exec("COMMIT");
+      return result;
+    } catch (err) {
+      try {
+        backend.db.exec("ROLLBACK");
+      } catch {
+      }
+      throw err;
+    }
+  }
+  // ---- Mentions ----
+  async insertMention(m) {
+    await this.execute(
+      `INSERT INTO gid_relationship_mentions (
+        mention_id, tenant_scope, source_id, source_group_key, source_document_id,
+        raw_artifact_id, raw_artifact_version_id, temporal_snapshot_id, block_id,
+        char_start, char_end, exact_quote, subject_text, predicate_text, object_text,
+        subject_entity_id, object_entity_id, subject_linking_confidence, object_linking_confidence,
+        language, script, extraction_method, algorithm_version, extraction_confidence,
+        content_fingerprint_sha256, source_rights_json, is_inference, observed_at, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        m.mentionId,
+        m.tenantScope,
+        m.sourceId,
+        m.sourceGroupKey,
+        m.sourceDocumentId,
+        m.rawArtifactId,
+        m.rawArtifactVersionId,
+        m.temporalSnapshotId,
+        m.blockId,
+        m.charStart,
+        m.charEnd,
+        m.exactQuote,
+        m.subjectText,
+        m.predicateText,
+        m.objectText,
+        m.subjectEntityId,
+        m.objectEntityId,
+        m.subjectLinkingConfidence,
+        m.objectLinkingConfidence,
+        m.language,
+        m.script,
+        m.extractionMethod,
+        m.algorithmVersion,
+        m.extractionConfidence,
+        m.contentFingerprintSha256,
+        JSON.stringify(m.sourceRights ?? {}),
+        m.isInference ? 1 : 0,
+        m.observedAt,
+        m.createdAt
+      ]
+    );
+  }
+  async getMentionById(mentionId) {
+    const row = await this.queryOne(`SELECT * FROM gid_relationship_mentions WHERE mention_id = ?`, [mentionId]);
+    return row ? mapMention(row) : null;
+  }
+  // ---- Candidates ----
+  async insertCandidate(c3) {
+    await this.execute(
+      `INSERT INTO gid_relationship_candidates (
+        candidate_id, tenant_scope, mention_id, subject_entity_id, object_entity_id,
+        subject_type_uri, object_type_uri, predicate_uri, proposed_predicate_key,
+        ontology_id, ontology_version_id, candidate_kind, extraction_confidence,
+        entity_linking_confidence, evidence_quality, overall_assessment, probability_calibrated,
+        validation_valid, validation_issues_json, properties_json, valid_from, valid_until,
+        observed_at, status, assertion_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        c3.candidateId,
+        c3.tenantScope,
+        c3.mentionId,
+        c3.subjectEntityId,
+        c3.objectEntityId,
+        c3.subjectTypeUri,
+        c3.objectTypeUri,
+        c3.predicateUri,
+        c3.proposedPredicateKey,
+        c3.ontologyId,
+        c3.ontologyVersionId,
+        c3.candidateKind,
+        c3.extractionConfidence,
+        c3.entityLinkingConfidence,
+        c3.evidenceQuality,
+        c3.overallAssessment,
+        c3.probabilityCalibrated ? 1 : 0,
+        c3.validationValid ? 1 : 0,
+        JSON.stringify(c3.validationIssues ?? []),
+        JSON.stringify(c3.properties ?? {}),
+        c3.validFrom,
+        c3.validUntil,
+        c3.observedAt,
+        c3.status,
+        c3.assertionId,
+        c3.createdAt,
+        c3.updatedAt
+      ]
+    );
+  }
+  async getCandidateById(candidateId) {
+    const row = await this.queryOne(`SELECT * FROM gid_relationship_candidates WHERE candidate_id = ?`, [candidateId]);
+    return row ? mapCandidate(row) : null;
+  }
+  async listCandidates(tenantScope, opts = {}) {
+    const cap = Math.min(200, Math.max(1, opts.limit ?? 50));
+    if (opts.status) {
+      const rows2 = await this.queryAll(
+        `SELECT * FROM gid_relationship_candidates WHERE tenant_scope = ? AND status = ? ORDER BY created_at DESC LIMIT ?`,
+        [tenantScope, opts.status, cap]
+      );
+      return rows2.map(mapCandidate);
+    }
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_relationship_candidates WHERE tenant_scope = ? ORDER BY created_at DESC LIMIT ?`,
+      [tenantScope, cap]
+    );
+    return rows.map(mapCandidate);
+  }
+  async updateCandidateStatus(candidateId, status, assertionId, updatedAt) {
+    await this.execute(
+      `UPDATE gid_relationship_candidates SET status = ?, assertion_id = ?, updated_at = ? WHERE candidate_id = ?`,
+      [status, assertionId, updatedAt, candidateId]
+    );
+  }
+  // ---- Assertions ----
+  async getAssertionByKey(tenantScope, assertionKey) {
+    const row = await this.queryOne(
+      `SELECT * FROM gid_relationship_assertions WHERE tenant_scope = ? AND assertion_key = ?`,
+      [tenantScope, assertionKey]
+    );
+    return row ? mapAssertion(row) : null;
+  }
+  async getAssertionById(assertionId) {
+    const row = await this.queryOne(`SELECT * FROM gid_relationship_assertions WHERE assertion_id = ?`, [assertionId]);
+    return row ? mapAssertion(row) : null;
+  }
+  async insertAssertion(a) {
+    await this.execute(
+      `INSERT INTO gid_relationship_assertions (
+        assertion_id, tenant_scope, assertion_key, subject_entity_id, predicate_uri,
+        predicate_key, object_entity_id, is_symmetric, is_transitive, inverse_predicate_uri,
+        ontology_id, ontology_version_id, assertion_kind, verification_status,
+        extraction_confidence, entity_linking_confidence, evidence_quality, overall_assessment,
+        probability_calibrated, observed_at, valid_from, valid_until,
+        first_observed_at, last_observed_at, last_verified_at,
+        independent_corroboration_count, total_observation_count, contradiction_count,
+        properties_json, signals_json, created_by_user_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        a.assertionId,
+        a.tenantScope,
+        a.assertionKey,
+        a.subjectEntityId,
+        a.predicateUri,
+        a.predicateKey,
+        a.objectEntityId,
+        a.isSymmetric ? 1 : 0,
+        a.isTransitive ? 1 : 0,
+        a.inversePredicateUri,
+        a.ontologyId,
+        a.ontologyVersionId,
+        a.assertionKind,
+        a.verificationStatus,
+        a.extractionConfidence,
+        a.entityLinkingConfidence,
+        a.evidenceQuality,
+        a.overallAssessment,
+        a.probabilityCalibrated ? 1 : 0,
+        a.observedAt,
+        a.validFrom,
+        a.validUntil,
+        a.firstObservedAt,
+        a.lastObservedAt,
+        a.lastVerifiedAt,
+        a.independentCorroborationCount,
+        a.totalObservationCount,
+        a.contradictionCount,
+        JSON.stringify(a.properties ?? {}),
+        JSON.stringify(a.signals ?? {}),
+        a.createdByUserId,
+        a.createdAt,
+        a.updatedAt
+      ]
+    );
+  }
+  async updateAssertionAggregates(params) {
+    await this.execute(
+      `UPDATE gid_relationship_assertions SET
+        verification_status = ?, evidence_quality = ?, overall_assessment = ?,
+        valid_from = ?, valid_until = ?, last_observed_at = ?, last_verified_at = ?,
+        independent_corroboration_count = ?, total_observation_count = ?, contradiction_count = ?,
+        properties_json = ?, signals_json = ?, updated_at = ?
+       WHERE assertion_id = ?`,
+      [
+        params.verificationStatus,
+        params.evidenceQuality,
+        params.overallAssessment,
+        params.validFrom,
+        params.validUntil,
+        params.lastObservedAt,
+        params.lastVerifiedAt,
+        params.independentCorroborationCount,
+        params.totalObservationCount,
+        params.contradictionCount,
+        JSON.stringify(params.properties),
+        JSON.stringify(params.signals),
+        params.updatedAt,
+        params.assertionId
+      ]
+    );
+  }
+  /**
+   * Indexed adjacency lookup for bounded graph traversal & incoming/outgoing APIs.
+   * Respects symmetric edges (stored with sorted endpoints) so symmetric assertions
+   * are returned regardless of which endpoint the caller queries from.
+   */
+  async getAdjacentAssertions(params) {
+    if (params.entityIds.length === 0) return [];
+    const cap = Math.min(500, Math.max(1, params.limit));
+    const offset = Math.max(0, params.offset ?? 0);
+    const idPlaceholders = params.entityIds.map(() => "?").join(", ");
+    const conditions = [];
+    const args = [];
+    if (params.includeGlobal) {
+      conditions.push(`(tenant_scope = ? OR tenant_scope = 'global')`);
+      args.push(params.tenantScope);
+    } else {
+      conditions.push(`tenant_scope = ?`);
+      args.push(params.tenantScope);
+    }
+    if (params.direction === "outgoing") {
+      conditions.push(`(subject_entity_id IN (${idPlaceholders}) OR (is_symmetric = 1 AND object_entity_id IN (${idPlaceholders})))`);
+      args.push(...params.entityIds, ...params.entityIds);
+    } else if (params.direction === "incoming") {
+      conditions.push(`(object_entity_id IN (${idPlaceholders}) OR (is_symmetric = 1 AND subject_entity_id IN (${idPlaceholders})))`);
+      args.push(...params.entityIds, ...params.entityIds);
+    } else {
+      conditions.push(`(subject_entity_id IN (${idPlaceholders}) OR object_entity_id IN (${idPlaceholders}))`);
+      args.push(...params.entityIds, ...params.entityIds);
+    }
+    if (params.predicateUris && params.predicateUris.length > 0) {
+      const ph = params.predicateUris.map(() => "?").join(", ");
+      conditions.push(`predicate_uri IN (${ph})`);
+      args.push(...params.predicateUris);
+    }
+    if (params.predicateKeys && params.predicateKeys.length > 0) {
+      const upper = params.predicateKeys.map((k) => k.toUpperCase());
+      const ph = upper.map(() => "?").join(", ");
+      conditions.push(`UPPER(predicate_key) IN (${ph})`);
+      args.push(...upper);
+    }
+    if (params.verificationStatuses && params.verificationStatuses.length > 0) {
+      const ph = params.verificationStatuses.map(() => "?").join(", ");
+      conditions.push(`verification_status IN (${ph})`);
+      args.push(...params.verificationStatuses);
+    } else if (!params.includeDeprecated) {
+      conditions.push(`verification_status != 'deprecated'`);
+    }
+    args.push(cap, offset);
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_relationship_assertions
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY last_observed_at DESC
+       LIMIT ? OFFSET ?`,
+      args
+    );
+    return rows.map(mapAssertion);
+  }
+  // ---- Evidence & Observations ----
+  async insertEvidence(e) {
+    await this.execute(
+      `INSERT INTO gid_relationship_evidence (
+        evidence_id, tenant_scope, assertion_id, mention_id, source_id, source_group_key,
+        source_document_id, raw_artifact_id, raw_artifact_version_id, evidence_record_id,
+        temporal_snapshot_id, exact_quote, char_start, char_end, evidence_kind, polarity,
+        source_reliability_tier, extraction_method, algorithm_version, source_rights_json,
+        content_fingerprint_sha256, observed_at, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        e.evidenceId,
+        e.tenantScope,
+        e.assertionId,
+        e.mentionId,
+        e.sourceId,
+        e.sourceGroupKey,
+        e.sourceDocumentId,
+        e.rawArtifactId,
+        e.rawArtifactVersionId,
+        e.evidenceRecordId,
+        e.temporalSnapshotId,
+        e.exactQuote,
+        e.charStart,
+        e.charEnd,
+        e.evidenceKind,
+        e.polarity,
+        e.sourceReliabilityTier,
+        e.extractionMethod,
+        e.algorithmVersion,
+        JSON.stringify(e.sourceRights ?? {}),
+        e.contentFingerprintSha256,
+        e.observedAt,
+        e.createdAt
+      ]
+    );
+  }
+  async listEvidenceForAssertions(tenantScope, assertionIds, includeGlobal = false) {
+    const out = /* @__PURE__ */ new Map();
+    if (assertionIds.length === 0) return out;
+    const unique = Array.from(new Set(assertionIds));
+    const ph = unique.map(() => "?").join(", ");
+    const sql = includeGlobal ? `SELECT * FROM gid_relationship_evidence WHERE assertion_id IN (${ph}) AND (tenant_scope = ? OR tenant_scope = 'global') ORDER BY observed_at DESC` : `SELECT * FROM gid_relationship_evidence WHERE assertion_id IN (${ph}) AND tenant_scope = ? ORDER BY observed_at DESC`;
+    const rows = await this.queryAll(sql, [...unique, tenantScope]);
+    for (const r2 of rows) {
+      const ev = mapEvidence(r2);
+      const list = out.get(ev.assertionId) ?? [];
+      list.push(ev);
+      out.set(ev.assertionId, list);
+    }
+    return out;
+  }
+  async insertObservation(o) {
+    await this.execute(
+      `INSERT INTO gid_relationship_observations (
+        observation_id, tenant_scope, assertion_id, evidence_id, source_id, source_group_key,
+        content_fingerprint_sha256, polarity, is_independent, dedup_reason,
+        valid_from, valid_until, observed_at, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        o.observationId,
+        o.tenantScope,
+        o.assertionId,
+        o.evidenceId,
+        o.sourceId,
+        o.sourceGroupKey,
+        o.contentFingerprintSha256,
+        o.polarity,
+        o.isIndependent ? 1 : 0,
+        o.dedupReason,
+        o.validFrom,
+        o.validUntil,
+        o.observedAt,
+        o.createdAt
+      ]
+    );
+  }
+  async listObservations(tenantScope, assertionId) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_relationship_observations WHERE tenant_scope = ? AND assertion_id = ? ORDER BY observed_at DESC`,
+      [tenantScope, assertionId]
+    );
+    return rows.map(mapObservation);
+  }
+  // ---- Properties ----
+  async upsertProperty(p) {
+    const existing = await this.queryOne(
+      `SELECT property_row_id FROM gid_relationship_properties WHERE assertion_id = ? AND property_key = ?`,
+      [p.assertionId, p.propertyKey]
+    );
+    if (existing) {
+      await this.execute(
+        `UPDATE gid_relationship_properties SET data_type = ?, value_json = ?, source_evidence_id = ?, updated_at = ?
+         WHERE assertion_id = ? AND property_key = ?`,
+        [p.dataType, JSON.stringify(p.value), p.sourceEvidenceId, p.updatedAt, p.assertionId, p.propertyKey]
+      );
+      return;
+    }
+    await this.execute(
+      `INSERT INTO gid_relationship_properties (property_row_id, tenant_scope, assertion_id, property_key, data_type, value_json, source_evidence_id, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [p.propertyRowId, p.tenantScope, p.assertionId, p.propertyKey, p.dataType, JSON.stringify(p.value), p.sourceEvidenceId, p.updatedAt]
+    );
+  }
+  async listProperties(assertionId) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_relationship_properties WHERE assertion_id = ? ORDER BY property_key ASC`,
+      [assertionId]
+    );
+    return rows.map(mapProperty);
+  }
+  // ---- History ----
+  async recordHistory(h) {
+    await this.execute(
+      `INSERT INTO gid_relationship_history (
+        history_id, tenant_scope, assertion_id, candidate_id, event_type, actor_type,
+        actor_id, reason, previous_status, new_status, metadata_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        h.historyId,
+        h.tenantScope,
+        h.assertionId,
+        h.candidateId,
+        h.eventType,
+        h.actorType,
+        h.actorId,
+        h.reason,
+        h.previousStatus,
+        h.newStatus,
+        JSON.stringify(h.metadata ?? {}),
+        h.createdAt
+      ]
+    );
+  }
+  async listHistory(tenantScope, assertionId, limit = 100) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_relationship_history WHERE tenant_scope = ? AND assertion_id = ? ORDER BY created_at DESC LIMIT ?`,
+      [tenantScope, assertionId, Math.min(200, Math.max(1, limit))]
+    );
+    return rows.map(mapHistory);
+  }
+  // ---- Review Queue ----
+  async insertReview(r2) {
+    await this.execute(
+      `INSERT INTO gid_relationship_review_queue (
+        review_id, tenant_scope, review_kind, status, candidate_id, assertion_id,
+        reason, evidence_json, requested_by_user_id, decided_by_user_id,
+        decision_notes, decided_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        r2.reviewId,
+        r2.tenantScope,
+        r2.reviewKind,
+        r2.status,
+        r2.candidateId,
+        r2.assertionId,
+        r2.reason,
+        JSON.stringify(r2.evidence ?? {}),
+        r2.requestedByUserId,
+        r2.decidedByUserId,
+        r2.decisionNotes,
+        r2.decidedAt,
+        r2.createdAt,
+        r2.updatedAt
+      ]
+    );
+  }
+  async getReviewById(reviewId) {
+    const row = await this.queryOne(`SELECT * FROM gid_relationship_review_queue WHERE review_id = ?`, [reviewId]);
+    return row ? mapReview(row) : null;
+  }
+  async listReviews(tenantScope, status, limit = 50) {
+    const cap = Math.min(200, Math.max(1, limit));
+    if (status) {
+      const rows2 = await this.queryAll(
+        `SELECT * FROM gid_relationship_review_queue WHERE tenant_scope = ? AND status = ? ORDER BY created_at DESC LIMIT ?`,
+        [tenantScope, status, cap]
+      );
+      return rows2.map(mapReview);
+    }
+    const rows = await this.queryAll(
+      `SELECT * FROM gid_relationship_review_queue WHERE tenant_scope = ? ORDER BY created_at DESC LIMIT ?`,
+      [tenantScope, cap]
+    );
+    return rows.map(mapReview);
+  }
+  async decideReview(reviewId, status, decidedByUserId, decisionNotes, now) {
+    await this.execute(
+      `UPDATE gid_relationship_review_queue
+       SET status = ?, decided_by_user_id = ?, decision_notes = ?, decided_at = ?, updated_at = ?
+       WHERE review_id = ?`,
+      [status, decidedByUserId, decisionNotes, now, now, reviewId]
+    );
+  }
+};
+
+// server/global-intelligence/relationships/graphQueryEngine.ts
+function isAssertionValidForTemporalFilter(a, filter) {
+  const fromMs = a.validFrom ? Date.parse(a.validFrom) : null;
+  const untilMs = a.validUntil ? Date.parse(a.validUntil) : null;
+  if (filter.asOf) {
+    const asOfMs = Date.parse(filter.asOf);
+    if (!Number.isNaN(asOfMs)) {
+      if (fromMs !== null && !Number.isNaN(fromMs) && asOfMs < fromMs) return false;
+      if (untilMs !== null && !Number.isNaN(untilMs) && asOfMs > untilMs) return false;
+    }
+  }
+  if (filter.windowStart) {
+    const ws = Date.parse(filter.windowStart);
+    if (!Number.isNaN(ws) && untilMs !== null && !Number.isNaN(untilMs) && untilMs < ws) {
+      return false;
+    }
+  }
+  if (filter.windowEnd) {
+    const we = Date.parse(filter.windowEnd);
+    if (!Number.isNaN(we) && fromMs !== null && !Number.isNaN(fromMs) && fromMs > we) {
+      return false;
+    }
+  }
+  return true;
+}
+var GraphQueryEngine = class {
+  constructor(store) {
+    this.store = store;
+  }
+  async traverse(input) {
+    const start = performance.now();
+    const budget = clampGraphBudget({
+      maxDepth: input.maxDepth,
+      maxNodes: input.maxNodes,
+      maxRelationships: input.maxRelationships,
+      timeoutMs: input.timeoutMs
+    });
+    const direction = input.direction ?? "both";
+    const includeGlobal = input.includeGlobal ?? true;
+    const visitedNodes = /* @__PURE__ */ new Set([input.rootEntityId]);
+    const collectedEdges = /* @__PURE__ */ new Map();
+    const paths = [];
+    let frontier = [
+      { nodeId: input.rootEntityId, pathNodes: [input.rootEntityId], pathEdges: [] }
+    ];
+    let truncated = false;
+    let truncationReason = null;
+    let depthReached = 0;
+    for (let depth = 1; depth <= budget.maxDepth; depth++) {
+      if (frontier.length === 0) break;
+      if (performance.now() - start > budget.queryTimeoutMs) {
+        truncated = true;
+        truncationReason = "timeout_budget_exceeded";
+        break;
+      }
+      const frontierNodeIds = Array.from(new Set(frontier.map((f2) => f2.nodeId)));
+      const remainingEdgeBudget = budget.maxRelationships - collectedEdges.size;
+      if (remainingEdgeBudget <= 0) {
+        truncated = true;
+        truncationReason = "max_relationships_reached";
+        break;
+      }
+      const batchAssertions = await this.store.getAdjacentAssertions({
+        tenantScope: input.tenantScope,
+        includeGlobal,
+        entityIds: frontierNodeIds,
+        direction,
+        predicateKeys: input.predicateKeys,
+        predicateUris: input.predicateUris,
+        verificationStatuses: input.verificationStatuses,
+        includeDeprecated: input.includeDeprecated,
+        limit: Math.min(500, remainingEdgeBudget + 20)
+      });
+      const filtered = batchAssertions.filter(
+        (a) => isAssertionValidForTemporalFilter(a, {
+          asOf: input.asOf,
+          windowStart: input.windowStart,
+          windowEnd: input.windowEnd
+        })
+      );
+      const byNode = /* @__PURE__ */ new Map();
+      for (const a of filtered) {
+        const attach = (anchorId, dir, neighborId) => {
+          const edgeObj = {
+            assertion: a,
+            direction: dir,
+            fromEntityId: anchorId,
+            toEntityId: neighborId,
+            evidenceCount: a.totalObservationCount
+          };
+          const list = byNode.get(anchorId) ?? [];
+          list.push(edgeObj);
+          byNode.set(anchorId, list);
+        };
+        if ((direction === "outgoing" || direction === "both") && frontierNodeIds.includes(a.subjectEntityId)) {
+          attach(a.subjectEntityId, "outgoing", a.objectEntityId);
+        }
+        if ((direction === "incoming" || direction === "both") && frontierNodeIds.includes(a.objectEntityId)) {
+          attach(a.objectEntityId, "incoming", a.subjectEntityId);
+        }
+        if (a.isSymmetric && direction === "outgoing" && frontierNodeIds.includes(a.objectEntityId)) {
+          attach(a.objectEntityId, "outgoing", a.subjectEntityId);
+        }
+      }
+      const nextFrontier = [];
+      let expandedThisDepth = false;
+      for (const item of frontier) {
+        const edges = byNode.get(item.nodeId) ?? [];
+        for (const edge of edges) {
+          if (item.pathNodes.includes(edge.toEntityId)) continue;
+          if (!collectedEdges.has(edge.assertion.assertionId)) {
+            if (collectedEdges.size >= budget.maxRelationships) {
+              truncated = true;
+              truncationReason = "max_relationships_reached";
+              break;
+            }
+            collectedEdges.set(edge.assertion.assertionId, edge);
+          }
+          const newPathNodes = [...item.pathNodes, edge.toEntityId];
+          const newPathEdges = [...item.pathEdges, edge];
+          expandedThisDepth = true;
+          if (input.targetEntityId && edge.toEntityId === input.targetEntityId) {
+            paths.push({ nodes: newPathNodes, edges: newPathEdges, depth });
+          } else if (!input.targetEntityId && depth <= budget.maxDepth && paths.length < budget.maxRelationships) {
+            paths.push({ nodes: newPathNodes, edges: newPathEdges, depth });
+          }
+          if (!visitedNodes.has(edge.toEntityId)) {
+            if (visitedNodes.size >= budget.maxNodes) {
+              truncated = true;
+              truncationReason = "max_nodes_reached";
+              continue;
+            }
+            visitedNodes.add(edge.toEntityId);
+            nextFrontier.push({
+              nodeId: edge.toEntityId,
+              pathNodes: newPathNodes,
+              pathEdges: newPathEdges
+            });
+          }
+        }
+        if (truncated && truncationReason === "max_relationships_reached") break;
+      }
+      if (expandedThisDepth) depthReached = depth;
+      frontier = nextFrontier;
+      if (truncated) break;
+    }
+    const edgeList = Array.from(collectedEdges.values());
+    if (input.includeEvidence && edgeList.length > 0) {
+      const evMap = await this.store.listEvidenceForAssertions(
+        input.tenantScope,
+        edgeList.map((e) => e.assertion.assertionId),
+        includeGlobal
+      );
+      for (const edge of edgeList) {
+        const ev = evMap.get(edge.assertion.assertionId) ?? [];
+        edge.evidence = ev;
+        edge.evidenceCount = ev.length;
+      }
+      for (const p of paths) {
+        for (const pe of p.edges) {
+          const ev = evMap.get(pe.assertion.assertionId) ?? [];
+          pe.evidence = ev;
+          pe.evidenceCount = ev.length;
+        }
+      }
+    }
+    return {
+      rootEntityId: input.rootEntityId,
+      visitedNodes: Array.from(visitedNodes),
+      edges: edgeList,
+      paths,
+      truncated,
+      truncationReason,
+      depthReached,
+      latencyMs: Number((performance.now() - start).toFixed(3))
+    };
+  }
+};
+
+// server/global-intelligence/relationships/relationshipService.ts
+import crypto75 from "node:crypto";
+function newId3(prefix) {
+  return `${prefix}_${crypto75.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+function tenantScopeFor3(tenantId) {
+  return `tenant:${tenantId}`;
+}
+function actorMeta3(actor) {
+  if (actor.isPlatformAdmin && actor.authMode === "admin_key") {
+    return { actorType: "admin", actorId: actor.userId || "admin_key" };
+  }
+  if (actor.apiKeyId) return { actorType: "api_key", actorId: actor.apiKeyId };
+  return { actorType: actor.isPlatformAdmin ? "admin" : "user", actorId: actor.userId || "unknown" };
+}
+function isOrgAdminRole3(actor) {
+  if (actor.isPlatformAdmin || actor.authMode === "admin_key" || actor.authMode === "preview_session") {
+    return true;
+  }
+  const role = (actor.orgRole || "").toLowerCase();
+  return role === "owner" || role === "admin";
+}
+function deriveSourceGroupKey(provenance) {
+  if (provenance.sourceGroupKey?.trim()) {
+    return provenance.sourceGroupKey.trim().toLowerCase();
+  }
+  return provenance.sourceId.trim().toLowerCase().replace(/[_-]?(mirror|copy|reprint|synd)[_-]?\d*$/i, "");
+}
+function computeEvidenceQuality(params) {
+  let base = RELIABILITY_TIER_SCORE[params.tier] ?? 0.5;
+  if (params.evidenceKind === "indirect") base *= 0.72;
+  if (params.evidenceKind === "inferred" || params.isInference) base *= 0.5;
+  if (params.exactQuote.trim().length >= 12) base = Math.min(1, base + 0.04);
+  if (params.hasRawVaultRef) base = Math.min(1, base + 0.04);
+  return Number(Math.max(0.05, Math.min(0.99, base)).toFixed(4));
+}
+function classifyOverallAssessment(params) {
+  if (params.hasContradiction) return "conflicting";
+  if (!params.validationValid || params.entityLinkingConfidence < 0.5 || params.evidenceQuality < 0.35) {
+    return "insufficient_evidence";
+  }
+  if (params.isInference) return "weak_support";
+  if (params.independentCount >= 2 && params.evidenceQuality >= 0.7 && params.extractionConfidence >= 0.75) {
+    return "strong_support";
+  }
+  if (params.evidenceQuality >= 0.65 && params.entityLinkingConfidence >= 0.8 && params.extractionConfidence >= 0.72) {
+    return "moderate_support";
+  }
+  return "weak_support";
+}
+var RelationshipService = class {
+  constructor(options) {
+    this.store = options.store ?? new RelationshipStore();
+    this.ontologyService = options.ontologyService;
+    this.entityService = options.entityService;
+    this.graphEngine = new GraphQueryEngine(this.store);
+    this.config = options.config ?? DEFAULT_RELATIONSHIP_CONFIG;
+    this.plugins = options.plugins ?? [];
+  }
+  assertCanReadEntity(entityTenantScope, actor) {
+    if (entityTenantScope === "global") return;
+    if (entityTenantScope !== tenantScopeFor3(actor.tenantId)) {
+      throw new GieError("Entity not found.", 404, "ENTITY_NOT_FOUND");
+    }
+  }
+  async resolveEndpoint(input, actor) {
+    if (input.entityId) {
+      try {
+        const profile = await this.entityService.getEntityProfile(input.entityId, actor);
+        return {
+          entityId: profile.entityId,
+          typeUri: profile.entityTypeUri,
+          linkingConfidence: 1,
+          entityTenantScope: profile.tenantScope
+        };
+      } catch {
+        return { entityId: null, typeUri: input.typeUri ?? null, linkingConfidence: 0, entityTenantScope: null };
+      }
+    }
+    if (!input.name || !input.name.trim()) {
+      return { entityId: null, typeUri: input.typeUri ?? null, linkingConfidence: 0, entityTenantScope: null };
+    }
+    const res = await this.entityService.resolveEntity(
+      {
+        name: input.name,
+        proposedTypeUri: input.typeUri ?? null,
+        contextText: input.contextText,
+        ontologyId: input.ontologyId,
+        persist: false,
+        autoQueueReview: false
+      },
+      actor
+    );
+    if ((res.decision === "EXACT_MATCH" || res.decision === "HIGH_CONFIDENCE_MATCH") && res.selectedEntityId) {
+      const matched = res.candidates.find((c3) => c3.entityId === res.selectedEntityId);
+      return {
+        entityId: res.selectedEntityId,
+        typeUri: matched?.entityTypeUri ?? input.typeUri ?? null,
+        linkingConfidence: Math.max(0.8, res.score),
+        entityTenantScope: null
+      };
+    }
+    return {
+      entityId: null,
+      typeUri: input.typeUri ?? res.candidates[0]?.entityTypeUri ?? null,
+      linkingConfidence: res.selectedEntityId ? Math.min(0.75, res.score) : 0,
+      entityTenantScope: null
+    };
+  }
+  /**
+   * Core pipeline: persists Mention + Candidate, validates against GIE-02 ontology,
+   * auto-accepts ONLY if all precision/evidence/rights gates pass, and otherwise
+   * routes to `gid_relationship_review_queue`.
+   */
+  async processCandidate(params) {
+    const quote = String(params.exactQuote ?? "").trim();
+    if (!quote) {
+      throw new GieError("Exact supporting quote/evidence is required (never fabricate evidence).", 400, "EVIDENCE_REQUIRED");
+    }
+    const tenantScope = tenantScopeFor3(params.actor.tenantId);
+    const chain = await this.ontologyService.resolveOntologyChain(params.ontologyId, params.actor);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const observedAt = params.provenance.observedAt ?? now;
+    const tier = params.provenance.sourceReliabilityTier ?? "standard";
+    const sourceGroupKey = deriveSourceGroupKey(params.provenance);
+    const fingerprint = computeContentFingerprint(quote, params.subjectText, params.predicateKeyOrUri, params.objectText);
+    const [subj, obj] = await Promise.all([
+      this.resolveEndpoint(
+        {
+          entityId: params.subjectEntityId,
+          name: params.subjectText,
+          typeUri: params.subjectTypeUri,
+          contextText: quote,
+          ontologyId: params.ontologyId
+        },
+        params.actor
+      ),
+      this.resolveEndpoint(
+        {
+          entityId: params.objectEntityId,
+          name: params.objectText,
+          typeUri: params.objectTypeUri,
+          contextText: quote,
+          ontologyId: params.ontologyId
+        },
+        params.actor
+      )
+    ]);
+    const mention = {
+      mentionId: newId3("grmn"),
+      tenantScope,
+      sourceId: params.provenance.sourceId,
+      sourceGroupKey,
+      sourceDocumentId: params.provenance.sourceDocumentId,
+      rawArtifactId: params.provenance.rawArtifactId ?? null,
+      rawArtifactVersionId: params.provenance.rawArtifactVersionId ?? null,
+      temporalSnapshotId: params.provenance.temporalSnapshotId ?? null,
+      blockId: params.blockId ?? null,
+      charStart: params.charStart ?? null,
+      charEnd: params.charEnd ?? null,
+      exactQuote: quote,
+      subjectText: params.subjectText.trim(),
+      predicateText: params.predicateText.trim(),
+      objectText: params.objectText.trim(),
+      subjectEntityId: subj.entityId,
+      objectEntityId: obj.entityId,
+      subjectLinkingConfidence: subj.entityId ? subj.linkingConfidence : null,
+      objectLinkingConfidence: obj.entityId ? obj.linkingConfidence : null,
+      language: params.language ?? detectLanguageHint(quote),
+      script: detectScript(quote),
+      extractionMethod: params.extractionMethod,
+      algorithmVersion: params.algorithmVersion,
+      extractionConfidence: Number(Math.min(1, Math.max(0.05, params.extractionConfidence)).toFixed(4)),
+      contentFingerprintSha256: fingerprint,
+      sourceRights: params.provenance.sourceRights ?? {},
+      isInference: params.isInference,
+      observedAt,
+      createdAt: now
+    };
+    const validation = validateRelationshipCandidate({
+      chain,
+      subjectEntityId: subj.entityId,
+      subjectTypeUri: subj.typeUri,
+      predicateKeyOrUri: params.predicateKeyOrUri,
+      objectEntityId: obj.entityId,
+      objectTypeUri: obj.typeUri,
+      properties: params.properties,
+      validFrom: params.validFrom,
+      validUntil: params.validUntil
+    });
+    const entityLinkingConfidence = Number(
+      Math.min(subj.linkingConfidence, obj.linkingConfidence).toFixed(4)
+    );
+    const evidenceQuality = computeEvidenceQuality({
+      tier,
+      evidenceKind: params.evidenceKind,
+      exactQuote: quote,
+      hasRawVaultRef: Boolean(params.provenance.rawArtifactId),
+      isInference: params.isInference
+    });
+    const overallAssessment = classifyOverallAssessment({
+      validationValid: validation.valid,
+      evidenceQuality,
+      entityLinkingConfidence,
+      extractionConfidence: mention.extractionConfidence,
+      hasContradiction: params.polarity === "contradicts",
+      independentCount: 1,
+      isInference: params.isInference
+    });
+    let reviewKind = null;
+    let reviewReason = "";
+    if (validation.unknownPredicate) {
+      reviewKind = "unknown_predicate";
+      reviewReason = `Predicate "${params.predicateKeyOrUri}" is not registered in ontology "${params.ontologyId}".`;
+    } else if (!validation.valid) {
+      reviewKind = validation.temporalConsistent ? "ontology_violation" : "temporal_uncertainty";
+      reviewReason = validation.issues.map((i) => i.message).join(" ");
+    } else if (params.isInference) {
+      reviewKind = "unsupported_inference";
+      reviewReason = "Inferred or hedged relationship cannot be promoted automatically.";
+    } else if (params.ambiguous) {
+      reviewKind = "ambiguous_predicate";
+      reviewReason = `Ambiguous predicate "${params.predicateText}" requires human confirmation.`;
+    } else if (params.polarity === "contradicts") {
+      reviewKind = "conflicting_evidence";
+      reviewReason = "Contradictory statement detected; preserved for conflict review.";
+    } else if (this.config.weakSourceTiers.includes(tier) || evidenceQuality < this.config.minEvidenceQualityForAuto) {
+      reviewKind = "weak_source_support";
+      reviewReason = `Single weak source (${tier}, quality=${evidenceQuality}) cannot auto-confirm.`;
+    } else if (mention.extractionConfidence < this.config.minExtractionConfidenceForAuto || entityLinkingConfidence < this.config.minEntityLinkingConfidenceForAuto) {
+      reviewKind = "ambiguous_predicate";
+      reviewReason = "Extraction or entity-linking confidence below automatic acceptance threshold.";
+    } else if (validation.predicate && (validation.predicate.requiresVerifiedForAuto || this.config.highImpactPredicateKeys.includes(validation.predicate.predicateKey.toUpperCase())) && tier !== "primary_regulatory" && tier !== "peer_reviewed" && tier !== "authoritative_api") {
+      reviewKind = "high_impact_assertion";
+      reviewReason = `High-impact predicate "${validation.predicate.predicateKey}" requires authoritative evidence or steward approval.`;
+    }
+    const shouldAutoAccept = params.autoAccept !== false && reviewKind === null && validation.valid;
+    const candidateStatus = validation.unknownPredicate ? "unknown_predicate" : shouldAutoAccept ? "accepted" : "needs_review";
+    const candidate = {
+      candidateId: newId3("grcn"),
+      tenantScope,
+      mentionId: mention.mentionId,
+      subjectEntityId: validation.canonicalSubjectId,
+      objectEntityId: validation.canonicalObjectId,
+      subjectTypeUri: subj.typeUri,
+      objectTypeUri: obj.typeUri,
+      predicateUri: validation.predicate?.uri ?? null,
+      proposedPredicateKey: validation.predicate?.predicateKey ?? params.predicateKeyOrUri.toUpperCase(),
+      ontologyId: chain.ontology.ontologyId,
+      ontologyVersionId: chain.activeVersion.versionId,
+      candidateKind: params.isInference ? "inferred" : params.evidenceKind === "structured_api" ? "structured" : "direct",
+      extractionConfidence: mention.extractionConfidence,
+      entityLinkingConfidence,
+      evidenceQuality,
+      overallAssessment,
+      probabilityCalibrated: false,
+      validationValid: validation.valid,
+      validationIssues: validation.issues,
+      properties: params.properties ?? {},
+      validFrom: params.validFrom ?? null,
+      validUntil: params.validUntil ?? null,
+      observedAt,
+      status: candidateStatus,
+      assertionId: null,
+      createdAt: now,
+      updatedAt: now
+    };
+    let assertion = null;
+    let review = null;
+    const meta = actorMeta3(params.actor);
+    await this.store.runInTransaction(async () => {
+      await this.store.insertMention(mention);
+      await this.store.insertCandidate(candidate);
+      if (shouldAutoAccept && validation.predicate && validation.canonicalSubjectId && validation.canonicalObjectId) {
+        assertion = await this.upsertAssertionWithEvidenceInternal({
+          tenantScope,
+          subjectEntityId: validation.canonicalSubjectId,
+          objectEntityId: validation.canonicalObjectId,
+          predicateUri: validation.predicate.uri,
+          predicateKey: validation.predicate.predicateKey,
+          isSymmetric: validation.isSymmetric,
+          isTransitive: validation.isTransitive,
+          inversePredicateUri: validation.inversePredicateUri,
+          ontologyId: chain.ontology.ontologyId,
+          ontologyVersionId: chain.activeVersion.versionId,
+          assertionKind: params.isInference ? "inferred" : "direct",
+          extractionConfidence: mention.extractionConfidence,
+          entityLinkingConfidence,
+          evidenceQuality,
+          properties: params.properties ?? {},
+          validFrom: params.validFrom ?? null,
+          validUntil: params.validUntil ?? null,
+          mention,
+          provenance: params.provenance,
+          sourceGroupKey,
+          tier,
+          evidenceKind: params.evidenceKind,
+          polarity: params.polarity,
+          actor: params.actor,
+          now
+        });
+        candidate.assertionId = assertion.assertionId;
+        await this.store.updateCandidateStatus(candidate.candidateId, "accepted", assertion.assertionId, now);
+      } else if (reviewKind) {
+        let existingAssertionId = null;
+        if (params.polarity === "contradicts" && validation.predicate && validation.canonicalSubjectId && validation.canonicalObjectId) {
+          const key = computeAssertionKey(
+            validation.canonicalSubjectId,
+            validation.predicate.uri,
+            validation.canonicalObjectId,
+            validation.isSymmetric
+          );
+          const existing = await this.store.getAssertionByKey(tenantScope, key);
+          if (existing) {
+            existingAssertionId = existing.assertionId;
+            assertion = await this.upsertAssertionWithEvidenceInternal({
+              tenantScope,
+              subjectEntityId: validation.canonicalSubjectId,
+              objectEntityId: validation.canonicalObjectId,
+              predicateUri: validation.predicate.uri,
+              predicateKey: validation.predicate.predicateKey,
+              isSymmetric: validation.isSymmetric,
+              isTransitive: validation.isTransitive,
+              inversePredicateUri: validation.inversePredicateUri,
+              ontologyId: chain.ontology.ontologyId,
+              ontologyVersionId: chain.activeVersion.versionId,
+              assertionKind: existing.assertionKind,
+              extractionConfidence: mention.extractionConfidence,
+              entityLinkingConfidence,
+              evidenceQuality,
+              properties: {},
+              validFrom: params.validFrom ?? null,
+              validUntil: params.validUntil ?? null,
+              mention,
+              provenance: params.provenance,
+              sourceGroupKey,
+              tier,
+              evidenceKind: params.evidenceKind,
+              polarity: "contradicts",
+              actor: params.actor,
+              now
+            });
+          }
+        }
+        review = {
+          reviewId: newId3("grrv"),
+          tenantScope,
+          reviewKind,
+          status: "pending",
+          candidateId: candidate.candidateId,
+          assertionId: existingAssertionId,
+          reason: reviewReason,
+          evidence: {
+            subjectText: mention.subjectText,
+            predicateKey: candidate.proposedPredicateKey,
+            objectText: mention.objectText,
+            exactQuote: quote,
+            sourceId: params.provenance.sourceId,
+            validationIssues: validation.issues
+          },
+          requestedByUserId: params.actor.userId,
+          decidedByUserId: null,
+          decisionNotes: null,
+          decidedAt: null,
+          createdAt: now,
+          updatedAt: now
+        };
+        await this.store.insertReview(review);
+        await this.store.recordHistory({
+          historyId: newId3("grhs"),
+          tenantScope,
+          assertionId: existingAssertionId,
+          candidateId: candidate.candidateId,
+          eventType: "candidate.queued_for_review",
+          actorType: meta.actorType,
+          actorId: meta.actorId,
+          reason: reviewReason,
+          previousStatus: "pending",
+          newStatus: candidateStatus,
+          metadata: { reviewId: review.reviewId, reviewKind },
+          createdAt: now
+        });
+      }
+    });
+    return { mention, candidate, assertion, review };
+  }
+  async upsertAssertionWithEvidenceInternal(params) {
+    const meta = actorMeta3(params.actor);
+    const assertionKey = computeAssertionKey(
+      params.subjectEntityId,
+      params.predicateUri,
+      params.objectEntityId,
+      params.isSymmetric
+    );
+    const existing = await this.store.getAssertionByKey(params.tenantScope, assertionKey);
+    if (!existing) {
+      const assertionId = newId3("gras");
+      const isSupport2 = params.polarity === "supports";
+      const verificationStatus = !isSupport2 ? "contested" : params.assertionKind === "inferred" ? "unverified" : "unverified";
+      const signals = {
+        extractionMethod: params.mention.extractionMethod,
+        entityResolutionQuality: params.entityLinkingConfidence,
+        sourceReliabilityTier: params.tier,
+        evidenceSpecificity: params.mention.exactQuote.length >= 20 ? 0.85 : 0.65,
+        isDirectEvidence: params.evidenceKind === "direct" || params.evidenceKind === "structured_api",
+        independentCorroborationCount: isSupport2 ? 1 : 0,
+        totalObservationCount: 1,
+        contradictionCount: isSupport2 ? 0 : 1,
+        temporalConsistent: true,
+        ontologyCompatible: true,
+        isSymmetric: params.isSymmetric,
+        isTransitive: params.isTransitive,
+        hasInverse: Boolean(params.inversePredicateUri),
+        probabilityCalibrated: false,
+        notes: [
+          `Initial assertion created from source "${params.provenance.sourceId}" (${params.tier}).`,
+          params.assertionKind === "inferred" ? "Inferred relationship \u2014 never auto-promoted to verified." : "Single-source assertion starts unverified pending independent corroboration or review."
+        ]
+      };
+      const assertion = {
+        assertionId,
+        tenantScope: params.tenantScope,
+        assertionKey,
+        subjectEntityId: params.subjectEntityId,
+        predicateUri: params.predicateUri,
+        predicateKey: params.predicateKey,
+        objectEntityId: params.objectEntityId,
+        isSymmetric: params.isSymmetric,
+        isTransitive: params.isTransitive,
+        inversePredicateUri: params.inversePredicateUri,
+        ontologyId: params.ontologyId,
+        ontologyVersionId: params.ontologyVersionId,
+        assertionKind: params.assertionKind,
+        verificationStatus,
+        extractionConfidence: params.extractionConfidence,
+        entityLinkingConfidence: params.entityLinkingConfidence,
+        evidenceQuality: params.evidenceQuality,
+        overallAssessment: classifyOverallAssessment({
+          validationValid: true,
+          evidenceQuality: params.evidenceQuality,
+          entityLinkingConfidence: params.entityLinkingConfidence,
+          extractionConfidence: params.extractionConfidence,
+          hasContradiction: !isSupport2,
+          independentCount: isSupport2 ? 1 : 0,
+          isInference: params.assertionKind === "inferred"
+        }),
+        probabilityCalibrated: false,
+        observedAt: params.mention.observedAt,
+        validFrom: params.validFrom,
+        validUntil: params.validUntil,
+        firstObservedAt: params.mention.observedAt,
+        lastObservedAt: params.mention.observedAt,
+        lastVerifiedAt: null,
+        independentCorroborationCount: isSupport2 ? 1 : 0,
+        totalObservationCount: 1,
+        contradictionCount: isSupport2 ? 0 : 1,
+        properties: params.properties,
+        signals,
+        createdByUserId: params.actor.userId,
+        createdAt: params.now,
+        updatedAt: params.now
+      };
+      await this.store.insertAssertion(assertion);
+      const evidence2 = {
+        evidenceId: newId3("grev"),
+        tenantScope: params.tenantScope,
+        assertionId,
+        mentionId: params.mention.mentionId,
+        sourceId: params.provenance.sourceId,
+        sourceGroupKey: params.sourceGroupKey,
+        sourceDocumentId: params.provenance.sourceDocumentId,
+        rawArtifactId: params.provenance.rawArtifactId ?? null,
+        rawArtifactVersionId: params.provenance.rawArtifactVersionId ?? null,
+        evidenceRecordId: params.provenance.evidenceRecordId ?? null,
+        temporalSnapshotId: params.provenance.temporalSnapshotId ?? null,
+        exactQuote: params.mention.exactQuote,
+        charStart: params.mention.charStart,
+        charEnd: params.mention.charEnd,
+        evidenceKind: params.evidenceKind,
+        polarity: params.polarity,
+        sourceReliabilityTier: params.tier,
+        extractionMethod: params.mention.extractionMethod,
+        algorithmVersion: params.mention.algorithmVersion,
+        sourceRights: params.provenance.sourceRights ?? {},
+        contentFingerprintSha256: params.mention.contentFingerprintSha256,
+        observedAt: params.mention.observedAt,
+        createdAt: params.now
+      };
+      await this.store.insertEvidence(evidence2);
+      await this.store.insertObservation({
+        observationId: newId3("grob"),
+        tenantScope: params.tenantScope,
+        assertionId,
+        evidenceId: evidence2.evidenceId,
+        sourceId: params.provenance.sourceId,
+        sourceGroupKey: params.sourceGroupKey,
+        contentFingerprintSha256: params.mention.contentFingerprintSha256,
+        polarity: params.polarity,
+        isIndependent: true,
+        dedupReason: null,
+        validFrom: params.validFrom,
+        validUntil: params.validUntil,
+        observedAt: params.mention.observedAt,
+        createdAt: params.now
+      });
+      for (const [key, value] of Object.entries(params.properties)) {
+        await this.store.upsertProperty({
+          propertyRowId: newId3("grpr"),
+          tenantScope: params.tenantScope,
+          assertionId,
+          propertyKey: key,
+          dataType: typeof value,
+          value,
+          sourceEvidenceId: evidence2.evidenceId,
+          updatedAt: params.now
+        });
+      }
+      await this.store.recordHistory({
+        historyId: newId3("grhs"),
+        tenantScope: params.tenantScope,
+        assertionId,
+        candidateId: null,
+        eventType: "assertion.created",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason: `Created ${params.assertionKind} assertion from source "${params.provenance.sourceId}".`,
+        previousStatus: null,
+        newStatus: verificationStatus,
+        metadata: { sourceId: params.provenance.sourceId, polarity: params.polarity, validFrom: params.validFrom, validUntil: params.validUntil },
+        createdAt: params.now
+      });
+      return assertion;
+    }
+    const priorObs = await this.store.listObservations(params.tenantScope, existing.assertionId);
+    const sameFingerprint = priorObs.find((o) => o.contentFingerprintSha256 === params.mention.contentFingerprintSha256);
+    const sameSourceGroup = priorObs.find(
+      (o) => o.sourceGroupKey === params.sourceGroupKey && o.polarity === params.polarity
+    );
+    const isIndependent = !sameFingerprint && !sameSourceGroup;
+    const dedupReason = sameFingerprint ? "duplicate_content_fingerprint_syndicated" : sameSourceGroup ? "same_source_group_echo" : null;
+    const evidence = {
+      evidenceId: newId3("grev"),
+      tenantScope: params.tenantScope,
+      assertionId: existing.assertionId,
+      mentionId: params.mention.mentionId,
+      sourceId: params.provenance.sourceId,
+      sourceGroupKey: params.sourceGroupKey,
+      sourceDocumentId: params.provenance.sourceDocumentId,
+      rawArtifactId: params.provenance.rawArtifactId ?? null,
+      rawArtifactVersionId: params.provenance.rawArtifactVersionId ?? null,
+      evidenceRecordId: params.provenance.evidenceRecordId ?? null,
+      temporalSnapshotId: params.provenance.temporalSnapshotId ?? null,
+      exactQuote: params.mention.exactQuote,
+      charStart: params.mention.charStart,
+      charEnd: params.mention.charEnd,
+      evidenceKind: params.evidenceKind,
+      polarity: params.polarity,
+      sourceReliabilityTier: params.tier,
+      extractionMethod: params.mention.extractionMethod,
+      algorithmVersion: params.mention.algorithmVersion,
+      sourceRights: params.provenance.sourceRights ?? {},
+      contentFingerprintSha256: params.mention.contentFingerprintSha256,
+      observedAt: params.mention.observedAt,
+      createdAt: params.now
+    };
+    await this.store.insertEvidence(evidence);
+    await this.store.insertObservation({
+      observationId: newId3("grob"),
+      tenantScope: params.tenantScope,
+      assertionId: existing.assertionId,
+      evidenceId: evidence.evidenceId,
+      sourceId: params.provenance.sourceId,
+      sourceGroupKey: params.sourceGroupKey,
+      contentFingerprintSha256: params.mention.contentFingerprintSha256,
+      polarity: params.polarity,
+      isIndependent,
+      dedupReason,
+      validFrom: params.validFrom,
+      validUntil: params.validUntil,
+      observedAt: params.mention.observedAt,
+      createdAt: params.now
+    });
+    const isSupport = params.polarity === "supports";
+    const nextTotal = existing.totalObservationCount + 1;
+    const nextIndependent = isSupport && isIndependent ? existing.independentCorroborationCount + 1 : existing.independentCorroborationCount;
+    const nextContradictions = isSupport ? existing.contradictionCount : existing.contradictionCount + 1;
+    const nextValidFrom = existing.validFrom ?? params.validFrom;
+    const nextValidUntil = params.validUntil ?? existing.validUntil;
+    const nextStatus = nextContradictions > 0 ? "contested" : existing.verificationStatus === "verified" ? "verified" : nextIndependent >= this.config.minIndependentSourcesForCorroborated && existing.assertionKind !== "inferred" ? "corroborated" : existing.verificationStatus;
+    const nextQuality = Number(Math.max(existing.evidenceQuality, params.evidenceQuality).toFixed(4));
+    const nextAssessment = classifyOverallAssessment({
+      validationValid: true,
+      evidenceQuality: nextQuality,
+      entityLinkingConfidence: Math.max(existing.entityLinkingConfidence, params.entityLinkingConfidence),
+      extractionConfidence: Math.max(existing.extractionConfidence, params.extractionConfidence),
+      hasContradiction: nextContradictions > 0,
+      independentCount: nextIndependent,
+      isInference: existing.assertionKind === "inferred"
+    });
+    const mergedProps = { ...existing.properties, ...params.properties };
+    const nextSignals = {
+      ...existing.signals,
+      independentCorroborationCount: nextIndependent,
+      totalObservationCount: nextTotal,
+      contradictionCount: nextContradictions,
+      notes: [
+        ...(existing.signals.notes ?? []).slice(-6),
+        dedupReason ? `Observation from "${params.provenance.sourceId}" recorded but deduplicated (${dedupReason}).` : `New ${params.polarity} observation from independent source "${params.provenance.sourceId}".`
+      ]
+    };
+    const nextLastObserved = params.mention.observedAt > existing.lastObservedAt ? params.mention.observedAt : existing.lastObservedAt;
+    await this.store.updateAssertionAggregates({
+      assertionId: existing.assertionId,
+      verificationStatus: nextStatus,
+      evidenceQuality: nextQuality,
+      overallAssessment: nextAssessment,
+      validFrom: nextValidFrom,
+      validUntil: nextValidUntil,
+      lastObservedAt: nextLastObserved,
+      lastVerifiedAt: existing.lastVerifiedAt,
+      independentCorroborationCount: nextIndependent,
+      totalObservationCount: nextTotal,
+      contradictionCount: nextContradictions,
+      properties: mergedProps,
+      signals: nextSignals,
+      updatedAt: params.now
+    });
+    for (const [key, value] of Object.entries(params.properties)) {
+      await this.store.upsertProperty({
+        propertyRowId: newId3("grpr"),
+        tenantScope: params.tenantScope,
+        assertionId: existing.assertionId,
+        propertyKey: key,
+        dataType: typeof value,
+        value,
+        sourceEvidenceId: evidence.evidenceId,
+        updatedAt: params.now
+      });
+    }
+    await this.store.recordHistory({
+      historyId: newId3("grhs"),
+      tenantScope: params.tenantScope,
+      assertionId: existing.assertionId,
+      candidateId: null,
+      eventType: !isSupport ? "assertion.contradiction_recorded" : isIndependent ? "assertion.corroborated" : "assertion.duplicate_observation_recorded",
+      actorType: meta.actorType,
+      actorId: meta.actorId,
+      reason: dedupReason ? `Duplicate/syndicated observation recorded (${dedupReason}).` : `${params.polarity} observation added from "${params.provenance.sourceId}".`,
+      previousStatus: existing.verificationStatus,
+      newStatus: nextStatus,
+      metadata: { sourceId: params.provenance.sourceId, isIndependent, nextIndependent, nextContradictions },
+      createdAt: params.now
+    });
+    return await this.store.getAssertionById(existing.assertionId);
+  }
+  // ---- Public Extraction & Assertion APIs ----
+  async extractFromText(input, actor) {
+    const ontologyId = input.ontologyId?.trim() || CORE_ONTOLOGY_ID;
+    const rawRels = extractRelationshipMentionsFromText(input.text, {
+      language: input.language,
+      maxMentions: input.maxMentions
+    });
+    for (const plugin of this.plugins) {
+      try {
+        const extra = await plugin.extract(input.text, input.language);
+        rawRels.push(...extra);
+      } catch {
+      }
+    }
+    const hintMap = /* @__PURE__ */ new Map();
+    for (const h of input.entityHints ?? []) {
+      if (h.name?.trim()) {
+        hintMap.set(h.name.trim().toLowerCase(), { entityId: h.entityId, typeUri: h.typeUri });
+      }
+    }
+    const mentions = [];
+    const candidates = [];
+    const assertions = [];
+    const reviews = [];
+    for (const rel of rawRels) {
+      const subjHint = hintMap.get(rel.subjectText.trim().toLowerCase());
+      const objHint = hintMap.get(rel.objectText.trim().toLowerCase());
+      const outcome = await this.processCandidate({
+        provenance: input.provenance,
+        ontologyId,
+        subjectText: rel.subjectText,
+        predicateText: rel.predicateText,
+        predicateKeyOrUri: rel.predicateKey,
+        objectText: rel.objectText,
+        subjectEntityId: subjHint?.entityId,
+        subjectTypeUri: subjHint?.typeUri,
+        objectEntityId: objHint?.entityId,
+        objectTypeUri: objHint?.typeUri,
+        exactQuote: rel.exactQuote,
+        validFrom: rel.validFrom,
+        validUntil: rel.validUntil,
+        charStart: rel.charStart,
+        charEnd: rel.charEnd,
+        language: rel.language,
+        extractionMethod: rel.extractionMethod,
+        algorithmVersion: RELATIONSHIP_EXTRACTOR_VERSION,
+        extractionConfidence: rel.extractionConfidence,
+        evidenceKind: rel.evidenceKind,
+        polarity: rel.polarity,
+        isInference: rel.isInference,
+        ambiguous: rel.ambiguous,
+        autoAccept: input.autoAccept,
+        actor
+      });
+      mentions.push(outcome.mention);
+      candidates.push(outcome.candidate);
+      if (outcome.assertion) assertions.push(outcome.assertion);
+      if (outcome.review) reviews.push(outcome.review);
+    }
+    return { mentions, candidates, assertions, reviews };
+  }
+  async ingestStructuredRelationship(input, actor) {
+    const rel = input.relationship;
+    const ontologyId = input.ontologyId?.trim() || CORE_ONTOLOGY_ID;
+    return this.processCandidate({
+      provenance: input.provenance,
+      ontologyId,
+      subjectText: rel.subjectName ?? rel.subjectEntityId ?? "",
+      predicateText: rel.predicateKeyOrUri,
+      predicateKeyOrUri: rel.predicateKeyOrUri,
+      objectText: rel.objectName ?? rel.objectEntityId ?? "",
+      subjectEntityId: rel.subjectEntityId,
+      subjectTypeUri: rel.subjectTypeUri,
+      objectEntityId: rel.objectEntityId,
+      objectTypeUri: rel.objectTypeUri,
+      exactQuote: rel.exactQuote,
+      properties: rel.properties,
+      validFrom: rel.validFrom ?? null,
+      validUntil: rel.validUntil ?? null,
+      charStart: rel.charStart ?? null,
+      charEnd: rel.charEnd ?? null,
+      blockId: rel.blockId ?? null,
+      language: rel.language,
+      extractionMethod: rel.isInference ? "structured:inferred" : "structured:api_or_source",
+      algorithmVersion: RELATIONSHIP_EXTRACTOR_VERSION,
+      extractionConfidence: rel.extractionConfidence ?? 0.94,
+      evidenceKind: rel.evidenceKind ?? (rel.isInference ? "inferred" : "structured_api"),
+      polarity: rel.polarity ?? "supports",
+      isInference: Boolean(rel.isInference),
+      autoAccept: input.autoAccept,
+      actor
+    });
+  }
+  // ---- Non-Destructive Temporal Update & Contradiction Flagging ----
+  async endRelationship(assertionId, input, actor) {
+    if (!isOrgAdminRole3(actor)) {
+      throw new GieError("Organization owner or admin role is required to update relationship validity.", 403, "INSUFFICIENT_ROLE");
+    }
+    const existing = await this.store.getAssertionById(assertionId);
+    if (!existing || existing.tenantScope !== tenantScopeFor3(actor.tenantId)) {
+      throw new GieError("Relationship assertion not found.", 404, "ASSERTION_NOT_FOUND");
+    }
+    if (Number.isNaN(Date.parse(input.validUntil))) {
+      throw new GieError(`Invalid validUntil timestamp "${input.validUntil}".`, 400, "INVALID_TIMESTAMP");
+    }
+    if (existing.validFrom && Date.parse(existing.validFrom) > Date.parse(input.validUntil)) {
+      throw new GieError("validUntil must not precede validFrom.", 400, "TEMPORAL_RANGE_INVALID");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const meta = actorMeta3(actor);
+    await this.store.runInTransaction(async () => {
+      await this.store.updateAssertionAggregates({
+        assertionId,
+        verificationStatus: existing.verificationStatus,
+        evidenceQuality: existing.evidenceQuality,
+        overallAssessment: existing.overallAssessment,
+        validFrom: existing.validFrom,
+        validUntil: input.validUntil,
+        lastObservedAt: now,
+        lastVerifiedAt: existing.lastVerifiedAt,
+        independentCorroborationCount: existing.independentCorroborationCount,
+        totalObservationCount: existing.totalObservationCount,
+        contradictionCount: existing.contradictionCount,
+        properties: existing.properties,
+        signals: existing.signals,
+        updatedAt: now
+      });
+      await this.store.recordHistory({
+        historyId: newId3("grhs"),
+        tenantScope: existing.tenantScope,
+        assertionId,
+        candidateId: null,
+        eventType: "assertion.temporal_ended",
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason: input.reason.trim(),
+        previousStatus: existing.verificationStatus,
+        newStatus: existing.verificationStatus,
+        metadata: { previousValidUntil: existing.validUntil, newValidUntil: input.validUntil },
+        createdAt: now
+      });
+    });
+    return await this.store.getAssertionById(assertionId);
+  }
+  async flagContradiction(assertionId, input, actor) {
+    const existing = await this.store.getAssertionById(assertionId);
+    if (!existing || existing.tenantScope !== tenantScopeFor3(actor.tenantId)) {
+      throw new GieError("Relationship assertion not found.", 404, "ASSERTION_NOT_FOUND");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const sourceGroupKey = deriveSourceGroupKey(input.provenance);
+    const tier = input.provenance.sourceReliabilityTier ?? "standard";
+    const fp = computeContentFingerprint(input.exactQuote, existing.subjectEntityId, existing.predicateKey, existing.objectEntityId);
+    const fakeMention = {
+      mentionId: newId3("grmn"),
+      tenantScope: existing.tenantScope,
+      sourceId: input.provenance.sourceId,
+      sourceGroupKey,
+      sourceDocumentId: input.provenance.sourceDocumentId,
+      rawArtifactId: input.provenance.rawArtifactId ?? null,
+      rawArtifactVersionId: input.provenance.rawArtifactVersionId ?? null,
+      temporalSnapshotId: input.provenance.temporalSnapshotId ?? null,
+      blockId: null,
+      charStart: null,
+      charEnd: null,
+      exactQuote: input.exactQuote,
+      subjectText: existing.subjectEntityId,
+      predicateText: existing.predicateKey,
+      objectText: existing.objectEntityId,
+      subjectEntityId: existing.subjectEntityId,
+      objectEntityId: existing.objectEntityId,
+      subjectLinkingConfidence: 1,
+      objectLinkingConfidence: 1,
+      language: detectLanguageHint(input.exactQuote),
+      script: detectScript(input.exactQuote),
+      extractionMethod: "manual:contradiction_flag",
+      algorithmVersion: RELATIONSHIP_EXTRACTOR_VERSION,
+      extractionConfidence: 0.9,
+      contentFingerprintSha256: fp,
+      sourceRights: input.provenance.sourceRights ?? {},
+      isInference: false,
+      observedAt: input.provenance.observedAt ?? now,
+      createdAt: now
+    };
+    let updated;
+    let review;
+    await this.store.runInTransaction(async () => {
+      await this.store.insertMention(fakeMention);
+      updated = await this.upsertAssertionWithEvidenceInternal({
+        tenantScope: existing.tenantScope,
+        subjectEntityId: existing.subjectEntityId,
+        objectEntityId: existing.objectEntityId,
+        predicateUri: existing.predicateUri,
+        predicateKey: existing.predicateKey,
+        isSymmetric: existing.isSymmetric,
+        isTransitive: existing.isTransitive,
+        inversePredicateUri: existing.inversePredicateUri,
+        ontologyId: existing.ontologyId,
+        ontologyVersionId: existing.ontologyVersionId,
+        assertionKind: existing.assertionKind,
+        extractionConfidence: 0.9,
+        entityLinkingConfidence: 1,
+        evidenceQuality: computeEvidenceQuality({
+          tier,
+          evidenceKind: "direct",
+          exactQuote: input.exactQuote,
+          hasRawVaultRef: Boolean(input.provenance.rawArtifactId),
+          isInference: false
+        }),
+        properties: {},
+        validFrom: null,
+        validUntil: null,
+        mention: fakeMention,
+        provenance: input.provenance,
+        sourceGroupKey,
+        tier,
+        evidenceKind: "direct",
+        polarity: "contradicts",
+        actor,
+        now
+      });
+      review = {
+        reviewId: newId3("grrv"),
+        tenantScope: existing.tenantScope,
+        reviewKind: "conflicting_evidence",
+        status: "pending",
+        candidateId: null,
+        assertionId: existing.assertionId,
+        reason: input.reason.trim(),
+        evidence: { sourceId: input.provenance.sourceId, exactQuote: input.exactQuote },
+        requestedByUserId: actor.userId,
+        decidedByUserId: null,
+        decisionNotes: null,
+        decidedAt: null,
+        createdAt: now,
+        updatedAt: now
+      };
+      await this.store.insertReview(review);
+    });
+    return { assertion: updated, review };
+  }
+  // ---- Review Workflow ----
+  async listCandidates(actor, status, limit = 50) {
+    return this.store.listCandidates(tenantScopeFor3(actor.tenantId), { status, limit });
+  }
+  async listReviews(actor, status, limit = 50) {
+    return this.store.listReviews(tenantScopeFor3(actor.tenantId), status, limit);
+  }
+  async decideReview(reviewId, input, actor) {
+    if (!isOrgAdminRole3(actor)) {
+      throw new GieError("Organization owner or admin role is required to decide relationship reviews.", 403, "INSUFFICIENT_ROLE");
+    }
+    const review = await this.store.getReviewById(reviewId);
+    if (!review || review.tenantScope !== tenantScopeFor3(actor.tenantId)) {
+      throw new GieError("Relationship review item not found.", 404, "REVIEW_NOT_FOUND");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const meta = actorMeta3(actor);
+    let assertion = null;
+    await this.store.runInTransaction(async () => {
+      await this.store.decideReview(reviewId, input.decision, meta.actorId, input.notes.trim(), now);
+      if (review.candidateId) {
+        const cand = await this.store.getCandidateById(review.candidateId);
+        if (cand && input.decision === "rejected") {
+          await this.store.updateCandidateStatus(cand.candidateId, "rejected", null, now);
+        } else if (cand && input.decision === "approved") {
+          if (!cand.validationValid || !cand.subjectEntityId || !cand.objectEntityId || !cand.predicateUri) {
+            throw new GieError(
+              "Cannot approve a candidate that fails ontology validation or has unresolved entities.",
+              422,
+              "CANDIDATE_NOT_APPROVABLE",
+              cand.validationIssues
+            );
+          }
+          const mention = await this.store.getMentionById(cand.mentionId);
+          if (!mention) throw new GieError("Source mention missing for candidate.", 500, "MENTION_MISSING");
+          const chain = await this.ontologyService.resolveOntologyChain(cand.ontologyId, actor);
+          const pred = chain.predicatesByUri.get(cand.predicateUri);
+          assertion = await this.upsertAssertionWithEvidenceInternal({
+            tenantScope: cand.tenantScope,
+            subjectEntityId: cand.subjectEntityId,
+            objectEntityId: cand.objectEntityId,
+            predicateUri: cand.predicateUri,
+            predicateKey: cand.proposedPredicateKey,
+            isSymmetric: Boolean(pred?.isSymmetric || pred?.directionality === "symmetric"),
+            isTransitive: Boolean(pred?.isTransitive),
+            inversePredicateUri: pred?.inversePredicateUri ?? null,
+            ontologyId: cand.ontologyId,
+            ontologyVersionId: cand.ontologyVersionId,
+            assertionKind: cand.candidateKind === "inferred" ? "inferred" : "direct",
+            extractionConfidence: cand.extractionConfidence,
+            entityLinkingConfidence: cand.entityLinkingConfidence,
+            evidenceQuality: cand.evidenceQuality,
+            properties: cand.properties,
+            validFrom: cand.validFrom,
+            validUntil: cand.validUntil,
+            mention,
+            provenance: {
+              sourceId: mention.sourceId,
+              sourceGroupKey: mention.sourceGroupKey,
+              sourceDocumentId: mention.sourceDocumentId,
+              rawArtifactId: mention.rawArtifactId,
+              rawArtifactVersionId: mention.rawArtifactVersionId,
+              temporalSnapshotId: mention.temporalSnapshotId,
+              sourceRights: mention.sourceRights,
+              observedAt: mention.observedAt
+            },
+            sourceGroupKey: mention.sourceGroupKey,
+            tier: "standard",
+            evidenceKind: cand.candidateKind === "inferred" ? "inferred" : "direct",
+            polarity: "supports",
+            actor,
+            now
+          });
+          await this.store.updateCandidateStatus(cand.candidateId, "accepted", assertion.assertionId, now);
+        }
+      }
+      if (review.assertionId && input.decision === "approved") {
+        const existing = await this.store.getAssertionById(review.assertionId);
+        if (existing) {
+          await this.store.updateAssertionAggregates({
+            assertionId: existing.assertionId,
+            verificationStatus: "verified",
+            evidenceQuality: existing.evidenceQuality,
+            overallAssessment: existing.overallAssessment,
+            validFrom: existing.validFrom,
+            validUntil: existing.validUntil,
+            lastObservedAt: existing.lastObservedAt,
+            lastVerifiedAt: now,
+            independentCorroborationCount: existing.independentCorroborationCount,
+            totalObservationCount: existing.totalObservationCount,
+            contradictionCount: existing.contradictionCount,
+            properties: existing.properties,
+            signals: existing.signals,
+            updatedAt: now
+          });
+          assertion = await this.store.getAssertionById(existing.assertionId);
+        }
+      }
+      await this.store.recordHistory({
+        historyId: newId3("grhs"),
+        tenantScope: review.tenantScope,
+        assertionId: assertion?.assertionId ?? review.assertionId,
+        candidateId: review.candidateId,
+        eventType: `review.${input.decision}`,
+        actorType: meta.actorType,
+        actorId: meta.actorId,
+        reason: input.notes.trim() || `Review ${input.decision}.`,
+        previousStatus: review.status,
+        newStatus: input.decision,
+        metadata: { reviewId, reviewKind: review.reviewKind },
+        createdAt: now
+      });
+    });
+    const updatedReview = await this.store.getReviewById(reviewId);
+    return { review: updatedReview, assertion };
+  }
+  // ---- Reads & Graph Queries ----
+  async getRelationshipProfile(assertionId, actor) {
+    const a = await this.store.getAssertionById(assertionId);
+    if (!a || a.tenantScope !== "global" && a.tenantScope !== tenantScopeFor3(actor.tenantId)) {
+      throw new GieError("Relationship assertion not found.", 404, "ASSERTION_NOT_FOUND");
+    }
+    const [evMap, observations, propertiesList] = await Promise.all([
+      this.store.listEvidenceForAssertions(tenantScopeFor3(actor.tenantId), [assertionId], a.tenantScope === "global"),
+      this.store.listObservations(a.tenantScope, assertionId),
+      this.store.listProperties(assertionId)
+    ]);
+    return {
+      ...a,
+      evidence: evMap.get(assertionId) ?? [],
+      observations,
+      propertiesList
+    };
+  }
+  async getEntityRelationships(entityId, direction, opts, actor) {
+    const entity = await this.entityService.getEntityProfile(entityId, actor);
+    this.assertCanReadEntity(entity.tenantScope, actor);
+    const tenantScope = tenantScopeFor3(actor.tenantId);
+    const rows = await this.store.getAdjacentAssertions({
+      tenantScope,
+      includeGlobal: true,
+      entityIds: [entityId],
+      direction,
+      predicateKeys: opts.predicateKeys,
+      includeDeprecated: opts.includeDeprecated,
+      limit: Math.min(200, Math.max(1, opts.limit ?? 50)),
+      offset: opts.offset
+    });
+    const filtered = rows.filter((a) => isAssertionValidForTemporalFilter(a, { asOf: opts.asOf }));
+    const evMap = opts.includeEvidence ? await this.store.listEvidenceForAssertions(tenantScope, filtered.map((a) => a.assertionId), true) : /* @__PURE__ */ new Map();
+    return filtered.map((a) => {
+      const isOut = a.subjectEntityId === entityId || a.isSymmetric && direction === "outgoing";
+      const ev = evMap.get(a.assertionId);
+      return {
+        assertion: a,
+        direction: isOut ? "outgoing" : "incoming",
+        fromEntityId: entityId,
+        toEntityId: a.subjectEntityId === entityId ? a.objectEntityId : a.subjectEntityId,
+        evidenceCount: ev ? ev.length : a.totalObservationCount,
+        ...ev ? { evidence: ev } : {}
+      };
+    });
+  }
+  async getRelationshipHistory(assertionId, actor, limit = 100) {
+    const a = await this.store.getAssertionById(assertionId);
+    if (!a || a.tenantScope !== "global" && a.tenantScope !== tenantScopeFor3(actor.tenantId)) {
+      throw new GieError("Relationship assertion not found.", 404, "ASSERTION_NOT_FOUND");
+    }
+    return this.store.listHistory(a.tenantScope, assertionId, limit);
+  }
+  async traverseGraph(input, actor) {
+    await this.entityService.getEntityProfile(input.rootEntityId, actor);
+    if (input.targetEntityId) {
+      await this.entityService.getEntityProfile(input.targetEntityId, actor);
+    }
+    return this.graphEngine.traverse({
+      ...input,
+      tenantScope: tenantScopeFor3(actor.tenantId),
+      includeGlobal: input.includeGlobal ?? true
+    });
+  }
+};
+
+// server/global-intelligence/verification/sourceAssessor.ts
+import crypto76 from "node:crypto";
+function clamp01(n) {
+  return Number(Math.max(0.05, Math.min(0.98, n)).toFixed(4));
+}
+function normalizeSourceGroupKey(input) {
+  if (input.originSourceId?.trim()) {
+    return input.originSourceId.trim().toLowerCase();
+  }
+  if (input.sourceGroupKey?.trim()) {
+    return input.sourceGroupKey.trim().toLowerCase();
+  }
+  if (input.sourceOrganization?.trim()) {
+    return input.sourceOrganization.trim().toLowerCase().replace(/\s+/g, "_");
+  }
+  return input.sourceId.trim().toLowerCase().replace(/[_-]?(mirror|copy|reprint|synd|syndicated|repub|wire_copy)[_-]?\d*$/i, "");
+}
+function computeEvidenceFingerprint(exactQuote, normalizedStatement) {
+  const norm = `${exactQuote.trim().toLowerCase().replace(/\s+/g, " ")}|${normalizedStatement.trim().toLowerCase().replace(/\s+/g, " ")}`;
+  return crypto76.createHash("sha256").update(norm, "utf8").digest("hex");
+}
+function computeQuoteOnlyFingerprint(exactQuote) {
+  const norm = exactQuote.trim().toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ");
+  return crypto76.createHash("sha256").update(norm, "utf8").digest("hex");
+}
+var ROLE_BASE_SCORE = {
+  primary: 0.78,
+  internal_customer: 0.72,
+  secondary: 0.56,
+  aggregator: 0.42,
+  syndicated: 0.38,
+  user_generated: 0.25
+};
+function assessSourceContextually(params) {
+  const ev = params.evidence;
+  const role = ev.sourceRole ?? "secondary";
+  const isOriginal = ev.isOriginalPublication !== false && role !== "syndicated";
+  const identifiableOrg = Boolean(ev.sourceOrganization && ev.sourceOrganization.trim().length >= 2);
+  const reasons = [];
+  let score = ROLE_BASE_SCORE[role] ?? 0.5;
+  reasons.push(`Source role "${role}" base factor=${score.toFixed(2)} (contextual, not absolute truth).`);
+  if (identifiableOrg) {
+    score += 0.06;
+    reasons.push(`Identifiable publishing organization provided (${ev.sourceOrganization}).`);
+  } else {
+    score -= 0.12;
+    reasons.push("Missing identifiable publishing organization reduces verifiability.");
+  }
+  if (!isOriginal || ev.originSourceId) {
+    score -= 0.14;
+    reasons.push("Syndicated or derivative republication; lower standalone weight than original publication.");
+  }
+  const transparency = typeof ev.transparencyScore === "number" && Number.isFinite(ev.transparencyScore) ? clamp01(ev.transparencyScore) : identifiableOrg && ev.publishedAt && ev.sourceRights?.sourceUrl ? 0.8 : identifiableOrg && ev.publishedAt ? 0.65 : 0.4;
+  if (transparency >= 0.75) {
+    score += 0.05;
+    reasons.push(`High source transparency metadata (score=${transparency.toFixed(2)}).`);
+  } else if (transparency <= 0.45) {
+    score -= 0.08;
+    reasons.push(`Incomplete source transparency metadata (score=${transparency.toFixed(2)}).`);
+  }
+  const quoteLen = ev.exactQuote.trim().length;
+  const hasStructuredRef = Boolean(ev.rawArtifactId || ev.evidenceRecordId || ev.temporalSnapshotId || ev.relationshipEvidenceId);
+  const specificity = clamp01(
+    (quoteLen >= 40 ? 0.68 : quoteLen >= 16 ? 0.54 : 0.35) + (hasStructuredRef ? 0.22 : 0) + (ev.publishedAt ? 0.06 : 0)
+  );
+  if (hasStructuredRef) {
+    score += 0.06;
+    reasons.push("Backed by traceable internal provenance pointer (Raw Vault / EvidenceRecord / TemporalSnapshot).");
+  }
+  if (!ev.publishedAt) {
+    score -= 0.05;
+    reasons.push("Missing publication date introduces temporal uncertainty.");
+  }
+  const histAcc = typeof ev.historicalAccuracyScore === "number" && Number.isFinite(ev.historicalAccuracyScore) ? clamp01(ev.historicalAccuracyScore) : null;
+  if (histAcc !== null) {
+    const adj = (histAcc - 0.6) * 0.2;
+    score += adj;
+    reasons.push(`Measured historical accuracy score=${histAcc.toFixed(2)} (contextual adjustment=${adj >= 0 ? "+" : ""}${adj.toFixed(2)}).`);
+  }
+  const pred = params.predicateKey.toUpperCase();
+  const isComparativeOrValueClaim = pred.includes("COMPETES") || pred.includes("BETTER") || pred.includes("OUTPERFORMS") || pred.includes("BENCHMARK") || pred.includes("CAUSES");
+  const isSpecOrIdentityClaim = pred.includes("MANUFACTURES") || pred.includes("PRODUCES") || pred.includes("SPEC") || pred.includes("FOUNDED") || pred.includes("PRICE");
+  const orgMatchesSubject = Boolean(params.subjectLabel && ev.sourceOrganization) && ev.sourceOrganization.toLowerCase().includes(params.subjectLabel.toLowerCase().split(/\s+/)[0]);
+  const selfInterestDetected = Boolean(ev.hasConflictOfInterest || params.isSelfReported || orgMatchesSubject);
+  let coiFlag = Boolean(ev.hasConflictOfInterest);
+  let coiNote = ev.conflictOfInterestNote ?? null;
+  if (selfInterestDetected && isSpecOrIdentityClaim && !isComparativeOrValueClaim) {
+    score += 0.04;
+    reasons.push("First-party source is contextually appropriate for its own product specs, pricing, or identity details.");
+  } else if (selfInterestDetected && isComparativeOrValueClaim) {
+    coiFlag = true;
+    score -= 0.18;
+    coiNote = coiNote ?? "Self-interested source making comparative/causal claim requires independent corroboration.";
+    reasons.push(`Conflict-of-interest penalty applied: ${coiNote}`);
+  } else if (ev.hasConflictOfInterest) {
+    score -= 0.15;
+    reasons.push(`Declared conflict of interest${coiNote ? `: ${coiNote}` : "."}`);
+  }
+  const directness = ev.evidenceDirectness ?? "direct";
+  let qualityScore = score;
+  if (directness === "structured_api") {
+    qualityScore += 0.05;
+    reasons.push("Direct structured API/source record evidence.");
+  } else if (directness === "indirect") {
+    qualityScore *= 0.72;
+    reasons.push("Indirect evidence discounted relative to direct observation.");
+  } else if (directness === "inferred") {
+    qualityScore *= 0.45;
+    reasons.push("Inferred evidence cannot carry the same weight as direct observation.");
+  }
+  if (ev.isAudited === true) {
+    qualityScore += 0.05;
+    reasons.push("Audited figure noted in source metadata.");
+  } else if (ev.isEstimate === true) {
+    qualityScore -= 0.08;
+    reasons.push("Estimated/preliminary figure; lower certainty than audited statement.");
+  }
+  const finalContextualScore = clamp01(score);
+  const finalQualityScore = clamp01(qualityScore);
+  return {
+    assessment: {
+      sourceId: ev.sourceId,
+      sourceGroupKey: normalizeSourceGroupKey(ev),
+      contextDomain: params.domainKey || "general",
+      claimPredicateKey: params.predicateKey,
+      identifiableOrganization: identifiableOrg,
+      sourceRole: role,
+      isOriginalPublication: isOriginal,
+      transparencyScore: transparency,
+      specificityScore: specificity,
+      historicalAccuracyScore: histAcc,
+      conflictOfInterestFlag: coiFlag,
+      conflictOfInterestNote: coiNote,
+      licenceId: ev.sourceRights?.licenceId ?? null,
+      commercialReuseAllowed: typeof ev.sourceRights?.commercialReuseAllowed === "boolean" ? ev.sourceRights.commercialReuseAllowed : null,
+      aiTrainingEligible: typeof ev.sourceRights?.aiTrainingEligible === "boolean" ? ev.sourceRights.aiTrainingEligible : null,
+      contextualReliabilityScore: finalContextualScore,
+      probabilityCalibrated: false,
+      reasons,
+      metadata: {
+        hasPublicationDate: Boolean(ev.publishedAt),
+        hasTraceableInternalRef: hasStructuredRef,
+        directness
+      }
+    },
+    evidenceQualityScore: finalQualityScore
+  };
+}
+function evaluateSourceIndependence(evidenceList) {
+  const resultsById = /* @__PURE__ */ new Map();
+  const seenQuoteFingerprints = /* @__PURE__ */ new Map();
+  const seenGroupsByPolarity = /* @__PURE__ */ new Map();
+  const seenOriginsByPolarity = /* @__PURE__ */ new Map();
+  const independentSupportGroups = /* @__PURE__ */ new Set();
+  const independentContradictGroups = /* @__PURE__ */ new Set();
+  let duplicateOrSyndicatedCount = 0;
+  for (const ev of evidenceList) {
+    const pol = ev.polarity;
+    const groupKey = normalizeSourceGroupKey({
+      sourceId: ev.sourceId,
+      sourceGroupKey: ev.sourceGroupKey,
+      originSourceId: ev.originSourceId
+    });
+    const quoteFp = computeQuoteOnlyFingerprint(ev.exactQuote);
+    const groups = seenGroupsByPolarity.get(pol) ?? /* @__PURE__ */ new Set();
+    const origins = seenOriginsByPolarity.get(pol) ?? /* @__PURE__ */ new Set();
+    let isIndependent = true;
+    let reason = null;
+    if (seenQuoteFingerprints.has(quoteFp)) {
+      isIndependent = false;
+      reason = `duplicate_quote_syndicated_from_${seenQuoteFingerprints.get(quoteFp)}`;
+    } else if (ev.sourceRole === "syndicated" || ev.isOriginalPublication === false) {
+      const originKey = (ev.originSourceId || groupKey).toLowerCase();
+      if (origins.has(originKey) || groups.has(originKey)) {
+        isIndependent = false;
+        reason = `syndicated_republication_of_${originKey}`;
+      }
+    } else if (ev.derivedFromSourceIds.some((src) => origins.has(src.toLowerCase()) || groups.has(src.toLowerCase()))) {
+      isIndependent = false;
+      reason = "common_upstream_derivation_detected";
+    } else if (groups.has(groupKey)) {
+      isIndependent = false;
+      reason = `same_source_group_${groupKey}`;
+    }
+    if (isIndependent) {
+      seenQuoteFingerprints.set(quoteFp, groupKey);
+      groups.add(groupKey);
+      origins.add(ev.sourceId.toLowerCase());
+      if (ev.originSourceId) origins.add(ev.originSourceId.toLowerCase());
+      for (const d of ev.derivedFromSourceIds) origins.add(d.toLowerCase());
+      seenGroupsByPolarity.set(pol, groups);
+      seenOriginsByPolarity.set(pol, origins);
+      if (pol === "supports") independentSupportGroups.add(groupKey);
+      else independentContradictGroups.add(groupKey);
+    } else {
+      duplicateOrSyndicatedCount++;
+    }
+    resultsById.set(ev.evidenceId, { isIndependent, reason });
+  }
+  return {
+    resultsById,
+    independentSupportGroups,
+    independentContradictGroups,
+    duplicateOrSyndicatedCount
+  };
+}
+
+// server/global-intelligence/verification/verificationPipeline.ts
+import crypto78 from "node:crypto";
+
+// server/global-intelligence/contradictions/contradictionDetector.ts
+import crypto77 from "node:crypto";
+function newId4(prefix) {
+  return `${prefix}_${crypto77.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+var ANTONYM_PREDICATE_PAIRS = [
+  ["ACQUIRES", "DIVESTS"],
+  ["SUPPLIES", "NO_LONGER_SUPPLIES"],
+  ["SUPPORTS", "CONTRADICTS"],
+  ["COMPATIBLE_WITH", "INCOMPATIBLE_WITH"],
+  ["APPROVED_BY", "REJECTED_BY"],
+  ["TREATS", "CONTRAINDICATED_FOR"],
+  ["EMPLOYS", "TERMINATED"],
+  ["OWNS", "SOLD"]
+];
+function areAntonymPredicates(a, b) {
+  const ua = a.toUpperCase();
+  const ub = b.toUpperCase();
+  return ANTONYM_PREDICATE_PAIRS.some(
+    ([x, y]) => ua === x && ub === y || ua === y && ub === x
+  );
+}
+var NEGATION_PATTERN = /\b(not|never|no longer|denied|false|refuted|disputed|does not|did not|no active|ceased|terminated|revoked|cancelled|canceled)\b/i;
+function parseDateMs(s) {
+  if (!s) return null;
+  const ms = Date.parse(s);
+  return Number.isNaN(ms) ? null : ms;
+}
+function windowsOverlap(aFrom, aUntil, bFrom, bUntil) {
+  const af = parseDateMs(aFrom);
+  const au = parseDateMs(aUntil);
+  const bf = parseDateMs(bFrom);
+  const bu = parseDateMs(bUntil);
+  if (af === null && au === null && bf === null && bu === null) return "unknown";
+  if (au !== null && bf !== null && au < bf) return "disjoint";
+  if (bu !== null && af !== null && bu < af) return "disjoint";
+  return "overlap";
+}
+function normUnit(u) {
+  if (!u) return null;
+  const s = u.trim().toLowerCase();
+  if (s === "kg" || s === "kilogram" || s === "kilograms") return "kg";
+  if (s === "g" || s === "gram" || s === "grams") return "g";
+  if (s === "km" || s === "kilometer" || s === "kilometers") return "km";
+  if (s === "m" || s === "meter" || s === "meters") return "m";
+  if (s === "%" || s === "pct" || s === "percent" || s === "percentage") return "%";
+  return s;
+}
+function normalizeScope(s) {
+  if (!s || !s.trim()) return null;
+  return s.trim().toLowerCase();
+}
+function detectContradictions(input) {
+  const { primaryClaim, primaryEvidence, peerClaims } = input;
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const tolerance = input.numericTolerance ?? DEFAULT_VERIFICATION_CONFIG.numericRelativeTolerance;
+  const results = [];
+  if (input.entityUncertaintyReason) {
+    results.push({
+      contradictionId: newId4("gcon"),
+      tenantScope: primaryClaim.tenantScope,
+      primaryClaimId: primaryClaim.claimId,
+      conflictingClaimId: null,
+      primaryEvidenceId: primaryEvidence[0]?.evidenceId ?? null,
+      conflictingEvidenceId: null,
+      contradictionType: "ENTITY_RESOLUTION",
+      isTrueContradiction: true,
+      severity: "high",
+      resolutionHint: "Resolve disputed entity identity in GIE-03 review queue before verifying this claim.",
+      explanation: `Entity identity uncertainty prevents reliable verification: ${input.entityUncertaintyReason}`,
+      factorsConsidered: { entityUncertaintyReason: input.entityUncertaintyReason },
+      status: "open",
+      detectedAt: now,
+      updatedAt: now
+    });
+  }
+  const supports = primaryEvidence.filter((e) => e.polarity === "supports");
+  const contradicts = primaryEvidence.filter((e) => e.polarity === "contradicts");
+  if (contradicts.length > 0) {
+    const firstSup = supports[0] ?? null;
+    for (const cEv of contradicts) {
+      const severity = cEv.qualityScore >= 0.72 ? "high" : cEv.qualityScore >= 0.5 ? "medium" : "low";
+      results.push({
+        contradictionId: newId4("gcon"),
+        tenantScope: primaryClaim.tenantScope,
+        primaryClaimId: primaryClaim.claimId,
+        conflictingClaimId: null,
+        primaryEvidenceId: firstSup?.evidenceId ?? null,
+        conflictingEvidenceId: cEv.evidenceId,
+        contradictionType: primaryClaim.claimType === "entity_to_entity" ? "RELATIONSHIP" : "DIRECT",
+        isTrueContradiction: true,
+        severity,
+        resolutionHint: "Compare source reliability, publication dates, and directness; preserve both evidence records.",
+        explanation: `Source "${cEv.sourceId}" directly contradicts this claim ("${cEv.exactQuote.slice(0, 140)}").`,
+        factorsConsidered: {
+          supportingCount: supports.length,
+          contradictingSourceId: cEv.sourceId,
+          contradictingQuality: cEv.qualityScore,
+          negationDetected: NEGATION_PATTERN.test(cEv.exactQuote)
+        },
+        status: "open",
+        detectedAt: now,
+        updatedAt: now
+      });
+    }
+  }
+  for (const peer of peerClaims) {
+    if (peer.claimId === primaryClaim.claimId) continue;
+    const sameSubjectId = primaryClaim.subjectEntityId && peer.subjectEntityId && primaryClaim.subjectEntityId === peer.subjectEntityId;
+    const differentSubjectIds = primaryClaim.subjectEntityId && peer.subjectEntityId && primaryClaim.subjectEntityId !== peer.subjectEntityId;
+    const sameSubjectLabel = primaryClaim.subjectLabel.trim().toLowerCase() === peer.subjectLabel.trim().toLowerCase();
+    if (differentSubjectIds) {
+      continue;
+    }
+    if (!sameSubjectId && !sameSubjectLabel) continue;
+    const samePred = primaryClaim.predicateKey.toUpperCase() === peer.predicateKey.toUpperCase();
+    const antonymPred = areAntonymPredicates(primaryClaim.predicateKey, peer.predicateKey);
+    if (!samePred && !antonymPred) continue;
+    if (antonymPred) {
+      const sameObject = primaryClaim.objectEntityId && peer.objectEntityId && primaryClaim.objectEntityId === peer.objectEntityId || primaryClaim.objectLabel && peer.objectLabel && primaryClaim.objectLabel.trim().toLowerCase() === peer.objectLabel.trim().toLowerCase();
+      if (!sameObject) continue;
+      const overlap = windowsOverlap(primaryClaim.validFrom, primaryClaim.validUntil, peer.validFrom, peer.validUntil);
+      if (overlap === "disjoint") {
+        results.push({
+          contradictionId: newId4("gcon"),
+          tenantScope: primaryClaim.tenantScope,
+          primaryClaimId: primaryClaim.claimId,
+          conflictingClaimId: peer.claimId,
+          primaryEvidenceId: supports[0]?.evidenceId ?? null,
+          conflictingEvidenceId: null,
+          contradictionType: "NON_CONTRADICTION",
+          isTrueContradiction: false,
+          severity: "none",
+          resolutionHint: "Historical change across non-overlapping time windows.",
+          explanation: `Opposite predicates (${primaryClaim.predicateKey} vs ${peer.predicateKey}) occur in disjoint time periods and may both be true.`,
+          factorsConsidered: { overlap, primaryWindow: [primaryClaim.validFrom, primaryClaim.validUntil], peerWindow: [peer.validFrom, peer.validUntil] },
+          status: "explained_non_conflict",
+          detectedAt: now,
+          updatedAt: now
+        });
+        continue;
+      }
+      results.push({
+        contradictionId: newId4("gcon"),
+        tenantScope: primaryClaim.tenantScope,
+        primaryClaimId: primaryClaim.claimId,
+        conflictingClaimId: peer.claimId,
+        primaryEvidenceId: supports[0]?.evidenceId ?? null,
+        conflictingEvidenceId: null,
+        contradictionType: "SEMANTIC",
+        isTrueContradiction: true,
+        severity: "high",
+        resolutionHint: "Verify whether the statements reflect a temporal state change or genuine disagreement.",
+        explanation: `Semantically incompatible predicates "${primaryClaim.predicateKey}" and "${peer.predicateKey}" for the same subject and object.`,
+        factorsConsidered: { primaryPredicate: primaryClaim.predicateKey, peerPredicate: peer.predicateKey, overlap },
+        status: "open",
+        detectedAt: now,
+        updatedAt: now
+      });
+      continue;
+    }
+    const pScope = primaryClaim.qualifierScope ?? {};
+    const qScope = peer.qualifierScope ?? {};
+    const pPeriod = normalizeScope(pScope.reportedPeriod);
+    const qPeriod = normalizeScope(qScope.reportedPeriod);
+    if (pPeriod && qPeriod && pPeriod !== qPeriod) {
+      results.push({
+        contradictionId: newId4("gcon"),
+        tenantScope: primaryClaim.tenantScope,
+        primaryClaimId: primaryClaim.claimId,
+        conflictingClaimId: peer.claimId,
+        primaryEvidenceId: null,
+        conflictingEvidenceId: null,
+        contradictionType: "NON_CONTRADICTION",
+        isTrueContradiction: false,
+        severity: "none",
+        resolutionHint: null,
+        explanation: `Different reporting periods (${pScope.reportedPeriod} vs ${qScope.reportedPeriod}); not a contradiction.`,
+        factorsConsidered: { differentiator: "reported_period", primary: pPeriod, peer: qPeriod },
+        status: "explained_non_conflict",
+        detectedAt: now,
+        updatedAt: now
+      });
+      continue;
+    }
+    const pGeo = normalizeScope(pScope.geographicScope);
+    const qGeo = normalizeScope(qScope.geographicScope);
+    if (pGeo && qGeo && pGeo !== qGeo) {
+      results.push({
+        contradictionId: newId4("gcon"),
+        tenantScope: primaryClaim.tenantScope,
+        primaryClaimId: primaryClaim.claimId,
+        conflictingClaimId: peer.claimId,
+        primaryEvidenceId: null,
+        conflictingEvidenceId: null,
+        contradictionType: "NON_CONTRADICTION",
+        isTrueContradiction: false,
+        severity: "none",
+        resolutionHint: null,
+        explanation: `Different geographic scopes (${pScope.geographicScope} vs ${qScope.geographicScope}); not a contradiction.`,
+        factorsConsidered: { differentiator: "geographic_scope", primary: pGeo, peer: qGeo },
+        status: "explained_non_conflict",
+        detectedAt: now,
+        updatedAt: now
+      });
+      continue;
+    }
+    const pDef = normalizeScope(pScope.definitionNote);
+    const qDef = normalizeScope(qScope.definitionNote);
+    if (pDef && qDef && pDef !== qDef) {
+      results.push({
+        contradictionId: newId4("gcon"),
+        tenantScope: primaryClaim.tenantScope,
+        primaryClaimId: primaryClaim.claimId,
+        conflictingClaimId: peer.claimId,
+        primaryEvidenceId: null,
+        conflictingEvidenceId: null,
+        contradictionType: "NON_CONTRADICTION",
+        isTrueContradiction: false,
+        severity: "none",
+        resolutionHint: null,
+        explanation: `Different metric definitions (${pScope.definitionNote} vs ${qScope.definitionNote}); not a contradiction.`,
+        factorsConsidered: { differentiator: "definition_note", primary: pDef, peer: qDef },
+        status: "explained_non_conflict",
+        detectedAt: now,
+        updatedAt: now
+      });
+      continue;
+    }
+    if (pScope.isEstimate === true && qScope.isAudited === true || pScope.isAudited === true && qScope.isEstimate === true) {
+      results.push({
+        contradictionId: newId4("gcon"),
+        tenantScope: primaryClaim.tenantScope,
+        primaryClaimId: primaryClaim.claimId,
+        conflictingClaimId: peer.claimId,
+        primaryEvidenceId: null,
+        conflictingEvidenceId: null,
+        contradictionType: "NON_CONTRADICTION",
+        isTrueContradiction: false,
+        severity: "none",
+        resolutionHint: "Prefer audited figure for official reporting while retaining prior estimate.",
+        explanation: "Estimated/preliminary value compared against audited value; difference is expected and not a direct contradiction.",
+        factorsConsidered: { differentiator: "estimate_vs_audited" },
+        status: "explained_non_conflict",
+        detectedAt: now,
+        updatedAt: now
+      });
+      continue;
+    }
+    if (primaryClaim.objectKind === "literal" && peer.objectKind === "literal") {
+      const pCur = normalizeScope(primaryClaim.literalCurrency);
+      const qCur = normalizeScope(peer.literalCurrency);
+      if (pCur && qCur && pCur !== qCur) {
+        results.push({
+          contradictionId: newId4("gcon"),
+          tenantScope: primaryClaim.tenantScope,
+          primaryClaimId: primaryClaim.claimId,
+          conflictingClaimId: peer.claimId,
+          primaryEvidenceId: null,
+          conflictingEvidenceId: null,
+          contradictionType: "NON_CONTRADICTION",
+          isTrueContradiction: false,
+          severity: "none",
+          resolutionHint: "Convert currencies using dated FX rates before comparing values.",
+          explanation: `Values reported in different currencies (${primaryClaim.literalCurrency} vs ${peer.literalCurrency}); not a direct contradiction.`,
+          factorsConsidered: { differentiator: "currency", primary: pCur, peer: qCur },
+          status: "explained_non_conflict",
+          detectedAt: now,
+          updatedAt: now
+        });
+        continue;
+      }
+      const pUnit = normUnit(primaryClaim.literalUnit);
+      const qUnit = normUnit(peer.literalUnit);
+      if (pUnit && qUnit && pUnit !== qUnit) {
+        results.push({
+          contradictionId: newId4("gcon"),
+          tenantScope: primaryClaim.tenantScope,
+          primaryClaimId: primaryClaim.claimId,
+          conflictingClaimId: peer.claimId,
+          primaryEvidenceId: null,
+          conflictingEvidenceId: null,
+          contradictionType: "NON_CONTRADICTION",
+          isTrueContradiction: false,
+          severity: "none",
+          resolutionHint: "Normalize units before comparing numeric figures.",
+          explanation: `Values reported in different units (${primaryClaim.literalUnit} vs ${peer.literalUnit}); not a direct contradiction.`,
+          factorsConsidered: { differentiator: "unit", primary: pUnit, peer: qUnit },
+          status: "explained_non_conflict",
+          detectedAt: now,
+          updatedAt: now
+        });
+        continue;
+      }
+      const overlap = windowsOverlap(primaryClaim.validFrom, primaryClaim.validUntil, peer.validFrom, peer.validUntil);
+      if (overlap === "disjoint") {
+        results.push({
+          contradictionId: newId4("gcon"),
+          tenantScope: primaryClaim.tenantScope,
+          primaryClaimId: primaryClaim.claimId,
+          conflictingClaimId: peer.claimId,
+          primaryEvidenceId: null,
+          conflictingEvidenceId: null,
+          contradictionType: "NON_CONTRADICTION",
+          isTrueContradiction: false,
+          severity: "none",
+          resolutionHint: "Both statements reflect valid observations in separate time periods.",
+          explanation: "Non-overlapping validity windows (historical vs current); not a contradiction.",
+          factorsConsidered: { differentiator: "disjoint_time_windows", primaryWindow: [primaryClaim.validFrom, primaryClaim.validUntil], peerWindow: [peer.validFrom, peer.validUntil] },
+          status: "explained_non_conflict",
+          detectedAt: now,
+          updatedAt: now
+        });
+        continue;
+      }
+      if (primaryClaim.literalNumericValue !== null && peer.literalNumericValue !== null) {
+        const a = primaryClaim.literalNumericValue;
+        const b = peer.literalNumericValue;
+        const denom = Math.max(Math.abs(a), Math.abs(b), 1e-9);
+        const relDiff = Math.abs(a - b) / denom;
+        if (relDiff > tolerance) {
+          const isTemporal = overlap === "overlap" && (Boolean(primaryClaim.validFrom) || Boolean(peer.validFrom));
+          const severity = relDiff >= 0.25 ? "high" : relDiff >= 0.08 ? "medium" : "low";
+          results.push({
+            contradictionId: newId4("gcon"),
+            tenantScope: primaryClaim.tenantScope,
+            primaryClaimId: primaryClaim.claimId,
+            conflictingClaimId: peer.claimId,
+            primaryEvidenceId: supports[0]?.evidenceId ?? null,
+            conflictingEvidenceId: null,
+            contradictionType: isTemporal ? "TEMPORAL" : "NUMERIC",
+            isTrueContradiction: true,
+            severity,
+            resolutionHint: "Compare primary filings, audit status, and exact effective dates.",
+            explanation: `Incompatible numeric values for ${primaryClaim.predicateKey}: ${a} vs ${b} (${(relDiff * 100).toFixed(1)}% difference).`,
+            factorsConsidered: {
+              primaryValue: a,
+              peerValue: b,
+              relativeDifference: Number(relDiff.toFixed(4)),
+              tolerance,
+              unit: pUnit,
+              currency: pCur,
+              overlap
+            },
+            status: "open",
+            detectedAt: now,
+            updatedAt: now
+          });
+        }
+        continue;
+      }
+      const pVal = (primaryClaim.literalValueText ?? "").trim().toLowerCase();
+      const qVal = (peer.literalValueText ?? "").trim().toLowerCase();
+      if (pVal && qVal && pVal !== qVal) {
+        const isExclusive = DEFAULT_VERIFICATION_CONFIG.exclusiveSingleValuePredicates.includes(
+          primaryClaim.predicateKey.toUpperCase()
+        );
+        if (isExclusive) {
+          results.push({
+            contradictionId: newId4("gcon"),
+            tenantScope: primaryClaim.tenantScope,
+            primaryClaimId: primaryClaim.claimId,
+            conflictingClaimId: peer.claimId,
+            primaryEvidenceId: supports[0]?.evidenceId ?? null,
+            conflictingEvidenceId: null,
+            contradictionType: overlap === "overlap" ? "TEMPORAL" : "DIRECT",
+            isTrueContradiction: true,
+            severity: "high",
+            resolutionHint: "Check whether one statement is historical or from an unreliable source.",
+            explanation: `Conflicting values for exclusive predicate ${primaryClaim.predicateKey}: "${primaryClaim.literalValueText}" vs "${peer.literalValueText}".`,
+            factorsConsidered: { primaryValue: primaryClaim.literalValueText, peerValue: peer.literalValueText, overlap },
+            status: "open",
+            detectedAt: now,
+            updatedAt: now
+          });
+        }
+      }
+    }
+    if (primaryClaim.objectKind === "entity" && peer.objectKind === "entity" && primaryClaim.objectEntityId && peer.objectEntityId && primaryClaim.objectEntityId !== peer.objectEntityId && DEFAULT_VERIFICATION_CONFIG.exclusiveSingleValuePredicates.includes(
+      primaryClaim.predicateKey.toUpperCase()
+    )) {
+      const overlap = windowsOverlap(primaryClaim.validFrom, primaryClaim.validUntil, peer.validFrom, peer.validUntil);
+      if (overlap === "disjoint") {
+        results.push({
+          contradictionId: newId4("gcon"),
+          tenantScope: primaryClaim.tenantScope,
+          primaryClaimId: primaryClaim.claimId,
+          conflictingClaimId: peer.claimId,
+          primaryEvidenceId: null,
+          conflictingEvidenceId: null,
+          contradictionType: "NON_CONTRADICTION",
+          isTrueContradiction: false,
+          severity: "none",
+          resolutionHint: "Sequential leadership or role change across non-overlapping dates.",
+          explanation: `Different ${primaryClaim.predicateKey} entities hold non-overlapping validity windows; both may be correct.`,
+          factorsConsidered: { differentiator: "disjoint_time_windows", overlap },
+          status: "explained_non_conflict",
+          detectedAt: now,
+          updatedAt: now
+        });
+      } else {
+        results.push({
+          contradictionId: newId4("gcon"),
+          tenantScope: primaryClaim.tenantScope,
+          primaryClaimId: primaryClaim.claimId,
+          conflictingClaimId: peer.claimId,
+          primaryEvidenceId: supports[0]?.evidenceId ?? null,
+          conflictingEvidenceId: null,
+          contradictionType: "TEMPORAL",
+          isTrueContradiction: true,
+          severity: "high",
+          resolutionHint: "Confirm effective start/end dates to distinguish succession from genuine conflict.",
+          explanation: `Overlapping or undated conflict on exclusive role/predicate ${primaryClaim.predicateKey}: "${primaryClaim.objectLabel}" vs "${peer.objectLabel}".`,
+          factorsConsidered: { overlap, primaryObject: primaryClaim.objectLabel, peerObject: peer.objectLabel },
+          status: "open",
+          detectedAt: now,
+          updatedAt: now
+        });
+      }
+    }
+  }
+  return results;
+}
+
+// server/global-intelligence/freshness/freshnessEvaluator.ts
+var MS_PER_DAY = 864e5;
+function parseMs(ts) {
+  if (!ts) return null;
+  const ms = Date.parse(ts);
+  return Number.isNaN(ms) ? null : ms;
+}
+function evaluateFreshness(params) {
+  const nowMs = parseMs(params.now) ?? Date.now();
+  const policies = { ...DEFAULT_FRESHNESS_POLICIES, ...params.customPolicies ?? {} };
+  const policyKey = resolveFreshnessPolicyKey(params.claimCategory, params.predicateKey);
+  const policy = policies[policyKey] ?? DEFAULT_FRESHNESS_POLICIES.general;
+  const validFromMs = parseMs(params.validFrom);
+  const validUntilMs = parseMs(params.validUntil);
+  const verifiedMs = parseMs(params.lastVerifiedAt);
+  const observedMs = parseMs(params.temporalSnapshotCapturedAt) ?? parseMs(params.lastObservedAt) ?? parseMs(params.publishedAt);
+  const ageSinceVerifiedDays = verifiedMs !== null ? Number(Math.max(0, (nowMs - verifiedMs) / MS_PER_DAY).toFixed(2)) : null;
+  const ageSinceObservedDays = observedMs !== null ? Number(Math.max(0, (nowMs - observedMs) / MS_PER_DAY).toFixed(2)) : null;
+  const temporalUncertainty = Boolean(params.validFrom) && validFromMs === null || Boolean(params.validUntil) && validUntilMs === null || validFromMs !== null && validUntilMs !== null && validFromMs > validUntilMs || verifiedMs === null && observedMs === null;
+  if (validUntilMs !== null && validUntilMs < nowMs) {
+    return {
+      status: "HISTORICAL",
+      policyKey: policy.policyKey,
+      ageSinceVerifiedDays,
+      ageSinceObservedDays,
+      isExpired: false,
+      isHistorical: true,
+      temporalUncertainty,
+      explanation: `Claim validity ended on ${params.validUntil}; preserved as historical record (policy: ${policy.label}).`
+    };
+  }
+  if (verifiedMs === null && observedMs === null) {
+    return {
+      status: "UNKNOWN_FRESHNESS",
+      policyKey: policy.policyKey,
+      ageSinceVerifiedDays: null,
+      ageSinceObservedDays: null,
+      isExpired: false,
+      isHistorical: false,
+      temporalUncertainty: true,
+      explanation: `No usable observation or verification timestamp available (policy: ${policy.label}).`
+    };
+  }
+  const effectiveAge = ageSinceVerifiedDays ?? ageSinceObservedDays ?? 0;
+  if (policy.expirationDays !== null && effectiveAge > policy.expirationDays) {
+    return {
+      status: "EXPIRED",
+      policyKey: policy.policyKey,
+      ageSinceVerifiedDays,
+      ageSinceObservedDays,
+      isExpired: true,
+      isHistorical: policy.historicallyStable,
+      temporalUncertainty,
+      explanation: `Claim age (${effectiveAge}d) exceeds ${policy.label} expiration threshold (${policy.expirationDays}d); re-verification required.`
+    };
+  }
+  if (ageSinceVerifiedDays !== null && ageSinceVerifiedDays <= policy.recentVerificationDays) {
+    return {
+      status: "CURRENT_RECENTLY_VERIFIED",
+      policyKey: policy.policyKey,
+      ageSinceVerifiedDays,
+      ageSinceObservedDays,
+      isExpired: false,
+      isHistorical: false,
+      temporalUncertainty,
+      explanation: `Verified ${ageSinceVerifiedDays}d ago, within ${policy.label} window (${policy.recentVerificationDays}d).`
+    };
+  }
+  return {
+    status: "CURRENT_STALE_VERIFICATION",
+    policyKey: policy.policyKey,
+    ageSinceVerifiedDays,
+    ageSinceObservedDays,
+    isExpired: false,
+    isHistorical: false,
+    temporalUncertainty,
+    explanation: `Claim is not expired but lacks verification within ${policy.label} window (${policy.recentVerificationDays}d). Age=${effectiveAge}d.`
+  };
+}
+
+// server/global-intelligence/verification/verificationPipeline.ts
+function clamp012(n) {
+  return Number(Math.max(0, Math.min(1, n)).toFixed(4));
+}
+function sanitizeControlChars(text) {
+  return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
+}
+function stageNormalizeClaim(input) {
+  const subj = sanitizeControlChars(input.subjectLabel);
+  const pred = sanitizeControlChars(input.predicateKey).toUpperCase().replace(/\s+/g, "_");
+  const rawObj = input.objectKind === "entity" ? sanitizeControlChars(input.objectLabel ?? "") : input.literalNumericValue !== null && input.literalNumericValue !== void 0 ? `${input.literalNumericValue}${input.literalCurrency ? ` ${input.literalCurrency.toUpperCase()}` : ""}${input.literalUnit ? ` ${input.literalUnit}` : ""}` : sanitizeControlChars(input.literalValueText ?? "");
+  const normalizedStatement = `${subj} ${pred} ${rawObj}`.trim();
+  const keyBase = `${subj.toLowerCase()}|${pred}|${input.objectKind}|${rawObj.toLowerCase()}`;
+  const claimKey = `ck_${crypto78.createHash("sha256").update(keyBase, "utf8").digest("hex").slice(0, 24)}`;
+  return {
+    normalizedStatement,
+    claimKey,
+    sanitizedOriginalWording: sanitizeControlChars(input.originalWording),
+    stageResult: {
+      stage: "A",
+      name: "claim_normalization",
+      outcome: subj && pred && rawObj ? "pass" : "fail",
+      summary: `Normalized claim to "${normalizedStatement}" while preserving original wording verbatim.`,
+      details: { claimKey }
+    }
+  };
+}
+function stageValidateEntityAndOntology(params) {
+  const ok = params.subjectResolved && (params.objectKind === "literal" || params.objectResolved) && params.ontologyValid && !params.entityUncertaintyReason;
+  if (!params.ontologyValid) {
+    return {
+      stage: "B",
+      name: "entity_and_ontology_validation",
+      outcome: "fail",
+      summary: `Ontology validation failed: ${params.ontologyIssues.join("; ") || "incompatible type/predicate"}.`,
+      details: { issues: params.ontologyIssues, entityResolutionConfidence: params.entityResolutionConfidence }
+    };
+  }
+  if (params.entityUncertaintyReason || !params.subjectResolved || params.objectKind === "entity" && !params.objectResolved) {
+    return {
+      stage: "B",
+      name: "entity_and_ontology_validation",
+      outcome: "review",
+      summary: params.entityUncertaintyReason || "One or more referenced entities could not be resolved with confidence.",
+      details: {
+        subjectResolved: params.subjectResolved,
+        objectResolved: params.objectResolved,
+        entityResolutionConfidence: params.entityResolutionConfidence
+      }
+    };
+  }
+  return {
+    stage: "B",
+    name: "entity_and_ontology_validation",
+    outcome: ok ? "pass" : "warn",
+    summary: "Referenced entities and predicate validated against active ontology version.",
+    details: { entityResolutionConfidence: params.entityResolutionConfidence }
+  };
+}
+function stageEvidenceRetrieval(evidence) {
+  const valid = evidence.filter((e) => e.exactQuote.trim().length > 0);
+  return {
+    stage: "C",
+    name: "evidence_retrieval",
+    outcome: valid.length > 0 ? "pass" : "warn",
+    summary: valid.length > 0 ? `Retrieved ${valid.length} traceable evidence record(s).` : "No supporting or contradicting evidence records attached.",
+    details: { count: valid.length }
+  };
+}
+function stageAssessEvidenceQuality(evidence) {
+  const considered = [];
+  const excluded = [];
+  for (const ev of evidence) {
+    if (!ev.exactQuote || ev.exactQuote.trim().length === 0) {
+      excluded.push({ evidenceId: ev.evidenceId, sourceId: ev.sourceId, reason: "missing_exact_quote" });
+      continue;
+    }
+    considered.push(ev);
+  }
+  const directnessScore = (d) => {
+    if (d === "structured_api") return 0.96;
+    if (d === "direct") return 0.88;
+    if (d === "indirect") return 0.52;
+    return 0.3;
+  };
+  const supports = considered.filter((e) => e.polarity === "supports");
+  const contradicts = considered.filter((e) => e.polarity === "contradicts");
+  const avgSupportQuality = supports.length > 0 ? Number((supports.reduce((acc, e) => acc + e.qualityScore, 0) / supports.length).toFixed(4)) : 0;
+  const maxSupportDirectness = supports.length > 0 ? Math.max(...supports.map((e) => directnessScore(e.evidenceDirectness))) : 0;
+  const maxContradictQuality = contradicts.length > 0 ? Math.max(...contradicts.map((e) => e.qualityScore)) : 0;
+  return {
+    considered,
+    excluded,
+    avgSupportQuality,
+    maxSupportDirectness,
+    maxContradictQuality,
+    stageResult: {
+      stage: "D",
+      name: "evidence_quality_assessment",
+      outcome: supports.length === 0 ? "warn" : avgSupportQuality >= DEFAULT_VERIFICATION_CONFIG.minSourceQualityForSupported ? "pass" : "warn",
+      summary: `Considered ${considered.length} evidence item(s), excluded ${excluded.length}; avgSupportQuality=${avgSupportQuality.toFixed(2)}.`,
+      details: { avgSupportQuality, maxSupportDirectness, maxContradictQuality, excludedCount: excluded.length }
+    }
+  };
+}
+function stageEvaluateIndependence(evidence) {
+  const indep = evaluateSourceIndependence(evidence);
+  const stageResult = {
+    stage: "E",
+    name: "source_independence",
+    outcome: indep.duplicateOrSyndicatedCount > 0 ? "warn" : "pass",
+    summary: `Independent support groups=${indep.independentSupportGroups.size}, independent contradict groups=${indep.independentContradictGroups.size}, deduplicated/syndicated=${indep.duplicateOrSyndicatedCount}.`,
+    details: {
+      independentSupportCount: indep.independentSupportGroups.size,
+      independentContradictCount: indep.independentContradictGroups.size,
+      duplicateOrSyndicatedCount: indep.duplicateOrSyndicatedCount
+    }
+  };
+  return { ...indep, stageResult };
+}
+function stageDetectContradictions(params) {
+  const contradictions = detectContradictions({
+    primaryClaim: params.claim,
+    primaryEvidence: params.evidence,
+    peerClaims: params.peerClaims,
+    entityUncertaintyReason: params.entityUncertaintyReason
+  });
+  const trueContradictions = contradictions.filter((c3) => c3.isTrueContradiction);
+  const sevMap = {
+    none: 0,
+    low: 0.25,
+    medium: 0.55,
+    high: 0.85,
+    critical: 1
+  };
+  const maxSeverityScore = trueContradictions.length > 0 ? Math.max(...trueContradictions.map((c3) => sevMap[c3.severity])) : 0;
+  return {
+    contradictions,
+    trueContradictions,
+    maxSeverityScore,
+    stageResult: {
+      stage: "F",
+      name: "contradiction_detection",
+      outcome: trueContradictions.length > 0 ? "review" : "pass",
+      summary: trueContradictions.length > 0 ? `Detected ${trueContradictions.length} true contradiction(s) (and ${contradictions.length - trueContradictions.length} explained non-conflict(s)).` : `No true contradictions detected (${contradictions.length} explained non-conflict(s) filtered).`,
+      details: {
+        trueContradictionCount: trueContradictions.length,
+        nonConflictCount: contradictions.length - trueContradictions.length,
+        maxSeverityScore
+      }
+    }
+  };
+}
+function stageEvaluateTemporalFreshness(params) {
+  const freshness = evaluateFreshness({
+    claimCategory: params.claim.claimCategory,
+    predicateKey: params.claim.predicateKey,
+    validFrom: params.claim.validFrom,
+    validUntil: params.claim.validUntil,
+    lastVerifiedAt: params.claim.lastVerifiedAt,
+    lastObservedAt: params.claim.lastObservedAt,
+    publishedAt: params.latestPublishedAt,
+    temporalSnapshotCapturedAt: params.temporalSnapshotCapturedAt,
+    now: params.now
+  });
+  const temporalConsistency = freshness.temporalUncertainty ? 0.45 : freshness.status === "EXPIRED" ? 0.5 : freshness.status === "HISTORICAL" ? 0.9 : freshness.status === "CURRENT_RECENTLY_VERIFIED" ? 0.95 : 0.72;
+  return {
+    freshness,
+    temporalConsistency,
+    stageResult: {
+      stage: "G",
+      name: "temporal_and_freshness_consistency",
+      outcome: freshness.status === "EXPIRED" || freshness.temporalUncertainty ? "warn" : "pass",
+      summary: freshness.explanation,
+      details: {
+        freshnessStatus: freshness.status,
+        policyKey: freshness.policyKey,
+        temporalConsistency,
+        temporalUncertainty: freshness.temporalUncertainty
+      }
+    }
+  };
+}
+function runVerificationPipeline(params) {
+  const cfg = DEFAULT_VERIFICATION_CONFIG;
+  const stageC = stageEvidenceRetrieval(params.evidence);
+  const stageD = stageAssessEvidenceQuality(params.evidence);
+  const stageE = stageEvaluateIndependence(stageD.considered);
+  const stageF = stageDetectContradictions({
+    claim: params.claim,
+    evidence: stageD.considered,
+    peerClaims: params.peerClaims,
+    entityUncertaintyReason: params.entityUncertaintyReason
+  });
+  const latestPub = stageD.considered.map((e) => e.publishedAt).filter((d) => Boolean(d)).sort().pop() ?? null;
+  const stageG = stageEvaluateTemporalFreshness({
+    claim: params.claim,
+    latestPublishedAt: latestPub,
+    temporalSnapshotCapturedAt: params.temporalSnapshotCapturedAt,
+    now: params.now
+  });
+  const indepSup = stageE.independentSupportGroups.size;
+  const indepContra = stageE.independentContradictGroups.size;
+  const corroborationQuality = clamp012(
+    indepSup === 0 ? 0 : indepSup === 1 ? 0.45 : indepSup === 2 ? 0.8 : 0.94
+  );
+  const bestQualityBySupportGroup = /* @__PURE__ */ new Map();
+  for (const ev of stageD.considered) {
+    if (ev.polarity !== "supports") continue;
+    const ind = stageE.resultsById.get(ev.evidenceId);
+    if (!ind?.isIndependent) continue;
+    const groupKey = normalizeSourceGroupKey({
+      sourceId: ev.sourceId,
+      sourceGroupKey: ev.sourceGroupKey,
+      originSourceId: ev.originSourceId
+    });
+    const prev = bestQualityBySupportGroup.get(groupKey) ?? -1;
+    if (ev.qualityScore > prev) {
+      bestQualityBySupportGroup.set(groupKey, ev.qualityScore);
+    }
+  }
+  const effectiveSupportQuality = bestQualityBySupportGroup.size > 0 ? Number(
+    (Array.from(bestQualityBySupportGroup.values()).reduce((a, b) => a + b, 0) / bestQualityBySupportGroup.size).toFixed(4)
+  ) : stageD.avgSupportQuality;
+  const w = cfg.weights;
+  const rawScore = w.sourceQuality * effectiveSupportQuality + w.evidenceDirectness * stageD.maxSupportDirectness + w.extraction * clamp012(params.extractionConfidence) + w.entityResolution * clamp012(params.entityResolutionConfidence) + w.corroboration * corroborationQuality - w.contradictionPenaltyMax * stageF.maxSeverityScore;
+  const overallScore = clamp012(rawScore * (0.7 + 0.3 * stageG.temporalConsistency));
+  const limitations = [
+    "Overall verification score is a transparent weighted heuristic, NOT an empirically calibrated probability."
+  ];
+  if (params.llmSelfDeclaredVerified) {
+    limitations.push("Caller-supplied LLM self-verification assertion was strictly ignored.");
+  }
+  if (stageE.duplicateOrSyndicatedCount > 0) {
+    limitations.push(`${stageE.duplicateOrSyndicatedCount} duplicate or syndicated source(s) excluded from independent corroboration count.`);
+  }
+  if (stageG.freshness.temporalUncertainty) {
+    limitations.push("Temporal metadata is incomplete or uncertain.");
+  }
+  const confidence = {
+    extractionConfidence: clamp012(params.extractionConfidence),
+    entityResolutionConfidence: clamp012(params.entityResolutionConfidence),
+    sourceQualityAssessment: clamp012(effectiveSupportQuality),
+    evidenceDirectness: clamp012(stageD.maxSupportDirectness),
+    corroborationQuality,
+    temporalConsistency: clamp012(stageG.temporalConsistency),
+    contradictionSeverity: clamp012(stageF.maxSeverityScore),
+    overallVerificationScore: overallScore,
+    probabilityCalibrated: false,
+    formulaNote: "clamp01((0.30*sourceQuality + 0.20*directness + 0.15*extraction + 0.15*entityResolution + 0.20*corroboration - 0.45*contradictionSeverity) * (0.70 + 0.30*temporalConsistency))",
+    limitations
+  };
+  const isHighImpact = params.claim.impactLevel === "high" || params.claim.impactLevel === "critical" || cfg.highImpactPredicateKeys.includes(params.claim.predicateKey.toUpperCase());
+  const isInference = params.claim.epistemicKind !== "direct_observation";
+  let assignedStatus;
+  let statusRationale = "";
+  let reviewRequired = false;
+  let reviewKind = null;
+  let reviewReason = null;
+  if (!params.ontologyValid) {
+    assignedStatus = "REJECTED";
+    statusRationale = "Claim failed GIE-02 ontology validation.";
+  } else if (stageF.trueContradictions.some((c3) => c3.contradictionType === "ENTITY_RESOLUTION")) {
+    assignedStatus = "HUMAN_REVIEW_REQUIRED";
+    statusRationale = "Entity identity is uncertain or disputed; requires human disambiguation.";
+    reviewRequired = true;
+    reviewKind = "uncertain_entity_identity";
+    reviewReason = params.entityUncertaintyReason || "Uncertain entity identity.";
+  } else if (indepSup === 0 && indepContra > 0) {
+    assignedStatus = "CONTRADICTED";
+    statusRationale = `Claim has ${indepContra} independent contradicting source(s) and zero supporting sources.`;
+    reviewRequired = true;
+    reviewKind = "conflicting_evidence";
+    reviewReason = "Claim is contradicted by available evidence without supporting sources.";
+  } else if (stageF.trueContradictions.length > 0 && indepSup > 0) {
+    assignedStatus = "CONTESTED";
+    statusRationale = `Preserved ${indepSup} independent supporting source(s) alongside ${stageF.trueContradictions.length} unresolved contradiction(s).`;
+    reviewRequired = true;
+    reviewKind = "conflicting_evidence";
+    reviewReason = "Conflicting evidence or peer claim detected; requires review without overwriting originals.";
+  } else if (isInference) {
+    assignedStatus = "INFERRED";
+    statusRationale = `Epistemic kind is "${params.claim.epistemicKind}"; inferences remain distinct from direct verified facts.`;
+    if (isHighImpact || params.claim.epistemicKind === "unverified_hypothesis") {
+      reviewRequired = true;
+      reviewKind = "high_risk_inference";
+      reviewReason = "High-impact or hypothetical inference requires human review before operational reliance.";
+    }
+  } else if (stageG.freshness.status === "HISTORICAL") {
+    assignedStatus = "HISTORICAL";
+    statusRationale = stageG.freshness.explanation;
+  } else if (stageG.freshness.status === "EXPIRED") {
+    assignedStatus = "OUTDATED";
+    statusRationale = stageG.freshness.explanation;
+    reviewRequired = true;
+    reviewKind = "ambiguous_temporal";
+    reviewReason = "Claim exceeds freshness policy expiration window; re-verification requested.";
+  } else if (indepSup === 0 || stageD.considered.length === 0) {
+    assignedStatus = "INSUFFICIENT_EVIDENCE";
+    statusRationale = "No traceable supporting evidence available.";
+    reviewRequired = true;
+    reviewKind = "insufficient_evidence";
+    reviewReason = "Claim lacks traceable supporting evidence.";
+  } else if (effectiveSupportQuality < cfg.minSourceQualityForSupported) {
+    assignedStatus = "INSUFFICIENT_EVIDENCE";
+    statusRationale = `Available source quality (${effectiveSupportQuality.toFixed(2)}) is below minimum support threshold (${cfg.minSourceQualityForSupported}).`;
+    reviewRequired = true;
+    reviewKind = "weak_source_quality";
+    reviewReason = "Weak single-source support cannot establish claim without stronger evidence.";
+  } else if (indepSup >= cfg.minIndependentSourcesForAutoVerified && effectiveSupportQuality >= cfg.minSourceQualityForAutoVerified && params.entityResolutionConfidence >= cfg.minEntityResolutionForAutoVerified && params.extractionConfidence >= cfg.minExtractionForAutoVerified && !stageG.freshness.temporalUncertainty && !isHighImpact) {
+    assignedStatus = "VERIFIED";
+    statusRationale = `Verified by ${indepSup} independent sources (avgQuality=${effectiveSupportQuality.toFixed(2)}, entityRes=${params.entityResolutionConfidence.toFixed(2)}, extraction=${params.extractionConfidence.toFixed(2)}) with zero contradictions.`;
+  } else if (indepSup >= cfg.minIndependentSourcesForCorroborated) {
+    assignedStatus = "CORROBORATED";
+    statusRationale = `Corroborated by ${indepSup} independent source group(s); ${isHighImpact ? "high-impact claim requires human sign-off for VERIFIED status." : "awaiting higher source quality or review for VERIFIED status."}`;
+    if (isHighImpact) {
+      reviewRequired = true;
+      reviewKind = "high_impact_claim";
+      reviewReason = "High-impact claim requires authorized human steward review before becoming VERIFIED.";
+    }
+  } else {
+    assignedStatus = "SUPPORTED";
+    statusRationale = "Supported by 1 credible source; additional independent corroboration is needed for CORROBORATED or VERIFIED status.";
+    if (isHighImpact) {
+      reviewRequired = true;
+      reviewKind = "high_impact_claim";
+      reviewReason = "High-impact claim with only single-source support requires review.";
+    }
+  }
+  const stageH = {
+    stage: "H",
+    name: "verification_assessment",
+    outcome: assignedStatus === "VERIFIED" || assignedStatus === "CORROBORATED" ? "pass" : assignedStatus === "REJECTED" ? "fail" : "warn",
+    summary: `Assigned status=${assignedStatus} (overallHeuristic=${overallScore.toFixed(3)}, probabilityCalibrated=false).`,
+    details: { assignedStatus, overallVerificationScore: overallScore }
+  };
+  const stageI = {
+    stage: "I",
+    name: "review_routing",
+    outcome: reviewRequired ? "review" : "pass",
+    summary: reviewRequired ? `Routed to human review queue (${reviewKind}): ${reviewReason}` : "No human review gate triggered.",
+    details: { reviewRequired, reviewKind }
+  };
+  const stageJ = {
+    stage: "J",
+    name: "assessment_publication",
+    outcome: "pass",
+    summary: "Prepared immutable assessment record preserving all prior observations and assessments."
+  };
+  const remainingUncertainty = [];
+  if (indepSup < 2) remainingUncertainty.push("Fewer than two independent supporting sources.");
+  if (stageF.trueContradictions.length > 0) remainingUncertainty.push("Unresolved contradictory evidence or peer claim exists.");
+  if (stageG.freshness.temporalUncertainty) remainingUncertainty.push("Missing or ambiguous validity/publication timestamps.");
+  if (isInference) remainingUncertainty.push("Derived inference rather than direct primary observation.");
+  const recommendedNextEvidence = [];
+  if (indepSup < 2) recommendedNextEvidence.push("Obtain at least one independent primary source with distinct origin.");
+  if (stageF.trueContradictions.length > 0) recommendedNextEvidence.push("Collect dated audited/primary documentation reconciling conflicting claims.");
+  if (stageG.freshness.status === "EXPIRED" || stageG.freshness.status === "UNKNOWN_FRESHNESS") {
+    recommendedNextEvidence.push("Capture a current dated snapshot or official filing confirming present validity.");
+  }
+  const explanation = {
+    evidenceConsideredCount: stageD.considered.length,
+    evidenceExcluded: stageD.excluded,
+    supportingSources: Array.from(stageE.independentSupportGroups),
+    contradictingSources: Array.from(stageE.independentContradictGroups),
+    independentSupportCount: indepSup,
+    independentContradictCount: indepContra,
+    duplicateOrSyndicatedCount: stageE.duplicateOrSyndicatedCount,
+    assumptions: [
+      "Independent source count groups by originSourceId/sourceGroupKey and normalized quote fingerprint.",
+      "Confidence score is an uncalibrated composite heuristic for prioritization only.",
+      params.llmSelfDeclaredVerified ? "Any LLM self-verification flag is ignored by policy." : "Verification relies solely on deterministic checks and authorized human review."
+    ],
+    remainingUncertainty,
+    recommendedNextEvidence,
+    statusRationale
+  };
+  return {
+    assignedStatus,
+    confidence,
+    explanation,
+    reviewRequired,
+    reviewKind,
+    reviewReason,
+    stageResults: [params.stageA, params.stageB, stageC, stageD.stageResult, stageE.stageResult, stageF.stageResult, stageG.stageResult, stageH, stageI, stageJ],
+    freshness: stageG.freshness,
+    contradictions: stageF.contradictions,
+    independence: stageE,
+    evidenceExcluded: stageD.excluded
+  };
+}
+
+// server/global-intelligence/verification/verificationStore.ts
+var SQLITE_GIE_VERIFICATION_UP_SQL = `
+CREATE TABLE IF NOT EXISTS gie_claims (
+  claim_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  claim_key TEXT NOT NULL,
+  claim_type TEXT NOT NULL CHECK (claim_type IN ('entity_to_entity', 'entity_to_value')),
+  epistemic_kind TEXT NOT NULL DEFAULT 'direct_observation' CHECK (epistemic_kind IN ('direct_observation', 'logical_derivation', 'probabilistic_inference', 'unverified_hypothesis')),
+  subject_entity_id TEXT,
+  subject_label TEXT NOT NULL,
+  subject_type_uri TEXT,
+  predicate_key TEXT NOT NULL,
+  predicate_uri TEXT,
+  object_kind TEXT NOT NULL CHECK (object_kind IN ('entity', 'literal')),
+  object_entity_id TEXT,
+  object_label TEXT,
+  object_type_uri TEXT,
+  literal_value_text TEXT,
+  literal_numeric_value REAL,
+  literal_unit TEXT,
+  literal_currency TEXT,
+  literal_data_type TEXT,
+  qualifier_scope_json TEXT NOT NULL DEFAULT '{}',
+  normalized_statement TEXT NOT NULL,
+  original_wording TEXT NOT NULL,
+  domain_key TEXT NOT NULL DEFAULT 'general',
+  claim_category TEXT NOT NULL DEFAULT 'general',
+  impact_level TEXT NOT NULL DEFAULT 'standard' CHECK (impact_level IN ('low', 'standard', 'high', 'critical')),
+  ontology_id TEXT NOT NULL,
+  ontology_version_id TEXT NOT NULL,
+  extraction_method TEXT NOT NULL,
+  extraction_version TEXT NOT NULL,
+  verification_status TEXT NOT NULL DEFAULT 'UNASSESSED' CHECK (verification_status IN (
+    'UNASSESSED', 'INSUFFICIENT_EVIDENCE', 'SUPPORTED', 'CORROBORATED', 'VERIFIED',
+    'CONTESTED', 'CONTRADICTED', 'OUTDATED', 'HISTORICAL', 'INFERRED', 'REJECTED', 'HUMAN_REVIEW_REQUIRED'
+  )),
+  freshness_status TEXT NOT NULL DEFAULT 'UNKNOWN_FRESHNESS' CHECK (freshness_status IN (
+    'CURRENT_RECENTLY_VERIFIED', 'CURRENT_STALE_VERIFICATION', 'HISTORICAL', 'EXPIRED', 'UNKNOWN_FRESHNESS'
+  )),
+  review_status TEXT NOT NULL DEFAULT 'none' CHECK (review_status IN ('none', 'pending', 'approved', 'rejected', 'deferred')),
+  confidence_json TEXT NOT NULL DEFAULT '{}',
+  probability_calibrated INTEGER NOT NULL DEFAULT 0,
+  source_relationship_id TEXT,
+  first_observed_at TEXT NOT NULL,
+  last_observed_at TEXT NOT NULL,
+  valid_from TEXT,
+  valid_until TEXT,
+  last_verified_at TEXT,
+  latest_assessment_id TEXT,
+  created_by_user_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gie_claims_tenant_key ON gie_claims(tenant_scope, claim_key);
+CREATE INDEX IF NOT EXISTS idx_gie_claims_subject_pred ON gie_claims(tenant_scope, subject_entity_id, predicate_key);
+CREATE INDEX IF NOT EXISTS idx_gie_claims_status ON gie_claims(tenant_scope, verification_status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gie_claims_freshness ON gie_claims(tenant_scope, freshness_status);
+CREATE INDEX IF NOT EXISTS idx_gie_claims_rel ON gie_claims(tenant_scope, source_relationship_id);
+
+CREATE TABLE IF NOT EXISTS gie_claim_observations (
+  observation_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  claim_id TEXT NOT NULL REFERENCES gie_claims(claim_id) ON DELETE CASCADE,
+  source_id TEXT NOT NULL,
+  source_group_key TEXT NOT NULL,
+  source_document_id TEXT NOT NULL,
+  origin_fingerprint_sha256 TEXT NOT NULL,
+  original_wording TEXT NOT NULL,
+  extraction_method TEXT NOT NULL,
+  extraction_version TEXT NOT NULL,
+  polarity TEXT NOT NULL CHECK (polarity IN ('supports', 'contradicts', 'neutral')),
+  is_independent INTEGER NOT NULL DEFAULT 1,
+  dedup_reason TEXT,
+  observed_at TEXT NOT NULL,
+  published_at TEXT,
+  reported_period TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gie_claim_obs_claim ON gie_claim_observations(tenant_scope, claim_id, observed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gie_claim_obs_fp ON gie_claim_observations(tenant_scope, origin_fingerprint_sha256);
+
+CREATE TABLE IF NOT EXISTS gie_source_assessments (
+  assessment_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  source_group_key TEXT NOT NULL,
+  context_domain TEXT NOT NULL DEFAULT 'general',
+  claim_predicate_key TEXT,
+  identifiable_organization INTEGER NOT NULL DEFAULT 0,
+  source_role TEXT NOT NULL DEFAULT 'secondary' CHECK (source_role IN ('primary', 'secondary', 'aggregator', 'syndicated', 'user_generated', 'internal_customer')),
+  is_original_publication INTEGER NOT NULL DEFAULT 1,
+  transparency_score REAL NOT NULL,
+  specificity_score REAL NOT NULL,
+  historical_accuracy_score REAL,
+  conflict_of_interest_flag INTEGER NOT NULL DEFAULT 0,
+  conflict_of_interest_note TEXT,
+  licence_id TEXT,
+  commercial_reuse_allowed INTEGER,
+  ai_training_eligible INTEGER,
+  contextual_reliability_score REAL NOT NULL,
+  probability_calibrated INTEGER NOT NULL DEFAULT 0,
+  reasons_json TEXT NOT NULL DEFAULT '[]',
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  assessed_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gie_src_assess_lookup ON gie_source_assessments(tenant_scope, source_id, context_domain, assessed_at DESC);
+
+CREATE TABLE IF NOT EXISTS gie_claim_evidence (
+  evidence_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  claim_id TEXT NOT NULL REFERENCES gie_claims(claim_id) ON DELETE CASCADE,
+  observation_id TEXT REFERENCES gie_claim_observations(observation_id) ON DELETE SET NULL,
+  source_id TEXT NOT NULL,
+  source_group_key TEXT NOT NULL,
+  source_document_id TEXT NOT NULL,
+  source_organization TEXT,
+  source_role TEXT NOT NULL DEFAULT 'secondary' CHECK (source_role IN ('primary', 'secondary', 'aggregator', 'syndicated', 'user_generated', 'internal_customer')),
+  is_original_publication INTEGER NOT NULL DEFAULT 1,
+  origin_source_id TEXT,
+  derived_from_source_ids_json TEXT NOT NULL DEFAULT '[]',
+  raw_artifact_id TEXT,
+  raw_artifact_version_id TEXT,
+  evidence_record_id TEXT,
+  temporal_snapshot_id TEXT,
+  relationship_evidence_id TEXT,
+  exact_quote TEXT NOT NULL,
+  char_start INTEGER,
+  char_end INTEGER,
+  evidence_directness TEXT NOT NULL CHECK (evidence_directness IN ('direct', 'indirect', 'structured_api', 'inferred')),
+  polarity TEXT NOT NULL CHECK (polarity IN ('supports', 'contradicts')),
+  is_independent INTEGER NOT NULL DEFAULT 1,
+  independence_reason TEXT,
+  content_fingerprint_sha256 TEXT NOT NULL,
+  published_at TEXT,
+  observed_at TEXT NOT NULL,
+  reported_period TEXT,
+  is_audited INTEGER,
+  is_estimate INTEGER,
+  geographic_scope TEXT,
+  definition_note TEXT,
+  source_metadata_json TEXT NOT NULL DEFAULT '{}',
+  source_rights_json TEXT NOT NULL DEFAULT '{}',
+  quality_score REAL NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gie_claim_ev_claim ON gie_claim_evidence(tenant_scope, claim_id, polarity);
+CREATE INDEX IF NOT EXISTS idx_gie_claim_ev_fp ON gie_claim_evidence(tenant_scope, content_fingerprint_sha256);
+
+CREATE TABLE IF NOT EXISTS gie_claim_assessments (
+  assessment_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  claim_id TEXT NOT NULL REFERENCES gie_claims(claim_id) ON DELETE CASCADE,
+  previous_status TEXT,
+  assigned_status TEXT NOT NULL,
+  freshness_status TEXT NOT NULL,
+  epistemic_kind TEXT NOT NULL,
+  confidence_json TEXT NOT NULL,
+  probability_calibrated INTEGER NOT NULL DEFAULT 0,
+  explanation_json TEXT NOT NULL,
+  stage_results_json TEXT NOT NULL,
+  evidence_considered_ids_json TEXT NOT NULL DEFAULT '[]',
+  evidence_excluded_json TEXT NOT NULL DEFAULT '[]',
+  supporting_source_ids_json TEXT NOT NULL DEFAULT '[]',
+  contradicting_source_ids_json TEXT NOT NULL DEFAULT '[]',
+  independent_support_count INTEGER NOT NULL DEFAULT 0,
+  independent_contradict_count INTEGER NOT NULL DEFAULT 0,
+  contradiction_ids_json TEXT NOT NULL DEFAULT '[]',
+  ontology_version_id TEXT NOT NULL,
+  assessor_type TEXT NOT NULL CHECK (assessor_type IN ('deterministic_pipeline', 'human_reviewer', 'system_reassessment')),
+  assessor_id TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  assessed_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gie_claim_assess_claim ON gie_claim_assessments(tenant_scope, claim_id, assessed_at DESC);
+
+CREATE TABLE IF NOT EXISTS gie_contradictions (
+  contradiction_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  primary_claim_id TEXT NOT NULL REFERENCES gie_claims(claim_id) ON DELETE CASCADE,
+  conflicting_claim_id TEXT REFERENCES gie_claims(claim_id) ON DELETE CASCADE,
+  primary_evidence_id TEXT,
+  conflicting_evidence_id TEXT,
+  contradiction_type TEXT NOT NULL CHECK (contradiction_type IN (
+    'DIRECT', 'TEMPORAL', 'ENTITY_RESOLUTION', 'RELATIONSHIP', 'NUMERIC', 'SEMANTIC', 'NON_CONTRADICTION'
+  )),
+  is_true_contradiction INTEGER NOT NULL DEFAULT 1,
+  severity TEXT NOT NULL CHECK (severity IN ('none', 'low', 'medium', 'high', 'critical')),
+  resolution_hint TEXT,
+  explanation TEXT NOT NULL,
+  factors_considered_json TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'explained_non_conflict', 'resolved_by_review', 'superseded')),
+  detected_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gie_contra_primary ON gie_contradictions(tenant_scope, primary_claim_id, status);
+CREATE INDEX IF NOT EXISTS idx_gie_contra_pair ON gie_contradictions(tenant_scope, primary_claim_id, conflicting_claim_id);
+
+CREATE TABLE IF NOT EXISTS gie_reasoning_derivations (
+  derivation_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  output_claim_id TEXT REFERENCES gie_claims(claim_id) ON DELETE SET NULL,
+  rule_id TEXT NOT NULL,
+  rule_version TEXT NOT NULL,
+  epistemic_kind TEXT NOT NULL CHECK (epistemic_kind IN ('logical_derivation', 'probabilistic_inference', 'unverified_hypothesis')),
+  subject_entity_id TEXT,
+  predicate_key TEXT NOT NULL,
+  object_entity_id TEXT,
+  object_literal TEXT,
+  conclusion_text TEXT NOT NULL,
+  input_claim_ids_json TEXT NOT NULL DEFAULT '[]',
+  input_relationship_ids_json TEXT NOT NULL DEFAULT '[]',
+  ontology_version_id TEXT NOT NULL,
+  assumptions_json TEXT NOT NULL DEFAULT '[]',
+  confidence_json TEXT NOT NULL DEFAULT '{}',
+  limitations_json TEXT NOT NULL DEFAULT '[]',
+  probability_calibrated INTEGER NOT NULL DEFAULT 0,
+  derived_by TEXT NOT NULL,
+  derived_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gie_reason_tenant ON gie_reasoning_derivations(tenant_scope, derived_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gie_reason_output_claim ON gie_reasoning_derivations(tenant_scope, output_claim_id);
+
+CREATE TABLE IF NOT EXISTS gie_verification_reviews (
+  review_id TEXT PRIMARY KEY,
+  tenant_scope TEXT NOT NULL,
+  claim_id TEXT NOT NULL REFERENCES gie_claims(claim_id) ON DELETE CASCADE,
+  review_kind TEXT NOT NULL CHECK (review_kind IN (
+    'conflicting_evidence', 'high_impact_claim', 'weak_source_quality', 'uncertain_entity_identity',
+    'high_risk_inference', 'ambiguous_temporal', 'insufficient_evidence'
+  )),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'deferred')),
+  previous_status TEXT NOT NULL,
+  new_status TEXT,
+  reason TEXT NOT NULL,
+  evidence_considered_json TEXT NOT NULL DEFAULT '[]',
+  requested_by_user_id TEXT,
+  reviewer_id TEXT,
+  reviewer_org_id TEXT,
+  decision_reason TEXT,
+  decided_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gie_ver_rev_status ON gie_verification_reviews(tenant_scope, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gie_ver_rev_claim ON gie_verification_reviews(tenant_scope, claim_id);
+`;
+var initializedSqliteDbs6 = /* @__PURE__ */ new WeakSet();
+function ensureSqliteSchema(db) {
+  if (initializedSqliteDbs6.has(db)) return;
+  db.exec(SQLITE_GIE_VERIFICATION_UP_SQL);
+  initializedSqliteDbs6.add(db);
+}
+function toPgSql4(sql) {
+  let idx = 0;
+  return sql.replace(/\?/g, () => `$${++idx}`);
+}
+function safeJson4(raw, fallback) {
+  if (typeof raw !== "string") return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+function asBoolOrNull(v) {
+  if (v === null || v === void 0) return null;
+  return Number(v) === 1 || v === true;
+}
+function mapClaim(r2) {
+  return {
+    claimId: String(r2.claim_id),
+    tenantScope: String(r2.tenant_scope),
+    claimKey: String(r2.claim_key),
+    claimType: String(r2.claim_type),
+    epistemicKind: String(r2.epistemic_kind),
+    subjectEntityId: r2.subject_entity_id ? String(r2.subject_entity_id) : null,
+    subjectLabel: String(r2.subject_label),
+    subjectTypeUri: r2.subject_type_uri ? String(r2.subject_type_uri) : null,
+    predicateKey: String(r2.predicate_key),
+    predicateUri: r2.predicate_uri ? String(r2.predicate_uri) : null,
+    objectKind: String(r2.object_kind),
+    objectEntityId: r2.object_entity_id ? String(r2.object_entity_id) : null,
+    objectLabel: r2.object_label ? String(r2.object_label) : null,
+    objectTypeUri: r2.object_type_uri ? String(r2.object_type_uri) : null,
+    literalValueText: r2.literal_value_text ? String(r2.literal_value_text) : null,
+    literalNumericValue: r2.literal_numeric_value !== null && r2.literal_numeric_value !== void 0 ? Number(r2.literal_numeric_value) : null,
+    literalUnit: r2.literal_unit ? String(r2.literal_unit) : null,
+    literalCurrency: r2.literal_currency ? String(r2.literal_currency) : null,
+    literalDataType: r2.literal_data_type ? String(r2.literal_data_type) : null,
+    qualifierScope: safeJson4(r2.qualifier_scope_json, {}),
+    normalizedStatement: String(r2.normalized_statement),
+    originalWording: String(r2.original_wording),
+    domainKey: String(r2.domain_key),
+    claimCategory: String(r2.claim_category),
+    impactLevel: String(r2.impact_level),
+    ontologyId: String(r2.ontology_id),
+    ontologyVersionId: String(r2.ontology_version_id),
+    extractionMethod: String(r2.extraction_method),
+    extractionVersion: String(r2.extraction_version),
+    verificationStatus: String(r2.verification_status),
+    freshnessStatus: String(r2.freshness_status),
+    reviewStatus: String(r2.review_status),
+    confidence: safeJson4(r2.confidence_json, {
+      extractionConfidence: 0,
+      entityResolutionConfidence: 0,
+      sourceQualityAssessment: 0,
+      evidenceDirectness: 0,
+      corroborationQuality: 0,
+      temporalConsistency: 0,
+      contradictionSeverity: 0,
+      overallVerificationScore: 0,
+      probabilityCalibrated: false,
+      formulaNote: "",
+      limitations: []
+    }),
+    probabilityCalibrated: false,
+    sourceRelationshipId: r2.source_relationship_id ? String(r2.source_relationship_id) : null,
+    firstObservedAt: String(r2.first_observed_at),
+    lastObservedAt: String(r2.last_observed_at),
+    validFrom: r2.valid_from ? String(r2.valid_from) : null,
+    validUntil: r2.valid_until ? String(r2.valid_until) : null,
+    lastVerifiedAt: r2.last_verified_at ? String(r2.last_verified_at) : null,
+    latestAssessmentId: r2.latest_assessment_id ? String(r2.latest_assessment_id) : null,
+    createdByUserId: r2.created_by_user_id ? String(r2.created_by_user_id) : null,
+    createdAt: String(r2.created_at),
+    updatedAt: String(r2.updated_at)
+  };
+}
+function mapObservation2(r2) {
+  return {
+    observationId: String(r2.observation_id),
+    tenantScope: String(r2.tenant_scope),
+    claimId: String(r2.claim_id),
+    sourceId: String(r2.source_id),
+    sourceGroupKey: String(r2.source_group_key),
+    sourceDocumentId: String(r2.source_document_id),
+    originFingerprintSha256: String(r2.origin_fingerprint_sha256),
+    originalWording: String(r2.original_wording),
+    extractionMethod: String(r2.extraction_method),
+    extractionVersion: String(r2.extraction_version),
+    polarity: String(r2.polarity),
+    isIndependent: Number(r2.is_independent) === 1 || r2.is_independent === true,
+    dedupReason: r2.dedup_reason ? String(r2.dedup_reason) : null,
+    observedAt: String(r2.observed_at),
+    publishedAt: r2.published_at ? String(r2.published_at) : null,
+    reportedPeriod: r2.reported_period ? String(r2.reported_period) : null,
+    createdAt: String(r2.created_at)
+  };
+}
+function mapEvidence2(r2) {
+  return {
+    evidenceId: String(r2.evidence_id),
+    tenantScope: String(r2.tenant_scope),
+    claimId: String(r2.claim_id),
+    observationId: r2.observation_id ? String(r2.observation_id) : null,
+    sourceId: String(r2.source_id),
+    sourceGroupKey: String(r2.source_group_key),
+    sourceDocumentId: String(r2.source_document_id),
+    sourceOrganization: r2.source_organization ? String(r2.source_organization) : null,
+    sourceRole: String(r2.source_role),
+    isOriginalPublication: Number(r2.is_original_publication) === 1 || r2.is_original_publication === true,
+    originSourceId: r2.origin_source_id ? String(r2.origin_source_id) : null,
+    derivedFromSourceIds: safeJson4(r2.derived_from_source_ids_json, []),
+    rawArtifactId: r2.raw_artifact_id ? String(r2.raw_artifact_id) : null,
+    rawArtifactVersionId: r2.raw_artifact_version_id ? String(r2.raw_artifact_version_id) : null,
+    evidenceRecordId: r2.evidence_record_id ? String(r2.evidence_record_id) : null,
+    temporalSnapshotId: r2.temporal_snapshot_id ? String(r2.temporal_snapshot_id) : null,
+    relationshipEvidenceId: r2.relationship_evidence_id ? String(r2.relationship_evidence_id) : null,
+    exactQuote: String(r2.exact_quote),
+    charStart: r2.char_start !== null && r2.char_start !== void 0 ? Number(r2.char_start) : null,
+    charEnd: r2.char_end !== null && r2.char_end !== void 0 ? Number(r2.char_end) : null,
+    evidenceDirectness: String(r2.evidence_directness),
+    polarity: String(r2.polarity),
+    isIndependent: Number(r2.is_independent) === 1 || r2.is_independent === true,
+    independenceReason: r2.independence_reason ? String(r2.independence_reason) : null,
+    contentFingerprintSha256: String(r2.content_fingerprint_sha256),
+    publishedAt: r2.published_at ? String(r2.published_at) : null,
+    observedAt: String(r2.observed_at),
+    reportedPeriod: r2.reported_period ? String(r2.reported_period) : null,
+    isAudited: asBoolOrNull(r2.is_audited),
+    isEstimate: asBoolOrNull(r2.is_estimate),
+    geographicScope: r2.geographic_scope ? String(r2.geographic_scope) : null,
+    definitionNote: r2.definition_note ? String(r2.definition_note) : null,
+    sourceMetadata: safeJson4(r2.source_metadata_json, {}),
+    sourceRights: safeJson4(r2.source_rights_json, {}),
+    qualityScore: Number(r2.quality_score),
+    createdAt: String(r2.created_at)
+  };
+}
+function mapSourceAssessment(r2) {
+  return {
+    assessmentId: String(r2.assessment_id),
+    tenantScope: String(r2.tenant_scope),
+    sourceId: String(r2.source_id),
+    sourceGroupKey: String(r2.source_group_key),
+    contextDomain: String(r2.context_domain),
+    claimPredicateKey: r2.claim_predicate_key ? String(r2.claim_predicate_key) : null,
+    identifiableOrganization: Number(r2.identifiable_organization) === 1 || r2.identifiable_organization === true,
+    sourceRole: String(r2.source_role),
+    isOriginalPublication: Number(r2.is_original_publication) === 1 || r2.is_original_publication === true,
+    transparencyScore: Number(r2.transparency_score),
+    specificityScore: Number(r2.specificity_score),
+    historicalAccuracyScore: r2.historical_accuracy_score !== null && r2.historical_accuracy_score !== void 0 ? Number(r2.historical_accuracy_score) : null,
+    conflictOfInterestFlag: Number(r2.conflict_of_interest_flag) === 1 || r2.conflict_of_interest_flag === true,
+    conflictOfInterestNote: r2.conflict_of_interest_note ? String(r2.conflict_of_interest_note) : null,
+    licenceId: r2.licence_id ? String(r2.licence_id) : null,
+    commercialReuseAllowed: asBoolOrNull(r2.commercial_reuse_allowed),
+    aiTrainingEligible: asBoolOrNull(r2.ai_training_eligible),
+    contextualReliabilityScore: Number(r2.contextual_reliability_score),
+    probabilityCalibrated: false,
+    reasons: safeJson4(r2.reasons_json, []),
+    metadata: safeJson4(r2.metadata_json, {}),
+    assessedAt: String(r2.assessed_at)
+  };
+}
+function mapAssessment(r2) {
+  return {
+    assessmentId: String(r2.assessment_id),
+    tenantScope: String(r2.tenant_scope),
+    claimId: String(r2.claim_id),
+    previousStatus: r2.previous_status ? String(r2.previous_status) : null,
+    assignedStatus: String(r2.assigned_status),
+    freshnessStatus: String(r2.freshness_status),
+    epistemicKind: String(r2.epistemic_kind),
+    confidence: safeJson4(r2.confidence_json, {}),
+    probabilityCalibrated: false,
+    explanation: safeJson4(r2.explanation_json, {}),
+    stageResults: safeJson4(r2.stage_results_json, []),
+    evidenceConsideredIds: safeJson4(r2.evidence_considered_ids_json, []),
+    evidenceExcluded: safeJson4(r2.evidence_excluded_json, []),
+    supportingSourceIds: safeJson4(r2.supporting_source_ids_json, []),
+    contradictingSourceIds: safeJson4(r2.contradicting_source_ids_json, []),
+    independentSupportCount: Number(r2.independent_support_count),
+    independentContradictCount: Number(r2.independent_contradict_count),
+    contradictionIds: safeJson4(r2.contradiction_ids_json, []),
+    ontologyVersionId: String(r2.ontology_version_id),
+    assessorType: String(r2.assessor_type),
+    assessorId: String(r2.assessor_id),
+    reason: String(r2.reason),
+    assessedAt: String(r2.assessed_at)
+  };
+}
+function mapContradiction(r2) {
+  return {
+    contradictionId: String(r2.contradiction_id),
+    tenantScope: String(r2.tenant_scope),
+    primaryClaimId: String(r2.primary_claim_id),
+    conflictingClaimId: r2.conflicting_claim_id ? String(r2.conflicting_claim_id) : null,
+    primaryEvidenceId: r2.primary_evidence_id ? String(r2.primary_evidence_id) : null,
+    conflictingEvidenceId: r2.conflicting_evidence_id ? String(r2.conflicting_evidence_id) : null,
+    contradictionType: String(r2.contradiction_type),
+    isTrueContradiction: Number(r2.is_true_contradiction) === 1 || r2.is_true_contradiction === true,
+    severity: String(r2.severity),
+    resolutionHint: r2.resolution_hint ? String(r2.resolution_hint) : null,
+    explanation: String(r2.explanation),
+    factorsConsidered: safeJson4(r2.factors_considered_json, {}),
+    status: String(r2.status),
+    detectedAt: String(r2.detected_at),
+    updatedAt: String(r2.updated_at)
+  };
+}
+function mapDerivation(r2) {
+  return {
+    derivationId: String(r2.derivation_id),
+    tenantScope: String(r2.tenant_scope),
+    outputClaimId: r2.output_claim_id ? String(r2.output_claim_id) : null,
+    ruleId: String(r2.rule_id),
+    ruleVersion: String(r2.rule_version),
+    epistemicKind: String(r2.epistemic_kind),
+    subjectEntityId: r2.subject_entity_id ? String(r2.subject_entity_id) : null,
+    predicateKey: String(r2.predicate_key),
+    objectEntityId: r2.object_entity_id ? String(r2.object_entity_id) : null,
+    objectLiteral: r2.object_literal ? String(r2.object_literal) : null,
+    conclusionText: String(r2.conclusion_text),
+    inputClaimIds: safeJson4(r2.input_claim_ids_json, []),
+    inputRelationshipIds: safeJson4(r2.input_relationship_ids_json, []),
+    ontologyVersionId: String(r2.ontology_version_id),
+    assumptions: safeJson4(r2.assumptions_json, []),
+    confidence: safeJson4(r2.confidence_json, {}),
+    limitations: safeJson4(r2.limitations_json, []),
+    probabilityCalibrated: false,
+    derivedBy: String(r2.derived_by),
+    derivedAt: String(r2.derived_at)
+  };
+}
+function mapReview2(r2) {
+  return {
+    reviewId: String(r2.review_id),
+    tenantScope: String(r2.tenant_scope),
+    claimId: String(r2.claim_id),
+    reviewKind: String(r2.review_kind),
+    status: String(r2.status),
+    previousStatus: String(r2.previous_status),
+    newStatus: r2.new_status ? String(r2.new_status) : null,
+    reason: String(r2.reason),
+    evidenceConsidered: safeJson4(r2.evidence_considered_json, []),
+    requestedByUserId: r2.requested_by_user_id ? String(r2.requested_by_user_id) : null,
+    reviewerId: r2.reviewer_id ? String(r2.reviewer_id) : null,
+    reviewerOrgId: r2.reviewer_org_id ? String(r2.reviewer_org_id) : null,
+    decisionReason: r2.decision_reason ? String(r2.decision_reason) : null,
+    decidedAt: r2.decided_at ? String(r2.decided_at) : null,
+    createdAt: String(r2.created_at),
+    updatedAt: String(r2.updated_at)
+  };
+}
+var VerificationStore = class {
+  constructor(options = {}) {
+    this.explicitSqlite = options.sqliteDb;
+    this.explicitPg = options.pgAdapter;
+  }
+  resolveBackend() {
+    if (this.explicitPg) return { driver: "postgres", db: this.explicitPg };
+    if (this.explicitSqlite) {
+      ensureSqliteSchema(this.explicitSqlite);
+      return { driver: "sqlite", db: this.explicitSqlite };
+    }
+    const pg3 = getPostgresAdapter();
+    if (pg3) return { driver: "postgres", db: pg3 };
+    const pDb = getDatabase();
+    const raw = pDb.rawDb ?? pDb.db;
+    if (!raw) {
+      throw new GieError("Database handle unavailable for Global Intelligence Engine.", 503, "DB_UNAVAILABLE");
+    }
+    ensureSqliteSchema(raw);
+    return { driver: "sqlite", db: raw };
+  }
+  async queryAll(sql, params = []) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      const res = await backend.db.executeQuery(toPgSql4(sql), params);
+      return res.rows ?? [];
+    }
+    return backend.db.prepare(sql).all(...params);
+  }
+  async queryOne(sql, params = []) {
+    const rows = await this.queryAll(sql, params);
+    return rows[0] ?? null;
+  }
+  async execute(sql, params = []) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      await backend.db.executeQuery(toPgSql4(sql), params);
+      return;
+    }
+    backend.db.prepare(sql).run(...params);
+  }
+  async runInTransaction(fn) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "postgres") {
+      return backend.db.runInTransaction(fn);
+    }
+    backend.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = await fn();
+      backend.db.exec("COMMIT");
+      return result;
+    } catch (err) {
+      backend.db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+  // ---- Claims ----
+  async insertClaim(c3) {
+    await this.execute(
+      `INSERT INTO gie_claims (
+        claim_id, tenant_scope, claim_key, claim_type, epistemic_kind,
+        subject_entity_id, subject_label, subject_type_uri, predicate_key, predicate_uri,
+        object_kind, object_entity_id, object_label, object_type_uri,
+        literal_value_text, literal_numeric_value, literal_unit, literal_currency, literal_data_type,
+        qualifier_scope_json, normalized_statement, original_wording, domain_key, claim_category, impact_level,
+        ontology_id, ontology_version_id, extraction_method, extraction_version,
+        verification_status, freshness_status, review_status, confidence_json, probability_calibrated,
+        source_relationship_id, first_observed_at, last_observed_at, valid_from, valid_until,
+        last_verified_at, latest_assessment_id, created_by_user_id, created_at, updated_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        c3.claimId,
+        c3.tenantScope,
+        c3.claimKey,
+        c3.claimType,
+        c3.epistemicKind,
+        c3.subjectEntityId,
+        c3.subjectLabel,
+        c3.subjectTypeUri,
+        c3.predicateKey,
+        c3.predicateUri,
+        c3.objectKind,
+        c3.objectEntityId,
+        c3.objectLabel,
+        c3.objectTypeUri,
+        c3.literalValueText,
+        c3.literalNumericValue,
+        c3.literalUnit,
+        c3.literalCurrency,
+        c3.literalDataType,
+        JSON.stringify(c3.qualifierScope),
+        c3.normalizedStatement,
+        c3.originalWording,
+        c3.domainKey,
+        c3.claimCategory,
+        c3.impactLevel,
+        c3.ontologyId,
+        c3.ontologyVersionId,
+        c3.extractionMethod,
+        c3.extractionVersion,
+        c3.verificationStatus,
+        c3.freshnessStatus,
+        c3.reviewStatus,
+        JSON.stringify(c3.confidence),
+        0,
+        c3.sourceRelationshipId,
+        c3.firstObservedAt,
+        c3.lastObservedAt,
+        c3.validFrom,
+        c3.validUntil,
+        c3.lastVerifiedAt,
+        c3.latestAssessmentId,
+        c3.createdByUserId,
+        c3.createdAt,
+        c3.updatedAt
+      ]
+    );
+  }
+  async getClaimById(claimId) {
+    const row = await this.queryOne(`SELECT * FROM gie_claims WHERE claim_id = ?`, [claimId]);
+    return row ? mapClaim(row) : null;
+  }
+  async getClaimByKey(tenantScope, claimKey) {
+    const row = await this.queryOne(
+      `SELECT * FROM gie_claims WHERE tenant_scope = ? AND claim_key = ? ORDER BY created_at ASC LIMIT 1`,
+      [tenantScope, claimKey]
+    );
+    return row ? mapClaim(row) : null;
+  }
+  async listClaims(tenantScope, opts = {}) {
+    const where = ["tenant_scope = ?"];
+    const params = [tenantScope];
+    if (opts.status) {
+      where.push("verification_status = ?");
+      params.push(opts.status);
+    }
+    if (opts.predicateKey) {
+      where.push("predicate_key = ?");
+      params.push(opts.predicateKey.toUpperCase());
+    }
+    if (opts.subjectEntityId) {
+      where.push("subject_entity_id = ?");
+      params.push(opts.subjectEntityId);
+    }
+    params.push(Math.min(200, Math.max(1, opts.limit ?? 50)));
+    const rows = await this.queryAll(
+      `SELECT * FROM gie_claims WHERE ${where.join(" AND ")} ORDER BY updated_at DESC LIMIT ?`,
+      params
+    );
+    return rows.map(mapClaim);
+  }
+  async findPeerClaims(tenantScope, subjectEntityId, subjectLabel) {
+    if (subjectEntityId) {
+      const rows2 = await this.queryAll(
+        `SELECT * FROM gie_claims WHERE tenant_scope = ? AND (subject_entity_id = ? OR LOWER(subject_label) = LOWER(?)) LIMIT 200`,
+        [tenantScope, subjectEntityId, subjectLabel]
+      );
+      return rows2.map(mapClaim);
+    }
+    const rows = await this.queryAll(
+      `SELECT * FROM gie_claims WHERE tenant_scope = ? AND LOWER(subject_label) = LOWER(?) LIMIT 200`,
+      [tenantScope, subjectLabel]
+    );
+    return rows.map(mapClaim);
+  }
+  async updateClaimState(params) {
+    await this.execute(
+      `UPDATE gie_claims
+       SET verification_status = ?, freshness_status = ?, review_status = ?,
+           confidence_json = ?, last_observed_at = ?, last_verified_at = ?,
+           latest_assessment_id = ?, updated_at = ?
+       WHERE claim_id = ?`,
+      [
+        params.verificationStatus,
+        params.freshnessStatus,
+        params.reviewStatus,
+        JSON.stringify(params.confidence),
+        params.lastObservedAt,
+        params.lastVerifiedAt,
+        params.latestAssessmentId,
+        params.updatedAt,
+        params.claimId
+      ]
+    );
+  }
+  // ---- Observations ----
+  async insertObservation(o) {
+    await this.execute(
+      `INSERT INTO gie_claim_observations (
+        observation_id, tenant_scope, claim_id, source_id, source_group_key, source_document_id,
+        origin_fingerprint_sha256, original_wording, extraction_method, extraction_version,
+        polarity, is_independent, dedup_reason, observed_at, published_at, reported_period, created_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        o.observationId,
+        o.tenantScope,
+        o.claimId,
+        o.sourceId,
+        o.sourceGroupKey,
+        o.sourceDocumentId,
+        o.originFingerprintSha256,
+        o.originalWording,
+        o.extractionMethod,
+        o.extractionVersion,
+        o.polarity,
+        o.isIndependent ? 1 : 0,
+        o.dedupReason,
+        o.observedAt,
+        o.publishedAt,
+        o.reportedPeriod,
+        o.createdAt
+      ]
+    );
+  }
+  async listObservations(tenantScope, claimId) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gie_claim_observations WHERE tenant_scope = ? AND claim_id = ? ORDER BY observed_at DESC`,
+      [tenantScope, claimId]
+    );
+    return rows.map(mapObservation2);
+  }
+  // ---- Source Assessments ----
+  async insertSourceAssessment(a) {
+    await this.execute(
+      `INSERT INTO gie_source_assessments (
+        assessment_id, tenant_scope, source_id, source_group_key, context_domain, claim_predicate_key,
+        identifiable_organization, source_role, is_original_publication, transparency_score, specificity_score,
+        historical_accuracy_score, conflict_of_interest_flag, conflict_of_interest_note, licence_id,
+        commercial_reuse_allowed, ai_training_eligible, contextual_reliability_score, probability_calibrated,
+        reasons_json, metadata_json, assessed_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        a.assessmentId,
+        a.tenantScope,
+        a.sourceId,
+        a.sourceGroupKey,
+        a.contextDomain,
+        a.claimPredicateKey,
+        a.identifiableOrganization ? 1 : 0,
+        a.sourceRole,
+        a.isOriginalPublication ? 1 : 0,
+        a.transparencyScore,
+        a.specificityScore,
+        a.historicalAccuracyScore,
+        a.conflictOfInterestFlag ? 1 : 0,
+        a.conflictOfInterestNote,
+        a.licenceId,
+        a.commercialReuseAllowed === null ? null : a.commercialReuseAllowed ? 1 : 0,
+        a.aiTrainingEligible === null ? null : a.aiTrainingEligible ? 1 : 0,
+        a.contextualReliabilityScore,
+        0,
+        JSON.stringify(a.reasons),
+        JSON.stringify(a.metadata),
+        a.assessedAt
+      ]
+    );
+  }
+  async listSourceAssessments(tenantScope, sourceId, limit = 100) {
+    const lim = Math.min(200, Math.max(1, limit));
+    if (sourceId) {
+      const rows2 = await this.queryAll(
+        `SELECT * FROM gie_source_assessments WHERE tenant_scope = ? AND source_id = ? ORDER BY assessed_at DESC LIMIT ?`,
+        [tenantScope, sourceId, lim]
+      );
+      return rows2.map(mapSourceAssessment);
+    }
+    const rows = await this.queryAll(
+      `SELECT * FROM gie_source_assessments WHERE tenant_scope = ? ORDER BY assessed_at DESC LIMIT ?`,
+      [tenantScope, lim]
+    );
+    return rows.map(mapSourceAssessment);
+  }
+  // ---- Evidence ----
+  async insertEvidence(e) {
+    await this.execute(
+      `INSERT INTO gie_claim_evidence (
+        evidence_id, tenant_scope, claim_id, observation_id, source_id, source_group_key, source_document_id,
+        source_organization, source_role, is_original_publication, origin_source_id, derived_from_source_ids_json,
+        raw_artifact_id, raw_artifact_version_id, evidence_record_id, temporal_snapshot_id, relationship_evidence_id,
+        exact_quote, char_start, char_end, evidence_directness, polarity, is_independent, independence_reason,
+        content_fingerprint_sha256, published_at, observed_at, reported_period, is_audited, is_estimate,
+        geographic_scope, definition_note, source_metadata_json, source_rights_json, quality_score, created_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        e.evidenceId,
+        e.tenantScope,
+        e.claimId,
+        e.observationId,
+        e.sourceId,
+        e.sourceGroupKey,
+        e.sourceDocumentId,
+        e.sourceOrganization,
+        e.sourceRole,
+        e.isOriginalPublication ? 1 : 0,
+        e.originSourceId,
+        JSON.stringify(e.derivedFromSourceIds),
+        e.rawArtifactId,
+        e.rawArtifactVersionId,
+        e.evidenceRecordId,
+        e.temporalSnapshotId,
+        e.relationshipEvidenceId,
+        e.exactQuote,
+        e.charStart,
+        e.charEnd,
+        e.evidenceDirectness,
+        e.polarity,
+        e.isIndependent ? 1 : 0,
+        e.independenceReason,
+        e.contentFingerprintSha256,
+        e.publishedAt,
+        e.observedAt,
+        e.reportedPeriod,
+        e.isAudited === null ? null : e.isAudited ? 1 : 0,
+        e.isEstimate === null ? null : e.isEstimate ? 1 : 0,
+        e.geographicScope,
+        e.definitionNote,
+        JSON.stringify(e.sourceMetadata),
+        JSON.stringify(e.sourceRights),
+        e.qualityScore,
+        e.createdAt
+      ]
+    );
+  }
+  async listEvidenceForClaim(tenantScope, claimId) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gie_claim_evidence WHERE tenant_scope = ? AND claim_id = ? ORDER BY created_at ASC`,
+      [tenantScope, claimId]
+    );
+    return rows.map(mapEvidence2);
+  }
+  async updateEvidenceIndependence(evidenceId, isIndependent, reason) {
+    await this.execute(
+      `UPDATE gie_claim_evidence SET is_independent = ?, independence_reason = ? WHERE evidence_id = ?`,
+      [isIndependent ? 1 : 0, reason, evidenceId]
+    );
+  }
+  // ---- Assessments (Immutable Append-Only History) ----
+  async insertAssessment(a) {
+    await this.execute(
+      `INSERT INTO gie_claim_assessments (
+        assessment_id, tenant_scope, claim_id, previous_status, assigned_status, freshness_status, epistemic_kind,
+        confidence_json, probability_calibrated, explanation_json, stage_results_json,
+        evidence_considered_ids_json, evidence_excluded_json, supporting_source_ids_json, contradicting_source_ids_json,
+        independent_support_count, independent_contradict_count, contradiction_ids_json,
+        ontology_version_id, assessor_type, assessor_id, reason, assessed_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        a.assessmentId,
+        a.tenantScope,
+        a.claimId,
+        a.previousStatus,
+        a.assignedStatus,
+        a.freshnessStatus,
+        a.epistemicKind,
+        JSON.stringify(a.confidence),
+        0,
+        JSON.stringify(a.explanation),
+        JSON.stringify(a.stageResults),
+        JSON.stringify(a.evidenceConsideredIds),
+        JSON.stringify(a.evidenceExcluded),
+        JSON.stringify(a.supportingSourceIds),
+        JSON.stringify(a.contradictingSourceIds),
+        a.independentSupportCount,
+        a.independentContradictCount,
+        JSON.stringify(a.contradictionIds),
+        a.ontologyVersionId,
+        a.assessorType,
+        a.assessorId,
+        a.reason,
+        a.assessedAt
+      ]
+    );
+  }
+  async listAssessmentsForClaim(tenantScope, claimId, limit = 100) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gie_claim_assessments WHERE tenant_scope = ? AND claim_id = ? ORDER BY assessed_at DESC, rowid DESC LIMIT ?`,
+      [tenantScope, claimId, Math.min(200, Math.max(1, limit))]
+    ).catch(
+      async () => (
+        // Postgres fallback (no SQLite rowid)
+        this.queryAll(
+          `SELECT * FROM gie_claim_assessments WHERE tenant_scope = ? AND claim_id = ? ORDER BY assessed_at DESC LIMIT ?`,
+          [tenantScope, claimId, Math.min(200, Math.max(1, limit))]
+        )
+      )
+    );
+    return rows.map(mapAssessment);
+  }
+  // ---- Contradictions ----
+  async insertContradiction(c3) {
+    await this.execute(
+      `INSERT INTO gie_contradictions (
+        contradiction_id, tenant_scope, primary_claim_id, conflicting_claim_id, primary_evidence_id, conflicting_evidence_id,
+        contradiction_type, is_true_contradiction, severity, resolution_hint, explanation,
+        factors_considered_json, status, detected_at, updated_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        c3.contradictionId,
+        c3.tenantScope,
+        c3.primaryClaimId,
+        c3.conflictingClaimId,
+        c3.primaryEvidenceId,
+        c3.conflictingEvidenceId,
+        c3.contradictionType,
+        c3.isTrueContradiction ? 1 : 0,
+        c3.severity,
+        c3.resolutionHint,
+        c3.explanation,
+        JSON.stringify(c3.factorsConsidered),
+        c3.status,
+        c3.detectedAt,
+        c3.updatedAt
+      ]
+    );
+  }
+  async listContradictionsForClaim(tenantScope, claimId) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gie_contradictions
+       WHERE tenant_scope = ? AND (primary_claim_id = ? OR conflicting_claim_id = ?)
+       ORDER BY detected_at DESC`,
+      [tenantScope, claimId, claimId]
+    );
+    return rows.map(mapContradiction);
+  }
+  async listContradictions(tenantScope, onlyTrue = false, limit = 100) {
+    const lim = Math.min(200, Math.max(1, limit));
+    const where = onlyTrue ? "tenant_scope = ? AND is_true_contradiction = 1" : "tenant_scope = ?";
+    const rows = await this.queryAll(
+      `SELECT * FROM gie_contradictions WHERE ${where} ORDER BY detected_at DESC LIMIT ?`,
+      [tenantScope, lim]
+    );
+    return rows.map(mapContradiction);
+  }
+  // ---- Reasoning Derivations ----
+  async insertDerivation(d) {
+    await this.execute(
+      `INSERT INTO gie_reasoning_derivations (
+        derivation_id, tenant_scope, output_claim_id, rule_id, rule_version, epistemic_kind,
+        subject_entity_id, predicate_key, object_entity_id, object_literal, conclusion_text,
+        input_claim_ids_json, input_relationship_ids_json, ontology_version_id,
+        assumptions_json, confidence_json, limitations_json, probability_calibrated, derived_by, derived_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        d.derivationId,
+        d.tenantScope,
+        d.outputClaimId,
+        d.ruleId,
+        d.ruleVersion,
+        d.epistemicKind,
+        d.subjectEntityId,
+        d.predicateKey,
+        d.objectEntityId,
+        d.objectLiteral,
+        d.conclusionText,
+        JSON.stringify(d.inputClaimIds),
+        JSON.stringify(d.inputRelationshipIds),
+        d.ontologyVersionId,
+        JSON.stringify(d.assumptions),
+        JSON.stringify(d.confidence),
+        JSON.stringify(d.limitations),
+        0,
+        d.derivedBy,
+        d.derivedAt
+      ]
+    );
+  }
+  async listDerivations(tenantScope, limit = 100) {
+    const rows = await this.queryAll(
+      `SELECT * FROM gie_reasoning_derivations WHERE tenant_scope = ? ORDER BY derived_at DESC LIMIT ?`,
+      [tenantScope, Math.min(200, Math.max(1, limit))]
+    );
+    return rows.map(mapDerivation);
+  }
+  // ---- Verification Reviews ----
+  async insertReview(r2) {
+    await this.execute(
+      `INSERT INTO gie_verification_reviews (
+        review_id, tenant_scope, claim_id, review_kind, status, previous_status, new_status,
+        reason, evidence_considered_json, requested_by_user_id, reviewer_id, reviewer_org_id,
+        decision_reason, decided_at, created_at, updated_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        r2.reviewId,
+        r2.tenantScope,
+        r2.claimId,
+        r2.reviewKind,
+        r2.status,
+        r2.previousStatus,
+        r2.newStatus,
+        r2.reason,
+        JSON.stringify(r2.evidenceConsidered),
+        r2.requestedByUserId,
+        r2.reviewerId,
+        r2.reviewerOrgId,
+        r2.decisionReason,
+        r2.decidedAt,
+        r2.createdAt,
+        r2.updatedAt
+      ]
+    );
+  }
+  async getReviewById(reviewId) {
+    const row = await this.queryOne(`SELECT * FROM gie_verification_reviews WHERE review_id = ?`, [reviewId]);
+    return row ? mapReview2(row) : null;
+  }
+  async listReviews(tenantScope, opts = {}) {
+    const where = ["tenant_scope = ?"];
+    const params = [tenantScope];
+    if (opts.claimId) {
+      where.push("claim_id = ?");
+      params.push(opts.claimId);
+    }
+    if (opts.status) {
+      where.push("status = ?");
+      params.push(opts.status);
+    }
+    params.push(Math.min(200, Math.max(1, opts.limit ?? 50)));
+    const rows = await this.queryAll(
+      `SELECT * FROM gie_verification_reviews WHERE ${where.join(" AND ")} ORDER BY created_at DESC LIMIT ?`,
+      params
+    );
+    return rows.map(mapReview2);
+  }
+  async updateReviewDecision(params) {
+    await this.execute(
+      `UPDATE gie_verification_reviews
+       SET status = ?, new_status = ?, reviewer_id = ?, reviewer_org_id = ?,
+           decision_reason = ?, decided_at = ?, updated_at = ?
+       WHERE review_id = ?`,
+      [
+        params.status,
+        params.newClaimStatus,
+        params.reviewerId,
+        params.reviewerOrgId,
+        params.decisionReason,
+        params.decidedAt,
+        params.decidedAt,
+        params.reviewId
+      ]
+    );
+  }
+};
+
+// server/global-intelligence/verification/verificationService.ts
+import crypto80 from "node:crypto";
+
+// server/global-intelligence/reasoning/reasoningEngine.ts
+import crypto79 from "node:crypto";
+function newId5(prefix) {
+  return `${prefix}_${crypto79.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+function clamp013(n) {
+  return Number(Math.max(0.05, Math.min(0.95, n)).toFixed(4));
+}
+var REGISTERED_REASONING_RULES = {
+  supply_chain_tier_relevance: {
+    ruleId: "supply_chain_tier_relevance",
+    version: "1.0.0",
+    epistemicKind: "probabilistic_inference",
+    description: "If A MANUFACTURES B and B PART_OF or USES C (reversed: C USES B), infer A MAY_SUPPLY_COMPONENT_FOR C."
+  },
+  corporate_indirect_ownership: {
+    ruleId: "corporate_indirect_ownership",
+    version: "1.0.0",
+    epistemicKind: "logical_derivation",
+    description: "If A OWNS B and B OWNS C, derive A INDIRECTLY_OWNS C (preserving both premise links)."
+  },
+  inverse_relationship_derivation: {
+    ruleId: "inverse_relationship_derivation",
+    version: "1.0.0",
+    epistemicKind: "logical_derivation",
+    description: "Derive explicit inverse predicate (ACQUIRES<->ACQUIRED_BY, FOUNDED<->FOUNDED_BY, SUPPLIES<->SUPPLIED_BY)."
+  },
+  symmetric_compatibility: {
+    ruleId: "symmetric_compatibility",
+    version: "1.0.0",
+    epistemicKind: "logical_derivation",
+    description: "If A COMPATIBLE_WITH B, derive symmetric B COMPATIBLE_WITH A."
+  }
+};
+var INVERSE_MAP = {
+  ACQUIRES: "ACQUIRED_BY",
+  ACQUIRED_BY: "ACQUIRES",
+  FOUNDED: "FOUNDED_BY",
+  FOUNDED_BY: "FOUNDED",
+  SUPPLIES: "SUPPLIED_BY",
+  SUPPLIED_BY: "SUPPLIES"
+};
+function derivedConfidence(inputs, discountFactor, limitation) {
+  const minOr = (fn) => inputs.length > 0 ? clamp013(Math.min(...inputs.map(fn)) * discountFactor) : 0.3;
+  const extractionConfidence = minOr((c3) => c3.extractionConfidence);
+  const entityResolutionConfidence = minOr((c3) => c3.entityResolutionConfidence);
+  const sourceQualityAssessment = minOr((c3) => c3.sourceQualityAssessment);
+  const evidenceDirectness = clamp013(minOr((c3) => c3.evidenceDirectness) * 0.65);
+  const corroborationQuality = minOr((c3) => c3.corroborationQuality);
+  const temporalConsistency = minOr((c3) => c3.temporalConsistency);
+  const contradictionSeverity = inputs.length > 0 ? Math.max(...inputs.map((c3) => c3.contradictionSeverity)) : 0;
+  const overall = clamp013(
+    (0.3 * sourceQualityAssessment + 0.2 * evidenceDirectness + 0.15 * extractionConfidence + 0.15 * entityResolutionConfidence + 0.2 * corroborationQuality - 0.45 * contradictionSeverity) * (0.7 + 0.3 * temporalConsistency)
+  );
+  return {
+    extractionConfidence,
+    entityResolutionConfidence,
+    sourceQualityAssessment,
+    evidenceDirectness,
+    corroborationQuality,
+    temporalConsistency,
+    contradictionSeverity,
+    overallVerificationScore: overall,
+    probabilityCalibrated: false,
+    formulaNote: "Conservative weakest-premise composition discounted for derived inference.",
+    limitations: [
+      limitation,
+      "Derived conclusion MUST NOT overwrite or masquerade as a directly observed fact.",
+      "Heuristic score is NOT empirically calibrated."
+    ]
+  };
+}
+function relationConfidenceProxy(r2) {
+  return {
+    extractionConfidence: r2.extractionConfidence,
+    entityResolutionConfidence: r2.entityLinkingConfidence,
+    sourceQualityAssessment: r2.evidenceQuality,
+    evidenceDirectness: r2.assertionKind === "direct" ? 0.85 : 0.45,
+    corroborationQuality: r2.independentCorroborationCount >= 2 ? 0.8 : 0.45,
+    temporalConsistency: r2.validUntil && Date.parse(r2.validUntil) < Date.now() ? 0.5 : 0.85,
+    contradictionSeverity: r2.contradictionCount > 0 ? 0.75 : 0,
+    overallVerificationScore: clamp013(r2.evidenceQuality * 0.7),
+    probabilityCalibrated: false,
+    formulaNote: "Adapted from GIE-04 relationship assertion signals.",
+    limitations: ["Adapted from GIE-04 edge signals; not calibrated."]
+  };
+}
+function runDeterministicReasoning(input) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const maxOut = Math.min(50, Math.max(1, input.maxDerivations ?? 25));
+  const requestedRules = input.ruleIds && input.ruleIds.length > 0 ? input.ruleIds : Object.keys(REGISTERED_REASONING_RULES);
+  const rejectedRules = [];
+  const activeRules = /* @__PURE__ */ new Set();
+  for (const r2 of requestedRules) {
+    if (REGISTERED_REASONING_RULES[r2]) activeRules.add(r2);
+    else rejectedRules.push(r2);
+  }
+  const usableClaims = input.claims.filter(
+    (c3) => c3.verificationStatus !== "REJECTED" && c3.verificationStatus !== "CONTRADICTED" && c3.verificationStatus !== "INSUFFICIENT_EVIDENCE"
+  );
+  const usableRels = (input.relationships ?? []).filter(
+    (r2) => r2.verificationStatus !== "deprecated" && r2.verificationStatus !== "contested"
+  );
+  const edges = [];
+  for (const c3 of usableClaims) {
+    if (c3.claimType === "entity_to_entity" && c3.subjectEntityId && c3.objectEntityId) {
+      edges.push({
+        sourceClaimId: c3.claimId,
+        sourceRelId: c3.sourceRelationshipId,
+        subjectEntityId: c3.subjectEntityId,
+        subjectLabel: c3.subjectLabel,
+        predicateKey: c3.predicateKey.toUpperCase(),
+        objectEntityId: c3.objectEntityId,
+        objectLabel: c3.objectLabel ?? c3.objectEntityId,
+        confidence: c3.confidence,
+        ontologyVersionId: c3.ontologyVersionId
+      });
+    }
+  }
+  for (const r2 of usableRels) {
+    edges.push({
+      sourceClaimId: null,
+      sourceRelId: r2.assertionId,
+      subjectEntityId: r2.subjectEntityId,
+      subjectLabel: r2.subjectEntityId,
+      predicateKey: r2.predicateKey.toUpperCase(),
+      objectEntityId: r2.objectEntityId,
+      objectLabel: r2.objectEntityId,
+      confidence: relationConfidenceProxy(r2),
+      ontologyVersionId: r2.ontologyVersionId
+    });
+  }
+  const seenDerivationKey = /* @__PURE__ */ new Set();
+  const derivations = [];
+  const push = (d) => {
+    if (derivations.length >= maxOut) return;
+    const k = `${d.ruleId}|${d.subjectEntityId}|${d.predicateKey}|${d.objectEntityId}|${[...d.inputClaimIds, ...d.inputRelationshipIds].sort().join(",")}`;
+    if (seenDerivationKey.has(k)) return;
+    seenDerivationKey.add(k);
+    derivations.push(d);
+  };
+  if (activeRules.has("supply_chain_tier_relevance")) {
+    const rule = REGISTERED_REASONING_RULES.supply_chain_tier_relevance;
+    const manufacturers = edges.filter((e) => e.predicateKey === "MANUFACTURES" || e.predicateKey === "PRODUCES");
+    for (const m of manufacturers) {
+      for (const e2 of edges) {
+        const partOfMatch = e2.predicateKey === "PART_OF" && e2.subjectEntityId === m.objectEntityId;
+        const usesMatch = e2.predicateKey === "USES" && e2.objectEntityId === m.objectEntityId;
+        if (!partOfMatch && !usesMatch) continue;
+        const targetId = partOfMatch ? e2.objectEntityId : e2.subjectEntityId;
+        const targetLabel = partOfMatch ? e2.objectLabel : e2.subjectLabel;
+        if (targetId === m.subjectEntityId) continue;
+        push({
+          derivationId: newId5("gdrv"),
+          tenantScope: input.tenantScope,
+          outputClaimId: null,
+          ruleId: rule.ruleId,
+          ruleVersion: rule.version,
+          epistemicKind: rule.epistemicKind,
+          subjectEntityId: m.subjectEntityId,
+          predicateKey: "MAY_SUPPLY_COMPONENT_FOR",
+          objectEntityId: targetId,
+          objectLiteral: null,
+          conclusionText: `${m.subjectLabel} may be a relevant manufacturer/supplier for ${targetLabel} via component ${m.objectLabel}.`,
+          inputClaimIds: [m.sourceClaimId, e2.sourceClaimId].filter((x) => Boolean(x)),
+          inputRelationshipIds: [m.sourceRelId, e2.sourceRelId].filter((x) => Boolean(x)),
+          ontologyVersionId: input.ontologyVersionId,
+          assumptions: [
+            `Assumes component "${m.objectLabel}" is actively used in "${targetLabel}" during the same period.`,
+            "Does not prove a direct commercial contract between manufacturer and final product owner."
+          ],
+          confidence: derivedConfidence(
+            [m.confidence, e2.confidence],
+            0.78,
+            "Two-hop supply-chain relevance is an inference and requires direct confirmation."
+          ),
+          limitations: [
+            "Indirect supply-chain link; component could be sourced from alternate manufacturers.",
+            "Check temporal overlap of both premises before treating as current."
+          ],
+          probabilityCalibrated: false,
+          derivedBy: input.derivedBy ?? "gie05:deterministic_reasoner",
+          derivedAt: now
+        });
+      }
+    }
+  }
+  if (activeRules.has("corporate_indirect_ownership")) {
+    const rule = REGISTERED_REASONING_RULES.corporate_indirect_ownership;
+    const owns = edges.filter((e) => e.predicateKey === "OWNS");
+    for (const o1 of owns) {
+      for (const o2 of owns) {
+        if (o1.objectEntityId !== o2.subjectEntityId) continue;
+        if (o1.subjectEntityId === o2.objectEntityId) continue;
+        push({
+          derivationId: newId5("gdrv"),
+          tenantScope: input.tenantScope,
+          outputClaimId: null,
+          ruleId: rule.ruleId,
+          ruleVersion: rule.version,
+          epistemicKind: rule.epistemicKind,
+          subjectEntityId: o1.subjectEntityId,
+          predicateKey: "INDIRECTLY_OWNS",
+          objectEntityId: o2.objectEntityId,
+          objectLiteral: null,
+          conclusionText: `${o1.subjectLabel} indirectly owns ${o2.objectLabel} through ${o1.objectLabel}.`,
+          inputClaimIds: [o1.sourceClaimId, o2.sourceClaimId].filter((x) => Boolean(x)),
+          inputRelationshipIds: [o1.sourceRelId, o2.sourceRelId].filter((x) => Boolean(x)),
+          ontologyVersionId: input.ontologyVersionId,
+          assumptions: ["Assumes ownership stakes are concurrent and controlling."],
+          confidence: derivedConfidence(
+            [o1.confidence, o2.confidence],
+            0.88,
+            "Transitive ownership does not imply 100% beneficial ownership without stake percentages."
+          ),
+          limitations: ["Minority stakes or holding structures may limit actual control."],
+          probabilityCalibrated: false,
+          derivedBy: input.derivedBy ?? "gie05:deterministic_reasoner",
+          derivedAt: now
+        });
+      }
+    }
+  }
+  if (activeRules.has("inverse_relationship_derivation")) {
+    const rule = REGISTERED_REASONING_RULES.inverse_relationship_derivation;
+    for (const e of edges) {
+      const inv = INVERSE_MAP[e.predicateKey];
+      if (!inv) continue;
+      push({
+        derivationId: newId5("gdrv"),
+        tenantScope: input.tenantScope,
+        outputClaimId: null,
+        ruleId: rule.ruleId,
+        ruleVersion: rule.version,
+        epistemicKind: rule.epistemicKind,
+        subjectEntityId: e.objectEntityId,
+        predicateKey: inv,
+        objectEntityId: e.subjectEntityId,
+        objectLiteral: null,
+        conclusionText: `${e.objectLabel} ${inv} ${e.subjectLabel} (logical inverse of ${e.predicateKey}).`,
+        inputClaimIds: e.sourceClaimId ? [e.sourceClaimId] : [],
+        inputRelationshipIds: e.sourceRelId ? [e.sourceRelId] : [],
+        ontologyVersionId: input.ontologyVersionId,
+        assumptions: [`Assumes ${inv} is strictly the inverse of ${e.predicateKey} in ontology ${input.ontologyVersionId}.`],
+        confidence: derivedConfidence(
+          [e.confidence],
+          0.95,
+          "Logical inverse inherits uncertainty and contradictions of its premise."
+        ),
+        limitations: ["If the premise claim is contested or outdated, this inverse is equally affected."],
+        probabilityCalibrated: false,
+        derivedBy: input.derivedBy ?? "gie05:deterministic_reasoner",
+        derivedAt: now
+      });
+    }
+  }
+  if (activeRules.has("symmetric_compatibility")) {
+    const rule = REGISTERED_REASONING_RULES.symmetric_compatibility;
+    for (const e of edges) {
+      if (e.predicateKey !== "COMPATIBLE_WITH") continue;
+      push({
+        derivationId: newId5("gdrv"),
+        tenantScope: input.tenantScope,
+        outputClaimId: null,
+        ruleId: rule.ruleId,
+        ruleVersion: rule.version,
+        epistemicKind: rule.epistemicKind,
+        subjectEntityId: e.objectEntityId,
+        predicateKey: "COMPATIBLE_WITH",
+        objectEntityId: e.subjectEntityId,
+        objectLiteral: null,
+        conclusionText: `${e.objectLabel} is compatible with ${e.subjectLabel} (symmetry of COMPATIBLE_WITH).`,
+        inputClaimIds: e.sourceClaimId ? [e.sourceClaimId] : [],
+        inputRelationshipIds: e.sourceRelId ? [e.sourceRelId] : [],
+        ontologyVersionId: input.ontologyVersionId,
+        assumptions: ["Assumes compatibility is bidirectional under identical version/standard conditions."],
+        confidence: derivedConfidence(
+          [e.confidence],
+          0.94,
+          "Symmetric derivation inherits premise limitations."
+        ),
+        limitations: ["Some vendor specs define asymmetric backward compatibility."],
+        probabilityCalibrated: false,
+        derivedBy: input.derivedBy ?? "gie05:deterministic_reasoner",
+        derivedAt: now
+      });
+    }
+  }
+  return { derivations, rejectedRules };
+}
+
+// server/global-intelligence/verification/verificationService.ts
+function newId6(prefix) {
+  return `${prefix}_${crypto80.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+function tenantScopeFor4(tenantId) {
+  return `tenant:${tenantId}`;
+}
+function isOrgReviewerRole(actor) {
+  if (actor.isPlatformAdmin || actor.authMode === "admin_key" || actor.authMode === "preview_session") {
+    return true;
+  }
+  const role = (actor.orgRole || "").toLowerCase();
+  return role === "owner" || role === "admin";
+}
+function actorId(actor) {
+  if (actor.apiKeyId) return `api_key:${actor.apiKeyId}`;
+  return actor.userId || (actor.isPlatformAdmin ? "admin_key" : "unknown");
+}
+var VerificationService = class {
+  constructor(options) {
+    this.store = options.store ?? new VerificationStore();
+    this.ontologyService = options.ontologyService;
+    this.entityService = options.entityService;
+    this.relationshipService = options.relationshipService;
+    this.evidenceService = options.evidenceService;
+  }
+  async resolveEntityEndpoint(input, actor) {
+    if (input.entityId) {
+      try {
+        const profile = await this.entityService.getEntityProfile(input.entityId, actor);
+        const isMerged = profile.status === "merged";
+        return {
+          entityId: profile.entityId,
+          label: input.name?.trim() || profile.canonicalName,
+          typeUri: profile.entityTypeUri,
+          resolved: true,
+          confidence: isMerged ? 0.65 : 1,
+          uncertaintyReason: isMerged ? `Entity "${profile.canonicalName}" has merged status (merged into ${profile.mergedIntoEntityId ?? "unknown"}).` : null
+        };
+      } catch {
+        return {
+          entityId: null,
+          label: input.name?.trim() || input.entityId,
+          typeUri: input.typeUri ?? null,
+          resolved: false,
+          confidence: 0,
+          uncertaintyReason: `Referenced entity ID "${input.entityId}" not found or inaccessible in tenant scope.`
+        };
+      }
+    }
+    if (!input.name?.trim()) {
+      return {
+        entityId: null,
+        label: "",
+        typeUri: input.typeUri ?? null,
+        resolved: false,
+        confidence: 0,
+        uncertaintyReason: "Missing entity identifier and name."
+      };
+    }
+    const res = await this.entityService.resolveEntity(
+      {
+        name: input.name.trim(),
+        proposedTypeUri: input.typeUri ?? null,
+        contextText: input.contextText,
+        ontologyId: input.ontologyId,
+        persist: false,
+        autoQueueReview: false
+      },
+      actor
+    );
+    if ((res.decision === "EXACT_MATCH" || res.decision === "HIGH_CONFIDENCE_MATCH") && res.selectedEntityId) {
+      const matched = res.candidates.find((c3) => c3.entityId === res.selectedEntityId);
+      return {
+        entityId: res.selectedEntityId,
+        label: matched?.canonicalName ?? input.name.trim(),
+        typeUri: matched?.entityTypeUri ?? input.typeUri ?? null,
+        resolved: true,
+        confidence: Math.max(0.85, res.score),
+        uncertaintyReason: null
+      };
+    }
+    const uncertainty = res.decision === "AMBIGUOUS" || res.decision === "CONFLICTING_IDENTIFIERS" || res.decision === "HUMAN_REVIEW_REQUIRED" ? `Entity resolution decision for "${input.name}" was ${res.decision}.` : null;
+    return {
+      entityId: null,
+      label: input.name.trim(),
+      typeUri: input.typeUri ?? res.candidates[0]?.entityTypeUri ?? null,
+      resolved: false,
+      confidence: res.selectedEntityId ? Math.min(0.75, res.score) : 0.2,
+      uncertaintyReason: uncertainty
+    };
+  }
+  async persistEvidenceAndSourceAssessments(params) {
+    const inserted = [];
+    const sourceAssessments = [];
+    const existingFingerprints = new Set(params.existingEvidence.map((e) => `${e.sourceId}|${e.contentFingerprintSha256}`));
+    for (const evIn of params.evidenceInputs.slice(0, VERIFICATION_LIMITS.maxEvidencePerClaim)) {
+      const quote = String(evIn.exactQuote ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
+      if (!quote) continue;
+      const fp = computeEvidenceFingerprint(quote, params.claim.normalizedStatement);
+      const dedupKey = `${evIn.sourceId}|${fp}`;
+      if (existingFingerprints.has(dedupKey)) {
+        await this.store.insertObservation({
+          observationId: newId6("gobs"),
+          tenantScope: params.tenantScope,
+          claimId: params.claim.claimId,
+          sourceId: evIn.sourceId,
+          sourceGroupKey: normalizeSourceGroupKey(evIn),
+          sourceDocumentId: evIn.sourceDocumentId,
+          originFingerprintSha256: fp,
+          originalWording: params.claim.originalWording,
+          extractionMethod: params.claim.extractionMethod,
+          extractionVersion: params.claim.extractionVersion,
+          polarity: evIn.polarity ?? "supports",
+          isIndependent: false,
+          dedupReason: "duplicate_source_quote_observation",
+          observedAt: evIn.observedAt ?? params.now,
+          publishedAt: evIn.publishedAt ?? null,
+          reportedPeriod: evIn.reportedPeriod ?? null,
+          createdAt: params.now
+        });
+        continue;
+      }
+      existingFingerprints.add(dedupKey);
+      const assessed = assessSourceContextually({
+        evidence: { ...evIn, exactQuote: quote },
+        domainKey: params.claim.domainKey,
+        predicateKey: params.claim.predicateKey,
+        isSelfReported: params.claim.qualifierScope?.isSelfReported,
+        subjectLabel: params.claim.subjectLabel
+      });
+      const srcRecord = {
+        assessmentId: newId6("gsra"),
+        tenantScope: params.tenantScope,
+        ...assessed.assessment,
+        assessedAt: params.now
+      };
+      await this.store.insertSourceAssessment(srcRecord);
+      sourceAssessments.push(srcRecord);
+      const obs = {
+        observationId: newId6("gobs"),
+        tenantScope: params.tenantScope,
+        claimId: params.claim.claimId,
+        sourceId: evIn.sourceId,
+        sourceGroupKey: srcRecord.sourceGroupKey,
+        sourceDocumentId: evIn.sourceDocumentId,
+        originFingerprintSha256: fp,
+        originalWording: quote,
+        extractionMethod: params.claim.extractionMethod,
+        extractionVersion: params.claim.extractionVersion,
+        polarity: evIn.polarity ?? "supports",
+        isIndependent: evIn.isOriginalPublication !== false && evIn.sourceRole !== "syndicated",
+        dedupReason: evIn.isOriginalPublication === false ? "syndicated_republication" : null,
+        observedAt: evIn.observedAt ?? params.now,
+        publishedAt: evIn.publishedAt ?? null,
+        reportedPeriod: evIn.reportedPeriod ?? params.claim.qualifierScope?.reportedPeriod ?? null,
+        createdAt: params.now
+      };
+      await this.store.insertObservation(obs);
+      const evRecord = {
+        evidenceId: newId6("gcev"),
+        tenantScope: params.tenantScope,
+        claimId: params.claim.claimId,
+        observationId: obs.observationId,
+        sourceId: evIn.sourceId,
+        sourceGroupKey: srcRecord.sourceGroupKey,
+        sourceDocumentId: evIn.sourceDocumentId,
+        sourceOrganization: evIn.sourceOrganization ?? null,
+        sourceRole: evIn.sourceRole ?? "secondary",
+        isOriginalPublication: evIn.isOriginalPublication !== false && evIn.sourceRole !== "syndicated",
+        originSourceId: evIn.originSourceId ?? null,
+        derivedFromSourceIds: evIn.derivedFromSourceIds ?? [],
+        rawArtifactId: evIn.rawArtifactId ?? null,
+        rawArtifactVersionId: evIn.rawArtifactVersionId ?? null,
+        evidenceRecordId: evIn.evidenceRecordId ?? null,
+        temporalSnapshotId: evIn.temporalSnapshotId ?? null,
+        relationshipEvidenceId: evIn.relationshipEvidenceId ?? null,
+        exactQuote: quote,
+        charStart: evIn.charStart ?? null,
+        charEnd: evIn.charEnd ?? null,
+        evidenceDirectness: evIn.evidenceDirectness ?? "direct",
+        polarity: evIn.polarity ?? "supports",
+        isIndependent: true,
+        independenceReason: null,
+        contentFingerprintSha256: fp,
+        publishedAt: evIn.publishedAt ?? null,
+        observedAt: evIn.observedAt ?? params.now,
+        reportedPeriod: evIn.reportedPeriod ?? params.claim.qualifierScope?.reportedPeriod ?? null,
+        isAudited: evIn.isAudited ?? null,
+        isEstimate: evIn.isEstimate ?? null,
+        geographicScope: evIn.geographicScope ?? params.claim.qualifierScope?.geographicScope ?? null,
+        definitionNote: evIn.definitionNote ?? params.claim.qualifierScope?.definitionNote ?? null,
+        sourceMetadata: evIn.sourceMetadata ?? {},
+        sourceRights: evIn.sourceRights ?? {},
+        qualityScore: assessed.evidenceQualityScore,
+        createdAt: params.now
+      };
+      await this.store.insertEvidence(evRecord);
+      inserted.push(evRecord);
+    }
+    return { inserted, sourceAssessments };
+  }
+  /**
+   * Submits a structured claim (entity-to-entity or entity-to-value), runs the 10-stage
+   * verification pipeline, preserves all observations & contradictions, and optionally
+   * queues human review.
+   */
+  async submitAndAssessClaim(input, actor) {
+    const tenantScope = tenantScopeFor4(actor.tenantId);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const ontologyId = input.ontologyId?.trim() || CORE_ONTOLOGY_ID;
+    const chain = await this.ontologyService.resolveOntologyChain(ontologyId, actor);
+    const objectKind = input.objectKind ?? (input.objectEntityId || input.objectName ? "entity" : "literal");
+    const claimType = input.claimType ?? (objectKind === "entity" ? "entity_to_entity" : "entity_to_value");
+    if (objectKind === "entity" && !input.objectEntityId && !input.objectName?.trim()) {
+      throw new GieError("Entity-to-entity claims require objectEntityId or objectName.", 400, "VALIDATION_ERROR");
+    }
+    if (objectKind === "literal" && !input.literalValueText?.trim() && (input.literalNumericValue === null || input.literalNumericValue === void 0)) {
+      throw new GieError("Entity-to-value claims require literalValueText or literalNumericValue.", 400, "VALIDATION_ERROR");
+    }
+    const subj = await this.resolveEntityEndpoint(
+      {
+        entityId: input.subjectEntityId,
+        name: input.subjectName,
+        typeUri: input.subjectTypeUri,
+        contextText: input.originalWording,
+        ontologyId
+      },
+      actor
+    );
+    const obj = objectKind === "entity" ? await this.resolveEntityEndpoint(
+      {
+        entityId: input.objectEntityId,
+        name: input.objectName,
+        typeUri: input.objectTypeUri,
+        contextText: input.originalWording,
+        ontologyId
+      },
+      actor
+    ) : null;
+    const normPredKey = input.predicateKey.trim().toUpperCase().replace(/\s+/g, "_");
+    let predicate = input.predicateUri ? chain.predicatesByUri.get(input.predicateUri) ?? null : null;
+    if (!predicate) {
+      for (const p of chain.predicatesByUri.values()) {
+        if (p.predicateKey.toUpperCase() === normPredKey) {
+          predicate = p;
+          break;
+        }
+      }
+    }
+    let ontologyValid = true;
+    const ontologyIssues = [];
+    if (objectKind === "entity") {
+      if (!predicate) {
+        ontologyValid = false;
+        ontologyIssues.push(`Predicate "${normPredKey}" is not registered in ontology "${ontologyId}".`);
+      } else if (subj.typeUri && obj?.typeUri) {
+        const tripleCheck = validateTripleSignature(chain, {
+          subjectTypeUri: subj.typeUri,
+          predicateUri: predicate.uri,
+          objectTypeUri: obj.typeUri
+        });
+        if (!tripleCheck.valid) {
+          ontologyValid = false;
+          for (const issue of tripleCheck.issues) ontologyIssues.push(issue.message);
+        }
+      }
+    }
+    const norm = stageNormalizeClaim({
+      subjectLabel: subj.label || input.subjectName || input.subjectEntityId || "",
+      predicateKey: normPredKey,
+      objectKind,
+      objectLabel: obj?.label ?? null,
+      literalValueText: input.literalValueText ?? null,
+      literalNumericValue: input.literalNumericValue ?? null,
+      literalUnit: input.literalUnit ?? null,
+      literalCurrency: input.literalCurrency ?? null,
+      originalWording: input.originalWording
+    });
+    const entityUncertaintyReason = subj.uncertaintyReason || obj?.uncertaintyReason || null;
+    const entityResolutionConfidence = objectKind === "entity" ? Math.min(subj.confidence, obj?.confidence ?? 0) : subj.confidence;
+    const stageB = stageValidateEntityAndOntology({
+      subjectResolved: subj.resolved,
+      objectResolved: objectKind === "entity" ? Boolean(obj?.resolved) : true,
+      objectKind,
+      ontologyValid,
+      ontologyIssues,
+      entityUncertaintyReason,
+      entityResolutionConfidence
+    });
+    let relEvidenceInputs = [];
+    if (input.sourceRelationshipId && this.relationshipService) {
+      try {
+        const relProfile = await this.relationshipService.getRelationshipProfile(input.sourceRelationshipId, actor);
+        relEvidenceInputs = relProfile.evidence.map((re) => ({
+          sourceId: re.sourceId,
+          sourceGroupKey: re.sourceGroupKey,
+          sourceDocumentId: re.sourceDocumentId,
+          rawArtifactId: re.rawArtifactId,
+          rawArtifactVersionId: re.rawArtifactVersionId,
+          evidenceRecordId: re.evidenceRecordId,
+          temporalSnapshotId: re.temporalSnapshotId,
+          relationshipEvidenceId: re.evidenceId,
+          exactQuote: re.exactQuote,
+          charStart: re.charStart,
+          charEnd: re.charEnd,
+          evidenceDirectness: re.evidenceKind,
+          polarity: re.polarity,
+          observedAt: re.observedAt,
+          sourceRole: re.sourceReliabilityTier === "primary_regulatory" || re.sourceReliabilityTier === "peer_reviewed" ? "primary" : re.sourceReliabilityTier === "weak_unverified" ? "user_generated" : "secondary",
+          sourceRights: re.sourceRights
+        }));
+      } catch {
+      }
+    }
+    const allEvidenceInputs = [...input.evidence ?? [], ...relEvidenceInputs];
+    const scopeSuffix = input.qualifierScope?.reportedPeriod || input.qualifierScope?.geographicScope || input.validFrom || "" ? `|${input.qualifierScope?.reportedPeriod ?? ""}|${input.qualifierScope?.geographicScope ?? ""}|${input.validFrom ?? ""}|${input.validUntil ?? ""}` : "";
+    const fullClaimKey = scopeSuffix ? `ck_${crypto80.createHash("sha256").update(`${norm.claimKey}${scopeSuffix}`, "utf8").digest("hex").slice(0, 24)}` : norm.claimKey;
+    let claim = await this.store.getClaimByKey(tenantScope, fullClaimKey);
+    const isNewClaim = !claim;
+    const previousStatus = claim ? claim.verificationStatus : null;
+    if (!claim) {
+      claim = {
+        claimId: newId6("gclm"),
+        tenantScope,
+        claimKey: fullClaimKey,
+        claimType,
+        epistemicKind: input.epistemicKind ?? "direct_observation",
+        subjectEntityId: subj.entityId,
+        subjectLabel: subj.label || input.subjectName || input.subjectEntityId || "unknown",
+        subjectTypeUri: subj.typeUri,
+        predicateKey: normPredKey,
+        predicateUri: predicate?.uri ?? input.predicateUri ?? null,
+        objectKind,
+        objectEntityId: obj?.entityId ?? null,
+        objectLabel: obj?.label ?? null,
+        objectTypeUri: obj?.typeUri ?? null,
+        literalValueText: input.literalValueText ?? null,
+        literalNumericValue: input.literalNumericValue !== void 0 && input.literalNumericValue !== null ? Number(input.literalNumericValue) : null,
+        literalUnit: input.literalUnit ?? null,
+        literalCurrency: input.literalCurrency ?? null,
+        literalDataType: input.literalDataType ?? null,
+        qualifierScope: input.qualifierScope ?? {},
+        normalizedStatement: norm.normalizedStatement,
+        originalWording: norm.sanitizedOriginalWording,
+        domainKey: input.domainKey ?? "general",
+        claimCategory: input.claimCategory ?? "general",
+        impactLevel: input.impactLevel ?? "standard",
+        ontologyId: chain.ontology.ontologyId,
+        ontologyVersionId: chain.activeVersion.versionId,
+        extractionMethod: input.extractionMethod ?? "structured:api",
+        extractionVersion: input.extractionVersion ?? VERIFICATION_ALGORITHM_VERSION,
+        verificationStatus: "UNASSESSED",
+        freshnessStatus: "UNKNOWN_FRESHNESS",
+        reviewStatus: "none",
+        confidence: {
+          extractionConfidence: input.extractionConfidence ?? 0.85,
+          entityResolutionConfidence,
+          sourceQualityAssessment: 0,
+          evidenceDirectness: 0,
+          corroborationQuality: 0,
+          temporalConsistency: 0.5,
+          contradictionSeverity: 0,
+          overallVerificationScore: 0,
+          probabilityCalibrated: false,
+          formulaNote: "Pending initial assessment.",
+          limitations: []
+        },
+        probabilityCalibrated: false,
+        sourceRelationshipId: input.sourceRelationshipId ?? null,
+        firstObservedAt: now,
+        lastObservedAt: now,
+        validFrom: input.validFrom ?? null,
+        validUntil: input.validUntil ?? null,
+        lastVerifiedAt: null,
+        latestAssessmentId: null,
+        createdByUserId: actor.userId,
+        createdAt: now,
+        updatedAt: now
+      };
+    }
+    let sourceAssessments = [];
+    let assessment;
+    let contradictions = [];
+    let review = null;
+    await this.store.runInTransaction(async () => {
+      if (isNewClaim) {
+        await this.store.insertClaim(claim);
+      }
+      const existingEv = await this.store.listEvidenceForClaim(tenantScope, claim.claimId);
+      const persisted = await this.persistEvidenceAndSourceAssessments({
+        tenantScope,
+        claim,
+        evidenceInputs: allEvidenceInputs,
+        now,
+        existingEvidence: existingEv
+      });
+      sourceAssessments = persisted.sourceAssessments;
+      const fullEvidence = [...existingEv, ...persisted.inserted];
+      const peerClaims = await this.store.findPeerClaims(tenantScope, claim.subjectEntityId, claim.subjectLabel);
+      const evaluated = runVerificationPipeline({
+        claim,
+        evidence: fullEvidence,
+        peerClaims,
+        stageA: norm.stageResult,
+        stageB,
+        extractionConfidence: input.extractionConfidence ?? 0.85,
+        entityResolutionConfidence,
+        ontologyValid,
+        entityUncertaintyReason,
+        llmSelfDeclaredVerified: Boolean(input.llmSelfDeclaredVerified),
+        now
+      });
+      for (const ev of fullEvidence) {
+        const ind = evaluated.independence.resultsById.get(ev.evidenceId);
+        if (ind && (ind.isIndependent !== ev.isIndependent || ind.reason !== ev.independenceReason)) {
+          await this.store.updateEvidenceIndependence(ev.evidenceId, ind.isIndependent, ind.reason);
+        }
+      }
+      const existingContras = await this.store.listContradictionsForClaim(tenantScope, claim.claimId);
+      const existingKeys = new Set(
+        existingContras.map((ec) => `${ec.contradictionType}|${ec.conflictingClaimId ?? ""}|${ec.conflictingEvidenceId ?? ""}`)
+      );
+      for (const c3 of evaluated.contradictions) {
+        const ck = `${c3.contradictionType}|${c3.conflictingClaimId ?? ""}|${c3.conflictingEvidenceId ?? ""}`;
+        if (!existingKeys.has(ck)) {
+          await this.store.insertContradiction(c3);
+          contradictions.push(c3);
+          existingKeys.add(ck);
+        } else {
+          contradictions.push(c3);
+        }
+      }
+      const assessmentId = newId6("gasm");
+      const nextVerifiedAt = evaluated.assignedStatus === "VERIFIED" ? now : claim.lastVerifiedAt;
+      assessment = {
+        assessmentId,
+        tenantScope,
+        claimId: claim.claimId,
+        previousStatus,
+        assignedStatus: evaluated.assignedStatus,
+        freshnessStatus: evaluated.freshness.status,
+        epistemicKind: claim.epistemicKind,
+        confidence: evaluated.confidence,
+        probabilityCalibrated: false,
+        explanation: evaluated.explanation,
+        stageResults: evaluated.stageResults,
+        evidenceConsideredIds: fullEvidence.map((e) => e.evidenceId),
+        evidenceExcluded: evaluated.evidenceExcluded,
+        supportingSourceIds: evaluated.explanation.supportingSources,
+        contradictingSourceIds: evaluated.explanation.contradictingSources,
+        independentSupportCount: evaluated.explanation.independentSupportCount,
+        independentContradictCount: evaluated.explanation.independentContradictCount,
+        contradictionIds: contradictions.map((c3) => c3.contradictionId),
+        ontologyVersionId: claim.ontologyVersionId,
+        assessorType: "deterministic_pipeline",
+        assessorId: VERIFICATION_ALGORITHM_VERSION,
+        reason: evaluated.explanation.statusRationale,
+        assessedAt: now
+      };
+      await this.store.insertAssessment(assessment);
+      const nextReviewStatus = evaluated.reviewRequired ? "pending" : claim.reviewStatus;
+      await this.store.updateClaimState({
+        claimId: claim.claimId,
+        verificationStatus: evaluated.assignedStatus,
+        freshnessStatus: evaluated.freshness.status,
+        reviewStatus: nextReviewStatus,
+        confidence: evaluated.confidence,
+        lastObservedAt: now,
+        lastVerifiedAt: nextVerifiedAt,
+        latestAssessmentId: assessmentId,
+        updatedAt: now
+      });
+      if (evaluated.reviewRequired && evaluated.reviewKind) {
+        review = {
+          reviewId: newId6("gvrv"),
+          tenantScope,
+          claimId: claim.claimId,
+          reviewKind: evaluated.reviewKind,
+          status: "pending",
+          previousStatus: evaluated.assignedStatus,
+          newStatus: null,
+          reason: evaluated.reviewReason || "Human verification required.",
+          evidenceConsidered: fullEvidence.map((e) => e.evidenceId),
+          requestedByUserId: actor.userId,
+          reviewerId: null,
+          reviewerOrgId: null,
+          decisionReason: null,
+          decidedAt: null,
+          createdAt: now,
+          updatedAt: now
+        };
+        await this.store.insertReview(review);
+      }
+      claim = {
+        ...claim,
+        verificationStatus: evaluated.assignedStatus,
+        freshnessStatus: evaluated.freshness.status,
+        reviewStatus: nextReviewStatus,
+        confidence: evaluated.confidence,
+        lastObservedAt: now,
+        lastVerifiedAt: nextVerifiedAt,
+        latestAssessmentId: assessmentId,
+        updatedAt: now
+      };
+    });
+    return { claim, assessment, contradictions, sourceAssessments, review };
+  }
+  async reassessClaim(claimId, input, actor) {
+    const tenantScope = tenantScopeFor4(actor.tenantId);
+    const existing = await this.store.getClaimById(claimId);
+    if (!existing || existing.tenantScope !== tenantScope) {
+      throw new GieError("Claim not found.", 404, "CLAIM_NOT_FOUND");
+    }
+    const now = input.now ?? (/* @__PURE__ */ new Date()).toISOString();
+    let assessment;
+    let contradictions = [];
+    let updatedClaim;
+    await this.store.runInTransaction(async () => {
+      const priorEv = await this.store.listEvidenceForClaim(tenantScope, claimId);
+      const added = input.additionalEvidence?.length ? await this.persistEvidenceAndSourceAssessments({
+        tenantScope,
+        claim: existing,
+        evidenceInputs: input.additionalEvidence,
+        now,
+        existingEvidence: priorEv
+      }) : { inserted: [], sourceAssessments: [] };
+      const fullEvidence = [...priorEv, ...added.inserted];
+      const peerClaims = await this.store.findPeerClaims(tenantScope, existing.subjectEntityId, existing.subjectLabel);
+      const evaluated = runVerificationPipeline({
+        claim: existing,
+        evidence: fullEvidence,
+        peerClaims,
+        stageA: { stage: "A", name: "claim_normalization", outcome: "pass", summary: "Reusing canonical claim normalization." },
+        stageB: { stage: "B", name: "entity_and_ontology_validation", outcome: "pass", summary: "Reusing validated ontology version." },
+        extractionConfidence: existing.confidence.extractionConfidence || 0.85,
+        entityResolutionConfidence: existing.confidence.entityResolutionConfidence || 0.85,
+        ontologyValid: existing.verificationStatus !== "REJECTED",
+        now
+      });
+      for (const ev of fullEvidence) {
+        const ind = evaluated.independence.resultsById.get(ev.evidenceId);
+        if (ind && (ind.isIndependent !== ev.isIndependent || ind.reason !== ev.independenceReason)) {
+          await this.store.updateEvidenceIndependence(ev.evidenceId, ind.isIndependent, ind.reason);
+        }
+      }
+      const existingContras = await this.store.listContradictionsForClaim(tenantScope, claimId);
+      const existingKeys = new Set(
+        existingContras.map((ec) => `${ec.contradictionType}|${ec.conflictingClaimId ?? ""}|${ec.conflictingEvidenceId ?? ""}`)
+      );
+      for (const c3 of evaluated.contradictions) {
+        const ck = `${c3.contradictionType}|${c3.conflictingClaimId ?? ""}|${c3.conflictingEvidenceId ?? ""}`;
+        if (!existingKeys.has(ck)) {
+          await this.store.insertContradiction(c3);
+          contradictions.push(c3);
+          existingKeys.add(ck);
+        } else {
+          contradictions.push(c3);
+        }
+      }
+      const assessmentId = newId6("gasm");
+      assessment = {
+        assessmentId,
+        tenantScope,
+        claimId,
+        previousStatus: existing.verificationStatus,
+        assignedStatus: evaluated.assignedStatus,
+        freshnessStatus: evaluated.freshness.status,
+        epistemicKind: existing.epistemicKind,
+        confidence: evaluated.confidence,
+        probabilityCalibrated: false,
+        explanation: evaluated.explanation,
+        stageResults: evaluated.stageResults,
+        evidenceConsideredIds: fullEvidence.map((e) => e.evidenceId),
+        evidenceExcluded: evaluated.evidenceExcluded,
+        supportingSourceIds: evaluated.explanation.supportingSources,
+        contradictingSourceIds: evaluated.explanation.contradictingSources,
+        independentSupportCount: evaluated.explanation.independentSupportCount,
+        independentContradictCount: evaluated.explanation.independentContradictCount,
+        contradictionIds: contradictions.map((c3) => c3.contradictionId),
+        ontologyVersionId: existing.ontologyVersionId,
+        assessorType: "system_reassessment",
+        assessorId: actorId(actor),
+        reason: input.reason?.trim() || evaluated.explanation.statusRationale,
+        assessedAt: now
+      };
+      await this.store.insertAssessment(assessment);
+      const nextVerifiedAt = evaluated.assignedStatus === "VERIFIED" ? now : existing.lastVerifiedAt;
+      await this.store.updateClaimState({
+        claimId,
+        verificationStatus: evaluated.assignedStatus,
+        freshnessStatus: evaluated.freshness.status,
+        reviewStatus: evaluated.reviewRequired ? "pending" : existing.reviewStatus,
+        confidence: evaluated.confidence,
+        lastObservedAt: now,
+        lastVerifiedAt: nextVerifiedAt,
+        latestAssessmentId: assessmentId,
+        updatedAt: now
+      });
+      updatedClaim = await this.store.getClaimById(claimId);
+    });
+    return { claim: updatedClaim, assessment, contradictions };
+  }
+  // ---- Reads ----
+  async getClaimDetail(claimId, actor) {
+    const tenantScope = tenantScopeFor4(actor.tenantId);
+    const claim = await this.store.getClaimById(claimId);
+    if (!claim || claim.tenantScope !== tenantScope) {
+      throw new GieError("Claim not found.", 404, "CLAIM_NOT_FOUND");
+    }
+    const [evidence, observations, contradictions, assessments, reviews] = await Promise.all([
+      this.store.listEvidenceForClaim(tenantScope, claimId),
+      this.store.listObservations(tenantScope, claimId),
+      this.store.listContradictionsForClaim(tenantScope, claimId),
+      this.store.listAssessmentsForClaim(tenantScope, claimId, 5),
+      this.store.listReviews(tenantScope, { claimId, limit: 20 })
+    ]);
+    const freshness = evaluateFreshness({
+      claimCategory: claim.claimCategory,
+      predicateKey: claim.predicateKey,
+      validFrom: claim.validFrom,
+      validUntil: claim.validUntil,
+      lastVerifiedAt: claim.lastVerifiedAt,
+      lastObservedAt: claim.lastObservedAt
+    });
+    return {
+      ...claim,
+      supportingEvidence: evidence.filter((e) => e.polarity === "supports"),
+      contradictingEvidence: evidence.filter((e) => e.polarity === "contradicts"),
+      observations,
+      contradictions,
+      latestAssessment: assessments[0] ?? null,
+      freshness,
+      reviews
+    };
+  }
+  async listClaims(actor, opts = {}) {
+    return this.store.listClaims(tenantScopeFor4(actor.tenantId), opts);
+  }
+  async getClaimHistory(claimId, actor, limit = 100) {
+    const tenantScope = tenantScopeFor4(actor.tenantId);
+    const claim = await this.store.getClaimById(claimId);
+    if (!claim || claim.tenantScope !== tenantScope) {
+      throw new GieError("Claim not found.", 404, "CLAIM_NOT_FOUND");
+    }
+    return this.store.listAssessmentsForClaim(tenantScope, claimId, limit);
+  }
+  async getClaimFreshness(claimId, actor, now) {
+    const tenantScope = tenantScopeFor4(actor.tenantId);
+    const claim = await this.store.getClaimById(claimId);
+    if (!claim || claim.tenantScope !== tenantScope) {
+      throw new GieError("Claim not found.", 404, "CLAIM_NOT_FOUND");
+    }
+    return evaluateFreshness({
+      claimCategory: claim.claimCategory,
+      predicateKey: claim.predicateKey,
+      validFrom: claim.validFrom,
+      validUntil: claim.validUntil,
+      lastVerifiedAt: claim.lastVerifiedAt,
+      lastObservedAt: claim.lastObservedAt,
+      now
+    });
+  }
+  async listSourceAssessments(actor, sourceId, limit = 100) {
+    return this.store.listSourceAssessments(tenantScopeFor4(actor.tenantId), sourceId, limit);
+  }
+  async listContradictions(actor, onlyTrue = false, limit = 100) {
+    return this.store.listContradictions(tenantScopeFor4(actor.tenantId), onlyTrue, limit);
+  }
+  // ---- Constrained Evidence-Based Reasoning ----
+  async runReasoning(input, actor) {
+    const tenantScope = tenantScopeFor4(actor.tenantId);
+    const chain = await this.ontologyService.resolveOntologyChain(input.ontologyId?.trim() || CORE_ONTOLOGY_ID, actor);
+    const missingClaimIds = [];
+    let claims;
+    if (input.claimIds && input.claimIds.length > 0) {
+      claims = [];
+      for (const cid of input.claimIds.slice(0, VERIFICATION_LIMITS.maxReasoningInputClaims)) {
+        const c3 = await this.store.getClaimById(cid);
+        if (!c3 || c3.tenantScope !== tenantScope) {
+          missingClaimIds.push(cid);
+          continue;
+        }
+        claims.push(c3);
+      }
+    } else {
+      claims = await this.store.listClaims(tenantScope, { limit: VERIFICATION_LIMITS.maxReasoningInputClaims });
+    }
+    let relationships = [];
+    if (input.includeRelationshipsForEntityId && this.relationshipService) {
+      const edges = await this.relationshipService.getEntityRelationships(
+        input.includeRelationshipsForEntityId,
+        "both",
+        { limit: 100 },
+        actor
+      );
+      relationships = edges.map((e) => e.assertion);
+    }
+    const result = runDeterministicReasoning({
+      tenantScope,
+      ruleIds: input.ruleIds,
+      claims,
+      relationships,
+      ontologyVersionId: chain.activeVersion.versionId,
+      maxDerivations: input.maxDerivations,
+      derivedBy: actorId(actor)
+    });
+    for (const d of result.derivations) {
+      await this.store.insertDerivation(d);
+    }
+    return { ...result, missingClaimIds };
+  }
+  async listDerivations(actor, limit = 100) {
+    return this.store.listDerivations(tenantScopeFor4(actor.tenantId), limit);
+  }
+  // ---- Human Review Workflow ----
+  async requestReview(claimId, input, actor) {
+    const tenantScope = tenantScopeFor4(actor.tenantId);
+    const claim = await this.store.getClaimById(claimId);
+    if (!claim || claim.tenantScope !== tenantScope) {
+      throw new GieError("Claim not found.", 404, "CLAIM_NOT_FOUND");
+    }
+    const ev = await this.store.listEvidenceForClaim(tenantScope, claimId);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const review = {
+      reviewId: newId6("gvrv"),
+      tenantScope,
+      claimId,
+      reviewKind: input.reviewKind,
+      status: "pending",
+      previousStatus: claim.verificationStatus,
+      newStatus: null,
+      reason: input.reason.trim(),
+      evidenceConsidered: ev.map((e) => e.evidenceId),
+      requestedByUserId: actor.userId,
+      reviewerId: null,
+      reviewerOrgId: null,
+      decisionReason: null,
+      decidedAt: null,
+      createdAt: now,
+      updatedAt: now
+    };
+    await this.store.insertReview(review);
+    return review;
+  }
+  async listReviews(actor, opts = {}) {
+    return this.store.listReviews(tenantScopeFor4(actor.tenantId), opts);
+  }
+  async decideReview(reviewId, input, actor) {
+    if (!isOrgReviewerRole(actor)) {
+      throw new GieError(
+        "Organization owner or admin role is required to decide verification reviews.",
+        403,
+        "INSUFFICIENT_ROLE"
+      );
+    }
+    const tenantScope = tenantScopeFor4(actor.tenantId);
+    const review = await this.store.getReviewById(reviewId);
+    if (!review || review.tenantScope !== tenantScope) {
+      throw new GieError("Verification review item not found.", 404, "REVIEW_NOT_FOUND");
+    }
+    const claim = await this.store.getClaimById(review.claimId);
+    if (!claim || claim.tenantScope !== tenantScope) {
+      throw new GieError("Claim not found.", 404, "CLAIM_NOT_FOUND");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const newClaimStatus = input.decision === "approved" ? claim.epistemicKind === "direct_observation" ? "VERIFIED" : "INFERRED" : input.decision === "rejected" ? "REJECTED" : "HUMAN_REVIEW_REQUIRED";
+    let assessment;
+    let updatedClaim;
+    let updatedReview;
+    await this.store.runInTransaction(async () => {
+      await this.store.updateReviewDecision({
+        reviewId,
+        status: input.decision,
+        newClaimStatus,
+        reviewerId: actorId(actor),
+        reviewerOrgId: actor.tenantId,
+        decisionReason: input.reason.trim(),
+        decidedAt: now
+      });
+      const assessmentId = newId6("gasm");
+      assessment = {
+        assessmentId,
+        tenantScope,
+        claimId: claim.claimId,
+        previousStatus: claim.verificationStatus,
+        assignedStatus: newClaimStatus,
+        freshnessStatus: newClaimStatus === "VERIFIED" ? "CURRENT_RECENTLY_VERIFIED" : claim.freshnessStatus,
+        epistemicKind: claim.epistemicKind,
+        confidence: claim.confidence,
+        probabilityCalibrated: false,
+        explanation: {
+          evidenceConsideredCount: review.evidenceConsidered.length,
+          evidenceExcluded: [],
+          supportingSources: [],
+          contradictingSources: [],
+          independentSupportCount: 0,
+          independentContradictCount: 0,
+          duplicateOrSyndicatedCount: 0,
+          assumptions: ["Human steward decision recorded with full audit attribution."],
+          remainingUncertainty: newClaimStatus === "INFERRED" ? ["Approved inference remains distinguished from direct fact."] : [],
+          recommendedNextEvidence: [],
+          statusRationale: `Human review ${input.decision} by ${actorId(actor)}: ${input.reason.trim()}`
+        },
+        stageResults: [
+          {
+            stage: "I",
+            name: "review_routing",
+            outcome: "pass",
+            summary: `Review ${reviewId} decided as ${input.decision} by ${actorId(actor)}.`
+          },
+          {
+            stage: "J",
+            name: "assessment_publication",
+            outcome: "pass",
+            summary: "Published immutable human-reviewed assessment preserving prior assessments."
+          }
+        ],
+        evidenceConsideredIds: review.evidenceConsidered,
+        evidenceExcluded: [],
+        supportingSourceIds: [],
+        contradictingSourceIds: [],
+        independentSupportCount: 0,
+        independentContradictCount: 0,
+        contradictionIds: [],
+        ontologyVersionId: claim.ontologyVersionId,
+        assessorType: "human_reviewer",
+        assessorId: actorId(actor),
+        reason: input.reason.trim(),
+        assessedAt: now
+      };
+      await this.store.insertAssessment(assessment);
+      await this.store.updateClaimState({
+        claimId: claim.claimId,
+        verificationStatus: newClaimStatus,
+        freshnessStatus: newClaimStatus === "VERIFIED" ? "CURRENT_RECENTLY_VERIFIED" : claim.freshnessStatus,
+        reviewStatus: input.decision,
+        confidence: claim.confidence,
+        lastObservedAt: claim.lastObservedAt,
+        lastVerifiedAt: newClaimStatus === "VERIFIED" ? now : claim.lastVerifiedAt,
+        latestAssessmentId: assessmentId,
+        updatedAt: now
+      });
+      updatedClaim = await this.store.getClaimById(claim.claimId);
+      updatedReview = await this.store.getReviewById(reviewId);
+    });
+    return { review: updatedReview, claim: updatedClaim, assessment };
+  }
+};
+
 // server.ts
 var __dirname2 = path13.dirname(fileURLToPath2(import.meta.url));
 var projectRoot = fs22.existsSync(path13.resolve(__dirname2, "dist")) ? __dirname2 : path13.resolve(__dirname2, "..");
@@ -58816,7 +72794,7 @@ async function createOriginZeroApp(options = {}) {
       "Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode."
     );
   }
-  const app = express15();
+  const app = express19();
   app.disable("x-powered-by");
   app.set("trust proxy", config.security.trustProxy);
   app.use((req, res, next) => {
@@ -58905,7 +72883,7 @@ async function createOriginZeroApp(options = {}) {
   });
   app.post(
     "/api/webhooks/billing",
-    express15.raw({ type: "application/json", limit: "256kb" }),
+    express19.raw({ type: "application/json", limit: "256kb" }),
     createBillingWebhookHandler(config)
   );
   let connectorWebhookRouter = null;
@@ -58929,7 +72907,7 @@ async function createOriginZeroApp(options = {}) {
   });
   const onboardingService = new OnboardingService(commercialStore);
   app.use("/api/commercial/webhooks", createCommercialWebhookRouter(paymentRouter));
-  app.use(express15.json({ limit: "64kb" }));
+  app.use(express19.json({ limit: "64kb" }));
   app.use((err, _req, res, next) => {
     if (err instanceof SyntaxError && "status" in err && err.status === 400) {
       return res.status(400).json({
@@ -59120,7 +73098,7 @@ async function createOriginZeroApp(options = {}) {
     const headerKey = (req.header("x-admin-key") || bearer).trim();
     const a = Buffer.from(headerKey);
     const b = Buffer.from(configuredAdminKey);
-    if (a.length === 0 || a.length !== b.length || !crypto69.timingSafeEqual(a, b)) {
+    if (a.length === 0 || a.length !== b.length || !crypto81.timingSafeEqual(a, b)) {
       return res.status(401).json({
         error: "Valid admin key required in Authorization Bearer or X-Admin-Key header.",
         code: "UNAUTHORIZED"
@@ -59241,7 +73219,7 @@ async function createOriginZeroApp(options = {}) {
       });
       if (orgId) {
         await db.recordAuditLog({
-          auditId: `aud_${crypto69.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto81.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId,
           userId: tenant?.userId ?? null,
           action: "api_key.created",
@@ -59316,7 +73294,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (outcome.ok && tenant.orgId) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto69.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto81.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
           action: "api_key.renamed",
@@ -59365,7 +73343,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (tenant.orgId || outcome.issued.orgId) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto69.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto81.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
           userId: tenant.userId ?? null,
           action: "api_key.rotated",
@@ -59387,11 +73365,11 @@ async function createOriginZeroApp(options = {}) {
     const db = getDatabase();
     const rows = tenant.authMode === "admin_key" && typeof req.query.tenantId === "string" ? await db.getUsageStatistics(req.query.tenantId) : await db.getUsageStatistics(tenant.tenantId);
     const totals = rows.reduce(
-      (acc, r) => {
-        acc.requestsCount += r.requestsCount || 0;
-        acc.cacheHitsCount += r.cacheHitsCount || 0;
-        acc.costUnitsSum += r.costUnitsSum || 0;
-        acc.failedCount += r.failedCount || 0;
+      (acc, r2) => {
+        acc.requestsCount += r2.requestsCount || 0;
+        acc.cacheHitsCount += r2.cacheHitsCount || 0;
+        acc.costUnitsSum += r2.costUnitsSum || 0;
+        acc.failedCount += r2.failedCount || 0;
         return acc;
       },
       { requestsCount: 0, cacheHitsCount: 0, costUnitsSum: 0, failedCount: 0 }
@@ -59710,7 +73688,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (tenant.orgId && outcome2.revoked) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto69.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto81.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
           action: "api_key.revoked",
@@ -60245,6 +74223,26 @@ async function createOriginZeroApp(options = {}) {
       verifiedEmailGuard
     })
   );
+  const gieOntologyService = new OntologyService();
+  const gieEntityService = new EntityService({ ontologyService: gieOntologyService });
+  const gieRelationshipService = new RelationshipService({
+    ontologyService: gieOntologyService,
+    entityService: gieEntityService
+  });
+  const gieVerificationService = new VerificationService({
+    ontologyService: gieOntologyService,
+    entityService: gieEntityService,
+    relationshipService: gieRelationshipService
+  });
+  app.use(
+    "/api/v1/gie",
+    requireTenantAuth,
+    createGieRouter(gieOntologyService, {
+      entityService: gieEntityService,
+      relationshipService: gieRelationshipService,
+      verificationService: gieVerificationService
+    })
+  );
   app.use(
     createSaasRouter({
       config,
@@ -60380,7 +74378,7 @@ export class ErrorOverlay {}
       });
     } else {
       const distPath = path13.resolve(projectRoot, "dist");
-      app.use(express15.static(distPath, { index: false }));
+      app.use(express19.static(distPath, { index: false }));
       app.get("*", (_req, res) => {
         res.set({
           "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
