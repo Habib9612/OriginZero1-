@@ -114,6 +114,12 @@ export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
       sql: loadMigrationFile(path.join('migrations', '011_model_intelligence_observability_modelops.up.sql')),
       downSql: loadMigrationFile(path.join('migrations', '011_model_intelligence_observability_modelops.down.sql')),
     },
+    {
+      version: 12,
+      name: '012_model_intelligence_commercial_billing',
+      sql: loadMigrationFile(path.join('migrations', '012_model_intelligence_commercial_billing.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '012_model_intelligence_commercial_billing.down.sql')),
+    },
   ];
 }
 

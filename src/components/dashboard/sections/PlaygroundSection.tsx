@@ -1,10 +1,108 @@
-import { useEffect, useState } from 'react';
-import { AlertCircle, BookOpen, Check, ChevronDown, ChevronUp, Copy, Play, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  BookOpen,
+  Check,
+  Code2,
+  Copy,
+  Play,
+  RefreshCw,
+  Search,
+  Terminal,
+} from 'lucide-react';
 import { TierBadge } from '@/src/components/shared/tier-badge';
 import { Button } from '@/src/components/ui/button';
 import { ApiError, apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
 import type { ProjectSummary } from '@/src/components/dashboard/types';
+
+interface OpenApiEndpoint {
+  id: string;
+  method: string;
+  path: string;
+  tag: string;
+  summary: string;
+  description?: string;
+  security?: unknown[];
+  parameters?: Array<{ name: string; in: string; required?: boolean; schema?: Record<string, unknown> }>;
+  responses: Record<string, { description?: string }>;
+}
+
+interface WorkflowExample {
+  id: string;
+  title: string;
+  description: string;
+  curl: string;
+  typescript: string;
+  python: string;
+}
+
+const WORKFLOW_EXAMPLES = (originBase: string): WorkflowExample[] => [
+  {
+    id: 'retrieval',
+    title: '1. Web Retrieval & Cited Markdown',
+    description: 'Route URL extraction across GHOST -> LITE -> EDGE -> LIVE with quality telemetry.',
+    curl: `curl -X POST "${originBase}/api/retrieve" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d '{"url":"https://example.com","policy":"balanced"}'`,
+    typescript: `import { OriginZeroClient } from './sdk/typescript/originzeroClient';\nconst client = new OriginZeroClient({ baseUrl: "${originBase}", apiKey: process.env.ORIGINZERO_API_KEY! });\nconst res = await client.retrieveUrl({ url: "https://example.com", policy: "balanced" });\nconsole.log(res.selectedLayer, res.qualityScore);`,
+    python: `from originzero_client import OriginZeroClient\nclient = OriginZeroClient(base_url="${originBase}", api_key="oz_live_your_key")\nres = client.retrieve_url("https://example.com", policy="balanced")\nprint(res["selectedLayer"], res["qualityScore"])`,
+  },
+  {
+    id: 'spaces',
+    title: '2. Knowledge Ingestion & Spaces',
+    description: 'Organize immutable Raw Vault documents into permissioned Knowledge Spaces.',
+    curl: `curl -X POST "${originBase}/api/model-intelligence/spaces" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d '{"name":"Engineering Docs","visibility":"workspace"}'`,
+    typescript: `const space = await client.createSpace({ name: "Engineering Docs", visibility: "workspace" });\nconst artifacts = await client.listVaultArtifacts();`,
+    python: `space = client.create_space(name="Engineering Docs")\nartifacts = client.list_vault_artifacts()`,
+  },
+  {
+    id: 'hybrid',
+    title: '3. Hybrid Retrieval & Evidence',
+    description: 'Combine BM25 lexical search, semantic vector search, and RRF evidence attribution.',
+    curl: `curl -X POST "${originBase}/api/model-intelligence/retrieval/search" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d '{"query":"SOC2 encryption controls","mode":"hybrid","topK":8}'`,
+    typescript: `const hits = await client.searchHybrid({ query: "SOC2 encryption controls", mode: "hybrid", topK: 8 });\nconst ctx = await client.buildRetrievalContext({ query: "SOC2 encryption controls" });`,
+    python: `hits = client.search_hybrid("SOC2 encryption controls", mode="hybrid", top_k=8)\nctx = client.build_retrieval_context("SOC2 encryption controls")`,
+  },
+  {
+    id: 'workspace',
+    title: '4. AI Workspace & BYOM Chat',
+    description: 'Ask grounded questions across private Knowledge Spaces using your BYOM provider.',
+    curl: `curl -X POST "${originBase}/api/model-intelligence/workspaces/ws_123/chat" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d '{"message":"Summarize our incident SLA with citations"}'`,
+    typescript: `const answer = await client.chatWorkspace("ws_123", { message: "Summarize our incident SLA with citations" });`,
+    python: `answer = client.chat_workspace("ws_123", message="Summarize our incident SLA with citations")`,
+  },
+  {
+    id: 'connectors',
+    title: '5. Universal Connectors Sync',
+    description: 'Discover external sources and run incremental syncs into Vault & Spaces.',
+    curl: `curl -X POST "${originBase}/api/model-intelligence/connectors/conn_123/sync" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d '{"mode":"incremental"}'`,
+    typescript: `const catalog = await client.listConnectorCatalog();\nconst sync = await client.syncConnector("conn_123", { mode: "incremental" });`,
+    python: `catalog = client.list_connector_catalog()\nsync = client.sync_connector("conn_123", mode="incremental")`,
+  },
+  {
+    id: 'evaluation',
+    title: '6. Datasets & Model Evaluation',
+    description: 'Evaluate groundedness, citation fidelity, and hallucination rates across models.',
+    curl: `curl -X POST "${originBase}/api/model-intelligence/evaluation/runs" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d '{"datasetId":"ds_123","modelId":"mod_123","name":"Regression Check"}'`,
+    typescript: `const run = await client.runEvaluation({ datasetId: "ds_123", modelId: "mod_123", name: "Regression Check" });`,
+    python: `run = client.run_evaluation(dataset_id="ds_123", model_id="mod_123", name="Regression Check")`,
+  },
+  {
+    id: 'temporal',
+    title: '7. Temporal & ModelOps Drift',
+    description: 'Capture immutable historical web snapshots and inspect observability telemetry.',
+    curl: `curl -X POST "${originBase}/api/temporal/snapshot" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d '{"url":"https://docs.example.com/pricing"}'`,
+    typescript: `const snap = await client.captureSnapshot({ url: "https://docs.example.com/pricing" });\nconst obs = await client.getObservabilityOverview();`,
+    python: `snap = client.capture_snapshot("https://docs.example.com/pricing")\nobs = client.get_observability_overview()`,
+  },
+  {
+    id: 'billing',
+    title: '8. Idempotent Metering & Quotas',
+    description: 'Record deduplicated usage events and verify spending caps atomically.',
+    curl: `curl -X POST "${originBase}/api/commercial/usage/events" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Idempotency-Key: op_001" \\\n  -H "Content-Type: application/json" \\\n  -d '{"usageCategory":"model_inference","operationId":"op_001","idempotencyKey":"op_001","quantity":1,"enforceQuota":true}'`,
+    typescript: `const evt = await client.recordUsageEvent({\n  usageCategory: "model_inference",\n  operationId: "op_001",\n  idempotencyKey: "op_001",\n  quantity: 1,\n  enforceQuota: true,\n});`,
+    python: `evt = client.record_usage_event(\n    usage_category="model_inference",\n    operation_id="op_001",\n    idempotency_key="op_001",\n    quantity=1,\n    enforce_quota=True,\n)`,
+  },
+];
 
 export function PlaygroundSection({
   projects,
@@ -15,10 +113,11 @@ export function PlaygroundSection({
   selectedProjectId: string;
   initialShowDocs?: boolean;
 }) {
+  const [portalTab, setPortalTab] = useState<'playground' | 'reference' | 'guides'>(
+    initialShowDocs ? 'reference' : 'playground'
+  );
   const [url, setUrl] = useState('https://example.com');
-  const [policy, setPolicy] = useState<
-    'balanced' | 'lowest_cost' | 'lowest_latency' | 'max_freshness'
-  >('balanced');
+  const [policy, setPolicy] = useState<'balanced' | 'lowest_cost' | 'lowest_latency' | 'max_freshness'>('balanced');
   const [bypassCache, setBypassCache] = useState(false);
   const [allowBrowser, setAllowBrowser] = useState(true);
   const [maxAgeSeconds, setMaxAgeSeconds] = useState('300');
@@ -29,16 +128,54 @@ export function PlaygroundSection({
   }, [selectedProjectId]);
 
   const [loading, setLoading] = useState(false);
-  const [errorDetail, setErrorDetail] = useState<{
-    message: string;
-    status?: number;
-    code?: string;
-  } | null>(null);
+  const [errorDetail, setErrorDetail] = useState<{ message: string; status?: number; code?: string } | null>(null);
   const [result, setResult] = useState<any>(null);
   const [outputTab, setOutputTab] = useState<'markdown' | 'json' | 'trace'>('markdown');
   const [snippetLang, setSnippetLang] = useState<'curl' | 'typescript' | 'python'>('curl');
   const [copiedSnippet, setCopiedSnippet] = useState(false);
-  const [showDocs, setShowDocs] = useState(initialShowDocs);
+
+  // Live OpenAPI 3.1 explorer state
+  const [openApiEndpoints, setOpenApiEndpoints] = useState<OpenApiEndpoint[]>([]);
+  const [openApiLoading, setOpenApiLoading] = useState(false);
+  const [apiSearch, setApiSearch] = useState('');
+  const [selectedEndpointId, setSelectedEndpointId] = useState<string>('POST:/api/retrieve');
+  const [refLang, setRefLang] = useState<'curl' | 'typescript' | 'python'>('curl');
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>('retrieval');
+  const [workflowLang, setWorkflowLang] = useState<'curl' | 'typescript' | 'python'>('typescript');
+  const [copiedWorkflow, setCopiedWorkflow] = useState(false);
+
+  useEffect(() => {
+    if (portalTab !== 'reference' || openApiEndpoints.length > 0) return;
+    setOpenApiLoading(true);
+    fetch('/openapi.json')
+      .then((r) => r.json())
+      .then((spec) => {
+        const list: OpenApiEndpoint[] = [];
+        const pathsObj = spec?.paths || {};
+        for (const [pathStr, methods] of Object.entries<any>(pathsObj)) {
+          for (const [method, op] of Object.entries<any>(methods || {})) {
+            if (!['get', 'post', 'put', 'patch', 'delete'].includes(method.toLowerCase())) continue;
+            list.push({
+              id: `${method.toUpperCase()}:${pathStr}`,
+              method: method.toUpperCase(),
+              path: pathStr,
+              tag: op?.tags?.[0] || 'General',
+              summary: op?.summary || pathStr,
+              description: op?.description,
+              security: op?.security,
+              parameters: op?.parameters,
+              responses: op?.responses || {},
+            });
+          }
+        }
+        setOpenApiEndpoints(list);
+        if (list.length > 0 && !list.some((e) => e.id === selectedEndpointId)) {
+          setSelectedEndpointId(list[0].id);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setOpenApiLoading(false));
+  }, [portalTab, openApiEndpoints.length, selectedEndpointId]);
 
   const originBase =
     typeof window !== 'undefined' ? window.location.origin : 'https://originzero.dev';
@@ -56,41 +193,9 @@ export function PlaygroundSection({
   };
 
   const snippets: Record<'curl' | 'typescript' | 'python', string> = {
-    curl: `curl -X POST "${originBase}/api/retrieve" \\
-  -H "Authorization: Bearer oz_live_your_api_key" \\
-  -H "Content-Type: application/json" \\
-  -d '${JSON.stringify(payloadObj)}'`,
-    typescript: `const res = await fetch("${originBase}/api/retrieve", {
-  method: "POST",
-  headers: {
-    "Authorization": \`Bearer \${process.env.ORIGINZERO_API_KEY}\`,
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify(${JSON.stringify(payloadObj, null, 2)}),
-});
-
-if (!res.ok) {
-  const err = await res.json();
-  throw new Error(\`\${err.code}: \${err.error}\`);
-}
-
-const data = await res.json();
-console.log(data.selectedLayer, data.qualityScore, data.markdown);`,
-    python: `import os
-import requests
-
-resp = requests.post(
-    "${originBase}/api/retrieve",
-    headers={
-        "Authorization": f"Bearer {os.environ['ORIGINZERO_API_KEY']}",
-        "Content-Type": "application/json",
-    },
-    json=${JSON.stringify(payloadObj, null, 4)},
-    timeout=30,
-)
-resp.raise_for_status()
-payload = resp.json()
-print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
+    curl: `curl -X POST "${originBase}/api/retrieve" \\\n  -H "Authorization: Bearer oz_live_your_api_key" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(payloadObj)}'`,
+    typescript: `import { OriginZeroClient } from './sdk/typescript/originzeroClient';\n\nconst client = new OriginZeroClient({\n  baseUrl: "${originBase}",\n  apiKey: process.env.ORIGINZERO_API_KEY!,\n});\n\nconst data = await client.retrieveUrl(${JSON.stringify(payloadObj, null, 2)});\nconsole.log(data.selectedLayer, data.qualityScore, data.markdown);`,
+    python: `import os\nfrom sdk.python.originzero_client import OriginZeroClient\n\nclient = OriginZeroClient(base_url="${originBase}", api_key=os.environ["ORIGINZERO_API_KEY"])\npayload = client.retrieve_url(\n    url="${url}",\n    policy="${policy}",\n)\nprint(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
   };
 
   const handleExecute = async (e: React.FormEvent) => {
@@ -118,9 +223,7 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
       if (err instanceof ApiError) {
         setErrorDetail({ message: err.message, status: err.status, code: err.code });
       } else {
-        setErrorDetail({
-          message: err instanceof Error ? err.message : 'Retrieval execution failed.',
-        });
+        setErrorDetail({ message: err instanceof Error ? err.message : 'Retrieval execution failed.' });
       }
     } finally {
       setLoading(false);
@@ -135,398 +238,592 @@ print(payload["selectedLayer"], payload["qualityScore"], payload["markdown"])`,
     } catch {}
   };
 
+  const filteredEndpoints = useMemo(() => {
+    const q = apiSearch.trim().toLowerCase();
+    if (!q) return openApiEndpoints;
+    return openApiEndpoints.filter(
+      (ep) =>
+        ep.path.toLowerCase().includes(q) ||
+        ep.summary.toLowerCase().includes(q) ||
+        ep.tag.toLowerCase().includes(q) ||
+        ep.method.toLowerCase().includes(q)
+    );
+  }, [openApiEndpoints, apiSearch]);
+
+  const endpointsByTag = useMemo(() => {
+    const groups = new Map<string, OpenApiEndpoint[]>();
+    for (const ep of filteredEndpoints) {
+      const list = groups.get(ep.tag) || [];
+      list.push(ep);
+      groups.set(ep.tag, list);
+    }
+    return Array.from(groups.entries());
+  }, [filteredEndpoints]);
+
+  const activeEndpoint =
+    openApiEndpoints.find((ep) => ep.id === selectedEndpointId) || filteredEndpoints[0] || null;
+
+  const activeEndpointCode = useMemo(() => {
+    if (!activeEndpoint) return '';
+    const hasBody = ['POST', 'PUT', 'PATCH'].includes(activeEndpoint.method);
+    const fullUrl = `${originBase}${activeEndpoint.path}`;
+    if (refLang === 'curl') {
+      return hasBody
+        ? `curl -X ${activeEndpoint.method} "${fullUrl}" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d '{}'`
+        : `curl -X ${activeEndpoint.method} "${fullUrl}" \\\n  -H "Authorization: Bearer oz_live_your_key"`;
+    }
+    if (refLang === 'typescript') {
+      return `const res = await fetch("${fullUrl}", {\n  method: "${activeEndpoint.method}",\n  headers: {\n    Authorization: \`Bearer \${process.env.ORIGINZERO_API_KEY}\`,\n    "Content-Type": "application/json",\n  },${hasBody ? `\n  body: JSON.stringify({}),` : ''}\n});\nconst data = await res.json();`;
+    }
+    return `import os, requests\n\nresp = requests.request(\n    "${activeEndpoint.method}",\n    "${fullUrl}",\n    headers={"Authorization": f"Bearer {os.environ['ORIGINZERO_API_KEY']}"},${hasBody ? `\n    json={},` : ''}\n    timeout=30,\n)\nprint(resp.json())`;
+  }, [activeEndpoint, originBase, refLang]);
+
+  const workflows = useMemo(() => WORKFLOW_EXAMPLES(originBase), [originBase]);
+  const activeWorkflow = workflows.find((w) => w.id === selectedWorkflowId) || workflows[0];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
-            API Playground &amp; Reference
+            Developer Portal &amp; Interactive Playground
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Execute real requests through POST /api/retrieve and inspect layer escalation, cache behavior, Markdown/JSON extraction, and REST contracts.
+            Execute live API calls, browse the live OpenAPI 3.1 explorer, and copy TypeScript / Python SDK workflows.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowDocs((prev) => !prev)}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-brand-accent/40 hover:bg-secondary transition-colors cursor-pointer whitespace-nowrap"
-        >
-          <BookOpen className="size-3.5 text-brand-accent" />
-          <span>{showDocs ? 'Hide API Reference' : 'API Reference & Error Codes'}</span>
-          {showDocs ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-        </button>
-      </div>
 
-      <div className="rounded-xl border border-border bg-card p-6">
-        <form onSubmit={handleExecute} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <label htmlFor="dash-pg-url" className="mb-1.5 block text-xs font-medium text-foreground">
-                Target URL
-              </label>
-              <input
-                id="dash-pg-url"
-                type="url"
-                required
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://example.com"
-                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
-              />
-            </div>
-
-            <div className="lg:col-span-3">
-              <label htmlFor="dash-pg-policy" className="mb-1.5 block text-xs font-medium text-foreground">
-                Policy
-              </label>
-              <select
-                id="dash-pg-policy"
-                value={policy}
-                onChange={(e) => setPolicy(e.target.value as any)}
-                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
-              >
-                <option value="balanced">balanced</option>
-                <option value="lowest_cost">lowest_cost</option>
-                <option value="lowest_latency">lowest_latency</option>
-                <option value="max_freshness">max_freshness</option>
-              </select>
-            </div>
-
-            <div className="lg:col-span-2">
-              <label htmlFor="dash-pg-maxage" className="mb-1.5 block text-xs font-medium text-foreground">
-                maxAgeSeconds
-              </label>
-              <input
-                id="dash-pg-maxage"
-                type="number"
-                min={0}
-                max={86400}
-                value={maxAgeSeconds}
-                onChange={(e) => setMaxAgeSeconds(e.target.value)}
-                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
-              />
-            </div>
-
-            <div className="lg:col-span-2">
-              <label htmlFor="dash-pg-project" className="mb-1.5 block text-xs font-medium text-foreground">
-                Project Scope
-              </label>
-              <select
-                id="dash-pg-project"
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
-              >
-                <option value="">Workspace default</option>
-                {projects.map((p) => (
-                  <option key={p.projectId} value={p.projectId}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
-            <div className="flex flex-wrap items-center gap-5 text-xs text-foreground">
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={bypassCache}
-                  onChange={(e) => setBypassCache(e.target.checked)}
-                  className="accent-brand-accent"
-                />
-                <span>Bypass GHOST Cache</span>
-              </label>
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allowBrowser}
-                  onChange={(e) => setAllowBrowser(e.target.checked)}
-                  className="accent-brand-accent"
-                />
-                <span>Allow LIVE Browser Escalation</span>
-              </label>
-            </div>
-
-            <Button type="submit" disabled={loading} className="min-h-[42px] cursor-pointer">
-              {loading ? <RefreshCw className="size-4 animate-spin" /> : <Play className="size-4" />}
-              <span>{loading ? 'Executing...' : 'Execute Request'}</span>
-            </Button>
-          </div>
-        </form>
-      </div>
-
-      {/* Multi-language Live Request Snippet */}
-      <div className="overflow-hidden rounded-xl border border-[#1B2438] bg-[#060913] shadow-obsidian">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1B2438] bg-[#0C1222] px-4 py-2.5">
-          <div className="flex items-center gap-1.5">
-            {(['curl', 'typescript', 'python'] as const).map((lang) => (
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/40 p-1">
+          {(
+            [
+              { id: 'playground', label: 'Live Playground', icon: Play },
+              { id: 'reference', label: 'OpenAPI 3.1 Explorer', icon: Code2 },
+              { id: 'guides', label: 'Workflows & Guides', icon: BookOpen },
+            ] as const
+          ).map((t) => {
+            const Icon = t.icon;
+            const active = portalTab === t.id;
+            return (
               <button
-                key={lang}
+                key={t.id}
                 type="button"
-                onClick={() => setSnippetLang(lang)}
+                onClick={() => setPortalTab(t.id)}
                 className={cn(
-                  'rounded-md px-3 py-1 font-mono text-xs font-medium transition-colors cursor-pointer',
-                  snippetLang === lang
-                    ? 'bg-brand-accent text-white'
-                    : 'text-slate-400 hover:bg-[#141D33] hover:text-slate-100'
+                  'inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
+                  active
+                    ? 'bg-card text-foreground shadow-subtle'
+                    : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                {lang}
+                <Icon className="size-3.5 text-brand-accent" />
+                <span>{t.label}</span>
               </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => void handleCopySnippet()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#243049] bg-[#060913] px-3 py-1 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white cursor-pointer whitespace-nowrap"
-          >
-            {copiedSnippet ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
-            <span>{copiedSnippet ? 'Copied' : `Copy ${snippetLang}`}</span>
-          </button>
+            );
+          })}
         </div>
-        <pre className="overflow-x-auto p-5 font-mono text-xs leading-relaxed text-slate-100">
-          {snippets[snippetLang]}
-        </pre>
       </div>
 
-      {errorDetail && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/80 p-4 font-mono text-xs text-red-900"
-        >
-          <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
-          <div>
-            <div className="font-semibold">
-              {errorDetail.status ? `HTTP ${errorDetail.status}` : 'REQUEST_FAILED'}
-              {errorDetail.code ? ` · ${errorDetail.code}` : ''}
-            </div>
-            <p className="mt-1 text-red-800/80">{errorDetail.message}</p>
-          </div>
-        </div>
-      )}
+      {/* TAB 1: LIVE INTERACTIVE PLAYGROUND */}
+      {portalTab === 'playground' && (
+        <div className="space-y-6">
+          <div className="rounded-xl border border-border bg-card p-6">
+            <form onSubmit={handleExecute} className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="lg:col-span-5">
+                  <label htmlFor="dash-pg-url" className="mb-1.5 block text-xs font-medium text-foreground">
+                    Target URL
+                  </label>
+                  <input
+                    id="dash-pg-url"
+                    type="url"
+                    required
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder="https://example.com"
+                    className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                  />
+                </div>
 
-      {result && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-xl border border-border bg-card font-mono text-xs sm:grid-cols-6">
-            <div className="p-3.5">
-              <div className="text-muted-foreground">HTTP Status</div>
-              <div className="mt-1 font-semibold tabular-nums text-emerald-700">
-                {result.httpStatus}
+                <div className="lg:col-span-3">
+                  <label htmlFor="dash-pg-policy" className="mb-1.5 block text-xs font-medium text-foreground">
+                    Policy
+                  </label>
+                  <select
+                    id="dash-pg-policy"
+                    value={policy}
+                    onChange={(e) => setPolicy(e.target.value as any)}
+                    className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                  >
+                    <option value="balanced">balanced</option>
+                    <option value="lowest_cost">lowest_cost</option>
+                    <option value="lowest_latency">lowest_latency</option>
+                    <option value="max_freshness">max_freshness</option>
+                  </select>
+                </div>
+
+                <div className="lg:col-span-2">
+                  <label htmlFor="dash-pg-maxage" className="mb-1.5 block text-xs font-medium text-foreground">
+                    maxAgeSeconds
+                  </label>
+                  <input
+                    id="dash-pg-maxage"
+                    type="number"
+                    min={0}
+                    max={86400}
+                    value={maxAgeSeconds}
+                    onChange={(e) => setMaxAgeSeconds(e.target.value)}
+                    className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                  />
+                </div>
+
+                <div className="lg:col-span-2">
+                  <label htmlFor="dash-pg-project" className="mb-1.5 block text-xs font-medium text-foreground">
+                    Project Scope
+                  </label>
+                  <select
+                    id="dash-pg-project"
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
+                    className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                  >
+                    <option value="">Workspace default</option>
+                    {projects.map((p) => (
+                      <option key={p.projectId} value={p.projectId}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
-            </div>
-            <div className="p-3.5">
-              <div className="text-muted-foreground">Outcome</div>
-              <div className="mt-1 font-semibold text-foreground">
-                {result.resultStatus || 'success'}
+
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
+                <div className="flex flex-wrap items-center gap-5 text-xs text-foreground">
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={bypassCache}
+                      onChange={(e) => setBypassCache(e.target.checked)}
+                      className="accent-brand-accent"
+                    />
+                    <span>Bypass GHOST Cache</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={allowBrowser}
+                      onChange={(e) => setAllowBrowser(e.target.checked)}
+                      className="accent-brand-accent"
+                    />
+                    <span>Allow LIVE Browser Escalation</span>
+                  </label>
+                </div>
+
+                <Button type="submit" disabled={loading} className="min-h-[42px] cursor-pointer">
+                  {loading ? <RefreshCw className="size-4 animate-spin" /> : <Play className="size-4" />}
+                  <span>{loading ? 'Executing...' : 'Execute Request'}</span>
+                </Button>
               </div>
-            </div>
-            <div className="p-3.5">
-              <div className="text-muted-foreground">Selected Layer</div>
-              <div className="mt-1.5">
-                <TierBadge label={result.selectedLayer} />
-              </div>
-            </div>
-            <div className="p-3.5">
-              <div className="text-muted-foreground">Cache Status</div>
-              <div className="mt-1 font-semibold text-foreground">{result.cacheStatus}</div>
-            </div>
-            <div className="p-3.5">
-              <div className="text-muted-foreground">Latency</div>
-              <div className="mt-1 font-semibold tabular-nums text-foreground">
-                {result.latencyMs} ms
-              </div>
-            </div>
-            <div className="p-3.5">
-              <div className="text-muted-foreground">Quality Score</div>
-              <div className="mt-1 font-semibold tabular-nums text-brand-accent">
-                {result.qualityScore}/100
-              </div>
-            </div>
+            </form>
           </div>
 
-          <div className="rounded-xl border border-border bg-card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/50 px-5 py-3">
-              <div className="flex items-center gap-2">
-                {(['markdown', 'json', 'trace'] as const).map((tab) => (
+          <div className="overflow-hidden rounded-xl border border-[#1B2438] bg-[#060913] shadow-obsidian">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1B2438] bg-[#0C1222] px-4 py-2.5">
+              <div className="flex items-center gap-1.5">
+                {(['curl', 'typescript', 'python'] as const).map((lang) => (
                   <button
-                    key={tab}
+                    key={lang}
                     type="button"
-                    onClick={() => setOutputTab(tab)}
+                    onClick={() => setSnippetLang(lang)}
                     className={cn(
-                      'rounded-lg px-3 py-1 font-mono text-xs font-medium transition-colors cursor-pointer',
-                      outputTab === tab
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-card hover:text-foreground'
+                      'rounded-md px-3 py-1 font-mono text-xs font-medium transition-colors cursor-pointer',
+                      snippetLang === lang
+                        ? 'bg-brand-accent text-white'
+                        : 'text-slate-400 hover:bg-[#141D33] hover:text-slate-100'
                     )}
                   >
-                    {tab === 'markdown'
-                      ? 'Markdown'
-                      : tab === 'json'
-                        ? 'Structured JSON'
-                        : 'Pipeline Trace'}
+                    {lang}
                   </button>
                 ))}
               </div>
-              <span className="font-mono text-[11px] text-muted-foreground">{result.requestId}</span>
+              <button
+                type="button"
+                onClick={() => void handleCopySnippet()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#243049] bg-[#060913] px-3 py-1 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white cursor-pointer whitespace-nowrap"
+              >
+                {copiedSnippet ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
+                <span>{copiedSnippet ? 'Copied' : `Copy ${snippetLang}`}</span>
+              </button>
+            </div>
+            <pre className="overflow-x-auto p-5 font-mono text-xs leading-relaxed text-slate-100">
+              {snippets[snippetLang]}
+            </pre>
+          </div>
+
+          {errorDetail && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/80 p-4 font-mono text-xs text-red-900"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
+              <div>
+                <div className="font-semibold">
+                  {errorDetail.status ? `HTTP ${errorDetail.status}` : 'REQUEST_FAILED'}
+                  {errorDetail.code ? ` · ${errorDetail.code}` : ''}
+                </div>
+                <p className="mt-1 text-red-800/80">{errorDetail.message}</p>
+              </div>
+            </div>
+          )}
+
+          {result && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-xl border border-border bg-card font-mono text-xs sm:grid-cols-6">
+                <div className="p-3.5">
+                  <div className="text-muted-foreground">HTTP Status</div>
+                  <div className="mt-1 font-semibold tabular-nums text-emerald-700">{result.httpStatus}</div>
+                </div>
+                <div className="p-3.5">
+                  <div className="text-muted-foreground">Outcome</div>
+                  <div className="mt-1 font-semibold text-foreground">{result.resultStatus || 'success'}</div>
+                </div>
+                <div className="p-3.5">
+                  <div className="text-muted-foreground">Selected Layer</div>
+                  <div className="mt-1.5">
+                    <TierBadge label={result.selectedLayer} />
+                  </div>
+                </div>
+                <div className="p-3.5">
+                  <div className="text-muted-foreground">Cache Status</div>
+                  <div className="mt-1 font-semibold text-foreground">{result.cacheStatus}</div>
+                </div>
+                <div className="p-3.5">
+                  <div className="text-muted-foreground">Latency</div>
+                  <div className="mt-1 font-semibold tabular-nums text-foreground">{result.latencyMs} ms</div>
+                </div>
+                <div className="p-3.5">
+                  <div className="text-muted-foreground">Quality Score</div>
+                  <div className="mt-1 font-semibold tabular-nums text-brand-accent">
+                    {result.qualityScore}/100
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/50 px-5 py-3">
+                  <div className="flex items-center gap-2">
+                    {(['markdown', 'json', 'trace'] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setOutputTab(tab)}
+                        className={cn(
+                          'rounded-lg px-3 py-1 font-mono text-xs font-medium transition-colors cursor-pointer',
+                          outputTab === tab
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-muted-foreground hover:bg-card hover:text-foreground'
+                        )}
+                      >
+                        {tab === 'markdown' ? 'Markdown' : tab === 'json' ? 'Structured JSON' : 'Pipeline Trace'}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="font-mono text-[11px] text-muted-foreground">{result.requestId}</span>
+                </div>
+
+                <div className="p-5">
+                  {outputTab === 'markdown' && (
+                    <pre className="max-h-[420px] overflow-y-auto rounded-lg border border-[#1B2438] bg-[#060913] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
+                      {result.markdown || '(Empty response)'}
+                    </pre>
+                  )}
+                  {outputTab === 'json' && (
+                    <pre className="max-h-[420px] overflow-y-auto rounded-lg border border-[#1B2438] bg-[#060913] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-emerald-300">
+                      {JSON.stringify(result.structuredJson, null, 2)}
+                    </pre>
+                  )}
+                  {outputTab === 'trace' && (
+                    <div className="space-y-3 font-mono text-xs">
+                      <div className="rounded-lg bg-secondary/75 p-3 text-foreground">{result.reason}</div>
+                      <div className="divide-y divide-border rounded-lg border border-border bg-card">
+                        {(result.steps || []).map((s: any, idx: number) => (
+                          <div key={idx} className="p-3.5">
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-foreground">{s.stage}</span>
+                              <span className="tabular-nums text-muted-foreground">
+                                {s.outcome} · {s.durationMs} ms
+                              </span>
+                            </div>
+                            <p className="mt-1 text-muted-foreground">{s.detail}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: SCALAR-INSPIRED 3-COLUMN OPENAPI 3.1 EXPLORER */}
+      {portalTab === 'reference' && (
+        <div className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-card overflow-hidden lg:grid-cols-12">
+          {/* Column 1: Endpoint Navigator */}
+          <div className="border-b border-border bg-[#F8FAFC] p-4 lg:col-span-4 lg:border-r lg:border-b-0 max-h-[680px] overflow-y-auto">
+            <div className="relative mb-3">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="search"
+                value={apiSearch}
+                onChange={(e) => setApiSearch(e.target.value)}
+                placeholder="Filter endpoints or tags..."
+                className="w-full rounded-lg border border-border bg-white py-2 pr-3 pl-8 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+              />
             </div>
 
-            <div className="p-5">
-              {outputTab === 'markdown' && (
-                <pre className="max-h-[420px] overflow-y-auto rounded-lg border border-[#1B2438] bg-[#060913] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
-                  {result.markdown || '(Empty response)'}
-                </pre>
-              )}
-              {outputTab === 'json' && (
-                <pre className="max-h-[420px] overflow-y-auto rounded-lg border border-[#1B2438] bg-[#060913] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-emerald-300">
-                  {JSON.stringify(result.structuredJson, null, 2)}
-                </pre>
-              )}
-              {outputTab === 'trace' && (
-                <div className="space-y-3 font-mono text-xs">
-                  <div className="rounded-lg bg-secondary/75 p-3 text-foreground">
-                    {result.reason}
+            {openApiLoading ? (
+              <div className="py-12 text-center font-mono text-xs text-muted-foreground">
+                Loading live /openapi.json...
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {endpointsByTag.map(([tag, eps]) => (
+                  <div key={tag}>
+                    <div className="px-1.5 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {tag}
+                    </div>
+                    <div className="space-y-0.5">
+                      {eps.map((ep) => {
+                        const active = activeEndpoint?.id === ep.id;
+                        return (
+                          <button
+                            key={ep.id}
+                            type="button"
+                            onClick={() => setSelectedEndpointId(ep.id)}
+                            className={cn(
+                              'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left font-mono text-[11px] transition-colors cursor-pointer',
+                              active
+                                ? 'bg-primary text-primary-foreground'
+                                : 'text-foreground hover:bg-white'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'w-11 shrink-0 font-semibold',
+                                active
+                                  ? 'text-indigo-200'
+                                  : ep.method === 'GET'
+                                    ? 'text-emerald-700'
+                                    : ep.method === 'POST'
+                                      ? 'text-brand-accent'
+                                      : 'text-amber-700'
+                              )}
+                            >
+                              {ep.method}
+                            </span>
+                            <span className="truncate">{ep.path}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="divide-y divide-border rounded-lg border border-border bg-card">
-                    {(result.steps || []).map((s: any, idx: number) => (
-                      <div key={idx} className="p-3.5">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-foreground">{s.stage}</span>
-                          <span className="tabular-nums text-muted-foreground">
-                            {s.outcome} · {s.durationMs} ms
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Column 2 & 3: Endpoint Spec & Generated Client Examples */}
+          <div className="p-6 lg:col-span-8 space-y-6">
+            {activeEndpoint ? (
+              <>
+                <div className="border-b border-border pb-4">
+                  <div className="font-mono text-xs text-brand-accent">{activeEndpoint.tag}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                    <span className="font-mono text-xs font-bold uppercase text-foreground">
+                      {activeEndpoint.method}
+                    </span>
+                    <code className="font-mono text-sm font-semibold text-foreground">
+                      {activeEndpoint.path}
+                    </code>
+                  </div>
+                  <h3 className="mt-2 font-display text-base font-semibold text-foreground">
+                    {activeEndpoint.summary}
+                  </h3>
+                  {activeEndpoint.description && (
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {activeEndpoint.description}
+                    </p>
+                  )}
+                </div>
+
+                {activeEndpoint.parameters && activeEndpoint.parameters.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="font-mono text-[11px] font-semibold uppercase text-muted-foreground">
+                      Parameters
+                    </h4>
+                    <div className="divide-y divide-border rounded-lg border border-border font-mono text-xs">
+                      {activeEndpoint.parameters.map((p) => (
+                        <div key={p.name} className="flex items-center justify-between px-3 py-2">
+                          <span>
+                            <span className="font-semibold text-foreground">{p.name}</span>{' '}
+                            <span className="text-muted-foreground">({p.in})</span>
+                          </span>
+                          <span className="text-muted-foreground">
+                            {String(p.schema?.type || 'string')}
+                            {p.required ? ' · required' : ''}
                           </span>
                         </div>
-                        <p className="mt-1 text-muted-foreground">{s.detail}</p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <h4 className="font-mono text-[11px] font-semibold uppercase text-muted-foreground">
+                    Response Codes
+                  </h4>
+                  <div className="divide-y divide-border rounded-lg border border-border font-mono text-xs">
+                    {Object.entries(activeEndpoint.responses).map(([code, r]) => (
+                      <div key={code} className="flex items-center justify-between px-3 py-2">
+                        <span className="font-semibold text-foreground">HTTP {code}</span>
+                        <span className="text-muted-foreground">{r.description || 'Success'}</span>
                       </div>
                     ))}
                   </div>
                 </div>
-              )}
-            </div>
+
+                <div className="overflow-hidden rounded-xl border border-[#1B2438] bg-[#060913]">
+                  <div className="flex items-center justify-between border-b border-[#1B2438] bg-[#0C1222] px-4 py-2">
+                    <div className="flex items-center gap-1.5">
+                      {(['curl', 'typescript', 'python'] as const).map((lang) => (
+                        <button
+                          key={lang}
+                          type="button"
+                          onClick={() => setRefLang(lang)}
+                          className={cn(
+                            'rounded px-2.5 py-1 font-mono text-[11px] font-medium cursor-pointer',
+                            refLang === lang ? 'bg-brand-accent text-white' : 'text-slate-400 hover:text-white'
+                          )}
+                        >
+                          {lang}
+                        </button>
+                      ))}
+                    </div>
+                    <a
+                      href="/openapi.json"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono text-[11px] text-slate-300 hover:text-white underline"
+                    >
+                      /openapi.json
+                    </a>
+                  </div>
+                  <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-slate-100">
+                    {activeEndpointCode}
+                  </pre>
+                </div>
+              </>
+            ) : (
+              <div className="py-12 text-center font-mono text-xs text-muted-foreground">
+                Select an endpoint from the left OpenAPI navigator.
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Collapsible REST API Reference & Error Codes */}
-      {showDocs && (
-        <div className="space-y-5 border-t border-border pt-6">
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-border bg-card p-6 space-y-3">
-              <h3 className="font-display text-sm font-semibold text-foreground">Authentication</h3>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Pass a workspace API key (<code className="font-mono text-foreground">oz_live_...</code> for production or <code className="font-mono text-foreground">oz_test_...</code> for development) using either header:
-              </p>
-              <pre className="rounded-lg border border-[#1B2438] bg-[#060913] p-3 font-mono text-xs text-slate-100">
-                {`Authorization: Bearer oz_live_...\n# or\nX-API-Key: oz_live_...`}
-              </pre>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Keys can be scoped to specific Projects, renamed, rotated (<code className="font-mono text-foreground">POST /api/keys/:keyId/rotate</code>), and immediately revoked (<code className="font-mono text-foreground">POST /api/keys/revoke</code>).
-              </p>
+      {/* TAB 3: WORKFLOW EXAMPLES & DEVELOPER GUIDES */}
+      {portalTab === 'guides' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-card p-6 lg:grid-cols-12">
+            <div className="space-y-1.5 lg:col-span-4">
+              <div className="pb-2 font-mono text-[11px] font-semibold uppercase text-muted-foreground">
+                8 Core API Workflows
+              </div>
+              {workflows.map((wf) => (
+                <button
+                  key={wf.id}
+                  type="button"
+                  onClick={() => setSelectedWorkflowId(wf.id)}
+                  className={cn(
+                    'flex w-full items-start gap-2 rounded-lg border px-3 py-2.5 text-left text-xs transition-colors cursor-pointer',
+                    activeWorkflow.id === wf.id
+                      ? 'border-brand-accent bg-indigo-50/40 font-semibold text-foreground'
+                      : 'border-transparent hover:bg-secondary/60 text-muted-foreground'
+                  )}
+                >
+                  <Terminal className="mt-0.5 size-3.5 shrink-0 text-brand-accent" />
+                  <span>{wf.title}</span>
+                </button>
+              ))}
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-6 space-y-3">
+            <div className="lg:col-span-8 space-y-3">
+              <div>
+                <h3 className="font-display text-sm font-semibold text-foreground">{activeWorkflow.title}</h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">{activeWorkflow.description}</p>
+              </div>
+              <div className="overflow-hidden rounded-xl border border-[#1B2438] bg-[#060913]">
+                <div className="flex items-center justify-between border-b border-[#1B2438] bg-[#0C1222] px-4 py-2">
+                  <div className="flex items-center gap-1.5">
+                    {(['curl', 'typescript', 'python'] as const).map((lang) => (
+                      <button
+                        key={lang}
+                        type="button"
+                        onClick={() => setWorkflowLang(lang)}
+                        className={cn(
+                          'rounded px-2.5 py-1 font-mono text-[11px] font-medium cursor-pointer',
+                          workflowLang === lang ? 'bg-brand-accent text-white' : 'text-slate-400 hover:text-white'
+                        )}
+                      >
+                        {lang}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(activeWorkflow[workflowLang]);
+                      setCopiedWorkflow(true);
+                      setTimeout(() => setCopiedWorkflow(false), 1500);
+                    }}
+                    className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-300 hover:text-white cursor-pointer"
+                  >
+                    {copiedWorkflow ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
+                    <span>{copiedWorkflow ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+                <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-slate-100">
+                  {activeWorkflow[workflowLang]}
+                </pre>
+              </div>
+              <div className="font-mono text-[11px] text-muted-foreground">
+                Official SDK clients: <code className="text-foreground">sdk/typescript/originzeroClient.ts</code> &amp;{' '}
+                <code className="text-foreground">sdk/python/originzero_client.py</code>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="rounded-xl border border-border bg-card p-6 space-y-2.5">
               <h3 className="font-display text-sm font-semibold text-foreground">
-                Rate Limits &amp; Response Headers
+                Authentication &amp; Idempotency
               </h3>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Every response from <code className="font-mono text-foreground">/api/retrieve</code> exposes per-tenant sliding-window rate headers and retrieval metadata:
+                Authenticate all SDK requests with <code className="font-mono text-foreground">Authorization: Bearer oz_live_...</code> or{' '}
+                <code className="font-mono text-foreground">X-API-Key</code>. Pass <code className="font-mono text-foreground">Idempotency-Key</code> on metered events to prevent duplicate billing during network retries.
               </p>
-              <ul className="space-y-1.5 font-mono text-xs text-foreground">
-                <li>X-RateLimit-Limit / X-RateLimit-Remaining / X-RateLimit-Reset</li>
-                <li>X-OriginZero-Request-Id — Unique persisted audit identifier</li>
-                <li>X-OriginZero-Trace-Id — OpenTelemetry distributed trace ID</li>
-                <li>X-OriginZero-Layer — Selected layer (ghost_cache, lite_http, live_browser)</li>
-                <li>X-OriginZero-Cache — HIT, REVALIDATED_304, MISS, or BYPASS</li>
-              </ul>
             </div>
-          </div>
 
-          <div className="rounded-xl border border-border bg-card p-6 space-y-4">
-            <h3 className="font-display text-sm font-semibold text-foreground">
-              Request Parameters (POST /api/retrieve)
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left font-mono text-xs">
-                <thead className="border-b border-border text-muted-foreground uppercase">
-                  <tr>
-                    <th className="pb-2.5 pr-4 font-medium">Field</th>
-                    <th className="pb-2.5 pr-4 font-medium">Type</th>
-                    <th className="pb-2.5 pr-4 font-medium">Default</th>
-                    <th className="pb-2.5 font-medium">Description</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border text-foreground">
-                  <tr>
-                    <td className="py-2.5 pr-4 font-semibold">url</td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">string (required)</td>
-                    <td className="py-2.5 pr-4">—</td>
-                    <td className="py-2.5 text-muted-foreground">Public http:// or https:// target URL (SSRF-validated).</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 pr-4 font-semibold">policy</td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">enum</td>
-                    <td className="py-2.5 pr-4">balanced</td>
-                    <td className="py-2.5 text-muted-foreground">balanced, lowest_cost, lowest_latency, or max_freshness.</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 pr-4 font-semibold">bypassCache</td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">boolean</td>
-                    <td className="py-2.5 pr-4">false</td>
-                    <td className="py-2.5 text-muted-foreground">Skips GHOST cache lookup and forces fresh origin retrieval.</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 pr-4 font-semibold">allowBrowser</td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">boolean</td>
-                    <td className="py-2.5 pr-4">true</td>
-                    <td className="py-2.5 text-muted-foreground">Allows EDGE to escalate sparse/SPA pages to isolated Chromium LIVE.</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 pr-4 font-semibold">maxAgeSeconds</td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">integer (0..86400)</td>
-                    <td className="py-2.5 pr-4">300</td>
-                    <td className="py-2.5 text-muted-foreground">Maximum acceptable cached age before conditional 304 revalidation.</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 pr-4 font-semibold">projectId</td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">string (optional)</td>
-                    <td className="py-2.5 pr-4">key project</td>
-                    <td className="py-2.5 text-muted-foreground">Attributes usage and trace logs to a specific workspace project.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-6 space-y-3">
-            <h3 className="font-display text-sm font-semibold text-foreground">
-              Structured Error Codes
-            </h3>
-            <div className="grid grid-cols-1 gap-2 font-mono text-xs sm:grid-cols-2">
-              <div className="rounded-lg bg-secondary/65 p-3">
-                <span className="font-semibold text-foreground">400 VALIDATION_ERROR / SSRF_BLOCKED</span>
-                <p className="mt-1 text-muted-foreground">
-                  Invalid payload or private/metadata IP range blocked.
-                </p>
-              </div>
-              <div className="rounded-lg bg-secondary/65 p-3">
-                <span className="font-semibold text-foreground">401 UNAUTHORIZED</span>
-                <p className="mt-1 text-muted-foreground">
-                  Missing, expired, or revoked API key or workspace session.
-                </p>
-              </div>
-              <div className="rounded-lg bg-secondary/65 p-3">
-                <span className="font-semibold text-foreground">402 QUOTA_EXCEEDED</span>
-                <p className="mt-1 text-muted-foreground">
-                  Monthly workspace request or retrieval credit allowance exhausted.
-                </p>
-              </div>
-              <div className="rounded-lg bg-secondary/65 p-3">
-                <span className="font-semibold text-foreground">429 RATE_LIMITED / 503 CIRCUIT_OPEN</span>
-                <p className="mt-1 text-muted-foreground">
-                  Tenant rate budget exceeded or target origin circuit breaker tripped.
-                </p>
-              </div>
+            <div className="rounded-xl border border-border bg-card p-6 space-y-2.5">
+              <h3 className="font-display text-sm font-semibold text-foreground">
+                Rate Limits &amp; Webhook Verification
+              </h3>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Every response includes <code className="font-mono text-foreground">X-RateLimit-Limit</code>,{' '}
+                <code className="font-mono text-foreground">X-RateLimit-Remaining</code>, and <code className="font-mono text-foreground">X-RateLimit-Reset</code>. Payment and connector webhooks verify HMAC-SHA256 signatures with timestamp replay protection.
+              </p>
             </div>
           </div>
         </div>

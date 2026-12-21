@@ -509,6 +509,13 @@ export function buildOpenApiSpec(ctx: DiscoveryContext) {
     tags: [
       {name: 'System', description: 'Unauthenticated health and discovery endpoints.'},
       {name: 'Retrieval', description: 'Core web retrieval and cited research endpoints.'},
+      {name: 'Knowledge Vault & Spaces', description: 'Private document storage, extraction, and governed Knowledge Spaces.'},
+      {name: 'Hybrid Retrieval', description: 'Lexical, semantic vector, structured, and RRF evidence retrieval.'},
+      {name: 'AI Workspace & BYOM', description: 'External model connections and grounded conversational AI Workspaces.'},
+      {name: 'Connectors', description: 'Universal connectors, discovery, and incremental synchronization.'},
+      {name: 'Training & Evaluation', description: 'Dataset generation and model evaluation suites.'},
+      {name: 'Temporal & ModelOps', description: 'Temporal snapshots, drift detection, and continuous observability.'},
+      {name: 'Commercial & Billing', description: 'Self-serve onboarding, idempotent usage metering, quotas, plans, and invoices.'},
       {name: 'MCP', description: 'Model Context Protocol status and transport metadata.'},
       {name: 'Registry', description: 'Source Intelligence Registry (shadow observation mode).'},
       {name: 'Benchmarks', description: 'Evaluation dataset and live benchmark execution.'},
@@ -601,6 +608,45 @@ export function buildOpenApiSpec(ctx: DiscoveryContext) {
             },
           },
         },
+        HybridSearchRequest: {
+          type: 'object',
+          required: ['query'],
+          properties: {
+            query: {type: 'string'},
+            spaceIds: {type: 'array', items: {type: 'string'}},
+            mode: {type: 'string', enum: ['hybrid', 'keyword', 'semantic', 'structured']},
+            topK: {type: 'integer', minimum: 1, maximum: 50},
+          },
+        },
+        UsageEventRequest: {
+          type: 'object',
+          required: ['usageCategory', 'operationId', 'idempotencyKey'],
+          properties: {
+            usageCategory: {
+              type: 'string',
+              enum: [
+                'api_request',
+                'web_retrieval',
+                'workspace_request',
+                'model_inference',
+                'tokens_input',
+                'tokens_output',
+                'connector_sync',
+                'document_ingestion',
+                'storage_bytes',
+                'dataset_generation',
+                'model_evaluation',
+                'monitoring_operation',
+              ],
+            },
+            operationId: {type: 'string'},
+            idempotencyKey: {type: 'string'},
+            quantity: {type: 'number', minimum: 0},
+            projectId: {type: 'string'},
+            providerName: {type: 'string'},
+            enforceQuota: {type: 'boolean'},
+          },
+        },
       },
     },
     paths: {
@@ -641,7 +687,7 @@ export function buildOpenApiSpec(ctx: DiscoveryContext) {
             },
             '400': {description: 'Validation error or SSRF blocked URL', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
             '401': {description: 'Missing or invalid API key', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
-            '402': {description: 'Quota exceeded', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
+            '402': {description: 'Quota or spending limit exceeded', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
             '403': {description: 'Email not verified or project scope denied', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
             '429': {description: 'Rate limit exceeded', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
           },
@@ -667,6 +713,178 @@ export function buildOpenApiSpec(ctx: DiscoveryContext) {
             '401': {description: 'Unauthorized', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
             '503': {description: 'Research feature disabled on this host', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
           },
+        },
+      },
+      '/api/model-intelligence/vault/artifacts': {
+        get: {
+          tags: ['Knowledge Vault & Spaces'],
+          summary: 'List immutable Raw Vault artifacts stored for the workspace',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'List of immutable vault artifacts'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/model-intelligence/spaces': {
+        get: {
+          tags: ['Knowledge Vault & Spaces'],
+          summary: 'List governed Knowledge Spaces',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Knowledge Spaces accessible to caller'}, '401': {description: 'Unauthorized'}},
+        },
+        post: {
+          tags: ['Knowledge Vault & Spaces'],
+          summary: 'Create a Knowledge Space',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'201': {description: 'Created Knowledge Space'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/model-intelligence/retrieval/search': {
+        post: {
+          tags: ['Hybrid Retrieval'],
+          summary: 'Execute native hybrid retrieval (lexical BM25 + semantic + RRF) with permission filtering',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          requestBody: {
+            required: true,
+            content: {'application/json': {schema: {$ref: '#/components/schemas/HybridSearchRequest'}}},
+          },
+          responses: {'200': {description: 'Evidence-backed ranked results with citations'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/model-intelligence/retrieval/context': {
+        post: {
+          tags: ['Hybrid Retrieval'],
+          summary: 'Build token-budgeted grounded context package from hybrid retrieval',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Context package and citation blocks'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/model-intelligence/models': {
+        get: {
+          tags: ['AI Workspace & BYOM'],
+          summary: 'List configured BYOM provider models (metadata only, secrets encrypted)',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Configured models'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/model-intelligence/workspaces/{workspaceId}/chat': {
+        post: {
+          tags: ['AI Workspace & BYOM'],
+          summary: 'Ask a grounded question against workspace Knowledge Spaces using BYOM',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          parameters: [{name: 'workspaceId', in: 'path', required: true, schema: {type: 'string'}}],
+          responses: {'200': {description: 'Answer with validated citations and token usage'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/model-intelligence/connectors/catalog': {
+        get: {
+          tags: ['Connectors'],
+          summary: 'List supported Universal Connector templates',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Connector catalog'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/model-intelligence/connectors/{connectorId}/sync': {
+        post: {
+          tags: ['Connectors'],
+          summary: 'Trigger incremental sync for an authenticated connector',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          parameters: [{name: 'connectorId', in: 'path', required: true, schema: {type: 'string'}}],
+          responses: {'200': {description: 'Connector sync job result'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/model-intelligence/datasets': {
+        get: {
+          tags: ['Training & Evaluation'],
+          summary: 'List training & evaluation datasets',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Dataset catalog'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/model-intelligence/evaluation/runs': {
+        post: {
+          tags: ['Training & Evaluation'],
+          summary: 'Execute a groundedness & citation model evaluation suite',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'201': {description: 'Evaluation run report'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/temporal/snapshot': {
+        post: {
+          tags: ['Temporal & ModelOps'],
+          summary: 'Capture an immutable temporal snapshot of a URL',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'201': {description: 'Captured immutable snapshot'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/model-intelligence/observability/overview': {
+        get: {
+          tags: ['Temporal & ModelOps'],
+          summary: 'Inspect continuous intelligence traces, alerts, and drift metrics',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Observability metrics snapshot'}, '401': {description: 'Unauthorized'}},
+        },
+      },
+      '/api/commercial/plans': {
+        get: {
+          tags: ['Commercial & Billing'],
+          summary: 'List configurable subscription plans, limits, and overage templates',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Configurable plan list'}},
+        },
+      },
+      '/api/commercial/onboarding': {
+        get: {
+          tags: ['Commercial & Billing'],
+          summary: 'Get 10-step self-service onboarding status and primary activation milestone',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Onboarding checklist and activation progress'}},
+        },
+      },
+      '/api/commercial/subscription': {
+        get: {
+          tags: ['Commercial & Billing'],
+          summary: 'Get current subscription lifecycle state, effective quotas, and estimated unbilled period charges',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Subscription, limits, usage, estimated unbilled bill, and invoices'}},
+        },
+      },
+      '/api/commercial/usage': {
+        get: {
+          tags: ['Commercial & Billing'],
+          summary: 'Get multi-dimensional usage breakdown by category, project, model provider, and storage',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Detailed metered usage breakdown'}},
+        },
+      },
+      '/api/commercial/usage/events': {
+        post: {
+          tags: ['Commercial & Billing'],
+          summary: 'Record an idempotent usage event (deduplicated per tenant + idempotencyKey)',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          requestBody: {
+            required: true,
+            content: {'application/json': {schema: {$ref: '#/components/schemas/UsageEventRequest'}}},
+          },
+          responses: {
+            '201': {description: 'Newly recorded usage event'},
+            '200': {description: 'Idempotent replay returned existing event'},
+            '402': {description: 'Quota or spending cap exceeded'},
+          },
+        },
+      },
+      '/api/commercial/quotas/check': {
+        post: {
+          tags: ['Commercial & Billing'],
+          summary: 'Pre-flight check against server-enforced request, token, storage, and spending limits',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Quota allowed'}, '402': {description: 'Quota or spending cap exceeded'}},
+        },
+      },
+      '/api/commercial/invoices': {
+        get: {
+          tags: ['Commercial & Billing'],
+          summary: 'List finalized/draft invoices separately from current estimated unbilled usage',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {'200': {description: 'Invoices and current estimated unbilled period charges'}},
         },
       },
       '/api/mcp/status': {
@@ -696,7 +914,7 @@ export function buildOpenApiSpec(ctx: DiscoveryContext) {
       '/api/usage': {
         get: {
           tags: ['Workspace'],
-          summary: 'Retrieve daily usage and cost unit totals for the workspace',
+          summary: 'Retrieve daily retrieval usage and cost unit totals for the workspace',
           security: [{BearerAuth: []}, {ApiKeyHeader: []}],
           responses: {
             '200': {description: 'Usage summary', content: {'application/json': {schema: {type: 'object', additionalProperties: true}}}},

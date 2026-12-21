@@ -122,6 +122,16 @@ import {
 } from './server/model-intelligence/observability/routes.ts';
 import {BackupService} from './server/model-intelligence/operations/backupService.ts';
 import {ReadinessService} from './server/model-intelligence/operations/readinessService.ts';
+import {CommercialStore} from './server/model-intelligence/commercial/commercialStore.ts';
+import {MeteringService} from './server/model-intelligence/commercial/meteringService.ts';
+import {PricingEngine} from './server/model-intelligence/commercial/pricingEngine.ts';
+import {PaymentRouterService} from './server/model-intelligence/commercial/paymentProvider.ts';
+import {QuotaEngine} from './server/model-intelligence/commercial/quotaEngine.ts';
+import {OnboardingService} from './server/model-intelligence/commercial/onboardingService.ts';
+import {
+  createCommercialRouter,
+  createCommercialWebhookRouter,
+} from './server/model-intelligence/commercial/routes.ts';
 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -272,6 +282,22 @@ export async function createOriginZeroApp(options: {
     }
     return next();
   });
+
+  // Raw-body Commercial PSP webhook verification (Stripe, Paddle, Manual Invoice) BEFORE express.json()
+  const commercialStore = new CommercialStore();
+  const meteringService = new MeteringService(commercialStore);
+  const pricingEngine = new PricingEngine(commercialStore);
+  const paymentRouter = new PaymentRouterService({
+    store: commercialStore,
+    pricing: pricingEngine,
+    config,
+  });
+  const quotaEngine = new QuotaEngine({
+    store: commercialStore,
+    pricing: pricingEngine,
+  });
+  const onboardingService = new OnboardingService(commercialStore);
+  app.use('/api/commercial/webhooks', createCommercialWebhookRouter(paymentRouter));
 
 
   app.use(express.json({limit: '64kb'}));
@@ -876,6 +902,22 @@ export async function createOriginZeroApp(options: {
       res.set('X-OriginZero-Trace-Id', result.traceId);
       res.set('X-OriginZero-Layer', result.selectedLayer);
       res.set('X-OriginZero-Cache', result.cacheStatus);
+      await meteringService
+        .recordUsageEvent({
+          tenantId: tenantScope,
+          projectId: effectiveProjectId || '',
+          apiKeyId: tenant.apiKeyId ?? null,
+          usageCategory: 'web_retrieval',
+          operationId: result.requestId,
+          meterCode: 'web_retrieval',
+          quantity: 1,
+          idempotencyKey: `retr_${result.requestId}`,
+          metadata: {
+            layer: result.selectedLayer,
+            cacheStatus: result.cacheStatus,
+          },
+        })
+        .catch(() => {});
       return res.status(200).json(result);
     } catch (err) {
       if (abortController.signal.aborted) {
@@ -1697,6 +1739,24 @@ export async function createOriginZeroApp(options: {
   });
 
   app.use(
+    '/api/commercial',
+    (req, res, next) => {
+      if (req.path.startsWith('/webhooks')) {
+        return next();
+      }
+      return requireTenantAuth(req, res, next);
+    },
+    createCommercialRouter({
+      meteringService,
+      pricingEngine,
+      paymentRouter,
+      quotaEngine,
+      onboardingService,
+      verifiedEmailGuard,
+    })
+  );
+
+  app.use(
     createSaasRouter({
       config,
       customerAuth,
@@ -1880,6 +1940,12 @@ export class ErrorOverlay {}
     monitoringScheduler,
     backupService,
     readinessService,
+    commercialStore,
+    meteringService,
+    pricingEngine,
+    paymentRouter,
+    quotaEngine,
+    onboardingService,
     config,
     mcpServer,
   };

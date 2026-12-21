@@ -1,5 +1,6 @@
 export type ConsoleSectionId =
   | 'overview'
+  | 'model-intelligence'
   | 'projects'
   | 'keys'
   | 'playground'
@@ -13,9 +14,11 @@ export type ConsoleSectionId =
   | 'workspace'
   | 'connectors'
   | 'training'
+  | 'evaluation'
   | 'modelops'
   | 'benchmarks'
   | 'billing'
+  | 'commercial-admin'
   | 'settings'
   | 'mcp'
   | 'integrations'

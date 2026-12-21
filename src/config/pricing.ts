@@ -1,6 +1,7 @@
 export interface PricingTier {
   id: string;
   name: string;
+  planCode: string;
   tagline: string;
   monthlyPrice: string;
   annualPrice: string;
@@ -8,59 +9,145 @@ export interface PricingTier {
   highlighted?: boolean;
   ctaLabel: string;
   features: string[];
+  specs: {
+    monthlyTokens: string;
+    vaultStorage: string;
+    spaces: string;
+    connectors: string;
+    sla: string;
+  };
 }
 
 export const pricingTiers: PricingTier[] = [
   {
-    id: 'developer',
-    name: 'Developer',
-    tagline: 'For prototyping autonomous agents and evaluating routing behavior.',
+    id: 'free',
+    name: 'Free',
+    planCode: 'FREE',
+    tagline: 'Explore the full intelligence pipeline with zero credit card required.',
     monthlyPrice: '$0',
     annualPrice: '$0',
-    cadence: 'forever · 5,000 requests / mo',
+    cadence: 'forever · free pilot',
     ctaLabel: 'Start Free Pilot',
     features: [
-      '5,000 adaptive requests monthly',
-      'Automatic GHOST, LITE, and EDGE routing',
-      'Managed LIVE Chromium (500 pages / mo)',
-      'Clean LLM-ready Markdown & JSON output',
-      'SQLite & Firestore request audit logs',
+      '10,000 monthly inference tokens',
+      '50 MB Raw Vault immutable storage',
+      '1 governed Knowledge Space',
+      '1 universal data connector',
+      'Direct HTTP & GHOST web proxy access',
+      'Community documentation & Discord',
     ],
+    specs: {
+      monthlyTokens: '10,000',
+      vaultStorage: '50 MB',
+      spaces: '1 space',
+      connectors: '1 connector',
+      sla: 'Best effort',
+    },
   },
   {
-    id: 'growth',
-    name: 'Growth',
-    tagline: 'For production AI agents operating across diverse web environments.',
-    monthlyPrice: '$0.12',
-    annualPrice: '$0.09',
-    cadence: 'per 1,000 Tier 1 requests',
-    highlighted: true,
-    ctaLabel: 'Get Growth Access',
+    id: 'developer',
+    name: 'Developer',
+    planCode: 'DEVELOPER',
+    tagline: 'For individual engineers and researchers building production RAG apps.',
+    monthlyPrice: '$29',
+    annualPrice: '$24',
+    cadence: 'per seat / month billed annually',
+    ctaLabel: 'Start Developer Plan',
     features: [
-      'GHOST & LITE: $0.12 / 1,000 requests',
-      'EDGE semantic parse: $0.28 / 1,000 requests',
-      'LIVE Chromium sandbox: $2.40 / 1,000 requests',
-      '100 requests / sec burst concurrency',
-      'Custom routing policies & telemetry traces',
-      'Python sidecar (Trafilatura, Crawl4AI, Scrapling)',
+      '1,000,000 monthly inference tokens',
+      '2 GB Raw Vault storage with SHA-256 verification',
+      '5 governed Knowledge Spaces with RBAC',
+      '3 universal connectors (Notion, GitHub, Drive)',
+      'BM25 + Semantic Hybrid Retrieval with RRF',
+      'Python & TypeScript SDK with streaming',
     ],
+    specs: {
+      monthlyTokens: '1,000,000',
+      vaultStorage: '2 GB',
+      spaces: '5 spaces',
+      connectors: '3 connectors',
+      sla: 'Standard (24h response)',
+    },
+  },
+  {
+    id: 'pro',
+    name: 'Pro',
+    planCode: 'PRO',
+    tagline: 'For fast-moving AI startups and engineering teams deploying autonomous agents.',
+    monthlyPrice: '$79',
+    annualPrice: '$64',
+    cadence: 'per seat / month billed annually',
+    highlighted: true,
+    ctaLabel: 'Upgrade to Pro',
+    features: [
+      '5,000,000 monthly inference tokens',
+      '10 GB Raw Vault storage with OCR extraction',
+      '20 governed Knowledge Spaces with strict PII redaction',
+      '10 universal connectors including Postgres & Slack',
+      'Training Studio synthetic Q&A generation & JSONL export',
+      'Model Evaluation suite with faithfulness & latency scoring',
+      'Continuous ModelOps observability & drift alerts',
+    ],
+    specs: {
+      monthlyTokens: '5,000,000',
+      vaultStorage: '10 GB',
+      spaces: '20 spaces',
+      connectors: '10 connectors',
+      sla: 'Priority (4h response)',
+    },
+  },
+  {
+    id: 'business',
+    name: 'Business',
+    planCode: 'BUSINESS',
+    tagline: 'For growth companies scaling AI inference and knowledge pipelines across teams.',
+    monthlyPrice: '$249',
+    annualPrice: '$199',
+    cadence: 'per organization / month billed annually',
+    ctaLabel: 'Choose Business',
+    features: [
+      '25,000,000 monthly inference tokens',
+      '50 GB Raw Vault storage with high-throughput extraction',
+      'Unlimited governed Knowledge Spaces & Evidence lineage',
+      'Unlimited universal connectors & real-time sync schedules',
+      'BYOM Gateway (connect OpenAI, Anthropic, Gemini, Ollama)',
+      '99.9% uptime SLA with automated failover routing',
+      'Commercial usage metering with configurable spending caps',
+    ],
+    specs: {
+      monthlyTokens: '25,000,000',
+      vaultStorage: '50 GB',
+      spaces: 'Unlimited',
+      connectors: 'Unlimited',
+      sla: '99.9% guaranteed uptime',
+    },
   },
   {
     id: 'enterprise',
     name: 'Enterprise',
-    tagline: 'Dedicated VPC isolation, custom SLAs, and high-concurrency fleets.',
+    planCode: 'ENTERPRISE',
+    tagline: 'Dedicated VPC isolation, air-gapped deployments, and custom compliance SLAs.',
     monthlyPrice: 'Custom',
     annualPrice: 'Custom',
-    cadence: '10M+ monthly volume commitments',
+    cadence: 'custom annual contracts',
     ctaLabel: 'Contact Engineering',
     features: [
-      'Dedicated single-tenant Chromium clusters',
-      'Private VPC peering & on-prem Docker bundle',
-      'Custom residential & region-pinned egress',
-      'Bespoke schema extractors & webhooks',
-      'Dedicated engineering Slack & 99.95% SLA',
+      'Custom token volumes with dedicated high-concurrency quotas',
+      'Dedicated single-tenant vault with Bring-Your-Own-Key encryption',
+      'Air-gapped on-premise Docker deployment bundle',
+      'Custom schema extractors, webhooks & bespoke connectors',
+      'Dedicated engineering Slack channel & 99.99% enterprise SLA',
+      'SOC2 Type II, HIPAA, and GDPR audit readiness packages',
     ],
+    specs: {
+      monthlyTokens: 'Custom / Uncapped',
+      vaultStorage: 'Custom TB+',
+      spaces: 'Unlimited',
+      connectors: 'Unlimited',
+      sla: '99.99% dedicated SLA',
+    },
   },
 ];
 
-export const pricingNote = 'Pay strictly for the execution layer each URL requires — zero idle browser seat minimums.';
+export const pricingNote = 'Transparent usage-based metering with automated spending caps. Zero surprise overages.';
+

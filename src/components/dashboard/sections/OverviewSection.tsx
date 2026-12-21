@@ -18,6 +18,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { OnboardingChecklistCard } from '@/src/components/onboarding/OnboardingChecklistCard';
 import { TierBadge, getTierColorClasses } from '@/src/components/shared/tier-badge';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
@@ -156,54 +157,44 @@ export function OverviewSection({
         </div>
       </div>
 
-      {showOnboardingChecklist && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-brand-accent/25 bg-indigo-50/55 p-4">
-          <div className="space-y-1.5">
-            <div className="text-xs font-semibold text-foreground">
-              Workspace Setup Checklist
-            </div>
-            <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5 text-foreground">
-                <CheckCircle2
-                  className={cn(
-                    'size-3.5',
-                    onboarding?.hasProject ? 'text-emerald-600' : 'text-muted-foreground/40'
-                  )}
-                />
-                Project Created
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-foreground">
-                <CheckCircle2
-                  className={cn(
-                    'size-3.5',
-                    onboarding?.hasApiKey ? 'text-emerald-600' : 'text-muted-foreground/40'
-                  )}
-                />
-                API Key Issued
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-foreground">
-                <CheckCircle2
-                  className={cn(
-                    'size-3.5',
-                    onboarding?.hasSuccessfulRequest ? 'text-emerald-600' : 'text-muted-foreground/40'
-                  )}
-                />
-                First Retrieval Verified
-              </span>
-            </div>
+      <OnboardingChecklistCard
+        onNavigateSection={onNavigateSection}
+        onResumeWizard={showOnboardingChecklist ? onResumeOnboarding : undefined}
+      />
+
+      {/* Model Intelligence Quick Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-blue-200/80 bg-blue-50/50 p-5 shadow-xs">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded">
+              Phase 1–10 Intelligence Architecture
+            </span>
           </div>
-          {onResumeOnboarding && (
-            <button
-              type="button"
-              onClick={onResumeOnboarding}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer whitespace-nowrap"
-            >
-              <span>Resume Setup</span>
-              <ArrowRight className="size-3.5" />
-            </button>
-          )}
+          <h2 className="mt-1.5 text-sm font-bold text-[#101116]">
+            AI Model Intelligence, Knowledge Spaces &amp; BYOM Gateway
+          </h2>
+          <p className="mt-0.5 text-xs text-[#56585D]">
+            Connect Notion, Slack, Drive, and Postgres, preserve artifacts in the immutable Raw Vault, and chat with citation verification.
+          </p>
         </div>
-      )}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigateSection('model-intelligence')}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#101116] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-90 cursor-pointer whitespace-nowrap"
+          >
+            <span>Model Intelligence Hub</span>
+            <ArrowRight className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateSection('workspace')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#101116]/20 bg-white px-3 py-2 text-xs font-semibold text-[#101116] hover:bg-neutral-50 cursor-pointer whitespace-nowrap"
+          >
+            <span>Grounded Chat</span>
+          </button>
+        </div>
+      </div>
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">

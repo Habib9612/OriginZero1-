@@ -141,12 +141,12 @@ var init_secretsManager = __esm({
 });
 
 // server.ts
-import crypto64 from "node:crypto";
+import crypto69 from "node:crypto";
 import fs22 from "node:fs";
 import http4 from "node:http";
 import path13 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-import express14 from "express";
+import express15 from "express";
 
 // server/config/env.ts
 init_productionGuard();
@@ -5307,6 +5307,12 @@ function getDefaultPostgresMigrations() {
       name: "011_model_intelligence_observability_modelops",
       sql: loadMigrationFile(path2.join("migrations", "011_model_intelligence_observability_modelops.up.sql")),
       downSql: loadMigrationFile(path2.join("migrations", "011_model_intelligence_observability_modelops.down.sql"))
+    },
+    {
+      version: 12,
+      name: "012_model_intelligence_commercial_billing",
+      sql: loadMigrationFile(path2.join("migrations", "012_model_intelligence_commercial_billing.up.sql")),
+      downSql: loadMigrationFile(path2.join("migrations", "012_model_intelligence_commercial_billing.down.sql"))
     }
   ];
 }
@@ -17160,6 +17166,13 @@ function buildOpenApiSpec(ctx) {
     tags: [
       { name: "System", description: "Unauthenticated health and discovery endpoints." },
       { name: "Retrieval", description: "Core web retrieval and cited research endpoints." },
+      { name: "Knowledge Vault & Spaces", description: "Private document storage, extraction, and governed Knowledge Spaces." },
+      { name: "Hybrid Retrieval", description: "Lexical, semantic vector, structured, and RRF evidence retrieval." },
+      { name: "AI Workspace & BYOM", description: "External model connections and grounded conversational AI Workspaces." },
+      { name: "Connectors", description: "Universal connectors, discovery, and incremental synchronization." },
+      { name: "Training & Evaluation", description: "Dataset generation and model evaluation suites." },
+      { name: "Temporal & ModelOps", description: "Temporal snapshots, drift detection, and continuous observability." },
+      { name: "Commercial & Billing", description: "Self-serve onboarding, idempotent usage metering, quotas, plans, and invoices." },
       { name: "MCP", description: "Model Context Protocol status and transport metadata." },
       { name: "Registry", description: "Source Intelligence Registry (shadow observation mode)." },
       { name: "Benchmarks", description: "Evaluation dataset and live benchmark execution." },
@@ -17251,6 +17264,45 @@ function buildOpenApiSpec(ctx) {
               items: { type: "string", format: "uri", maxLength: 2048 }
             }
           }
+        },
+        HybridSearchRequest: {
+          type: "object",
+          required: ["query"],
+          properties: {
+            query: { type: "string" },
+            spaceIds: { type: "array", items: { type: "string" } },
+            mode: { type: "string", enum: ["hybrid", "keyword", "semantic", "structured"] },
+            topK: { type: "integer", minimum: 1, maximum: 50 }
+          }
+        },
+        UsageEventRequest: {
+          type: "object",
+          required: ["usageCategory", "operationId", "idempotencyKey"],
+          properties: {
+            usageCategory: {
+              type: "string",
+              enum: [
+                "api_request",
+                "web_retrieval",
+                "workspace_request",
+                "model_inference",
+                "tokens_input",
+                "tokens_output",
+                "connector_sync",
+                "document_ingestion",
+                "storage_bytes",
+                "dataset_generation",
+                "model_evaluation",
+                "monitoring_operation"
+              ]
+            },
+            operationId: { type: "string" },
+            idempotencyKey: { type: "string" },
+            quantity: { type: "number", minimum: 0 },
+            projectId: { type: "string" },
+            providerName: { type: "string" },
+            enforceQuota: { type: "boolean" }
+          }
         }
       }
     },
@@ -17292,7 +17344,7 @@ function buildOpenApiSpec(ctx) {
             },
             "400": { description: "Validation error or SSRF blocked URL", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
             "401": { description: "Missing or invalid API key", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
-            "402": { description: "Quota exceeded", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
+            "402": { description: "Quota or spending limit exceeded", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
             "403": { description: "Email not verified or project scope denied", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
             "429": { description: "Rate limit exceeded", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
           }
@@ -17318,6 +17370,178 @@ function buildOpenApiSpec(ctx) {
             "401": { description: "Unauthorized", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
             "503": { description: "Research feature disabled on this host", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
           }
+        }
+      },
+      "/api/model-intelligence/vault/artifacts": {
+        get: {
+          tags: ["Knowledge Vault & Spaces"],
+          summary: "List immutable Raw Vault artifacts stored for the workspace",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "List of immutable vault artifacts" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/model-intelligence/spaces": {
+        get: {
+          tags: ["Knowledge Vault & Spaces"],
+          summary: "List governed Knowledge Spaces",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Knowledge Spaces accessible to caller" }, "401": { description: "Unauthorized" } }
+        },
+        post: {
+          tags: ["Knowledge Vault & Spaces"],
+          summary: "Create a Knowledge Space",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "201": { description: "Created Knowledge Space" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/model-intelligence/retrieval/search": {
+        post: {
+          tags: ["Hybrid Retrieval"],
+          summary: "Execute native hybrid retrieval (lexical BM25 + semantic + RRF) with permission filtering",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { $ref: "#/components/schemas/HybridSearchRequest" } } }
+          },
+          responses: { "200": { description: "Evidence-backed ranked results with citations" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/model-intelligence/retrieval/context": {
+        post: {
+          tags: ["Hybrid Retrieval"],
+          summary: "Build token-budgeted grounded context package from hybrid retrieval",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Context package and citation blocks" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/model-intelligence/models": {
+        get: {
+          tags: ["AI Workspace & BYOM"],
+          summary: "List configured BYOM provider models (metadata only, secrets encrypted)",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Configured models" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/model-intelligence/workspaces/{workspaceId}/chat": {
+        post: {
+          tags: ["AI Workspace & BYOM"],
+          summary: "Ask a grounded question against workspace Knowledge Spaces using BYOM",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          parameters: [{ name: "workspaceId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Answer with validated citations and token usage" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/model-intelligence/connectors/catalog": {
+        get: {
+          tags: ["Connectors"],
+          summary: "List supported Universal Connector templates",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Connector catalog" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/model-intelligence/connectors/{connectorId}/sync": {
+        post: {
+          tags: ["Connectors"],
+          summary: "Trigger incremental sync for an authenticated connector",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          parameters: [{ name: "connectorId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Connector sync job result" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/model-intelligence/datasets": {
+        get: {
+          tags: ["Training & Evaluation"],
+          summary: "List training & evaluation datasets",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Dataset catalog" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/model-intelligence/evaluation/runs": {
+        post: {
+          tags: ["Training & Evaluation"],
+          summary: "Execute a groundedness & citation model evaluation suite",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "201": { description: "Evaluation run report" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/temporal/snapshot": {
+        post: {
+          tags: ["Temporal & ModelOps"],
+          summary: "Capture an immutable temporal snapshot of a URL",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "201": { description: "Captured immutable snapshot" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/model-intelligence/observability/overview": {
+        get: {
+          tags: ["Temporal & ModelOps"],
+          summary: "Inspect continuous intelligence traces, alerts, and drift metrics",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Observability metrics snapshot" }, "401": { description: "Unauthorized" } }
+        }
+      },
+      "/api/commercial/plans": {
+        get: {
+          tags: ["Commercial & Billing"],
+          summary: "List configurable subscription plans, limits, and overage templates",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Configurable plan list" } }
+        }
+      },
+      "/api/commercial/onboarding": {
+        get: {
+          tags: ["Commercial & Billing"],
+          summary: "Get 10-step self-service onboarding status and primary activation milestone",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Onboarding checklist and activation progress" } }
+        }
+      },
+      "/api/commercial/subscription": {
+        get: {
+          tags: ["Commercial & Billing"],
+          summary: "Get current subscription lifecycle state, effective quotas, and estimated unbilled period charges",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Subscription, limits, usage, estimated unbilled bill, and invoices" } }
+        }
+      },
+      "/api/commercial/usage": {
+        get: {
+          tags: ["Commercial & Billing"],
+          summary: "Get multi-dimensional usage breakdown by category, project, model provider, and storage",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Detailed metered usage breakdown" } }
+        }
+      },
+      "/api/commercial/usage/events": {
+        post: {
+          tags: ["Commercial & Billing"],
+          summary: "Record an idempotent usage event (deduplicated per tenant + idempotencyKey)",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { $ref: "#/components/schemas/UsageEventRequest" } } }
+          },
+          responses: {
+            "201": { description: "Newly recorded usage event" },
+            "200": { description: "Idempotent replay returned existing event" },
+            "402": { description: "Quota or spending cap exceeded" }
+          }
+        }
+      },
+      "/api/commercial/quotas/check": {
+        post: {
+          tags: ["Commercial & Billing"],
+          summary: "Pre-flight check against server-enforced request, token, storage, and spending limits",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Quota allowed" }, "402": { description: "Quota or spending cap exceeded" } }
+        }
+      },
+      "/api/commercial/invoices": {
+        get: {
+          tags: ["Commercial & Billing"],
+          summary: "List finalized/draft invoices separately from current estimated unbilled usage",
+          security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
+          responses: { "200": { description: "Invoices and current estimated unbilled period charges" } }
         }
       },
       "/api/mcp/status": {
@@ -17347,7 +17571,7 @@ function buildOpenApiSpec(ctx) {
       "/api/usage": {
         get: {
           tags: ["Workspace"],
-          summary: "Retrieve daily usage and cost unit totals for the workspace",
+          summary: "Retrieve daily retrieval usage and cost unit totals for the workspace",
           security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
           responses: {
             "200": { description: "Usage summary", content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
@@ -54782,6 +55006,3802 @@ var ReadinessService = class {
   }
 };
 
+// server/model-intelligence/commercial/commercialStore.ts
+import crypto64 from "node:crypto";
+
+// server/model-intelligence/commercial/types.ts
+var CommercialError = class extends Error {
+  constructor(message, statusCode = 400, code = "COMMERCIAL_ERROR") {
+    super(message);
+    this.name = "CommercialError";
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+};
+
+// server/model-intelligence/commercial/commercialStore.ts
+var SQLITE_COMMERCIAL_UP_SQL = `
+CREATE TABLE IF NOT EXISTS mi_subscription_plans (
+  plan_code TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  pricing_version TEXT NOT NULL DEFAULT 'v1',
+  monthly_price_cents INTEGER,
+  annual_price_cents INTEGER,
+  included_requests INTEGER NOT NULL DEFAULT 10000,
+  included_tokens INTEGER NOT NULL DEFAULT 250000,
+  included_storage_bytes INTEGER NOT NULL DEFAULT 1073741824,
+  max_projects INTEGER NOT NULL DEFAULT 3,
+  max_api_keys INTEGER NOT NULL DEFAULT 10,
+  max_connectors INTEGER NOT NULL DEFAULT 2,
+  max_spaces INTEGER NOT NULL DEFAULT 3,
+  max_eval_runs INTEGER NOT NULL DEFAULT 20,
+  max_monitoring_rules INTEGER NOT NULL DEFAULT 5,
+  max_concurrency INTEGER NOT NULL DEFAULT 12,
+  rate_limit_per_min INTEGER NOT NULL DEFAULT 120,
+  default_spending_limit_cents INTEGER,
+  retention_days INTEGER NOT NULL DEFAULT 30,
+  overage_json TEXT NOT NULL DEFAULT '{}',
+  features_json TEXT NOT NULL DEFAULT '[]',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_custom INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  updated_by_user_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mi_billing_accounts (
+  tenant_id TEXT PRIMARY KEY,
+  billing_email TEXT,
+  company_name TEXT,
+  country_code TEXT NOT NULL DEFAULT 'US',
+  tax_id TEXT,
+  currency TEXT NOT NULL DEFAULT 'usd',
+  preferred_provider TEXT NOT NULL DEFAULT 'stripe',
+  provider_customer_id TEXT,
+  monthly_spending_limit_cents INTEGER,
+  soft_alert_threshold_pct INTEGER NOT NULL DEFAULT 80,
+  allow_temporary_overage INTEGER NOT NULL DEFAULT 0,
+  overage_grace_pct INTEGER NOT NULL DEFAULT 10,
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mi_subscriptions (
+  subscription_id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL UNIQUE,
+  plan_code TEXT NOT NULL,
+  pricing_version TEXT NOT NULL DEFAULT 'v1',
+  billing_interval TEXT NOT NULL DEFAULT 'monthly',
+  status TEXT NOT NULL DEFAULT 'active',
+  provider TEXT NOT NULL DEFAULT 'none',
+  provider_subscription_id TEXT,
+  trial_ends_at TEXT,
+  current_period_start TEXT NOT NULL,
+  current_period_end TEXT NOT NULL,
+  cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+  cancelled_at TEXT,
+  suspended_at TEXT,
+  expired_at TEXT,
+  grace_until TEXT,
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mi_subscriptions_status ON mi_subscriptions(status, current_period_end);
+
+CREATE TABLE IF NOT EXISTS mi_subscription_items (
+  item_id TEXT PRIMARY KEY,
+  subscription_id TEXT NOT NULL REFERENCES mi_subscriptions(subscription_id) ON DELETE CASCADE,
+  tenant_id TEXT NOT NULL,
+  item_code TEXT NOT NULL,
+  description TEXT NOT NULL,
+  quantity INTEGER NOT NULL DEFAULT 1,
+  unit_price_cents INTEGER NOT NULL DEFAULT 0,
+  billing_interval TEXT NOT NULL DEFAULT 'monthly',
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mi_sub_items_tenant ON mi_subscription_items(tenant_id, subscription_id);
+
+CREATE TABLE IF NOT EXISTS mi_usage_meters (
+  meter_code TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  usage_category TEXT NOT NULL,
+  unit TEXT NOT NULL,
+  aggregation_type TEXT NOT NULL DEFAULT 'sum',
+  default_unit_price_cents REAL NOT NULL DEFAULT 0,
+  description TEXT NOT NULL DEFAULT '',
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mi_usage_events (
+  event_id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  project_id TEXT NOT NULL DEFAULT '',
+  api_key_id TEXT,
+  usage_category TEXT NOT NULL,
+  operation_id TEXT NOT NULL,
+  meter_code TEXT NOT NULL,
+  quantity REAL NOT NULL,
+  unit TEXT NOT NULL,
+  unit_price_cents REAL NOT NULL DEFAULT 0,
+  rated_cost_cents REAL NOT NULL DEFAULT 0,
+  pricing_version TEXT NOT NULL DEFAULT 'v1',
+  idempotency_key TEXT NOT NULL,
+  period_key TEXT NOT NULL,
+  provider_name TEXT NOT NULL DEFAULT '',
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  occurred_at TEXT NOT NULL,
+  recorded_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_mi_usage_events_idemp ON mi_usage_events(tenant_id, idempotency_key);
+CREATE INDEX IF NOT EXISTS idx_mi_usage_events_period ON mi_usage_events(tenant_id, period_key, usage_category, occurred_at DESC);
+
+CREATE TABLE IF NOT EXISTS mi_usage_aggregations (
+  aggregation_id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  project_id TEXT NOT NULL DEFAULT '',
+  period_key TEXT NOT NULL,
+  usage_category TEXT NOT NULL,
+  provider_name TEXT NOT NULL DEFAULT '',
+  unit TEXT NOT NULL,
+  total_quantity REAL NOT NULL DEFAULT 0,
+  estimated_cost_cents REAL NOT NULL DEFAULT 0,
+  event_count INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_mi_usage_agg_key ON mi_usage_aggregations(tenant_id, project_id, period_key, usage_category, provider_name);
+
+CREATE TABLE IF NOT EXISTS mi_quota_policies (
+  policy_id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL UNIQUE,
+  monthly_request_limit INTEGER,
+  monthly_token_limit INTEGER,
+  storage_limit_bytes INTEGER,
+  max_concurrent_requests INTEGER,
+  max_connectors INTEGER,
+  max_eval_runs INTEGER,
+  max_spaces INTEGER,
+  max_monitoring_rules INTEGER,
+  monthly_spending_limit_cents INTEGER,
+  soft_warning_pct INTEGER NOT NULL DEFAULT 80,
+  allow_overage INTEGER NOT NULL DEFAULT 0,
+  overage_grace_pct INTEGER NOT NULL DEFAULT 10,
+  override_reason TEXT,
+  updated_by_user_id TEXT,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mi_invoices (
+  invoice_id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  subscription_id TEXT,
+  plan_code TEXT NOT NULL,
+  billing_interval TEXT NOT NULL DEFAULT 'monthly',
+  period_start TEXT NOT NULL,
+  period_end TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'draft',
+  currency TEXT NOT NULL DEFAULT 'usd',
+  subtotal_cents INTEGER NOT NULL DEFAULT 0,
+  usage_charges_cents INTEGER NOT NULL DEFAULT 0,
+  adjustments_cents INTEGER NOT NULL DEFAULT 0,
+  total_cents INTEGER NOT NULL DEFAULT 0,
+  amount_paid_cents INTEGER NOT NULL DEFAULT 0,
+  amount_refunded_cents INTEGER NOT NULL DEFAULT 0,
+  provider TEXT NOT NULL DEFAULT 'none',
+  external_invoice_id TEXT,
+  hosted_url TEXT,
+  line_items_json TEXT NOT NULL DEFAULT '[]',
+  finalized_at TEXT,
+  paid_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mi_invoices_tenant ON mi_invoices(tenant_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS mi_payment_events (
+  payment_event_id TEXT PRIMARY KEY,
+  tenant_id TEXT,
+  invoice_id TEXT,
+  provider TEXT NOT NULL,
+  external_event_id TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  amount_cents INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'usd',
+  failure_code TEXT,
+  failure_reason TEXT,
+  payload_hash TEXT NOT NULL,
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  occurred_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_mi_payment_events_dedup ON mi_payment_events(provider, external_event_id);
+CREATE INDEX IF NOT EXISTS idx_mi_payment_events_tenant ON mi_payment_events(tenant_id, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS mi_billing_adjustments (
+  adjustment_id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  invoice_id TEXT,
+  adjustment_type TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'usd',
+  reason TEXT NOT NULL,
+  created_by_user_id TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mi_billing_adj_tenant ON mi_billing_adjustments(tenant_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS mi_product_analytics_events (
+  analytics_id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  user_id TEXT,
+  project_id TEXT,
+  event_name TEXT NOT NULL,
+  milestone_step TEXT,
+  properties_json TEXT NOT NULL DEFAULT '{}',
+  occurred_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mi_prod_analytics_tenant ON mi_product_analytics_events(tenant_id, event_name, occurred_at DESC);
+`;
+var DEFAULT_PLANS_SEED = [
+  {
+    planCode: "FREE",
+    displayName: "Free",
+    description: "Initial sandbox product tier template for evaluation and first integration.",
+    pricingVersion: "v1",
+    monthlyPriceCents: 0,
+    annualPriceCents: 0,
+    includedRequests: 1e4,
+    includedTokens: 25e4,
+    includedStorageBytes: 512 * 1024 * 1024,
+    maxProjects: 3,
+    maxApiKeys: 10,
+    maxConnectors: 2,
+    maxSpaces: 3,
+    maxEvalRuns: 20,
+    maxMonitoringRules: 5,
+    maxConcurrency: 12,
+    rateLimitPerMin: 120,
+    defaultSpendingLimitCents: null,
+    retentionDays: 30,
+    overage: { note: "Configurable initial tier template" },
+    features: [
+      "10,000 API & retrieval requests / mo",
+      "250,000 metered AI tokens / mo",
+      "512 MB Raw Vault storage",
+      "2 external connectors \xB7 3 Knowledge Spaces",
+      "20 model evaluation runs \xB7 5 monitoring rules"
+    ],
+    sortOrder: 1,
+    isCustom: false,
+    isActive: true
+  },
+  {
+    planCode: "DEVELOPER",
+    displayName: "Developer",
+    description: "Configurable entry developer tier template for growing agent builders.",
+    pricingVersion: "v1",
+    monthlyPriceCents: 2900,
+    annualPriceCents: 29e3,
+    includedRequests: 75e3,
+    includedTokens: 2e6,
+    includedStorageBytes: 5 * 1024 * 1024 * 1024,
+    maxProjects: 8,
+    maxApiKeys: 25,
+    maxConnectors: 5,
+    maxSpaces: 10,
+    maxEvalRuns: 100,
+    maxMonitoringRules: 15,
+    maxConcurrency: 20,
+    rateLimitPerMin: 360,
+    defaultSpendingLimitCents: 1e4,
+    retentionDays: 60,
+    overage: { requestPer1kCents: 40, tokenPer1mCents: 150, storagePerGbMonthCents: 100 },
+    features: [
+      "75,000 API & retrieval requests / mo",
+      "2M metered tokens \xB7 5 GB Raw Vault storage",
+      "5 connectors \xB7 10 Knowledge Spaces",
+      "100 evaluation runs \xB7 15 monitoring rules",
+      "Usage overage & spending cap controls"
+    ],
+    sortOrder: 2,
+    isCustom: false,
+    isActive: true
+  },
+  {
+    planCode: "PRO",
+    displayName: "Pro",
+    description: "Configurable production tier template for teams running continuous retrieval & AI workspaces.",
+    pricingVersion: "v1",
+    monthlyPriceCents: 7900,
+    annualPriceCents: 79e3,
+    includedRequests: 25e4,
+    includedTokens: 1e7,
+    includedStorageBytes: 25 * 1024 * 1024 * 1024,
+    maxProjects: 20,
+    maxApiKeys: 60,
+    maxConnectors: 15,
+    maxSpaces: 30,
+    maxEvalRuns: 500,
+    maxMonitoringRules: 50,
+    maxConcurrency: 32,
+    rateLimitPerMin: 900,
+    defaultSpendingLimitCents: 5e4,
+    retentionDays: 90,
+    overage: { requestPer1kCents: 30, tokenPer1mCents: 120, storagePerGbMonthCents: 80 },
+    features: [
+      "250,000 API & retrieval requests / mo",
+      "10M metered tokens \xB7 25 GB Raw Vault storage",
+      "15 connectors \xB7 30 Knowledge Spaces",
+      "500 evaluation runs \xB7 50 monitoring rules",
+      "Hybrid retrieval + Temporal & ModelOps"
+    ],
+    sortOrder: 3,
+    isCustom: false,
+    isActive: true
+  },
+  {
+    planCode: "BUSINESS",
+    displayName: "Business",
+    description: "Configurable multi-team tier template for high-concurrency operations & connectors.",
+    pricingVersion: "v1",
+    monthlyPriceCents: 24900,
+    annualPriceCents: 249e3,
+    includedRequests: 15e5,
+    includedTokens: 5e7,
+    includedStorageBytes: 150 * 1024 * 1024 * 1024,
+    maxProjects: 60,
+    maxApiKeys: 200,
+    maxConnectors: 50,
+    maxSpaces: 100,
+    maxEvalRuns: 2500,
+    maxMonitoringRules: 200,
+    maxConcurrency: 64,
+    rateLimitPerMin: 2400,
+    defaultSpendingLimitCents: 2e5,
+    retentionDays: 180,
+    overage: { requestPer1kCents: 20, tokenPer1mCents: 90, storagePerGbMonthCents: 60 },
+    features: [
+      "1.5M API & retrieval requests / mo",
+      "50M metered tokens \xB7 150 GB Raw Vault storage",
+      "50 connectors \xB7 100 Knowledge Spaces",
+      "2,500 evaluation runs \xB7 200 monitoring rules",
+      "Multi-region invoice & priority concurrency"
+    ],
+    sortOrder: 4,
+    isCustom: false,
+    isActive: true
+  },
+  {
+    planCode: "ENTERPRISE",
+    displayName: "Enterprise",
+    description: "Custom enterprise agreement with configurable limits, overrides, and invoicing.",
+    pricingVersion: "v1",
+    monthlyPriceCents: null,
+    annualPriceCents: null,
+    includedRequests: 25e6,
+    includedTokens: 5e8,
+    includedStorageBytes: 2 * 1024 * 1024 * 1024 * 1024,
+    maxProjects: 500,
+    maxApiKeys: 2e3,
+    maxConnectors: 500,
+    maxSpaces: 1e3,
+    maxEvalRuns: 5e4,
+    maxMonitoringRules: 2e3,
+    maxConcurrency: 128,
+    rateLimitPerMin: 1e4,
+    defaultSpendingLimitCents: null,
+    retentionDays: 365,
+    overage: { note: "Custom enterprise contract pricing" },
+    features: [
+      "Custom contract & purchase order invoicing",
+      "Configurable quota & spending overrides",
+      "Private VPC / PostgreSQL + Valkey topology",
+      "Unlimited audit trail & dedicated support SLA"
+    ],
+    sortOrder: 5,
+    isCustom: true,
+    isActive: true
+  }
+];
+var DEFAULT_METERS_SEED = [
+  { meterCode: "api_request", displayName: "API Requests", usageCategory: "api_request", unit: "requests", aggregationType: "count", defaultUnitPriceCents: 0.04, description: "Authenticated API requests routed through OriginZero.", isActive: true },
+  { meterCode: "web_retrieval", displayName: "Web Retrieval Units", usageCategory: "web_retrieval", unit: "credits", aggregationType: "sum", defaultUnitPriceCents: 0.1, description: "Weighted web retrieval credits across GHOST/LITE/EDGE/LIVE.", isActive: true },
+  { meterCode: "workspace_request", displayName: "AI Workspace Requests", usageCategory: "workspace_request", unit: "requests", aggregationType: "count", defaultUnitPriceCents: 0.5, description: "Grounded AI Workspace turns with citation verification.", isActive: true },
+  { meterCode: "model_inference", displayName: "Model Inference Calls", usageCategory: "model_inference", unit: "calls", aggregationType: "count", defaultUnitPriceCents: 0.25, description: "BYOM gateway inference executions.", isActive: true },
+  { meterCode: "tokens_input", displayName: "Input Tokens", usageCategory: "tokens_input", unit: "tokens", aggregationType: "sum", defaultUnitPriceCents: 1e-4, description: "Prompt & retrieved context tokens processed.", isActive: true },
+  { meterCode: "tokens_output", displayName: "Output Tokens", usageCategory: "tokens_output", unit: "tokens", aggregationType: "sum", defaultUnitPriceCents: 3e-4, description: "Model completion tokens generated.", isActive: true },
+  { meterCode: "connector_sync", displayName: "Connector Sync Runs", usageCategory: "connector_sync", unit: "syncs", aggregationType: "count", defaultUnitPriceCents: 2, description: "External connector discovery and incremental sync operations.", isActive: true },
+  { meterCode: "document_ingestion", displayName: "Document Ingestions", usageCategory: "document_ingestion", unit: "documents", aggregationType: "count", defaultUnitPriceCents: 0.5, description: "Documents stored in Raw Vault and indexed into Knowledge Spaces.", isActive: true },
+  { meterCode: "storage_bytes", displayName: "Storage Consumption", usageCategory: "storage_bytes", unit: "bytes", aggregationType: "max", defaultUnitPriceCents: 0, description: "Active Raw Vault and versioned artifact storage footprint.", isActive: true },
+  { meterCode: "dataset_generation", displayName: "Dataset Generation", usageCategory: "dataset_generation", unit: "records", aggregationType: "sum", defaultUnitPriceCents: 0.05, description: "Training & evaluation dataset records synthesized.", isActive: true },
+  { meterCode: "model_evaluation", displayName: "Model Evaluation Runs", usageCategory: "model_evaluation", unit: "runs", aggregationType: "count", defaultUnitPriceCents: 5, description: "Model evaluation suite executions.", isActive: true },
+  { meterCode: "monitoring_operation", displayName: "Monitoring Operations", usageCategory: "monitoring_operation", unit: "checks", aggregationType: "count", defaultUnitPriceCents: 1, description: "Continuous ModelOps monitoring rules and drift checks.", isActive: true }
+];
+var initializedSqliteDbs2 = /* @__PURE__ */ new WeakSet();
+function applySqliteCommercialSchema(db) {
+  if (initializedSqliteDbs2.has(db)) return;
+  db.exec(SQLITE_COMMERCIAL_UP_SQL);
+  initializedSqliteDbs2.add(db);
+}
+function toPgPlaceholders9(sql) {
+  let idx = 0;
+  return sql.replace(/\?/g, () => `$${++idx}`);
+}
+function safeJsonParse14(raw, fallback) {
+  if (raw === null || raw === void 0) return fallback;
+  if (typeof raw !== "string") return raw;
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+function currentPeriodKey(date = /* @__PURE__ */ new Date()) {
+  return date.toISOString().slice(0, 7);
+}
+var CommercialStore = class {
+  constructor(options = {}) {
+    this.seeded = false;
+    this.seedPromise = null;
+    this.localMutex = Promise.resolve();
+    this.explicitSqlite = options.sqliteDb;
+    this.explicitPg = options.pgAdapter;
+  }
+  resolveBackend() {
+    if (this.explicitPg) return { driver: "postgres", db: this.explicitPg };
+    if (this.explicitSqlite) {
+      applySqliteCommercialSchema(this.explicitSqlite);
+      return { driver: "sqlite", db: this.explicitSqlite };
+    }
+    const pg3 = getPostgresAdapter();
+    if (pg3) return { driver: "postgres", db: pg3 };
+    const pDb = getDatabase();
+    const raw = pDb.rawDb ?? pDb.db;
+    if (!raw) {
+      throw new CommercialError("Database handle unavailable for commercial billing.", 503, "DB_UNAVAILABLE");
+    }
+    applySqliteCommercialSchema(raw);
+    return { driver: "sqlite", db: raw };
+  }
+  async ensureSeeded() {
+    if (this.seeded) return;
+    if (this.seedPromise) return this.seedPromise;
+    this.seedPromise = (async () => {
+      try {
+        await this.seedDefaultsInternal();
+        this.seeded = true;
+      } finally {
+        this.seedPromise = null;
+      }
+    })();
+    return this.seedPromise;
+  }
+  async seedDefaultsInternal() {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const existingPlans = await this.queryAll(`SELECT plan_code FROM mi_subscription_plans`);
+    const existingCodes = new Set(existingPlans.map((r) => String(r.plan_code)));
+    for (const p of DEFAULT_PLANS_SEED) {
+      if (existingCodes.has(p.planCode)) continue;
+      await this.execute(
+        `INSERT INTO mi_subscription_plans (
+          plan_code, display_name, description, pricing_version,
+          monthly_price_cents, annual_price_cents,
+          included_requests, included_tokens, included_storage_bytes,
+          max_projects, max_api_keys, max_connectors, max_spaces,
+          max_eval_runs, max_monitoring_rules, max_concurrency, rate_limit_per_min,
+          default_spending_limit_cents, retention_days,
+          overage_json, features_json, sort_order, is_custom, is_active,
+          updated_by_user_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(plan_code) DO NOTHING`,
+        [
+          p.planCode,
+          p.displayName,
+          p.description,
+          p.pricingVersion,
+          p.monthlyPriceCents,
+          p.annualPriceCents,
+          p.includedRequests,
+          p.includedTokens,
+          p.includedStorageBytes,
+          p.maxProjects,
+          p.maxApiKeys,
+          p.maxConnectors,
+          p.maxSpaces,
+          p.maxEvalRuns,
+          p.maxMonitoringRules,
+          p.maxConcurrency,
+          p.rateLimitPerMin,
+          p.defaultSpendingLimitCents,
+          p.retentionDays,
+          JSON.stringify(p.overage),
+          JSON.stringify(p.features),
+          p.sortOrder,
+          p.isCustom ? 1 : 0,
+          p.isActive ? 1 : 0,
+          null,
+          now,
+          now
+        ]
+      );
+    }
+    const existingMeters = await this.queryAll(`SELECT meter_code FROM mi_usage_meters`);
+    const existingMeterCodes = new Set(existingMeters.map((r) => String(r.meter_code)));
+    for (const m of DEFAULT_METERS_SEED) {
+      if (existingMeterCodes.has(m.meterCode)) continue;
+      await this.execute(
+        `INSERT INTO mi_usage_meters (
+          meter_code, display_name, usage_category, unit, aggregation_type,
+          default_unit_price_cents, description, is_active, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(meter_code) DO NOTHING`,
+        [
+          m.meterCode,
+          m.displayName,
+          m.usageCategory,
+          m.unit,
+          m.aggregationType,
+          m.defaultUnitPriceCents,
+          m.description,
+          m.isActive ? 1 : 0,
+          now
+        ]
+      );
+    }
+  }
+  async runSerialized(fn) {
+    const prev = this.localMutex;
+    let release;
+    this.localMutex = new Promise((r) => {
+      release = r;
+    });
+    await prev;
+    try {
+      const backend = this.resolveBackend();
+      if (backend.driver === "postgres") {
+        return await backend.db.runInTransaction(async () => await fn());
+      }
+      backend.db.exec("BEGIN IMMEDIATE");
+      try {
+        const res = await fn();
+        backend.db.exec("COMMIT");
+        return res;
+      } catch (err) {
+        try {
+          backend.db.exec("ROLLBACK");
+        } catch {
+        }
+        throw err;
+      }
+    } finally {
+      release();
+    }
+  }
+  async queryAll(sql, params = []) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "sqlite") {
+      return backend.db.prepare(sql).all(...params);
+    }
+    const res = await backend.db.executeQuery(toPgPlaceholders9(sql), params);
+    return res.rows;
+  }
+  async queryOne(sql, params = []) {
+    const rows = await this.queryAll(sql, params);
+    return rows[0] ?? null;
+  }
+  async execute(sql, params = []) {
+    const backend = this.resolveBackend();
+    if (backend.driver === "sqlite") {
+      const info = backend.db.prepare(sql).run(...params);
+      return { changes: Number(info.changes ?? 0) };
+    }
+    const res = await backend.db.executeQuery(toPgPlaceholders9(sql), params);
+    return { changes: Number(res.rowCount ?? 0) };
+  }
+  async safeScalarQuery(sql, params = [], fallback = 0) {
+    try {
+      const row = await this.queryOne(sql, params);
+      if (!row) return fallback;
+      const firstVal = Object.values(row)[0];
+      const num = Number(firstVal ?? fallback);
+      return Number.isFinite(num) ? num : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  // -------------------------------------------------------------------------
+  // Plans
+  // -------------------------------------------------------------------------
+  mapPlan(row) {
+    return {
+      planCode: String(row.plan_code),
+      displayName: String(row.display_name),
+      description: String(row.description ?? ""),
+      pricingVersion: String(row.pricing_version ?? "v1"),
+      monthlyPriceCents: row.monthly_price_cents !== null && row.monthly_price_cents !== void 0 ? Number(row.monthly_price_cents) : null,
+      annualPriceCents: row.annual_price_cents !== null && row.annual_price_cents !== void 0 ? Number(row.annual_price_cents) : null,
+      includedRequests: Number(row.included_requests ?? 0),
+      includedTokens: Number(row.included_tokens ?? 0),
+      includedStorageBytes: Number(row.included_storage_bytes ?? 0),
+      maxProjects: Number(row.max_projects ?? 0),
+      maxApiKeys: Number(row.max_api_keys ?? 0),
+      maxConnectors: Number(row.max_connectors ?? 0),
+      maxSpaces: Number(row.max_spaces ?? 0),
+      maxEvalRuns: Number(row.max_eval_runs ?? 0),
+      maxMonitoringRules: Number(row.max_monitoring_rules ?? 0),
+      maxConcurrency: Number(row.max_concurrency ?? 12),
+      rateLimitPerMin: Number(row.rate_limit_per_min ?? 120),
+      defaultSpendingLimitCents: row.default_spending_limit_cents !== null && row.default_spending_limit_cents !== void 0 ? Number(row.default_spending_limit_cents) : null,
+      retentionDays: Number(row.retention_days ?? 30),
+      overage: safeJsonParse14(row.overage_json, {}),
+      features: safeJsonParse14(row.features_json, []),
+      sortOrder: Number(row.sort_order ?? 0),
+      isCustom: Boolean(Number(row.is_custom ?? 0)),
+      isActive: Boolean(Number(row.is_active ?? 1)),
+      isInitialTierTemplate: true,
+      updatedByUserId: row.updated_by_user_id ? String(row.updated_by_user_id) : null,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at)
+    };
+  }
+  async listPlans(options = {}) {
+    await this.ensureSeeded();
+    const rows = await this.queryAll(
+      options.includeInactive ? `SELECT * FROM mi_subscription_plans ORDER BY sort_order ASC, plan_code ASC` : `SELECT * FROM mi_subscription_plans WHERE is_active = 1 ORDER BY sort_order ASC, plan_code ASC`
+    );
+    return rows.map((r) => this.mapPlan(r));
+  }
+  async getPlan(planCode) {
+    await this.ensureSeeded();
+    const row = await this.queryOne(`SELECT * FROM mi_subscription_plans WHERE plan_code = ?`, [
+      planCode.toUpperCase()
+    ]);
+    return row ? this.mapPlan(row) : null;
+  }
+  async upsertPlan(input) {
+    await this.ensureSeeded();
+    const code = input.planCode.trim().toUpperCase();
+    const existing = await this.getPlan(code);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const nextVersion = input.pricingVersion ?? (existing ? `v${Number(existing.pricingVersion.replace(/^v/, "") || 1) + 1}` : "v1");
+    const merged = {
+      planCode: code,
+      displayName: input.displayName ?? existing?.displayName ?? code,
+      description: input.description ?? existing?.description ?? "",
+      pricingVersion: nextVersion,
+      monthlyPriceCents: input.monthlyPriceCents !== void 0 ? input.monthlyPriceCents : existing?.monthlyPriceCents ?? 0,
+      annualPriceCents: input.annualPriceCents !== void 0 ? input.annualPriceCents : existing?.annualPriceCents ?? 0,
+      includedRequests: input.includedRequests ?? existing?.includedRequests ?? 1e4,
+      includedTokens: input.includedTokens ?? existing?.includedTokens ?? 25e4,
+      includedStorageBytes: input.includedStorageBytes ?? existing?.includedStorageBytes ?? 1073741824,
+      maxProjects: input.maxProjects ?? existing?.maxProjects ?? 3,
+      maxApiKeys: input.maxApiKeys ?? existing?.maxApiKeys ?? 10,
+      maxConnectors: input.maxConnectors ?? existing?.maxConnectors ?? 2,
+      maxSpaces: input.maxSpaces ?? existing?.maxSpaces ?? 3,
+      maxEvalRuns: input.maxEvalRuns ?? existing?.maxEvalRuns ?? 20,
+      maxMonitoringRules: input.maxMonitoringRules ?? existing?.maxMonitoringRules ?? 5,
+      maxConcurrency: input.maxConcurrency ?? existing?.maxConcurrency ?? 12,
+      rateLimitPerMin: input.rateLimitPerMin ?? existing?.rateLimitPerMin ?? 120,
+      defaultSpendingLimitCents: input.defaultSpendingLimitCents !== void 0 ? input.defaultSpendingLimitCents : existing?.defaultSpendingLimitCents ?? null,
+      retentionDays: input.retentionDays ?? existing?.retentionDays ?? 30,
+      overage: input.overage ?? existing?.overage ?? {},
+      features: input.features ?? existing?.features ?? [],
+      sortOrder: input.sortOrder ?? existing?.sortOrder ?? 99,
+      isCustom: input.isCustom ?? existing?.isCustom ?? false,
+      isActive: input.isActive ?? existing?.isActive ?? true,
+      isInitialTierTemplate: true,
+      updatedByUserId: input.updatedByUserId ?? null,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now
+    };
+    await this.execute(
+      `INSERT INTO mi_subscription_plans (
+        plan_code, display_name, description, pricing_version,
+        monthly_price_cents, annual_price_cents,
+        included_requests, included_tokens, included_storage_bytes,
+        max_projects, max_api_keys, max_connectors, max_spaces,
+        max_eval_runs, max_monitoring_rules, max_concurrency, rate_limit_per_min,
+        default_spending_limit_cents, retention_days,
+        overage_json, features_json, sort_order, is_custom, is_active,
+        updated_by_user_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(plan_code) DO UPDATE SET
+        display_name = excluded.display_name,
+        description = excluded.description,
+        pricing_version = excluded.pricing_version,
+        monthly_price_cents = excluded.monthly_price_cents,
+        annual_price_cents = excluded.annual_price_cents,
+        included_requests = excluded.included_requests,
+        included_tokens = excluded.included_tokens,
+        included_storage_bytes = excluded.included_storage_bytes,
+        max_projects = excluded.max_projects,
+        max_api_keys = excluded.max_api_keys,
+        max_connectors = excluded.max_connectors,
+        max_spaces = excluded.max_spaces,
+        max_eval_runs = excluded.max_eval_runs,
+        max_monitoring_rules = excluded.max_monitoring_rules,
+        max_concurrency = excluded.max_concurrency,
+        rate_limit_per_min = excluded.rate_limit_per_min,
+        default_spending_limit_cents = excluded.default_spending_limit_cents,
+        retention_days = excluded.retention_days,
+        overage_json = excluded.overage_json,
+        features_json = excluded.features_json,
+        sort_order = excluded.sort_order,
+        is_custom = excluded.is_custom,
+        is_active = excluded.is_active,
+        updated_by_user_id = excluded.updated_by_user_id,
+        updated_at = excluded.updated_at`,
+      [
+        merged.planCode,
+        merged.displayName,
+        merged.description,
+        merged.pricingVersion,
+        merged.monthlyPriceCents,
+        merged.annualPriceCents,
+        merged.includedRequests,
+        merged.includedTokens,
+        merged.includedStorageBytes,
+        merged.maxProjects,
+        merged.maxApiKeys,
+        merged.maxConnectors,
+        merged.maxSpaces,
+        merged.maxEvalRuns,
+        merged.maxMonitoringRules,
+        merged.maxConcurrency,
+        merged.rateLimitPerMin,
+        merged.defaultSpendingLimitCents,
+        merged.retentionDays,
+        JSON.stringify(merged.overage),
+        JSON.stringify(merged.features),
+        merged.sortOrder,
+        merged.isCustom ? 1 : 0,
+        merged.isActive ? 1 : 0,
+        merged.updatedByUserId,
+        merged.createdAt,
+        merged.updatedAt
+      ]
+    );
+    return await this.getPlan(code);
+  }
+  // -------------------------------------------------------------------------
+  // Billing Accounts & Commercial Subscriptions
+  // -------------------------------------------------------------------------
+  mapBillingAccount(row) {
+    return {
+      tenantId: String(row.tenant_id),
+      billingEmail: row.billing_email ? String(row.billing_email) : null,
+      companyName: row.company_name ? String(row.company_name) : null,
+      countryCode: String(row.country_code || "US"),
+      taxId: row.tax_id ? String(row.tax_id) : null,
+      currency: String(row.currency || "usd"),
+      preferredProvider: String(row.preferred_provider || "stripe"),
+      providerCustomerId: row.provider_customer_id ? String(row.provider_customer_id) : null,
+      monthlySpendingLimitCents: row.monthly_spending_limit_cents !== null && row.monthly_spending_limit_cents !== void 0 ? Number(row.monthly_spending_limit_cents) : null,
+      softAlertThresholdPct: Number(row.soft_alert_threshold_pct ?? 80),
+      allowTemporaryOverage: Boolean(Number(row.allow_temporary_overage ?? 0)),
+      overageGracePct: Number(row.overage_grace_pct ?? 10),
+      metadata: safeJsonParse14(row.metadata_json, {}),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at)
+    };
+  }
+  async getOrCreateBillingAccount(tenantId) {
+    await this.ensureSeeded();
+    const existing = await this.queryOne(`SELECT * FROM mi_billing_accounts WHERE tenant_id = ?`, [tenantId]);
+    if (existing) return this.mapBillingAccount(existing);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    await this.execute(
+      `INSERT INTO mi_billing_accounts (
+        tenant_id, country_code, currency, preferred_provider, soft_alert_threshold_pct,
+        allow_temporary_overage, overage_grace_pct, metadata_json, created_at, updated_at
+      ) VALUES (?, 'US', 'usd', 'stripe', 80, 0, 10, '{}', ?, ?)
+      ON CONFLICT(tenant_id) DO NOTHING`,
+      [tenantId, now, now]
+    );
+    const row = await this.queryOne(`SELECT * FROM mi_billing_accounts WHERE tenant_id = ?`, [tenantId]);
+    return this.mapBillingAccount(row);
+  }
+  async updateBillingAccount(tenantId, updates) {
+    const current = await this.getOrCreateBillingAccount(tenantId);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    await this.execute(
+      `UPDATE mi_billing_accounts SET
+        billing_email = ?,
+        company_name = ?,
+        country_code = ?,
+        tax_id = ?,
+        currency = ?,
+        preferred_provider = ?,
+        provider_customer_id = ?,
+        monthly_spending_limit_cents = ?,
+        soft_alert_threshold_pct = ?,
+        allow_temporary_overage = ?,
+        overage_grace_pct = ?,
+        metadata_json = ?,
+        updated_at = ?
+      WHERE tenant_id = ?`,
+      [
+        updates.billingEmail !== void 0 ? updates.billingEmail : current.billingEmail,
+        updates.companyName !== void 0 ? updates.companyName : current.companyName,
+        updates.countryCode ?? current.countryCode,
+        updates.taxId !== void 0 ? updates.taxId : current.taxId,
+        updates.currency ?? current.currency,
+        updates.preferredProvider ?? current.preferredProvider,
+        updates.providerCustomerId !== void 0 ? updates.providerCustomerId : current.providerCustomerId,
+        updates.monthlySpendingLimitCents !== void 0 ? updates.monthlySpendingLimitCents : current.monthlySpendingLimitCents,
+        updates.softAlertThresholdPct ?? current.softAlertThresholdPct,
+        updates.allowTemporaryOverage ?? current.allowTemporaryOverage ? 1 : 0,
+        updates.overageGracePct ?? current.overageGracePct,
+        JSON.stringify(updates.metadata ?? current.metadata),
+        now,
+        tenantId
+      ]
+    );
+    return this.getOrCreateBillingAccount(tenantId);
+  }
+  mapSubscription(row) {
+    return {
+      subscriptionId: String(row.subscription_id),
+      tenantId: String(row.tenant_id),
+      planCode: String(row.plan_code),
+      pricingVersion: String(row.pricing_version ?? "v1"),
+      billingInterval: String(row.billing_interval || "monthly"),
+      status: String(row.status || "active"),
+      provider: String(row.provider || "none"),
+      providerSubscriptionId: row.provider_subscription_id ? String(row.provider_subscription_id) : null,
+      trialEndsAt: row.trial_ends_at ? String(row.trial_ends_at) : null,
+      currentPeriodStart: String(row.current_period_start),
+      currentPeriodEnd: String(row.current_period_end),
+      cancelAtPeriodEnd: Boolean(Number(row.cancel_at_period_end ?? 0)),
+      cancelledAt: row.cancelled_at ? String(row.cancelled_at) : null,
+      suspendedAt: row.suspended_at ? String(row.suspended_at) : null,
+      expiredAt: row.expired_at ? String(row.expired_at) : null,
+      graceUntil: row.grace_until ? String(row.grace_until) : null,
+      metadata: safeJsonParse14(row.metadata_json, {}),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at)
+    };
+  }
+  async getOrCreateSubscription(tenantId) {
+    await this.ensureSeeded();
+    const existing = await this.queryOne(`SELECT * FROM mi_subscriptions WHERE tenant_id = ?`, [tenantId]);
+    if (existing) return this.mapSubscription(existing);
+    let legacyPlanCode = "FREE";
+    let legacyStatus = "active";
+    let legacyStart = (/* @__PURE__ */ new Date()).toISOString();
+    let legacyEnd = new Date(Date.now() + 30 * 864e5).toISOString();
+    try {
+      const leg = await getDatabase().getSubscription(tenantId);
+      if (leg) {
+        legacyPlanCode = leg.planCode.toUpperCase();
+        if (leg.status === "canceled") legacyStatus = "cancelled";
+        else if (leg.status === "past_due") legacyStatus = "past_due";
+        else if (leg.status === "unpaid") legacyStatus = "suspended";
+        else legacyStatus = "active";
+        legacyStart = leg.currentPeriodStart || legacyStart;
+        legacyEnd = leg.currentPeriodEnd || legacyEnd;
+      }
+    } catch {
+    }
+    const plan = await this.getPlan(legacyPlanCode) || await this.getPlan("FREE");
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const subId = `sub_${crypto64.randomUUID().replace(/-/g, "").slice(0, 14)}`;
+    await this.execute(
+      `INSERT INTO mi_subscriptions (
+        subscription_id, tenant_id, plan_code, pricing_version, billing_interval,
+        status, provider, current_period_start, current_period_end,
+        cancel_at_period_end, metadata_json, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, 'monthly', ?, 'none', ?, ?, 0, '{}', ?, ?)
+      ON CONFLICT(tenant_id) DO NOTHING`,
+      [subId, tenantId, plan.planCode, plan.pricingVersion, legacyStatus, legacyStart, legacyEnd, now, now]
+    );
+    await this.getOrCreateBillingAccount(tenantId);
+    const row = await this.queryOne(`SELECT * FROM mi_subscriptions WHERE tenant_id = ?`, [tenantId]);
+    return this.mapSubscription(row);
+  }
+  async saveSubscription(sub) {
+    await this.ensureSeeded();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    await this.execute(
+      `INSERT INTO mi_subscriptions (
+        subscription_id, tenant_id, plan_code, pricing_version, billing_interval,
+        status, provider, provider_subscription_id, trial_ends_at,
+        current_period_start, current_period_end, cancel_at_period_end,
+        cancelled_at, suspended_at, expired_at, grace_until, metadata_json,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(tenant_id) DO UPDATE SET
+        plan_code = excluded.plan_code,
+        pricing_version = excluded.pricing_version,
+        billing_interval = excluded.billing_interval,
+        status = excluded.status,
+        provider = excluded.provider,
+        provider_subscription_id = excluded.provider_subscription_id,
+        trial_ends_at = excluded.trial_ends_at,
+        current_period_start = excluded.current_period_start,
+        current_period_end = excluded.current_period_end,
+        cancel_at_period_end = excluded.cancel_at_period_end,
+        cancelled_at = excluded.cancelled_at,
+        suspended_at = excluded.suspended_at,
+        expired_at = excluded.expired_at,
+        grace_until = excluded.grace_until,
+        metadata_json = excluded.metadata_json,
+        updated_at = excluded.updated_at`,
+      [
+        sub.subscriptionId,
+        sub.tenantId,
+        sub.planCode,
+        sub.pricingVersion,
+        sub.billingInterval,
+        sub.status,
+        sub.provider,
+        sub.providerSubscriptionId,
+        sub.trialEndsAt,
+        sub.currentPeriodStart,
+        sub.currentPeriodEnd,
+        sub.cancelAtPeriodEnd ? 1 : 0,
+        sub.cancelledAt,
+        sub.suspendedAt,
+        sub.expiredAt,
+        sub.graceUntil,
+        JSON.stringify(sub.metadata ?? {}),
+        sub.createdAt ?? now,
+        now
+      ]
+    );
+    return await this.getOrCreateSubscription(sub.tenantId);
+  }
+  async addSubscriptionItem(item) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    await this.execute(
+      `INSERT INTO mi_subscription_items (
+        item_id, subscription_id, tenant_id, item_code, description,
+        quantity, unit_price_cents, billing_interval, status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        item.itemId,
+        item.subscriptionId,
+        item.tenantId,
+        item.itemCode,
+        item.description,
+        item.quantity,
+        item.unitPriceCents,
+        item.billingInterval,
+        item.status,
+        now,
+        now
+      ]
+    );
+    const row = await this.queryOne(`SELECT * FROM mi_subscription_items WHERE item_id = ?`, [item.itemId]);
+    return {
+      itemId: String(row.item_id),
+      subscriptionId: String(row.subscription_id),
+      tenantId: String(row.tenant_id),
+      itemCode: String(row.item_code),
+      description: String(row.description),
+      quantity: Number(row.quantity),
+      unitPriceCents: Number(row.unit_price_cents),
+      billingInterval: row.billing_interval,
+      status: String(row.status),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at)
+    };
+  }
+  // -------------------------------------------------------------------------
+  // Meters, Idempotent Usage Events & Aggregations
+  // -------------------------------------------------------------------------
+  async listMeters() {
+    await this.ensureSeeded();
+    const rows = await this.queryAll(`SELECT * FROM mi_usage_meters WHERE is_active = 1 ORDER BY meter_code ASC`);
+    return rows.map((r) => ({
+      meterCode: String(r.meter_code),
+      displayName: String(r.display_name),
+      usageCategory: r.usage_category,
+      unit: String(r.unit),
+      aggregationType: r.aggregation_type,
+      defaultUnitPriceCents: Number(r.default_unit_price_cents ?? 0),
+      description: String(r.description ?? ""),
+      isActive: Boolean(Number(r.is_active ?? 1)),
+      createdAt: String(r.created_at)
+    }));
+  }
+  async getMeter(meterCode) {
+    await this.ensureSeeded();
+    const r = await this.queryOne(`SELECT * FROM mi_usage_meters WHERE meter_code = ?`, [meterCode]);
+    if (!r) return null;
+    return {
+      meterCode: String(r.meter_code),
+      displayName: String(r.display_name),
+      usageCategory: r.usage_category,
+      unit: String(r.unit),
+      aggregationType: r.aggregation_type,
+      defaultUnitPriceCents: Number(r.default_unit_price_cents ?? 0),
+      description: String(r.description ?? ""),
+      isActive: Boolean(Number(r.is_active ?? 1)),
+      createdAt: String(r.created_at)
+    };
+  }
+  mapUsageEvent(row) {
+    return {
+      eventId: String(row.event_id),
+      tenantId: String(row.tenant_id),
+      projectId: String(row.project_id ?? ""),
+      apiKeyId: row.api_key_id ? String(row.api_key_id) : null,
+      usageCategory: row.usage_category,
+      operationId: String(row.operation_id),
+      meterCode: String(row.meter_code),
+      quantity: Number(row.quantity ?? 0),
+      unit: String(row.unit),
+      unitPriceCents: Number(row.unit_price_cents ?? 0),
+      ratedCostCents: Number(row.rated_cost_cents ?? 0),
+      pricingVersion: String(row.pricing_version ?? "v1"),
+      idempotencyKey: String(row.idempotency_key),
+      periodKey: String(row.period_key),
+      providerName: String(row.provider_name ?? ""),
+      metadata: safeJsonParse14(row.metadata_json, {}),
+      occurredAt: String(row.occurred_at),
+      recordedAt: String(row.recorded_at)
+    };
+  }
+  /**
+   * Idempotently inserts a usage event and updates the materialized aggregation window
+   * inside a single serialized transaction. Duplicate `(tenantId, idempotencyKey)` pairs
+   * return `{ duplicate: true, event: existing }` without double-counting.
+   */
+  async insertUsageEventIdempotent(input) {
+    return this.runSerialized(async () => {
+      return this.insertUsageEventInCurrentTx(input);
+    });
+  }
+  async insertUsageEventInCurrentTx(input) {
+    const projectId = input.projectId?.trim() || "";
+    const providerName = input.providerName?.trim() || "";
+    const existing = await this.queryOne(
+      `SELECT * FROM mi_usage_events WHERE tenant_id = ? AND idempotency_key = ?`,
+      [input.tenantId, input.idempotencyKey]
+    );
+    if (existing) {
+      return { inserted: false, duplicate: true, event: this.mapUsageEvent(existing) };
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const occurredAt = input.occurredAt || now;
+    const eventId = `uevt_${crypto64.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const res = await this.execute(
+      `INSERT INTO mi_usage_events (
+        event_id, tenant_id, project_id, api_key_id, usage_category, operation_id,
+        meter_code, quantity, unit, unit_price_cents, rated_cost_cents,
+        pricing_version, idempotency_key, period_key, provider_name, metadata_json,
+        occurred_at, recorded_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(tenant_id, idempotency_key) DO NOTHING`,
+      [
+        eventId,
+        input.tenantId,
+        projectId,
+        input.apiKeyId ?? null,
+        input.usageCategory,
+        input.operationId,
+        input.meterCode,
+        input.quantity,
+        input.unit,
+        input.unitPriceCents,
+        input.ratedCostCents,
+        input.pricingVersion,
+        input.idempotencyKey,
+        input.periodKey,
+        providerName,
+        JSON.stringify(input.metadata ?? {}),
+        occurredAt,
+        now
+      ]
+    );
+    if (res.changes === 0) {
+      const dupe = await this.queryOne(
+        `SELECT * FROM mi_usage_events WHERE tenant_id = ? AND idempotency_key = ?`,
+        [input.tenantId, input.idempotencyKey]
+      );
+      return { inserted: false, duplicate: true, event: this.mapUsageEvent(dupe) };
+    }
+    const aggId = `uagg_${crypto64.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    if (input.aggregationType === "max") {
+      await this.execute(
+        `INSERT INTO mi_usage_aggregations (
+          aggregation_id, tenant_id, project_id, period_key, usage_category,
+          provider_name, unit, total_quantity, estimated_cost_cents, event_count, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+        ON CONFLICT(tenant_id, project_id, period_key, usage_category, provider_name) DO UPDATE SET
+          total_quantity = CASE WHEN excluded.total_quantity > mi_usage_aggregations.total_quantity THEN excluded.total_quantity ELSE mi_usage_aggregations.total_quantity END,
+          estimated_cost_cents = CASE WHEN excluded.estimated_cost_cents > mi_usage_aggregations.estimated_cost_cents THEN excluded.estimated_cost_cents ELSE mi_usage_aggregations.estimated_cost_cents END,
+          event_count = mi_usage_aggregations.event_count + 1,
+          updated_at = excluded.updated_at`,
+        [aggId, input.tenantId, projectId, input.periodKey, input.usageCategory, providerName, input.unit, input.quantity, input.ratedCostCents, now]
+      );
+    } else {
+      await this.execute(
+        `INSERT INTO mi_usage_aggregations (
+          aggregation_id, tenant_id, project_id, period_key, usage_category,
+          provider_name, unit, total_quantity, estimated_cost_cents, event_count, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+        ON CONFLICT(tenant_id, project_id, period_key, usage_category, provider_name) DO UPDATE SET
+          total_quantity = mi_usage_aggregations.total_quantity + excluded.total_quantity,
+          estimated_cost_cents = mi_usage_aggregations.estimated_cost_cents + excluded.estimated_cost_cents,
+          event_count = mi_usage_aggregations.event_count + 1,
+          updated_at = excluded.updated_at`,
+        [aggId, input.tenantId, projectId, input.periodKey, input.usageCategory, providerName, input.unit, input.quantity, input.ratedCostCents, now]
+      );
+    }
+    const row = await this.queryOne(`SELECT * FROM mi_usage_events WHERE event_id = ?`, [eventId]);
+    return { inserted: true, duplicate: false, event: this.mapUsageEvent(row) };
+  }
+  async listUsageEvents(tenantId, opts = {}) {
+    await this.ensureSeeded();
+    const clauses = ["tenant_id = ?"];
+    const params = [tenantId];
+    if (opts.periodKey) {
+      clauses.push("period_key = ?");
+      params.push(opts.periodKey);
+    }
+    if (opts.category) {
+      clauses.push("usage_category = ?");
+      params.push(opts.category);
+    }
+    if (opts.projectId) {
+      clauses.push("project_id = ?");
+      params.push(opts.projectId);
+    }
+    const limit = Math.max(1, Math.min(200, opts.limit ?? 50));
+    params.push(limit);
+    const rows = await this.queryAll(
+      `SELECT * FROM mi_usage_events WHERE ${clauses.join(" AND ")} ORDER BY occurred_at DESC LIMIT ?`,
+      params
+    );
+    return rows.map((r) => this.mapUsageEvent(r));
+  }
+  async listUsageAggregations(tenantId, periodKey) {
+    await this.ensureSeeded();
+    const rows = periodKey ? await this.queryAll(
+      `SELECT * FROM mi_usage_aggregations WHERE tenant_id = ? AND period_key = ? ORDER BY estimated_cost_cents DESC`,
+      [tenantId, periodKey]
+    ) : await this.queryAll(
+      `SELECT * FROM mi_usage_aggregations WHERE tenant_id = ? ORDER BY period_key DESC, estimated_cost_cents DESC`,
+      [tenantId]
+    );
+    return rows.map((r) => ({
+      aggregationId: String(r.aggregation_id),
+      tenantId: String(r.tenant_id),
+      projectId: String(r.project_id ?? ""),
+      periodKey: String(r.period_key),
+      usageCategory: r.usage_category,
+      providerName: String(r.provider_name ?? ""),
+      unit: String(r.unit),
+      totalQuantity: Number(r.total_quantity ?? 0),
+      estimatedCostCents: Number(r.estimated_cost_cents ?? 0),
+      eventCount: Number(r.event_count ?? 0),
+      updatedAt: String(r.updated_at)
+    }));
+  }
+  // -------------------------------------------------------------------------
+  // Quota Policies
+  // -------------------------------------------------------------------------
+  mapQuotaPolicy(row) {
+    return {
+      policyId: String(row.policy_id),
+      tenantId: String(row.tenant_id),
+      monthlyRequestLimit: row.monthly_request_limit !== null ? Number(row.monthly_request_limit) : null,
+      monthlyTokenLimit: row.monthly_token_limit !== null ? Number(row.monthly_token_limit) : null,
+      storageLimitBytes: row.storage_limit_bytes !== null ? Number(row.storage_limit_bytes) : null,
+      maxConcurrentRequests: row.max_concurrent_requests !== null ? Number(row.max_concurrent_requests) : null,
+      maxConnectors: row.max_connectors !== null ? Number(row.max_connectors) : null,
+      maxEvalRuns: row.max_eval_runs !== null ? Number(row.max_eval_runs) : null,
+      maxSpaces: row.max_spaces !== null ? Number(row.max_spaces) : null,
+      maxMonitoringRules: row.max_monitoring_rules !== null ? Number(row.max_monitoring_rules) : null,
+      monthlySpendingLimitCents: row.monthly_spending_limit_cents !== null ? Number(row.monthly_spending_limit_cents) : null,
+      softWarningPct: Number(row.soft_warning_pct ?? 80),
+      allowOverage: Boolean(Number(row.allow_overage ?? 0)),
+      overageGracePct: Number(row.overage_grace_pct ?? 10),
+      overrideReason: row.override_reason ? String(row.override_reason) : null,
+      updatedByUserId: row.updated_by_user_id ? String(row.updated_by_user_id) : null,
+      updatedAt: String(row.updated_at)
+    };
+  }
+  async getQuotaPolicy(tenantId) {
+    await this.ensureSeeded();
+    const row = await this.queryOne(`SELECT * FROM mi_quota_policies WHERE tenant_id = ?`, [tenantId]);
+    return row ? this.mapQuotaPolicy(row) : null;
+  }
+  async upsertQuotaPolicy(tenantId, updates) {
+    await this.ensureSeeded();
+    const existing = await this.getQuotaPolicy(tenantId);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const policyId = existing?.policyId ?? `qpol_${crypto64.randomUUID().replace(/-/g, "").slice(0, 14)}`;
+    await this.execute(
+      `INSERT INTO mi_quota_policies (
+        policy_id, tenant_id, monthly_request_limit, monthly_token_limit, storage_limit_bytes,
+        max_concurrent_requests, max_connectors, max_eval_runs, max_spaces, max_monitoring_rules,
+        monthly_spending_limit_cents, soft_warning_pct, allow_overage, overage_grace_pct,
+        override_reason, updated_by_user_id, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(tenant_id) DO UPDATE SET
+        monthly_request_limit = excluded.monthly_request_limit,
+        monthly_token_limit = excluded.monthly_token_limit,
+        storage_limit_bytes = excluded.storage_limit_bytes,
+        max_concurrent_requests = excluded.max_concurrent_requests,
+        max_connectors = excluded.max_connectors,
+        max_eval_runs = excluded.max_eval_runs,
+        max_spaces = excluded.max_spaces,
+        max_monitoring_rules = excluded.max_monitoring_rules,
+        monthly_spending_limit_cents = excluded.monthly_spending_limit_cents,
+        soft_warning_pct = excluded.soft_warning_pct,
+        allow_overage = excluded.allow_overage,
+        overage_grace_pct = excluded.overage_grace_pct,
+        override_reason = excluded.override_reason,
+        updated_by_user_id = excluded.updated_by_user_id,
+        updated_at = excluded.updated_at`,
+      [
+        policyId,
+        tenantId,
+        updates.monthlyRequestLimit !== void 0 ? updates.monthlyRequestLimit : existing?.monthlyRequestLimit ?? null,
+        updates.monthlyTokenLimit !== void 0 ? updates.monthlyTokenLimit : existing?.monthlyTokenLimit ?? null,
+        updates.storageLimitBytes !== void 0 ? updates.storageLimitBytes : existing?.storageLimitBytes ?? null,
+        updates.maxConcurrentRequests !== void 0 ? updates.maxConcurrentRequests : existing?.maxConcurrentRequests ?? null,
+        updates.maxConnectors !== void 0 ? updates.maxConnectors : existing?.maxConnectors ?? null,
+        updates.maxEvalRuns !== void 0 ? updates.maxEvalRuns : existing?.maxEvalRuns ?? null,
+        updates.maxSpaces !== void 0 ? updates.maxSpaces : existing?.maxSpaces ?? null,
+        updates.maxMonitoringRules !== void 0 ? updates.maxMonitoringRules : existing?.maxMonitoringRules ?? null,
+        updates.monthlySpendingLimitCents !== void 0 ? updates.monthlySpendingLimitCents : existing?.monthlySpendingLimitCents ?? null,
+        updates.softWarningPct ?? existing?.softWarningPct ?? 80,
+        updates.allowOverage ?? existing?.allowOverage ?? false ? 1 : 0,
+        updates.overageGracePct ?? existing?.overageGracePct ?? 10,
+        updates.overrideReason !== void 0 ? updates.overrideReason : existing?.overrideReason ?? null,
+        updates.updatedByUserId !== void 0 ? updates.updatedByUserId : existing?.updatedByUserId ?? null,
+        now
+      ]
+    );
+    return await this.getQuotaPolicy(tenantId);
+  }
+  // -------------------------------------------------------------------------
+  // Invoices, Payment Events & Billing Adjustments
+  // -------------------------------------------------------------------------
+  mapInvoice(row) {
+    return {
+      invoiceId: String(row.invoice_id),
+      tenantId: String(row.tenant_id),
+      subscriptionId: row.subscription_id ? String(row.subscription_id) : null,
+      planCode: String(row.plan_code),
+      billingInterval: String(row.billing_interval || "monthly"),
+      periodStart: String(row.period_start),
+      periodEnd: String(row.period_end),
+      status: String(row.status || "draft"),
+      currency: String(row.currency || "usd"),
+      subtotalCents: Number(row.subtotal_cents ?? 0),
+      usageChargesCents: Number(row.usage_charges_cents ?? 0),
+      adjustmentsCents: Number(row.adjustments_cents ?? 0),
+      totalCents: Number(row.total_cents ?? 0),
+      amountPaidCents: Number(row.amount_paid_cents ?? 0),
+      amountRefundedCents: Number(row.amount_refunded_cents ?? 0),
+      provider: String(row.provider || "none"),
+      externalInvoiceId: row.external_invoice_id ? String(row.external_invoice_id) : null,
+      hostedUrl: row.hosted_url ? String(row.hosted_url) : null,
+      lineItems: safeJsonParse14(row.line_items_json, []),
+      finalizedAt: row.finalized_at ? String(row.finalized_at) : null,
+      paidAt: row.paid_at ? String(row.paid_at) : null,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at)
+    };
+  }
+  async saveInvoice(inv) {
+    await this.ensureSeeded();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    await this.execute(
+      `INSERT INTO mi_invoices (
+        invoice_id, tenant_id, subscription_id, plan_code, billing_interval,
+        period_start, period_end, status, currency,
+        subtotal_cents, usage_charges_cents, adjustments_cents, total_cents,
+        amount_paid_cents, amount_refunded_cents, provider, external_invoice_id,
+        hosted_url, line_items_json, finalized_at, paid_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(invoice_id) DO UPDATE SET
+        status = excluded.status,
+        subtotal_cents = excluded.subtotal_cents,
+        usage_charges_cents = excluded.usage_charges_cents,
+        adjustments_cents = excluded.adjustments_cents,
+        total_cents = excluded.total_cents,
+        amount_paid_cents = excluded.amount_paid_cents,
+        amount_refunded_cents = excluded.amount_refunded_cents,
+        provider = excluded.provider,
+        external_invoice_id = excluded.external_invoice_id,
+        hosted_url = excluded.hosted_url,
+        line_items_json = excluded.line_items_json,
+        finalized_at = excluded.finalized_at,
+        paid_at = excluded.paid_at,
+        updated_at = excluded.updated_at`,
+      [
+        inv.invoiceId,
+        inv.tenantId,
+        inv.subscriptionId,
+        inv.planCode,
+        inv.billingInterval,
+        inv.periodStart,
+        inv.periodEnd,
+        inv.status,
+        inv.currency,
+        inv.subtotalCents,
+        inv.usageChargesCents,
+        inv.adjustmentsCents,
+        inv.totalCents,
+        inv.amountPaidCents,
+        inv.amountRefundedCents,
+        inv.provider,
+        inv.externalInvoiceId,
+        inv.hostedUrl,
+        JSON.stringify(inv.lineItems ?? []),
+        inv.finalizedAt,
+        inv.paidAt,
+        inv.createdAt ?? now,
+        now
+      ]
+    );
+    const row = await this.queryOne(`SELECT * FROM mi_invoices WHERE invoice_id = ?`, [inv.invoiceId]);
+    return this.mapInvoice(row);
+  }
+  async getInvoice(invoiceId) {
+    const row = await this.queryOne(`SELECT * FROM mi_invoices WHERE invoice_id = ?`, [invoiceId]);
+    return row ? this.mapInvoice(row) : null;
+  }
+  async findInvoiceByExternalId(externalInvoiceId) {
+    const row = await this.queryOne(`SELECT * FROM mi_invoices WHERE external_invoice_id = ?`, [externalInvoiceId]);
+    return row ? this.mapInvoice(row) : null;
+  }
+  async listInvoices(tenantId, limit = 50) {
+    await this.ensureSeeded();
+    const rows = await this.queryAll(
+      `SELECT * FROM mi_invoices WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?`,
+      [tenantId, Math.max(1, Math.min(200, limit))]
+    );
+    return rows.map((r) => this.mapInvoice(r));
+  }
+  async recordPaymentEventOnce(input) {
+    await this.ensureSeeded();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const paymentEventId = `pevt_${crypto64.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const res = await this.execute(
+      `INSERT INTO mi_payment_events (
+        payment_event_id, tenant_id, invoice_id, provider, external_event_id,
+        event_type, status, amount_cents, currency, failure_code, failure_reason,
+        payload_hash, metadata_json, occurred_at, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(provider, external_event_id) DO NOTHING`,
+      [
+        paymentEventId,
+        input.tenantId ?? null,
+        input.invoiceId ?? null,
+        input.provider,
+        input.externalEventId,
+        input.eventType,
+        input.status,
+        input.amountCents,
+        input.currency,
+        input.failureCode ?? null,
+        input.failureReason ?? null,
+        input.payloadHash,
+        JSON.stringify(input.metadata ?? {}),
+        input.occurredAt ?? now,
+        now
+      ]
+    );
+    const row = await this.queryOne(
+      `SELECT * FROM mi_payment_events WHERE provider = ? AND external_event_id = ?`,
+      [input.provider, input.externalEventId]
+    );
+    return {
+      inserted: res.changes > 0,
+      event: {
+        paymentEventId: String(row.payment_event_id),
+        tenantId: row.tenant_id ? String(row.tenant_id) : null,
+        invoiceId: row.invoice_id ? String(row.invoice_id) : null,
+        provider: String(row.provider),
+        externalEventId: String(row.external_event_id),
+        eventType: String(row.event_type),
+        status: row.status,
+        amountCents: Number(row.amount_cents ?? 0),
+        currency: String(row.currency || "usd"),
+        failureCode: row.failure_code ? String(row.failure_code) : null,
+        failureReason: row.failure_reason ? String(row.failure_reason) : null,
+        payloadHash: String(row.payload_hash),
+        metadata: safeJsonParse14(row.metadata_json, {}),
+        occurredAt: String(row.occurred_at),
+        createdAt: String(row.created_at)
+      }
+    };
+  }
+  async listPaymentEvents(opts = {}) {
+    await this.ensureSeeded();
+    const clauses = [];
+    const params = [];
+    if (opts.tenantId) {
+      clauses.push("tenant_id = ?");
+      params.push(opts.tenantId);
+    }
+    if (opts.status) {
+      clauses.push("status = ?");
+      params.push(opts.status);
+    }
+    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+    params.push(Math.max(1, Math.min(200, opts.limit ?? 50)));
+    const rows = await this.queryAll(
+      `SELECT * FROM mi_payment_events ${where} ORDER BY created_at DESC LIMIT ?`,
+      params
+    );
+    return rows.map((row) => ({
+      paymentEventId: String(row.payment_event_id),
+      tenantId: row.tenant_id ? String(row.tenant_id) : null,
+      invoiceId: row.invoice_id ? String(row.invoice_id) : null,
+      provider: String(row.provider),
+      externalEventId: String(row.external_event_id),
+      eventType: String(row.event_type),
+      status: row.status,
+      amountCents: Number(row.amount_cents ?? 0),
+      currency: String(row.currency || "usd"),
+      failureCode: row.failure_code ? String(row.failure_code) : null,
+      failureReason: row.failure_reason ? String(row.failure_reason) : null,
+      payloadHash: String(row.payload_hash),
+      metadata: safeJsonParse14(row.metadata_json, {}),
+      occurredAt: String(row.occurred_at),
+      createdAt: String(row.created_at)
+    }));
+  }
+  async createAdjustment(input) {
+    await this.ensureSeeded();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const adjustmentId = `badj_${crypto64.randomUUID().replace(/-/g, "").slice(0, 14)}`;
+    await this.execute(
+      `INSERT INTO mi_billing_adjustments (
+        adjustment_id, tenant_id, invoice_id, adjustment_type, amount_cents, currency,
+        reason, created_by_user_id, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        adjustmentId,
+        input.tenantId,
+        input.invoiceId ?? null,
+        input.adjustmentType,
+        input.amountCents,
+        input.currency || "usd",
+        input.reason,
+        input.createdByUserId ?? null,
+        now
+      ]
+    );
+    return {
+      adjustmentId,
+      tenantId: input.tenantId,
+      invoiceId: input.invoiceId ?? null,
+      adjustmentType: input.adjustmentType,
+      amountCents: input.amountCents,
+      currency: input.currency || "usd",
+      reason: input.reason,
+      createdByUserId: input.createdByUserId ?? null,
+      createdAt: now
+    };
+  }
+  async listAdjustments(tenantId) {
+    const rows = await this.queryAll(
+      `SELECT * FROM mi_billing_adjustments WHERE tenant_id = ? ORDER BY created_at DESC`,
+      [tenantId]
+    );
+    return rows.map((r) => ({
+      adjustmentId: String(r.adjustment_id),
+      tenantId: String(r.tenant_id),
+      invoiceId: r.invoice_id ? String(r.invoice_id) : null,
+      adjustmentType: r.adjustment_type,
+      amountCents: Number(r.amount_cents ?? 0),
+      currency: String(r.currency || "usd"),
+      reason: String(r.reason),
+      createdByUserId: r.created_by_user_id ? String(r.created_by_user_id) : null,
+      createdAt: String(r.created_at)
+    }));
+  }
+  // -------------------------------------------------------------------------
+  // Product Analytics & Cross-Phase Snapshot Helpers
+  // -------------------------------------------------------------------------
+  async recordProductAnalyticsEvent(input) {
+    await this.ensureSeeded();
+    const analyticsId = `pae_${crypto64.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    await this.execute(
+      `INSERT INTO mi_product_analytics_events (
+        analytics_id, tenant_id, user_id, project_id, event_name,
+        milestone_step, properties_json, occurred_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        analyticsId,
+        input.tenantId,
+        input.userId ?? null,
+        input.projectId ?? null,
+        input.eventName,
+        input.milestoneStep ?? null,
+        JSON.stringify(input.properties ?? {}),
+        now
+      ]
+    );
+    return {
+      analyticsId,
+      tenantId: input.tenantId,
+      userId: input.userId ?? null,
+      projectId: input.projectId ?? null,
+      eventName: input.eventName,
+      milestoneStep: input.milestoneStep ?? null,
+      properties: input.properties ?? {},
+      occurredAt: now
+    };
+  }
+  async listProductAnalyticsEvents(tenantId, limit = 100) {
+    await this.ensureSeeded();
+    const rows = await this.queryAll(
+      `SELECT * FROM mi_product_analytics_events WHERE tenant_id = ? ORDER BY occurred_at DESC LIMIT ?`,
+      [tenantId, Math.max(1, Math.min(500, limit))]
+    );
+    return rows.map((r) => ({
+      analyticsId: String(r.analytics_id),
+      tenantId: String(r.tenant_id),
+      userId: r.user_id ? String(r.user_id) : null,
+      projectId: r.project_id ? String(r.project_id) : null,
+      eventName: String(r.event_name),
+      milestoneStep: r.milestone_step ? String(r.milestone_step) : null,
+      properties: safeJsonParse14(r.properties_json, {}),
+      occurredAt: String(r.occurred_at)
+    }));
+  }
+  /**
+   * Computes real, cross-phase resource counts and consumption from existing tables
+   * plus Phase 10 usage aggregations. Resilient to empty/uninitialized phase tables.
+   */
+  async getLivePlatformConsumption(tenantId, periodKey = currentPeriodKey()) {
+    await this.ensureSeeded();
+    const periodStartIso = `${periodKey}-01T00:00:00.000Z`;
+    const [
+      projectsCount,
+      apiKeysCount,
+      connectorsCount,
+      spacesCount,
+      evalRunsCount,
+      monitoringRulesCount,
+      vaultFilesCount,
+      vaultStorageBytes,
+      modelsCount,
+      retrievalRequestsCount,
+      successfulRetrievalsCount,
+      workspaceMessagesWithEvidenceCount,
+      modelInputTokens,
+      modelOutputTokens,
+      modelUsageCostUsd
+    ] = await Promise.all([
+      this.safeScalarQuery(`SELECT COUNT(*) FROM projects WHERE org_id = ?`, [tenantId]),
+      this.safeScalarQuery(`SELECT COUNT(*) FROM api_keys WHERE (org_id = ? OR tenant_id = ?) AND is_revoked = 0`, [tenantId, tenantId]),
+      this.safeScalarQuery(`SELECT COUNT(*) FROM mi_connectors WHERE tenant_id = ? AND status != 'disabled'`, [tenantId]),
+      this.safeScalarQuery(`SELECT COUNT(*) FROM mi_knowledge_spaces WHERE tenant_id = ?`, [tenantId]),
+      this.safeScalarQuery(`SELECT COUNT(*) FROM mi_evaluation_runs WHERE tenant_id = ? AND created_at >= ?`, [tenantId, periodStartIso]),
+      this.safeScalarQuery(`SELECT COUNT(*) FROM mi_monitoring_rules WHERE tenant_id = ?`, [tenantId]),
+      this.safeScalarQuery(`SELECT COUNT(*) FROM mi_raw_artifacts WHERE tenant_id = ? AND status != 'deleted'`, [tenantId]),
+      this.safeScalarQuery(`SELECT COALESCE(SUM(byte_size), 0) FROM mi_raw_artifacts WHERE tenant_id = ? AND status != 'deleted'`, [tenantId]),
+      this.safeScalarQuery(`SELECT COUNT(*) FROM mi_model_configs WHERE tenant_id = ? AND is_enabled = 1`, [tenantId]),
+      this.safeScalarQuery(`SELECT COUNT(*) FROM retrieval_history WHERE tenant_id = ? AND timestamp >= ?`, [tenantId, periodStartIso]),
+      this.safeScalarQuery(`SELECT COUNT(*) FROM retrieval_history WHERE tenant_id = ? AND failed = 0`, [tenantId]),
+      this.safeScalarQuery(
+        `SELECT COUNT(*) FROM mi_workspace_messages WHERE tenant_id = ? AND role = 'assistant' AND citations_json != '[]'`,
+        [tenantId]
+      ),
+      this.safeScalarQuery(`SELECT COALESCE(SUM(input_tokens), 0) FROM mi_model_usage WHERE tenant_id = ? AND created_at >= ?`, [tenantId, periodStartIso]),
+      this.safeScalarQuery(`SELECT COALESCE(SUM(output_tokens), 0) FROM mi_model_usage WHERE tenant_id = ? AND created_at >= ?`, [tenantId, periodStartIso]),
+      this.safeScalarQuery(`SELECT COALESCE(SUM(estimated_cost_usd), 0) FROM mi_model_usage WHERE tenant_id = ? AND created_at >= ?`, [tenantId, periodStartIso])
+    ]);
+    const aggs = await this.listUsageAggregations(tenantId, periodKey);
+    let meteredRequestsCount = 0;
+    let meteredTokensCount = 0;
+    let meteredStorageBytes = 0;
+    let meteredEstimatedSpendCents = 0;
+    for (const a of aggs) {
+      meteredEstimatedSpendCents += a.estimatedCostCents;
+      if (a.usageCategory === "api_request" || a.usageCategory === "web_retrieval" || a.usageCategory === "workspace_request") {
+        meteredRequestsCount += a.totalQuantity;
+      } else if (a.usageCategory === "tokens_input" || a.usageCategory === "tokens_output") {
+        meteredTokensCount += a.totalQuantity;
+      } else if (a.usageCategory === "storage_bytes") {
+        meteredStorageBytes = Math.max(meteredStorageBytes, a.totalQuantity);
+      }
+    }
+    return {
+      projectsCount,
+      apiKeysCount,
+      connectorsCount,
+      spacesCount,
+      evalRunsCount,
+      monitoringRulesCount,
+      vaultFilesCount,
+      vaultStorageBytes: Math.max(vaultStorageBytes, meteredStorageBytes),
+      modelsCount,
+      retrievalRequestsCount,
+      successfulRetrievalsCount,
+      workspaceMessagesWithEvidenceCount,
+      modelInputTokens,
+      modelOutputTokens,
+      modelUsageCostUsd,
+      meteredRequestsCount: Math.max(meteredRequestsCount, retrievalRequestsCount),
+      meteredTokensCount: Math.max(meteredTokensCount, modelInputTokens + modelOutputTokens),
+      meteredStorageBytes: Math.max(vaultStorageBytes, meteredStorageBytes),
+      meteredEstimatedSpendCents: Number((meteredEstimatedSpendCents + modelUsageCostUsd * 100).toFixed(2))
+    };
+  }
+  async listAllOrganizationsSummary() {
+    try {
+      const rows = await this.queryAll(`SELECT org_id, name, slug, owner_user_id, created_at FROM organizations ORDER BY created_at DESC LIMIT 200`);
+      return rows.map((r) => ({
+        orgId: String(r.org_id),
+        name: String(r.name),
+        slug: String(r.slug),
+        ownerUserId: String(r.owner_user_id),
+        createdAt: String(r.created_at)
+      }));
+    } catch {
+      return [];
+    }
+  }
+};
+
+// server/model-intelligence/commercial/meteringService.ts
+var MeteringService = class {
+  constructor(store = new CommercialStore()) {
+    this.store = store;
+  }
+  async listMeters() {
+    return this.store.listMeters();
+  }
+  /**
+   * Record a single billable usage event idempotently.
+   * Calculates rated estimated cost using either caller-supplied override,
+   * plan pricing version, or the registered meter's default unit price.
+   */
+  async recordUsageEvent(input) {
+    if (!input.tenantId?.trim()) {
+      throw new CommercialError("tenantId is required for usage metering.", 400, "VALIDATION_ERROR");
+    }
+    if (!input.idempotencyKey?.trim()) {
+      throw new CommercialError("idempotencyKey is required for usage metering.", 400, "VALIDATION_ERROR");
+    }
+    if (!Number.isFinite(input.quantity) || input.quantity < 0) {
+      throw new CommercialError("quantity must be a non-negative finite number.", 400, "VALIDATION_ERROR");
+    }
+    await this.store.ensureSeeded();
+    const meterCode = input.meterCode || input.usageCategory;
+    const meter = await this.store.getMeter(meterCode);
+    const sub = await this.store.getOrCreateSubscription(input.tenantId);
+    const unit = input.unit || meter?.unit || "units";
+    const unitPriceCents = input.unitPriceCents !== void 0 ? Number(input.unitPriceCents) : Number(meter?.defaultUnitPriceCents ?? 0);
+    const ratedCostCents = Number((input.quantity * unitPriceCents).toFixed(4));
+    const occurredAt = input.occurredAt || (/* @__PURE__ */ new Date()).toISOString();
+    const periodKey = occurredAt.slice(0, 7);
+    return this.store.insertUsageEventIdempotent({
+      ...input,
+      meterCode,
+      unit,
+      unitPriceCents,
+      ratedCostCents,
+      pricingVersion: input.pricingVersion || sub.pricingVersion || "v1",
+      periodKey,
+      aggregationType: meter?.aggregationType ?? "sum",
+      occurredAt
+    });
+  }
+  async recordUsageBatch(events) {
+    let insertedCount = 0;
+    let duplicateCount = 0;
+    const recorded = [];
+    for (const evt of events) {
+      const res = await this.recordUsageEvent(evt);
+      if (res.inserted) insertedCount += 1;
+      if (res.duplicate) duplicateCount += 1;
+      recorded.push(res.event);
+    }
+    return { insertedCount, duplicateCount, events: recorded };
+  }
+  /**
+   * Produces unified usage summary & multi-dimensional breakdown (by category,
+   * by project, by model provider, storage footprint, and daily historical trend)
+   * combining Phase 10 metered aggregations with existing Model Intelligence tables.
+   */
+  async getUsageBreakdown(tenantId, periodKey = currentPeriodKey()) {
+    await this.store.ensureSeeded();
+    const [allAggs, live, recentEvents, rawModelUsage] = await Promise.all([
+      this.store.listUsageAggregations(tenantId),
+      this.store.getLivePlatformConsumption(tenantId, periodKey),
+      this.store.listUsageEvents(tenantId, { periodKey, limit: 40 }),
+      this.safeListModelProviderUsage(tenantId, periodKey)
+    ]);
+    const periodAggs = allAggs.filter((a) => a.periodKey === periodKey);
+    const catMap = /* @__PURE__ */ new Map();
+    const projMap = /* @__PURE__ */ new Map();
+    for (const a of periodAggs) {
+      const cat = catMap.get(a.usageCategory) || {
+        category: a.usageCategory,
+        unit: a.unit,
+        totalQuantity: 0,
+        estimatedCostCents: 0,
+        eventCount: 0
+      };
+      cat.totalQuantity += a.totalQuantity;
+      cat.estimatedCostCents += a.estimatedCostCents;
+      cat.eventCount += a.eventCount;
+      catMap.set(a.usageCategory, cat);
+      const pKey = a.projectId || "workspace_default";
+      const pr = projMap.get(pKey) || {
+        projectId: pKey,
+        totalQuantity: 0,
+        estimatedCostCents: 0,
+        eventCount: 0
+      };
+      pr.totalQuantity += a.totalQuantity;
+      pr.estimatedCostCents += a.estimatedCostCents;
+      pr.eventCount += a.eventCount;
+      projMap.set(pKey, pr);
+    }
+    if (live.retrievalRequestsCount > 0 && !catMap.has("web_retrieval")) {
+      catMap.set("web_retrieval", {
+        category: "web_retrieval",
+        unit: "credits",
+        totalQuantity: live.retrievalRequestsCount,
+        estimatedCostCents: 0,
+        eventCount: live.retrievalRequestsCount
+      });
+    }
+    if (live.vaultStorageBytes > 0 && !catMap.has("storage_bytes")) {
+      catMap.set("storage_bytes", {
+        category: "storage_bytes",
+        unit: "bytes",
+        totalQuantity: live.vaultStorageBytes,
+        estimatedCostCents: 0,
+        eventCount: live.vaultFilesCount
+      });
+    }
+    const histMap = /* @__PURE__ */ new Map();
+    for (const a of allAggs) {
+      const h = histMap.get(a.periodKey) || {
+        periodKey: a.periodKey,
+        estimatedCostCents: 0,
+        eventCount: 0,
+        totalQuantity: 0
+      };
+      h.estimatedCostCents += a.estimatedCostCents;
+      h.eventCount += a.eventCount;
+      h.totalQuantity += a.totalQuantity;
+      histMap.set(a.periodKey, h);
+    }
+    let eventsCount = 0;
+    for (const c of catMap.values()) eventsCount += c.eventCount;
+    return {
+      periodKey,
+      totals: {
+        requests: live.meteredRequestsCount,
+        tokens: live.meteredTokensCount,
+        storageBytes: live.vaultStorageBytes,
+        estimatedUsageCostCents: Math.round(live.meteredEstimatedSpendCents),
+        eventsCount
+      },
+      byCategory: Array.from(catMap.values()).map((c) => ({
+        ...c,
+        totalQuantity: Number(c.totalQuantity.toFixed(4)),
+        estimatedCostCents: Number(c.estimatedCostCents.toFixed(2))
+      })),
+      byProject: Array.from(projMap.values()).map((p) => ({
+        ...p,
+        totalQuantity: Number(p.totalQuantity.toFixed(4)),
+        estimatedCostCents: Number(p.estimatedCostCents.toFixed(2))
+      })),
+      byModelProvider: rawModelUsage,
+      storage: {
+        vaultBytes: live.vaultStorageBytes,
+        vaultFilesCount: live.vaultFilesCount
+      },
+      historySeries: Array.from(histMap.values()).sort(
+        (a, b) => a.periodKey.localeCompare(b.periodKey)
+      ),
+      recentEvents
+    };
+  }
+  async safeListModelProviderUsage(tenantId, periodKey) {
+    const providerMap = /* @__PURE__ */ new Map();
+    const upsert = (provider2) => {
+      const key = provider2 || "unknown";
+      let item = providerMap.get(key);
+      if (!item) {
+        item = { provider: key, callsCount: 0, inputTokens: 0, outputTokens: 0, estimatedCostCents: 0 };
+        providerMap.set(key, item);
+      }
+      return item;
+    };
+    try {
+      const periodStartIso = `${periodKey}-01T00:00:00.000Z`;
+      const rows = await this.store.queryAll(
+        `SELECT provider,
+                COUNT(*) as calls_count,
+                COALESCE(SUM(input_tokens), 0) as input_tokens,
+                COALESCE(SUM(output_tokens), 0) as output_tokens,
+                COALESCE(SUM(estimated_cost_usd), 0) as cost_usd
+         FROM mi_model_usage
+         WHERE tenant_id = ? AND created_at >= ?
+         GROUP BY provider`,
+        [tenantId, periodStartIso]
+      );
+      for (const r of rows) {
+        const entry = upsert(String(r.provider || "unknown"));
+        entry.callsCount += Number(r.calls_count ?? 0);
+        entry.inputTokens += Number(r.input_tokens ?? 0);
+        entry.outputTokens += Number(r.output_tokens ?? 0);
+        entry.estimatedCostCents += Number(r.cost_usd ?? 0) * 100;
+      }
+    } catch {
+    }
+    try {
+      const aggRows = await this.store.queryAll(
+        `SELECT provider_name, usage_category,
+                COALESCE(SUM(total_quantity), 0) as qty,
+                COALESCE(SUM(estimated_cost_cents), 0) as cost_cents,
+                COALESCE(SUM(event_count), 0) as events
+         FROM mi_usage_aggregations
+         WHERE tenant_id = ? AND period_key = ? AND provider_name <> ''
+         GROUP BY provider_name, usage_category`,
+        [tenantId, periodKey]
+      );
+      for (const r of aggRows) {
+        const provider2 = String(r.provider_name || "").trim();
+        if (!provider2) continue;
+        const entry = upsert(provider2);
+        const cat = String(r.usage_category || "");
+        const qty = Number(r.qty ?? 0);
+        const costCents = Number(r.cost_cents ?? 0);
+        const evts = Number(r.events ?? 0);
+        entry.callsCount += evts;
+        if (cat === "tokens_input") entry.inputTokens += qty;
+        else if (cat === "tokens_output") entry.outputTokens += qty;
+        entry.estimatedCostCents += costCents;
+      }
+    } catch {
+    }
+    return Array.from(providerMap.values()).map((p) => ({
+      provider: p.provider,
+      callsCount: p.callsCount,
+      inputTokens: p.inputTokens,
+      outputTokens: p.outputTokens,
+      estimatedCostUsd: Number((p.estimatedCostCents / 100).toFixed(6)),
+      estimatedCostCents: Number(p.estimatedCostCents.toFixed(2))
+    }));
+  }
+};
+
+// server/model-intelligence/commercial/pricingEngine.ts
+import crypto65 from "node:crypto";
+var ALLOWED_LIFECYCLE_STATUSES = /* @__PURE__ */ new Set([
+  "trial",
+  "active",
+  "past_due",
+  "suspended",
+  "cancelled",
+  "expired"
+]);
+var PricingEngine = class {
+  constructor(store = new CommercialStore()) {
+    this.store = store;
+  }
+  async listPlans(opts = {}) {
+    return this.store.listPlans(opts);
+  }
+  async getPlan(planCode) {
+    const plan = await this.store.getPlan(planCode);
+    if (!plan) {
+      throw new CommercialError(`Plan "${planCode}" does not exist.`, 404, "PLAN_NOT_FOUND");
+    }
+    return plan;
+  }
+  async configurePlan(planCode, updates, adminUserId) {
+    const updated = await this.store.upsertPlan({
+      ...updates,
+      planCode: planCode.trim().toUpperCase(),
+      updatedByUserId: adminUserId
+    });
+    await this.safeAuditLog({
+      orgId: null,
+      userId: adminUserId,
+      action: "commercial.plan_configured",
+      resourceType: "subscription_plan",
+      resourceId: updated.planCode,
+      metadata: {
+        pricingVersion: updated.pricingVersion,
+        monthlyPriceCents: updated.monthlyPriceCents,
+        annualPriceCents: updated.annualPriceCents,
+        includedRequests: updated.includedRequests
+      }
+    });
+    return updated;
+  }
+  /**
+   * Transitions a tenant's subscription plan & interval while preserving all existing customer data
+   * (Raw Vault files, Knowledge Spaces, projects, API keys, connectors, and evaluation history).
+   */
+  async changeSubscriptionPlan(input) {
+    const targetPlan = await this.getPlan(input.planCode);
+    if (!targetPlan.isActive) {
+      throw new CommercialError(`Plan "${targetPlan.planCode}" is currently archived.`, 400, "PLAN_INACTIVE");
+    }
+    const current = await this.store.getOrCreateSubscription(input.tenantId);
+    const interval = input.billingInterval ?? current.billingInterval ?? "monthly";
+    const now = /* @__PURE__ */ new Date();
+    const periodDays = input.startTrialDays ? input.startTrialDays : interval === "annual" ? 365 : 30;
+    const periodStart = now.toISOString();
+    const periodEnd = new Date(now.getTime() + periodDays * 864e5).toISOString();
+    const nextStatus = input.startTrialDays && input.startTrialDays > 0 ? "trial" : "active";
+    const saved = await this.store.saveSubscription({
+      subscriptionId: current.subscriptionId,
+      tenantId: input.tenantId,
+      planCode: targetPlan.planCode,
+      pricingVersion: targetPlan.pricingVersion,
+      billingInterval: interval,
+      status: nextStatus,
+      provider: input.provider ?? current.provider,
+      providerSubscriptionId: input.providerSubscriptionId !== void 0 ? input.providerSubscriptionId : current.providerSubscriptionId,
+      trialEndsAt: input.startTrialDays ? periodEnd : null,
+      currentPeriodStart: periodStart,
+      currentPeriodEnd: periodEnd,
+      cancelAtPeriodEnd: false,
+      cancelledAt: null,
+      suspendedAt: null,
+      expiredAt: null,
+      graceUntil: null,
+      metadata: {
+        ...current.metadata,
+        previousPlanCode: current.planCode,
+        dataPreserved: true,
+        lastChangedAt: periodStart
+      },
+      createdAt: current.createdAt
+    });
+    if (input.syncLegacySubscriptionsTable !== false) {
+      try {
+        await getDatabase().upsertSubscription({
+          orgId: input.tenantId,
+          planCode: targetPlan.planCode,
+          status: "active",
+          provider: saved.provider === "none" ? null : saved.provider,
+          providerSubscriptionId: saved.providerSubscriptionId,
+          monthlyRequestLimit: targetPlan.includedRequests,
+          monthlyCreditLimit: targetPlan.includedRequests,
+          maxProjects: targetPlan.maxProjects,
+          maxApiKeys: targetPlan.maxApiKeys,
+          retentionDays: targetPlan.retentionDays,
+          currentPeriodStart: saved.currentPeriodStart,
+          currentPeriodEnd: saved.currentPeriodEnd,
+          cancelAtPeriodEnd: false
+        });
+      } catch {
+      }
+    }
+    await this.safeAuditLog({
+      orgId: input.tenantId,
+      userId: input.actorUserId ?? null,
+      action: "commercial.subscription_changed",
+      resourceType: "subscription",
+      resourceId: saved.subscriptionId,
+      metadata: {
+        fromPlan: current.planCode,
+        toPlan: saved.planCode,
+        billingInterval: interval,
+        status: saved.status
+      }
+    });
+    return saved;
+  }
+  /**
+   * Lifecycle state machine transition (`trial`, `active`, `past_due`, `suspended`, `cancelled`, `expired`).
+   * Preserves all customer data regardless of status.
+   */
+  async transitionLifecycleStatus(input) {
+    if (!ALLOWED_LIFECYCLE_STATUSES.has(input.status)) {
+      throw new CommercialError(`Invalid subscription status "${input.status}".`, 400, "INVALID_STATUS");
+    }
+    const current = await this.store.getOrCreateSubscription(input.tenantId);
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const graceUntil = input.status === "past_due" && input.graceDays ? new Date(Date.now() + input.graceDays * 864e5).toISOString() : current.graceUntil;
+    const updated = await this.store.saveSubscription({
+      ...current,
+      status: input.status,
+      cancelAtPeriodEnd: input.cancelAtPeriodEnd ?? (input.status === "cancelled" ? true : current.cancelAtPeriodEnd),
+      cancelledAt: input.status === "cancelled" ? current.cancelledAt || nowIso : current.cancelledAt,
+      suspendedAt: input.status === "suspended" ? nowIso : current.suspendedAt,
+      expiredAt: input.status === "expired" ? nowIso : current.expiredAt,
+      graceUntil,
+      metadata: {
+        ...current.metadata,
+        lastLifecycleReason: input.reason || null,
+        dataPreserved: true
+      }
+    });
+    try {
+      const legacyStatus = input.status === "cancelled" || input.status === "expired" ? "canceled" : input.status === "suspended" ? "unpaid" : input.status === "past_due" ? "past_due" : "active";
+      const plan = await this.getPlan(updated.planCode);
+      await getDatabase().upsertSubscription({
+        orgId: input.tenantId,
+        planCode: updated.planCode,
+        status: legacyStatus,
+        provider: updated.provider === "none" ? null : updated.provider,
+        providerSubscriptionId: updated.providerSubscriptionId,
+        monthlyRequestLimit: plan.includedRequests,
+        monthlyCreditLimit: plan.includedRequests,
+        maxProjects: plan.maxProjects,
+        maxApiKeys: plan.maxApiKeys,
+        retentionDays: plan.retentionDays,
+        currentPeriodStart: updated.currentPeriodStart,
+        currentPeriodEnd: updated.currentPeriodEnd,
+        cancelAtPeriodEnd: updated.cancelAtPeriodEnd
+      });
+    } catch {
+    }
+    await this.safeAuditLog({
+      orgId: input.tenantId,
+      userId: input.actorUserId ?? null,
+      action: `commercial.subscription_${input.status}`,
+      resourceType: "subscription",
+      resourceId: updated.subscriptionId,
+      metadata: { reason: input.reason ?? null, cancelAtPeriodEnd: updated.cancelAtPeriodEnd }
+    });
+    return updated;
+  }
+  /**
+   * Computes current unbilled period estimate from live metered usage & plan configuration.
+   * Explicitly returns `estimatedStatus: 'estimated_unbilled'` to distinguish from finalized invoices.
+   */
+  async calculateEstimatedPeriodCharges(tenantId, periodKey = currentPeriodKey()) {
+    const sub = await this.store.getOrCreateSubscription(tenantId);
+    const plan = await this.getPlan(sub.planCode);
+    const account = await this.store.getOrCreateBillingAccount(tenantId);
+    const aggs = await this.store.listUsageAggregations(tenantId, periodKey);
+    const live = await this.store.getLivePlatformConsumption(tenantId, periodKey);
+    const adjustments = await this.store.listAdjustments(tenantId);
+    const baseSubscriptionCents = sub.billingInterval === "annual" ? plan.annualPriceCents ?? 0 : plan.monthlyPriceCents ?? 0;
+    const lineItems = [
+      {
+        description: `${plan.displayName} Plan (${sub.billingInterval} base fee)`,
+        category: "subscription_base",
+        quantity: 1,
+        unit: sub.billingInterval,
+        unitPriceCents: baseSubscriptionCents,
+        amountCents: baseSubscriptionCents
+      }
+    ];
+    let meteredChargesCents = 0;
+    for (const a of aggs) {
+      if (a.estimatedCostCents > 0) {
+        const roundedCents = Math.round(a.estimatedCostCents);
+        meteredChargesCents += roundedCents;
+        lineItems.push({
+          description: `Metered ${a.usageCategory}${a.providerName ? ` (${a.providerName})` : ""}`,
+          category: a.usageCategory,
+          quantity: Number(a.totalQuantity.toFixed(4)),
+          unit: a.unit,
+          unitPriceCents: a.totalQuantity > 0 ? Number((a.estimatedCostCents / a.totalQuantity).toFixed(4)) : 0,
+          amountCents: roundedCents
+        });
+      }
+    }
+    let usageOverageCents = 0;
+    const reqOverage = Math.max(0, live.meteredRequestsCount - plan.includedRequests);
+    if (reqOverage > 0 && plan.overage.requestPer1kCents) {
+      const units1k = Math.ceil(reqOverage / 1e3);
+      const cents = units1k * plan.overage.requestPer1kCents;
+      usageOverageCents += cents;
+      lineItems.push({
+        description: `Request overage (${reqOverage.toLocaleString()} requests above ${plan.includedRequests.toLocaleString()} included)`,
+        category: "request_overage",
+        quantity: units1k,
+        unit: "1k_requests",
+        unitPriceCents: plan.overage.requestPer1kCents,
+        amountCents: cents
+      });
+    }
+    const tokOverage = Math.max(0, live.meteredTokensCount - plan.includedTokens);
+    if (tokOverage > 0 && plan.overage.tokenPer1mCents) {
+      const units1m = Number((tokOverage / 1e6).toFixed(4));
+      const cents = Math.ceil(units1m * plan.overage.tokenPer1mCents);
+      usageOverageCents += cents;
+      lineItems.push({
+        description: `Token overage (${tokOverage.toLocaleString()} tokens above ${plan.includedTokens.toLocaleString()} included)`,
+        category: "token_overage",
+        quantity: units1m,
+        unit: "1m_tokens",
+        unitPriceCents: plan.overage.tokenPer1mCents,
+        amountCents: cents
+      });
+    }
+    const periodPrefix = `${periodKey}`;
+    let adjustmentsCreditCents = 0;
+    for (const adj of adjustments) {
+      if (!adj.invoiceId && adj.createdAt.startsWith(periodPrefix)) {
+        if (adj.adjustmentType === "credit" || adj.adjustmentType === "waiver") {
+          adjustmentsCreditCents -= Math.abs(adj.amountCents);
+        } else if (adj.adjustmentType === "debit") {
+          adjustmentsCreditCents += Math.abs(adj.amountCents);
+        }
+      }
+    }
+    const rawTotal = baseSubscriptionCents + usageOverageCents + meteredChargesCents + adjustmentsCreditCents;
+    const estimatedTotalCents = Math.max(0, Math.round(rawTotal));
+    return {
+      estimatedStatus: "estimated_unbilled",
+      periodKey,
+      planCode: plan.planCode,
+      billingInterval: sub.billingInterval,
+      baseSubscriptionCents,
+      usageOverageCents,
+      meteredChargesCents,
+      adjustmentsCreditCents,
+      estimatedTotalCents,
+      currency: account.currency,
+      lineItems
+    };
+  }
+  async generateAndSaveInvoice(input) {
+    const periodKey = input.periodKey || currentPeriodKey();
+    const sub = await this.store.getOrCreateSubscription(input.tenantId);
+    const est = await this.calculateEstimatedPeriodCharges(input.tenantId, periodKey);
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const invoiceId = `cinv_${crypto65.randomUUID().replace(/-/g, "").slice(0, 14)}`;
+    const status = input.markPaid ? "paid" : input.finalize ? "finalized" : "draft";
+    const inv = await this.store.saveInvoice({
+      invoiceId,
+      tenantId: input.tenantId,
+      subscriptionId: sub.subscriptionId,
+      planCode: est.planCode,
+      billingInterval: est.billingInterval,
+      periodStart: sub.currentPeriodStart,
+      periodEnd: sub.currentPeriodEnd,
+      status,
+      currency: est.currency,
+      subtotalCents: est.baseSubscriptionCents,
+      usageChargesCents: est.usageOverageCents + est.meteredChargesCents,
+      adjustmentsCents: est.adjustmentsCreditCents,
+      totalCents: est.estimatedTotalCents,
+      amountPaidCents: input.markPaid ? est.estimatedTotalCents : 0,
+      amountRefundedCents: 0,
+      provider: input.provider || sub.provider || "none",
+      externalInvoiceId: input.externalInvoiceId ?? null,
+      hostedUrl: input.hostedUrl ?? null,
+      lineItems: est.lineItems,
+      finalizedAt: input.finalize || input.markPaid ? nowIso : null,
+      paidAt: input.markPaid ? nowIso : null
+    });
+    if (inv.status === "finalized" || inv.status === "paid") {
+      try {
+        await getDatabase().saveInvoice({
+          invoiceId: inv.invoiceId,
+          orgId: inv.tenantId,
+          planCode: inv.planCode,
+          amountCents: inv.totalCents,
+          currency: inv.currency,
+          status: inv.status,
+          periodStart: inv.periodStart,
+          periodEnd: inv.periodEnd,
+          externalInvoiceId: inv.externalInvoiceId,
+          externalUrl: inv.hostedUrl
+        });
+      } catch {
+      }
+    }
+    return inv;
+  }
+  async applyBillingAdjustment(input) {
+    if (!Number.isFinite(input.amountCents) || input.amountCents === 0) {
+      throw new CommercialError("Adjustment amountCents must be a non-zero integer.", 400, "VALIDATION_ERROR");
+    }
+    if (!input.reason?.trim()) {
+      throw new CommercialError("Adjustment reason is required.", 400, "VALIDATION_ERROR");
+    }
+    const adj = await this.store.createAdjustment({
+      tenantId: input.tenantId,
+      invoiceId: input.invoiceId ?? null,
+      adjustmentType: input.adjustmentType,
+      amountCents: Math.round(input.amountCents),
+      currency: input.currency || "usd",
+      reason: input.reason.trim(),
+      createdByUserId: input.createdByUserId ?? null
+    });
+    if (input.invoiceId) {
+      const inv = await this.store.getInvoice(input.invoiceId);
+      if (inv && inv.tenantId === input.tenantId) {
+        const delta = input.adjustmentType === "credit" || input.adjustmentType === "waiver" ? -Math.abs(adj.amountCents) : input.adjustmentType === "debit" ? Math.abs(adj.amountCents) : 0;
+        const nextRefunded = input.adjustmentType === "refund" ? inv.amountRefundedCents + Math.abs(adj.amountCents) : inv.amountRefundedCents;
+        const nextStatus = input.adjustmentType === "refund" ? nextRefunded >= inv.amountPaidCents && inv.amountPaidCents > 0 ? "refunded" : "partially_refunded" : inv.status;
+        await this.store.saveInvoice({
+          ...inv,
+          adjustmentsCents: inv.adjustmentsCents + delta,
+          totalCents: Math.max(0, inv.totalCents + delta),
+          amountRefundedCents: nextRefunded,
+          status: nextStatus
+        });
+      }
+    }
+    await this.safeAuditLog({
+      orgId: input.tenantId,
+      userId: input.createdByUserId ?? null,
+      action: `commercial.adjustment_${input.adjustmentType}`,
+      resourceType: "billing_adjustment",
+      resourceId: adj.adjustmentId,
+      metadata: {
+        invoiceId: adj.invoiceId,
+        amountCents: adj.amountCents,
+        reason: adj.reason
+      }
+    });
+    return adj;
+  }
+  async safeAuditLog(input) {
+    try {
+      await getDatabase().recordAuditLog({
+        auditId: `aud_${crypto65.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        orgId: input.orgId,
+        userId: input.userId,
+        action: input.action,
+        resourceType: input.resourceType,
+        resourceId: input.resourceId,
+        metadata: input.metadata
+      });
+    } catch {
+    }
+  }
+};
+
+// server/model-intelligence/commercial/paymentProvider.ts
+import crypto66 from "node:crypto";
+function headerStr(headers, name) {
+  const val = headers[name.toLowerCase()] ?? headers[name];
+  if (Array.isArray(val)) return val[0];
+  return val;
+}
+function verifyHmacTimestampSignature(rawBody, signatureHeader, secret, opts = {}) {
+  if (!secret || !secret.trim()) {
+    return { valid: false, reason: "Webhook signing secret is not configured." };
+  }
+  if (!signatureHeader || !signatureHeader.trim()) {
+    return { valid: false, reason: "Missing webhook signature header." };
+  }
+  const tolerance = opts.toleranceSeconds ?? 300;
+  const payloadStr = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : rawBody;
+  let timestamp = null;
+  const sigs = [];
+  for (const part of signatureHeader.split(/[,;]/)) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) continue;
+    const k = part.slice(0, eq).trim().toLowerCase();
+    const v = part.slice(eq + 1).trim();
+    if (k === "t" || k === "ts") {
+      const n = Number(v);
+      if (Number.isFinite(n)) timestamp = n;
+    } else if (k === "v1" || k === "h1" || k === "sig") {
+      if (v) sigs.push(v);
+    }
+  }
+  if (!timestamp || sigs.length === 0) {
+    return { valid: false, reason: "Malformed webhook signature header (expected timestamp and signature)." };
+  }
+  const nowSec = Math.floor(Date.now() / 1e3);
+  if (Math.abs(nowSec - timestamp) > tolerance) {
+    return { valid: false, reason: "Webhook timestamp outside allowed replay protection window." };
+  }
+  const signedPayload = opts.prefix === "paddle" ? `${timestamp}:${payloadStr}` : `${timestamp}.${payloadStr}`;
+  const expectedHex = crypto66.createHmac("sha256", secret).update(signedPayload, "utf8").digest("hex");
+  const expectedBuf = Buffer.from(expectedHex, "hex");
+  const ok = sigs.some((s) => {
+    try {
+      const buf = Buffer.from(s, "hex");
+      return buf.length === expectedBuf.length && crypto66.timingSafeEqual(buf, expectedBuf);
+    } catch {
+      return false;
+    }
+  });
+  return ok ? { valid: true } : { valid: false, reason: "Invalid webhook HMAC signature." };
+}
+var StripePaymentAdapter = class {
+  constructor(config) {
+    this.providerId = "stripe";
+    this.secretKey = config?.stripeSecretKey ?? process.env.STRIPE_SECRET_KEY?.trim() ?? null;
+    this.webhookSecret = config?.stripeWebhookSecret ?? process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? null;
+  }
+  getStatus() {
+    const missing = [];
+    if (!this.secretKey) missing.push("STRIPE_SECRET_KEY");
+    if (!this.webhookSecret) missing.push("STRIPE_WEBHOOK_SECRET");
+    return {
+      provider: "stripe",
+      displayName: "Stripe",
+      configured: Boolean(this.secretKey && this.webhookSecret),
+      webhookConfigured: Boolean(this.webhookSecret),
+      supportedRegions: ["US", "CA", "EU", "UK", "AU", "JP", "SG"],
+      supportedCurrencies: ["usd", "eur", "gbp", "cad", "aud", "jpy", "sgd"],
+      supportsHostedCheckout: true,
+      supportsSelfServePortal: true,
+      missingEnvVars: missing
+    };
+  }
+  async createCheckoutSession(input) {
+    if (!this.secretKey || !this.webhookSecret) {
+      return {
+        provider: "stripe",
+        configured: false,
+        status: "configuration_required",
+        checkoutUrl: null,
+        sessionId: null,
+        message: "Stripe credentials (STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET) are not configured on this server."
+      };
+    }
+    const body = new URLSearchParams({
+      mode: "subscription",
+      "success_url": input.successUrl,
+      "cancel_url": input.cancelUrl,
+      "metadata[tenantId]": input.tenantId,
+      "metadata[planCode]": input.planCode,
+      "metadata[billingInterval]": input.billingInterval
+    });
+    if (input.customerEmail) body.set("customer_email", input.customerEmail);
+    const priceEnvKey = `STRIPE_PRICE_${input.planCode.toUpperCase()}_${input.billingInterval.toUpperCase()}`;
+    const priceId = process.env[priceEnvKey]?.trim();
+    if (!priceId) {
+      return {
+        provider: "stripe",
+        configured: false,
+        status: "configuration_required",
+        checkoutUrl: null,
+        sessionId: null,
+        message: `Stripe Checkout requires ${priceEnvKey} to be mapped to an active Stripe Price ID.`
+      };
+    }
+    body.set("line_items[0][price]", priceId);
+    body.set("line_items[0][quantity]", "1");
+    const resp = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.secretKey}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: body.toString()
+    });
+    const json = await resp.json().catch(() => ({}));
+    if (!resp.ok || !json.url) {
+      throw new CommercialError(
+        json.error?.message || `Stripe Checkout creation failed with HTTP ${resp.status}.`,
+        502,
+        "PAYMENT_PROVIDER_ERROR"
+      );
+    }
+    return {
+      provider: "stripe",
+      configured: true,
+      status: "created",
+      checkoutUrl: json.url,
+      sessionId: json.id ?? null,
+      message: "Hosted Stripe Checkout session created."
+    };
+  }
+  async createPortalSession(input) {
+    if (!this.secretKey) {
+      return {
+        configured: false,
+        portalUrl: null,
+        message: "Stripe credentials are not configured on this server."
+      };
+    }
+    if (!input.providerCustomerId) {
+      return {
+        configured: true,
+        portalUrl: null,
+        message: "No external payment customer profile is attached to this organization yet."
+      };
+    }
+    const resp = await fetch("https://api.stripe.com/v1/billing_portal/sessions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.secretKey}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: new URLSearchParams({
+        customer: input.providerCustomerId,
+        return_url: input.returnUrl
+      }).toString()
+    });
+    const json = await resp.json().catch(() => ({}));
+    if (!resp.ok || !json.url) {
+      throw new CommercialError(
+        json.error?.message || "Unable to create Stripe customer portal session.",
+        502,
+        "PAYMENT_PROVIDER_ERROR"
+      );
+    }
+    return { configured: true, portalUrl: json.url, message: "Stripe Customer Portal session ready." };
+  }
+  verifyWebhook(rawBody, headers) {
+    const sigHeader = headerStr(headers, "stripe-signature");
+    const check = verifyHmacTimestampSignature(rawBody, sigHeader, this.webhookSecret, { prefix: "stripe" });
+    if (!check.valid) return { valid: false, reason: check.reason };
+    try {
+      const payloadStr = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : rawBody;
+      const parsed = JSON.parse(payloadStr);
+      const obj = parsed?.data?.object || {};
+      const meta = obj.metadata || {};
+      return {
+        valid: true,
+        event: {
+          externalEventId: String(parsed.id || ""),
+          eventType: String(parsed.type || ""),
+          tenantId: meta.tenantId || meta.orgId || null,
+          planCode: meta.planCode || null,
+          billingInterval: meta.billingInterval === "annual" ? "annual" : "monthly",
+          providerCustomerId: obj.customer || null,
+          providerSubscriptionId: obj.subscription || obj.id || null,
+          externalInvoiceId: obj.invoice || obj.id || null,
+          hostedUrl: obj.hosted_invoice_url || null,
+          amountCents: Number(obj.amount_paid ?? obj.amount_due ?? obj.amount_refunded ?? 0),
+          currency: String(obj.currency || "usd"),
+          failureCode: obj.last_payment_error?.code || obj.failure_code || null,
+          failureReason: obj.last_payment_error?.message || obj.failure_message || null,
+          refundedAmountCents: Number(obj.amount_refunded ?? 0),
+          metadata: meta
+        }
+      };
+    } catch {
+      return { valid: false, reason: "Malformed Stripe JSON payload." };
+    }
+  }
+};
+var PaddlePaymentAdapter = class {
+  constructor(config) {
+    this.providerId = "paddle";
+    this.apiKey = config?.paddleApiKey ?? process.env.PADDLE_API_KEY?.trim() ?? null;
+    this.webhookSecret = config?.paddleWebhookSecret ?? process.env.PADDLE_WEBHOOK_SECRET?.trim() ?? null;
+  }
+  getStatus() {
+    const missing = [];
+    if (!this.apiKey) missing.push("PADDLE_API_KEY");
+    if (!this.webhookSecret) missing.push("PADDLE_WEBHOOK_SECRET");
+    return {
+      provider: "paddle",
+      displayName: "Paddle (Merchant of Record / Global Tax)",
+      configured: Boolean(this.apiKey && this.webhookSecret),
+      webhookConfigured: Boolean(this.webhookSecret),
+      supportedRegions: ["GLOBAL", "EU", "UK", "LATAM", "APAC", "MENA", "IN"],
+      supportedCurrencies: ["usd", "eur", "gbp", "inr", "brl", "jpy", "aud"],
+      supportsHostedCheckout: true,
+      supportsSelfServePortal: true,
+      missingEnvVars: missing
+    };
+  }
+  async createCheckoutSession(_input) {
+    if (!this.apiKey || !this.webhookSecret) {
+      return {
+        provider: "paddle",
+        configured: false,
+        status: "configuration_required",
+        checkoutUrl: null,
+        sessionId: null,
+        message: "Paddle Merchant-of-Record credentials (PADDLE_API_KEY / PADDLE_WEBHOOK_SECRET) are not configured on this server."
+      };
+    }
+    return {
+      provider: "paddle",
+      configured: false,
+      status: "configuration_required",
+      checkoutUrl: null,
+      sessionId: null,
+      message: "Paddle price IDs (PADDLE_PRICE_*) must be configured for hosted MoR checkout."
+    };
+  }
+  async createPortalSession() {
+    return {
+      configured: Boolean(this.apiKey),
+      portalUrl: null,
+      message: this.apiKey ? "Paddle customer portal uses transaction/subscription update URLs from webhook notifications." : "Paddle API key not configured."
+    };
+  }
+  verifyWebhook(rawBody, headers) {
+    const sigHeader = headerStr(headers, "paddle-signature");
+    const check = verifyHmacTimestampSignature(rawBody, sigHeader, this.webhookSecret, { prefix: "paddle" });
+    if (!check.valid) return { valid: false, reason: check.reason };
+    try {
+      const payloadStr = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : rawBody;
+      const parsed = JSON.parse(payloadStr);
+      const data = parsed.data || {};
+      const custom = data.custom_data || {};
+      return {
+        valid: true,
+        event: {
+          externalEventId: String(parsed.event_id || ""),
+          eventType: String(parsed.event_type || ""),
+          tenantId: custom.tenantId || custom.orgId || null,
+          planCode: custom.planCode || null,
+          billingInterval: custom.billingInterval === "annual" ? "annual" : "monthly",
+          providerCustomerId: data.customer_id || null,
+          providerSubscriptionId: data.subscription_id || data.id || null,
+          externalInvoiceId: data.invoice_id || data.id || null,
+          amountCents: Number(data.details?.totals?.total ?? 0),
+          currency: String(data.currency_code || "usd").toLowerCase(),
+          failureReason: data.payments?.[0]?.error_code || null,
+          metadata: custom
+        }
+      };
+    } catch {
+      return { valid: false, reason: "Malformed Paddle webhook payload." };
+    }
+  }
+};
+var ManualInvoicePaymentAdapter = class {
+  constructor(webhookSecret) {
+    this.providerId = "manual_invoice";
+    this.webhookSecret = webhookSecret ?? process.env.ORIGINZERO_MANUAL_BILLING_SECRET?.trim() ?? null;
+  }
+  getStatus() {
+    return {
+      provider: "manual_invoice",
+      displayName: "Enterprise Wire / Purchase Order Invoicing",
+      configured: true,
+      webhookConfigured: Boolean(this.webhookSecret),
+      supportedRegions: ["GLOBAL"],
+      supportedCurrencies: ["usd", "eur", "gbp"],
+      supportsHostedCheckout: false,
+      supportsSelfServePortal: false,
+      missingEnvVars: this.webhookSecret ? [] : ["ORIGINZERO_MANUAL_BILLING_SECRET (optional for signed ERP callbacks)"]
+    };
+  }
+  async createCheckoutSession(input) {
+    return {
+      provider: "manual_invoice",
+      configured: true,
+      status: "manual_invoice_pending",
+      checkoutUrl: null,
+      sessionId: `po_${input.tenantId}_${Date.now()}`,
+      message: "Enterprise Purchase Order / Invoice request registered for billing operations review."
+    };
+  }
+  async createPortalSession() {
+    return {
+      configured: true,
+      portalUrl: null,
+      message: "Manual enterprise contracts are managed via Admin Commercial Console and Wire/PO invoices."
+    };
+  }
+  verifyWebhook(rawBody, headers) {
+    const sigHeader = headerStr(headers, "x-originzero-signature");
+    const check = verifyHmacTimestampSignature(rawBody, sigHeader, this.webhookSecret, { prefix: "generic" });
+    if (!check.valid) return { valid: false, reason: check.reason };
+    try {
+      const payloadStr = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : rawBody;
+      const parsed = JSON.parse(payloadStr);
+      return {
+        valid: true,
+        event: parsed
+      };
+    } catch {
+      return { valid: false, reason: "Malformed JSON payload." };
+    }
+  }
+};
+var PaymentRouterService = class {
+  constructor(deps = {}) {
+    this.store = deps.store ?? new CommercialStore();
+    this.pricing = deps.pricing ?? new PricingEngine(this.store);
+    const list = deps.adapters ?? [
+      new StripePaymentAdapter({
+        stripeSecretKey: deps.config?.billing.stripeSecretKey,
+        stripeWebhookSecret: deps.config?.billing.stripeWebhookSecret
+      }),
+      new PaddlePaymentAdapter(),
+      new ManualInvoicePaymentAdapter()
+    ];
+    this.adapters = new Map(list.map((a) => [a.providerId, a]));
+  }
+  listProviderStatuses() {
+    return Array.from(this.adapters.values()).map((a) => a.getStatus());
+  }
+  getAdapter(provider2) {
+    const id = provider2 || "stripe";
+    const found = this.adapters.get(id);
+    if (!found) {
+      throw new CommercialError(`Payment provider "${provider2}" is not registered.`, 400, "UNKNOWN_PAYMENT_PROVIDER");
+    }
+    return found;
+  }
+  recommendProviderForCountry(countryCode) {
+    const cc = countryCode.trim().toUpperCase();
+    const stripeCountries = /* @__PURE__ */ new Set(["US", "CA", "GB", "UK", "DE", "FR", "NL", "IE", "AU", "NZ", "SG", "JP"]);
+    if (stripeCountries.has(cc)) {
+      return this.adapters.get("stripe")?.getStatus().configured ? "stripe" : "manual_invoice";
+    }
+    if (this.adapters.get("paddle")?.getStatus().configured) return "paddle";
+    return "manual_invoice";
+  }
+  async createCheckout(input) {
+    const account = await this.store.getOrCreateBillingAccount(input.tenantId);
+    const providerId = input.provider ?? account.preferredProvider ?? this.recommendProviderForCountry(account.countryCode);
+    const adapter = this.getAdapter(providerId);
+    return adapter.createCheckoutSession(input);
+  }
+  async createCustomerPortal(tenantId, returnUrl, provider2) {
+    const account = await this.store.getOrCreateBillingAccount(tenantId);
+    const adapter = this.getAdapter(provider2 ?? account.preferredProvider);
+    return adapter.createPortalSession({
+      tenantId,
+      providerCustomerId: account.providerCustomerId,
+      returnUrl
+    });
+  }
+  /**
+   * Provider-neutral webhook handler with cryptographic HMAC signature verification,
+   * replay timestamp bounds, deduplication, failed payment recording, refund state updates,
+   * and subscription lifecycle updates.
+   */
+  async handleVerifiedWebhook(input) {
+    const adapter = this.getAdapter(input.provider);
+    const verified = adapter.verifyWebhook(input.rawBody, input.headers);
+    if (!verified.valid || !verified.event || !verified.event.externalEventId) {
+      throw new CommercialError(verified.reason || "Webhook verification failed.", 401, "WEBHOOK_SIGNATURE_INVALID");
+    }
+    const evt = verified.event;
+    const payloadStr = Buffer.isBuffer(input.rawBody) ? input.rawBody.toString("utf8") : input.rawBody;
+    const payloadHash = crypto66.createHash("sha256").update(payloadStr).digest("hex");
+    const et = evt.eventType.toLowerCase();
+    const isFailure = et.includes("failed") || et.includes("payment_failed");
+    const isRefund = et.includes("refund");
+    const status = isFailure ? "failed" : isRefund ? "refunded" : "succeeded";
+    const recorded = await this.store.recordPaymentEventOnce({
+      tenantId: evt.tenantId ?? null,
+      invoiceId: evt.externalInvoiceId ?? null,
+      provider: input.provider,
+      externalEventId: evt.externalEventId,
+      eventType: evt.eventType,
+      status,
+      amountCents: evt.amountCents ?? 0,
+      currency: evt.currency || "usd",
+      failureCode: evt.failureCode ?? null,
+      failureReason: evt.failureReason ?? null,
+      payloadHash,
+      metadata: evt.metadata ?? {}
+    });
+    if (!recorded.inserted) {
+      return { accepted: true, duplicate: true, paymentEvent: recorded.event };
+    }
+    if (evt.tenantId) {
+      if (evt.providerCustomerId) {
+        await this.store.updateBillingAccount(evt.tenantId, {
+          preferredProvider: input.provider,
+          providerCustomerId: evt.providerCustomerId
+        });
+      }
+      if (et === "checkout.session.completed" || et === "subscription.activated" || et === "customer.subscription.updated") {
+        const planCode = (evt.planCode || "PRO").toUpperCase();
+        await this.pricing.changeSubscriptionPlan({
+          tenantId: evt.tenantId,
+          planCode,
+          billingInterval: evt.billingInterval ?? "monthly",
+          provider: input.provider,
+          providerSubscriptionId: evt.providerSubscriptionId ?? null
+        });
+      } else if (et === "customer.subscription.deleted" || et === "subscription.cancelled") {
+        await this.pricing.transitionLifecycleStatus({
+          tenantId: evt.tenantId,
+          status: "cancelled",
+          cancelAtPeriodEnd: false,
+          reason: `Cancelled via ${input.provider} webhook (${evt.externalEventId})`
+        });
+      } else if (isFailure) {
+        await this.pricing.transitionLifecycleStatus({
+          tenantId: evt.tenantId,
+          status: "past_due",
+          graceDays: 7,
+          reason: evt.failureReason || "Payment attempt failed"
+        });
+      } else if (isRefund) {
+        const targetInv = evt.externalInvoiceId ? await this.store.findInvoiceByExternalId(evt.externalInvoiceId) : null;
+        if (targetInv) {
+          const refundCents = evt.refundedAmountCents || evt.amountCents || targetInv.amountPaidCents;
+          await this.pricing.applyBillingAdjustment({
+            tenantId: evt.tenantId,
+            invoiceId: targetInv.invoiceId,
+            adjustmentType: "refund",
+            amountCents: refundCents,
+            currency: evt.currency || targetInv.currency,
+            reason: `Refund reported by ${input.provider} (${evt.externalEventId})`
+          });
+        }
+      } else if (et === "invoice.paid" || et === "transaction.completed") {
+        const inv = await this.pricing.generateAndSaveInvoice({
+          tenantId: evt.tenantId,
+          finalize: true,
+          markPaid: true,
+          provider: input.provider,
+          externalInvoiceId: evt.externalInvoiceId ?? null,
+          hostedUrl: evt.hostedUrl ?? null
+        });
+        await this.pricing.transitionLifecycleStatus({
+          tenantId: evt.tenantId,
+          status: "active",
+          reason: `Invoice ${inv.invoiceId} paid via ${input.provider}`
+        });
+      }
+    }
+    try {
+      await getDatabase().recordAuditLog({
+        auditId: `aud_${crypto66.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        orgId: evt.tenantId ?? null,
+        action: `commercial.webhook_${input.provider}`,
+        resourceType: "payment_event",
+        resourceId: recorded.event.paymentEventId,
+        metadata: {
+          externalEventId: evt.externalEventId,
+          eventType: evt.eventType,
+          status
+        }
+      });
+    } catch {
+    }
+    return { accepted: true, duplicate: false, paymentEvent: recorded.event };
+  }
+};
+
+// server/model-intelligence/commercial/quotaEngine.ts
+import crypto67 from "node:crypto";
+var QuotaEngine = class {
+  constructor(deps = {}) {
+    this.store = deps.store ?? new CommercialStore();
+    this.pricing = deps.pricing ?? new PricingEngine(this.store);
+  }
+  async resolveEffectiveLimits(tenantId) {
+    const [sub, plan, account, override] = await Promise.all([
+      this.store.getOrCreateSubscription(tenantId),
+      this.store.getOrCreateSubscription(tenantId).then((s) => this.pricing.getPlan(s.planCode)),
+      this.store.getOrCreateBillingAccount(tenantId),
+      this.store.getQuotaPolicy(tenantId)
+    ]);
+    return {
+      subscription: sub,
+      plan,
+      account,
+      override,
+      limits: {
+        monthlyRequestLimit: override?.monthlyRequestLimit ?? plan.includedRequests,
+        monthlyTokenLimit: override?.monthlyTokenLimit ?? plan.includedTokens,
+        storageLimitBytes: override?.storageLimitBytes ?? plan.includedStorageBytes,
+        maxProjects: plan.maxProjects,
+        maxApiKeys: plan.maxApiKeys,
+        maxConnectors: override?.maxConnectors ?? plan.maxConnectors,
+        maxSpaces: override?.maxSpaces ?? plan.maxSpaces,
+        maxEvalRuns: override?.maxEvalRuns ?? plan.maxEvalRuns,
+        maxMonitoringRules: override?.maxMonitoringRules ?? plan.maxMonitoringRules,
+        maxConcurrency: override?.maxConcurrentRequests ?? plan.maxConcurrency,
+        monthlySpendingLimitCents: override?.monthlySpendingLimitCents !== void 0 && override?.monthlySpendingLimitCents !== null ? override.monthlySpendingLimitCents : account.monthlySpendingLimitCents !== null ? account.monthlySpendingLimitCents : plan.defaultSpendingLimitCents,
+        allowOverage: override?.allowOverage ?? account.allowTemporaryOverage,
+        overageGracePct: override?.overageGracePct ?? account.overageGracePct,
+        softWarningPct: override?.softWarningPct ?? account.softAlertThresholdPct
+      }
+    };
+  }
+  /**
+   * Non-mutating read/pre-flight check of quotas, spending limits, resource counts, and lifecycle status.
+   */
+  async checkQuota(req) {
+    return this.evaluateQuotaInternal(req);
+  }
+  async evaluateQuotaInternal(req) {
+    const [{ subscription, limits }, live] = await Promise.all([
+      this.resolveEffectiveLimits(req.tenantId),
+      this.store.getLivePlatformConsumption(req.tenantId)
+    ]);
+    const currentUsage = {
+      requests: live.meteredRequestsCount,
+      tokens: live.meteredTokensCount,
+      storageBytes: live.vaultStorageBytes,
+      estimatedSpendCents: Math.round(live.meteredEstimatedSpendCents)
+    };
+    const warnings = [];
+    if (subscription.status === "suspended" || subscription.status === "expired" || subscription.status === "cancelled") {
+      return {
+        allowed: false,
+        reason: `Subscription status is "${subscription.status}". Update billing to resume metered operations (existing customer data remains preserved).`,
+        code: "SUBSCRIPTION_SUSPENDED",
+        statusCode: 402,
+        softWarning: false,
+        warnings,
+        effectiveLimits: limits,
+        currentUsage
+      };
+    }
+    const graceFactor = limits.allowOverage ? 1 + Math.max(0, limits.overageGracePct) / 100 : 1;
+    if (req.currentConcurrency !== void 0 && req.currentConcurrency > limits.maxConcurrency) {
+      return {
+        allowed: false,
+        reason: `Concurrency limit reached (${limits.maxConcurrency} active requests max).`,
+        code: "CONCURRENCY_LIMIT_REACHED",
+        statusCode: 429,
+        softWarning: true,
+        warnings,
+        effectiveLimits: limits,
+        currentUsage
+      };
+    }
+    if (req.resourceCountType) {
+      const counts = {
+        projects: { used: req.currentResourceCount ?? live.projectsCount, limit: limits.maxProjects, label: "projects" },
+        api_keys: { used: req.currentResourceCount ?? live.apiKeysCount, limit: limits.maxApiKeys, label: "API keys" },
+        connectors: { used: req.currentResourceCount ?? live.connectorsCount, limit: limits.maxConnectors, label: "connectors" },
+        spaces: { used: req.currentResourceCount ?? live.spacesCount, limit: limits.maxSpaces, label: "Knowledge Spaces" },
+        eval_runs: { used: req.currentResourceCount ?? live.evalRunsCount, limit: limits.maxEvalRuns, label: "monthly model evaluation runs" },
+        monitoring_rules: { used: req.currentResourceCount ?? live.monitoringRulesCount, limit: limits.maxMonitoringRules, label: "monitoring rules" }
+      };
+      const entry = counts[req.resourceCountType];
+      if (entry.used >= entry.limit) {
+        return {
+          allowed: false,
+          reason: `Plan limit reached: ${subscription.planCode} allows up to ${entry.limit} ${entry.label}.`,
+          code: "PLAN_LIMIT_REACHED",
+          statusCode: 403,
+          softWarning: true,
+          warnings,
+          effectiveLimits: limits,
+          currentUsage
+        };
+      }
+      if (entry.limit > 0 && (entry.used + 1) / entry.limit * 100 >= limits.softWarningPct) {
+        warnings.push(`Approaching ${entry.label} limit (${entry.used}/${entry.limit}).`);
+      }
+    }
+    const nextRequests = currentUsage.requests + (req.projectedRequests ?? 0);
+    if (req.projectedRequests && nextRequests > Math.floor(limits.monthlyRequestLimit * graceFactor)) {
+      return {
+        allowed: false,
+        reason: `Monthly request quota (${limits.monthlyRequestLimit.toLocaleString()}) exhausted for plan ${subscription.planCode}.`,
+        code: "QUOTA_EXCEEDED",
+        statusCode: 402,
+        softWarning: true,
+        warnings,
+        effectiveLimits: limits,
+        currentUsage
+      };
+    }
+    if (limits.monthlyRequestLimit > 0 && nextRequests / limits.monthlyRequestLimit * 100 >= limits.softWarningPct) {
+      warnings.push(`Request usage reached ${Math.round(nextRequests / limits.monthlyRequestLimit * 100)}% of monthly allowance.`);
+    }
+    const nextTokens = currentUsage.tokens + (req.projectedTokens ?? 0);
+    if (req.projectedTokens && nextTokens > Math.floor(limits.monthlyTokenLimit * graceFactor)) {
+      return {
+        allowed: false,
+        reason: `Monthly AI token allowance (${limits.monthlyTokenLimit.toLocaleString()}) exhausted.`,
+        code: "QUOTA_EXCEEDED",
+        statusCode: 402,
+        softWarning: true,
+        warnings,
+        effectiveLimits: limits,
+        currentUsage
+      };
+    }
+    const nextStorage = currentUsage.storageBytes + (req.projectedStorageBytes ?? 0);
+    if (req.projectedStorageBytes && nextStorage > Math.floor(limits.storageLimitBytes * graceFactor)) {
+      return {
+        allowed: false,
+        reason: `Raw Vault storage limit (${Math.round(limits.storageLimitBytes / (1024 * 1024))} MB) exceeded.`,
+        code: "QUOTA_EXCEEDED",
+        statusCode: 402,
+        softWarning: true,
+        warnings,
+        effectiveLimits: limits,
+        currentUsage
+      };
+    }
+    if (limits.monthlySpendingLimitCents !== null) {
+      const nextSpend = Number((live.meteredEstimatedSpendCents + (req.projectedSpendCents ?? 0)).toFixed(4));
+      const effectiveSpendCap = Math.floor(limits.monthlySpendingLimitCents * graceFactor);
+      if (nextSpend > effectiveSpendCap && (req.projectedSpendCents ?? 0) > 0) {
+        return {
+          allowed: false,
+          reason: `Monthly spending limit ($${(limits.monthlySpendingLimitCents / 100).toFixed(2)}) reached or exceeded by this request.`,
+          code: "SPENDING_LIMIT_EXCEEDED",
+          statusCode: 402,
+          softWarning: true,
+          warnings,
+          effectiveLimits: limits,
+          currentUsage
+        };
+      }
+      if (limits.monthlySpendingLimitCents > 0 && nextSpend / limits.monthlySpendingLimitCents * 100 >= limits.softWarningPct) {
+        warnings.push(
+          `Monthly spending reached ${Math.round(nextSpend / limits.monthlySpendingLimitCents * 100)}% of cap ($${(limits.monthlySpendingLimitCents / 100).toFixed(2)}).`
+        );
+      }
+    }
+    return {
+      allowed: true,
+      softWarning: warnings.length > 0,
+      warnings,
+      effectiveLimits: limits,
+      currentUsage
+    };
+  }
+  /**
+   * Race-safe atomic check + reservation: serializes inside `store.runSerialized`
+   * so simultaneous requests cannot exceed `monthlySpendingLimitCents` or `monthlyRequestLimit`.
+   */
+  async reserveQuotaAndMeterAtomic(input) {
+    await this.store.ensureSeeded();
+    return this.store.runSerialized(async () => {
+      const meterCode = input.usageEvent.meterCode || input.usageEvent.usageCategory;
+      const meter = await this.store.getMeter(meterCode);
+      const sub = await this.store.getOrCreateSubscription(input.usageEvent.tenantId);
+      const unit = input.usageEvent.unit || meter?.unit || "units";
+      const unitPriceCents = input.usageEvent.unitPriceCents !== void 0 ? Number(input.usageEvent.unitPriceCents) : Number(meter?.defaultUnitPriceCents ?? 0);
+      const ratedCostCents = Number((input.usageEvent.quantity * unitPriceCents).toFixed(4));
+      const existing = await this.store.queryOne(
+        `SELECT * FROM mi_usage_events WHERE tenant_id = ? AND idempotency_key = ?`,
+        [input.usageEvent.tenantId, input.usageEvent.idempotencyKey]
+      );
+      const projectedQuotaReq = {
+        ...input.quotaRequest,
+        projectedSpendCents: input.quotaRequest.projectedSpendCents ?? ratedCostCents
+      };
+      const check = await this.evaluateQuotaInternal(projectedQuotaReq);
+      if (!existing && !check.allowed) {
+        throw new CommercialError(
+          check.reason || "Quota or spending limit exceeded.",
+          check.statusCode || 402,
+          check.code || "QUOTA_EXCEEDED"
+        );
+      }
+      const occurredAt = input.usageEvent.occurredAt || (/* @__PURE__ */ new Date()).toISOString();
+      const usageRes = await this.store.insertUsageEventInCurrentTx({
+        ...input.usageEvent,
+        meterCode,
+        unit,
+        unitPriceCents,
+        ratedCostCents,
+        pricingVersion: input.usageEvent.pricingVersion || sub.pricingVersion || "v1",
+        periodKey: occurredAt.slice(0, 7),
+        aggregationType: meter?.aggregationType ?? "sum",
+        occurredAt
+      });
+      return { quota: check, usage: usageRes };
+    });
+  }
+  async setAdminOverride(tenantId, updates, adminUserId) {
+    if (!updates.overrideReason?.trim()) {
+      throw new CommercialError("overrideReason is required when saving an administrator quota override.", 400, "VALIDATION_ERROR");
+    }
+    const policy = await this.store.upsertQuotaPolicy(tenantId, {
+      ...updates,
+      updatedByUserId: adminUserId
+    });
+    try {
+      await getDatabase().recordAuditLog({
+        auditId: `aud_${crypto67.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        orgId: tenantId,
+        userId: adminUserId,
+        action: "commercial.admin_quota_override",
+        resourceType: "quota_policy",
+        resourceId: policy.policyId,
+        metadata: {
+          reason: policy.overrideReason,
+          monthlyRequestLimit: policy.monthlyRequestLimit,
+          monthlyTokenLimit: policy.monthlyTokenLimit,
+          monthlySpendingLimitCents: policy.monthlySpendingLimitCents,
+          allowOverage: policy.allowOverage
+        }
+      });
+    } catch {
+    }
+    return policy;
+  }
+};
+
+// server/model-intelligence/commercial/onboardingService.ts
+var OnboardingService = class {
+  constructor(store = new CommercialStore()) {
+    this.store = store;
+  }
+  async getOnboardingState(input) {
+    await this.store.ensureSeeded();
+    const periodKey = currentPeriodKey();
+    const [sub, live, analyticsEvents, hasOrgCount, userVerifiedFlag] = await Promise.all([
+      this.store.getOrCreateSubscription(input.tenantId),
+      this.store.getLivePlatformConsumption(input.tenantId, periodKey),
+      this.store.listProductAnalyticsEvents(input.tenantId, 200),
+      this.store.safeScalarQuery(`SELECT COUNT(*) FROM organizations WHERE org_id = ?`, [input.tenantId]),
+      input.userId ? this.store.safeScalarQuery(`SELECT email_verified FROM users WHERE id = ?`, [input.userId]) : Promise.resolve(0)
+    ]);
+    const recordedSteps = new Set(
+      analyticsEvents.map((e) => e.milestoneStep || e.eventName).filter(Boolean)
+    );
+    const isEmailVerified = Boolean(input.emailVerified || userVerifiedFlag > 0 || recordedSteps.has("verify_email"));
+    const hasOrg = hasOrgCount > 0 || recordedSteps.has("create_organization") || Boolean(input.tenantId);
+    const hasProject = live.projectsCount > 0 || recordedSteps.has("create_project");
+    const hasPlanSelected = Boolean(sub.planCode) && (sub.planCode !== "FREE" || recordedSteps.has("choose_plan") || hasProject);
+    const hasApiKey = live.apiKeysCount > 0 || recordedSteps.has("generate_api_key");
+    const hasConnectedSource = live.connectorsCount > 0 || live.vaultFilesCount > 0 || live.spacesCount > 0 || recordedSteps.has("connect_source");
+    const hasConfiguredModel = live.modelsCount > 0 || recordedSteps.has("configure_model");
+    const hasFirstApiRequest = live.successfulRetrievalsCount > 0 || live.meteredRequestsCount > 0 || recordedSteps.has("first_api_request");
+    const hasEvidenceResponse = live.workspaceMessagesWithEvidenceCount > 0 || live.successfulRetrievalsCount > 0 || recordedSteps.has("evidence_response_viewed");
+    const steps = [
+      {
+        stepNumber: 1,
+        key: "register_account",
+        title: "Register Account",
+        description: "Create your OriginZero workspace login.",
+        completed: true,
+        sectionTarget: "overview"
+      },
+      {
+        stepNumber: 2,
+        key: "verify_email",
+        title: "Verify Email",
+        description: "Confirm ownership of your email address to enable API key minting and live requests.",
+        completed: isEmailVerified,
+        recommendedAction: "Verify email link",
+        sectionTarget: "settings"
+      },
+      {
+        stepNumber: 3,
+        key: "create_organization",
+        title: "Create Organization",
+        description: "Set up your isolated tenant organization boundary.",
+        completed: hasOrg,
+        sectionTarget: "settings"
+      },
+      {
+        stepNumber: 4,
+        key: "create_project",
+        title: "Create First Project",
+        description: "Create a development or production project to group keys and telemetry.",
+        completed: hasProject,
+        recommendedAction: "Create Project",
+        sectionTarget: "projects"
+      },
+      {
+        stepNumber: 5,
+        key: "choose_plan",
+        title: "Choose Subscription Plan",
+        description: "Confirm Free sandbox or upgrade to a commercial tier with higher quotas.",
+        completed: hasPlanSelected,
+        recommendedAction: "Review Plans",
+        sectionTarget: "billing"
+      },
+      {
+        stepNumber: 6,
+        key: "generate_api_key",
+        title: "Generate API Key",
+        description: "Issue an HMAC-hashed API key for SDK and MCP access.",
+        completed: hasApiKey,
+        recommendedAction: "Issue API Key",
+        sectionTarget: "keys"
+      },
+      {
+        stepNumber: 7,
+        key: "connect_source",
+        title: "Connect Data Source or Vault",
+        description: "Upload private documents to Raw Vault or connect an external data source.",
+        completed: hasConnectedSource,
+        recommendedAction: "Connect Source",
+        sectionTarget: "connectors"
+      },
+      {
+        stepNumber: 8,
+        key: "configure_model",
+        title: "Configure AI Model (BYOM)",
+        description: "Attach an OpenAI, Gemini, Anthropic, or custom model endpoint to your workspace.",
+        completed: hasConfiguredModel,
+        recommendedAction: "Configure Model",
+        sectionTarget: "models"
+      },
+      {
+        stepNumber: 9,
+        key: "first_api_request",
+        title: "Make First Successful API Request",
+        description: "Primary activation milestone: run your first live retrieval or hybrid query.",
+        completed: hasFirstApiRequest,
+        isPrimaryMilestone: true,
+        recommendedAction: "Open Playground",
+        sectionTarget: "playground"
+      },
+      {
+        stepNumber: 10,
+        key: "evidence_response_viewed",
+        title: "Inspect Evidence-Backed Response",
+        description: "Verify grounded citations, trace steps, and quality score in OriginZero.",
+        completed: hasEvidenceResponse,
+        recommendedAction: "Open Retrieval Lab",
+        sectionTarget: "retrieval"
+      }
+    ];
+    const completedCount = steps.filter((s) => s.completed).length;
+    return {
+      tenantId: input.tenantId,
+      completedCount,
+      totalSteps: steps.length,
+      progressPct: Math.round(completedCount / steps.length * 100),
+      activated: hasFirstApiRequest,
+      primaryMilestoneKey: "first_api_request",
+      steps,
+      summary: {
+        projectsCount: live.projectsCount,
+        apiKeysCount: live.apiKeysCount,
+        planCode: sub.planCode,
+        connectorsCount: live.connectorsCount,
+        vaultFilesCount: live.vaultFilesCount,
+        modelsCount: live.modelsCount,
+        totalRequests: live.meteredRequestsCount,
+        successfulRequests: live.successfulRetrievalsCount,
+        evidenceResponsesCount: live.workspaceMessagesWithEvidenceCount + live.successfulRetrievalsCount
+      }
+    };
+  }
+  async trackEvent(input) {
+    return this.store.recordProductAnalyticsEvent(input);
+  }
+  async getProductAnalyticsSummary(tenantId) {
+    const events = await this.store.listProductAnalyticsEvents(tenantId, 200);
+    const countsByEvent = {};
+    for (const e of events) {
+      countsByEvent[e.eventName] = (countsByEvent[e.eventName] || 0) + 1;
+    }
+    return {
+      tenantId,
+      totalEvents: events.length,
+      countsByEvent,
+      recentEvents: events.slice(0, 25)
+    };
+  }
+};
+
+// server/model-intelligence/commercial/routes.ts
+import crypto68 from "node:crypto";
+import express14 from "express";
+function wrapAsync(fn) {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch((err) => {
+      if (err instanceof CommercialError) {
+        return res.status(err.statusCode).json({
+          error: err.message,
+          code: err.code
+        });
+      }
+      return next(err);
+    });
+  };
+}
+function resolveTenantScope2(req) {
+  const tenant = req.tenant;
+  if (!tenant) {
+    throw new CommercialError("Authentication required.", 401, "UNAUTHORIZED");
+  }
+  return { tenantId: tenant.orgId || tenant.tenantId, tenant };
+}
+var requireCommercialAdmin = wrapAsync(async (req, res, next) => {
+  const tenant = req.tenant;
+  if (!tenant) {
+    return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
+  }
+  if (tenant.authMode === "admin_key") {
+    return next();
+  }
+  if (tenant.authMode === "customer_session" && tenant.userId) {
+    const user = await getDatabase().getUserById(tenant.userId);
+    if (user && user.role === "admin") {
+      return next();
+    }
+  }
+  return res.status(403).json({
+    error: "Administrator privileges required to access the Commercial Admin Console.",
+    code: "ADMIN_REQUIRED"
+  });
+});
+function createCommercialWebhookRouter(paymentRouter) {
+  const router = express14.Router();
+  router.post(
+    "/:provider",
+    express14.raw({ type: "application/json", limit: "256kb" }),
+    wrapAsync(async (req, res) => {
+      const provider2 = String(req.params.provider || "").toLowerCase();
+      const rawBody = Buffer.isBuffer(req.body) ? req.body : typeof req.body === "string" ? req.body : JSON.stringify(req.body ?? {});
+      const outcome = await paymentRouter.handleVerifiedWebhook({
+        provider: provider2,
+        rawBody,
+        headers: req.headers
+      });
+      return res.status(200).json(outcome);
+    })
+  );
+  return router;
+}
+function createCommercialRouter(deps) {
+  const router = express14.Router();
+  const { meteringService, pricingEngine, paymentRouter, quotaEngine, onboardingService } = deps;
+  const emailGuard = deps.verifiedEmailGuard ?? ((_req, _res, next) => next());
+  const ownerOrAdminRole = requireOrgRole(["owner", "admin"]);
+  const allowOrgMutation = (req, res, next) => {
+    const tenant = req.tenant;
+    if (!tenant) {
+      return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
+    }
+    if (tenant.authMode === "admin_key") return next();
+    if (tenant.authMode === "api_key") {
+      return emailGuard(req, res, next);
+    }
+    return emailGuard(req, res, (err) => {
+      if (err) return next(err);
+      return ownerOrAdminRole(req, res, next);
+    });
+  };
+  router.get(
+    "/plans",
+    wrapAsync(async (_req, res) => {
+      const plans = await pricingEngine.listPlans();
+      return res.json({
+        pricingNote: "Initial configurable tier templates stored in database; modifiable by platform admins.",
+        plans
+      });
+    })
+  );
+  router.get(
+    "/payment-providers",
+    wrapAsync(async (_req, res) => {
+      return res.json({
+        providers: paymentRouter.listProviderStatuses()
+      });
+    })
+  );
+  router.get(
+    "/onboarding",
+    wrapAsync(async (req, res) => {
+      const { tenantId, tenant } = resolveTenantScope2(req);
+      const state = await onboardingService.getOnboardingState({
+        tenantId,
+        userId: tenant.userId ?? null,
+        emailVerified: tenant.emailVerified
+      });
+      return res.json(state);
+    })
+  );
+  router.post(
+    "/onboarding/events",
+    wrapAsync(async (req, res) => {
+      const { tenantId, tenant } = resolveTenantScope2(req);
+      const eventName = typeof req.body?.eventName === "string" ? req.body.eventName.trim() : "";
+      if (!eventName) {
+        throw new CommercialError("eventName is required.", 400, "VALIDATION_ERROR");
+      }
+      const milestoneStep = typeof req.body?.milestoneStep === "string" && req.body.milestoneStep.trim() ? req.body.milestoneStep.trim() : null;
+      const projectId = typeof req.body?.projectId === "string" && req.body.projectId.trim() ? req.body.projectId.trim() : tenant.projectId ?? null;
+      const properties = req.body?.properties && typeof req.body.properties === "object" ? req.body.properties : {};
+      const recorded = await onboardingService.trackEvent({
+        tenantId,
+        userId: tenant.userId ?? null,
+        projectId,
+        eventName,
+        milestoneStep,
+        properties
+      });
+      return res.status(201).json({ event: recorded });
+    })
+  );
+  router.get(
+    "/analytics/summary",
+    wrapAsync(async (req, res) => {
+      const { tenantId } = resolveTenantScope2(req);
+      const summary = await onboardingService.getProductAnalyticsSummary(tenantId);
+      return res.json(summary);
+    })
+  );
+  router.get(
+    "/subscription",
+    wrapAsync(async (req, res) => {
+      const { tenantId } = resolveTenantScope2(req);
+      const periodKey = typeof req.query.periodKey === "string" && /^\d{4}-\d{2}$/.test(req.query.periodKey) ? req.query.periodKey : currentPeriodKey();
+      const [{ subscription, plan, account, override, limits }, estimatedCurrentBill, invoices, adjustments, usage] = await Promise.all([
+        quotaEngine.resolveEffectiveLimits(tenantId),
+        pricingEngine.calculateEstimatedPeriodCharges(tenantId, periodKey),
+        pricingEngine.store.listInvoices(tenantId, 50),
+        pricingEngine.store.listAdjustments(tenantId),
+        meteringService.getUsageBreakdown(tenantId, periodKey)
+      ]);
+      return res.json({
+        tenantId,
+        subscription,
+        plan,
+        account,
+        quotaOverride: override,
+        effectiveLimits: limits,
+        estimatedCurrentBill,
+        invoices,
+        adjustments,
+        usage,
+        providers: paymentRouter.listProviderStatuses()
+      });
+    })
+  );
+  router.patch(
+    "/account",
+    allowOrgMutation,
+    wrapAsync(async (req, res) => {
+      const { tenantId, tenant } = resolveTenantScope2(req);
+      const body = req.body ?? {};
+      const updated = await pricingEngine.store.updateBillingAccount(tenantId, {
+        ...body.billingEmail !== void 0 ? { billingEmail: body.billingEmail ? String(body.billingEmail).trim() : null } : {},
+        ...body.companyName !== void 0 ? { companyName: body.companyName ? String(body.companyName).trim() : null } : {},
+        ...typeof body.countryCode === "string" && body.countryCode.trim() ? { countryCode: body.countryCode.trim().toUpperCase().slice(0, 4) } : {},
+        ...body.taxId !== void 0 ? { taxId: body.taxId ? String(body.taxId).trim() : null } : {},
+        ...typeof body.currency === "string" && body.currency.trim() ? { currency: body.currency.trim().toLowerCase().slice(0, 6) } : {},
+        ...body.preferredProvider ? { preferredProvider: String(body.preferredProvider) } : {},
+        ...body.monthlySpendingLimitCents !== void 0 ? {
+          monthlySpendingLimitCents: body.monthlySpendingLimitCents === null ? null : Math.max(0, Math.round(Number(body.monthlySpendingLimitCents)))
+        } : {},
+        ...body.softAlertThresholdPct !== void 0 ? { softAlertThresholdPct: Math.max(10, Math.min(100, Math.round(Number(body.softAlertThresholdPct)))) } : {},
+        ...body.allowTemporaryOverage !== void 0 ? { allowTemporaryOverage: Boolean(body.allowTemporaryOverage) } : {},
+        ...body.overageGracePct !== void 0 ? { overageGracePct: Math.max(0, Math.min(100, Math.round(Number(body.overageGracePct)))) } : {}
+      });
+      try {
+        await getDatabase().recordAuditLog({
+          auditId: `aud_${crypto68.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          orgId: tenantId,
+          userId: tenant.userId ?? null,
+          action: "commercial.billing_account_updated",
+          resourceType: "billing_account",
+          resourceId: tenantId,
+          metadata: {
+            preferredProvider: updated.preferredProvider,
+            monthlySpendingLimitCents: updated.monthlySpendingLimitCents,
+            allowTemporaryOverage: updated.allowTemporaryOverage
+          }
+        });
+      } catch {
+      }
+      return res.json({ account: updated });
+    })
+  );
+  router.post(
+    "/subscription/change",
+    allowOrgMutation,
+    wrapAsync(async (req, res) => {
+      const { tenantId, tenant } = resolveTenantScope2(req);
+      const planCode = typeof req.body?.planCode === "string" ? req.body.planCode.trim().toUpperCase() : "";
+      if (!planCode) {
+        throw new CommercialError("planCode is required.", 400, "VALIDATION_ERROR");
+      }
+      const billingInterval = req.body?.billingInterval === "annual" ? "annual" : "monthly";
+      const startTrialDays = typeof req.body?.startTrialDays === "number" && req.body.startTrialDays > 0 ? Math.min(30, Math.round(req.body.startTrialDays)) : void 0;
+      const subscription = await pricingEngine.changeSubscriptionPlan({
+        tenantId,
+        planCode,
+        billingInterval,
+        startTrialDays,
+        actorUserId: tenant.userId ?? null
+      });
+      await onboardingService.trackEvent({
+        tenantId,
+        userId: tenant.userId ?? null,
+        eventName: "subscription_plan_changed",
+        milestoneStep: "choose_plan",
+        properties: { planCode: subscription.planCode, billingInterval }
+      });
+      return res.json({
+        subscription,
+        dataPreserved: true,
+        message: `Workspace updated to ${subscription.planCode} (${billingInterval}). All existing data remains preserved.`
+      });
+    })
+  );
+  router.post(
+    "/subscription/cancel",
+    allowOrgMutation,
+    wrapAsync(async (req, res) => {
+      const { tenantId, tenant } = resolveTenantScope2(req);
+      const immediate = Boolean(req.body?.immediate);
+      const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "Customer requested cancellation";
+      const subscription = await pricingEngine.transitionLifecycleStatus({
+        tenantId,
+        status: immediate ? "expired" : "cancelled",
+        cancelAtPeriodEnd: !immediate,
+        reason,
+        actorUserId: tenant.userId ?? null
+      });
+      return res.json({
+        subscription,
+        dataPreserved: true,
+        message: immediate ? "Subscription ended immediately. All customer Knowledge Spaces, Vault files, and projects remain preserved." : "Subscription scheduled to cancel at period end. All customer data remains preserved."
+      });
+    })
+  );
+  router.post(
+    "/checkout",
+    allowOrgMutation,
+    wrapAsync(async (req, res) => {
+      const { tenantId, tenant } = resolveTenantScope2(req);
+      const planCode = typeof req.body?.planCode === "string" ? req.body.planCode.trim().toUpperCase() : "";
+      if (!planCode) {
+        throw new CommercialError("planCode is required.", 400, "VALIDATION_ERROR");
+      }
+      await pricingEngine.getPlan(planCode);
+      const billingInterval = req.body?.billingInterval === "annual" ? "annual" : "monthly";
+      const provider2 = typeof req.body?.provider === "string" && req.body.provider.trim() ? req.body.provider.trim() : void 0;
+      const origin = req.header("origin") || `${req.protocol}://${req.header("host") || "localhost:3000"}`;
+      const account = await pricingEngine.store.getOrCreateBillingAccount(tenantId);
+      const session = await paymentRouter.createCheckout({
+        tenantId,
+        planCode,
+        billingInterval,
+        provider: provider2,
+        customerEmail: account.billingEmail ?? void 0,
+        successUrl: typeof req.body?.successUrl === "string" ? req.body.successUrl : `${origin}/console/billing?checkout=success`,
+        cancelUrl: typeof req.body?.cancelUrl === "string" ? req.body.cancelUrl : `${origin}/console/billing?checkout=cancel`
+      });
+      await onboardingService.trackEvent({
+        tenantId,
+        userId: tenant.userId ?? null,
+        eventName: "checkout_initiated",
+        properties: { planCode, billingInterval, provider: session.provider, status: session.status }
+      });
+      return res.status(session.configured ? 200 : 202).json(session);
+    })
+  );
+  router.post(
+    "/portal",
+    allowOrgMutation,
+    wrapAsync(async (req, res) => {
+      const { tenantId } = resolveTenantScope2(req);
+      const origin = req.header("origin") || `${req.protocol}://${req.header("host") || "localhost:3000"}`;
+      const provider2 = typeof req.body?.provider === "string" && req.body.provider.trim() ? req.body.provider.trim() : void 0;
+      const result = await paymentRouter.createCustomerPortal(
+        tenantId,
+        typeof req.body?.returnUrl === "string" ? req.body.returnUrl : `${origin}/console/billing`,
+        provider2
+      );
+      return res.json(result);
+    })
+  );
+  router.get(
+    "/invoices",
+    wrapAsync(async (req, res) => {
+      const { tenantId } = resolveTenantScope2(req);
+      const [invoices, estimatedCurrentBill] = await Promise.all([
+        pricingEngine.store.listInvoices(tenantId, 100),
+        pricingEngine.calculateEstimatedPeriodCharges(tenantId)
+      ]);
+      return res.json({ invoices, estimatedCurrentBill });
+    })
+  );
+  router.post(
+    "/invoices/draft",
+    allowOrgMutation,
+    wrapAsync(async (req, res) => {
+      const { tenantId } = resolveTenantScope2(req);
+      const periodKey = typeof req.body?.periodKey === "string" && /^\d{4}-\d{2}$/.test(req.body.periodKey) ? req.body.periodKey : currentPeriodKey();
+      const invoice = await pricingEngine.generateAndSaveInvoice({
+        tenantId,
+        periodKey,
+        finalize: Boolean(req.body?.finalize)
+      });
+      return res.status(201).json({ invoice });
+    })
+  );
+  router.post(
+    "/invoices/:invoiceId/finalize",
+    allowOrgMutation,
+    wrapAsync(async (req, res) => {
+      const { tenantId } = resolveTenantScope2(req);
+      const inv = await pricingEngine.store.getInvoice(req.params.invoiceId);
+      if (!inv || inv.tenantId !== tenantId) {
+        throw new CommercialError("Invoice not found in this organization.", 404, "NOT_FOUND");
+      }
+      if (inv.status !== "draft") {
+        return res.json({ invoice: inv });
+      }
+      const updated = await pricingEngine.store.saveInvoice({
+        ...inv,
+        status: "finalized",
+        finalizedAt: (/* @__PURE__ */ new Date()).toISOString()
+      });
+      try {
+        await getDatabase().saveInvoice({
+          invoiceId: updated.invoiceId,
+          orgId: updated.tenantId,
+          planCode: updated.planCode,
+          amountCents: updated.totalCents,
+          currency: updated.currency,
+          status: updated.status,
+          periodStart: updated.periodStart,
+          periodEnd: updated.periodEnd,
+          externalInvoiceId: updated.externalInvoiceId,
+          externalUrl: updated.hostedUrl
+        });
+      } catch {
+      }
+      return res.json({ invoice: updated });
+    })
+  );
+  router.get(
+    "/meters",
+    wrapAsync(async (_req, res) => {
+      return res.json({ meters: await meteringService.listMeters() });
+    })
+  );
+  router.get(
+    ["/usage", "/usage/breakdown"],
+    wrapAsync(async (req, res) => {
+      const { tenantId } = resolveTenantScope2(req);
+      const periodKey = typeof req.query.periodKey === "string" && /^\d{4}-\d{2}$/.test(req.query.periodKey) ? req.query.periodKey : currentPeriodKey();
+      const breakdown = await meteringService.getUsageBreakdown(tenantId, periodKey);
+      return res.json(breakdown);
+    })
+  );
+  router.post(
+    "/usage/events",
+    emailGuard,
+    wrapAsync(async (req, res) => {
+      const { tenantId, tenant } = resolveTenantScope2(req);
+      const body = req.body ?? {};
+      const usageCategory = String(body.usageCategory || "").trim();
+      const operationId = String(body.operationId || "").trim();
+      const idempotencyKey = typeof body.idempotencyKey === "string" && body.idempotencyKey.trim() ? body.idempotencyKey.trim() : req.header("idempotency-key")?.trim() || "";
+      const quantity = Number(body.quantity ?? 1);
+      if (!usageCategory || !operationId || !idempotencyKey) {
+        throw new CommercialError(
+          "usageCategory, operationId, and idempotencyKey are required.",
+          400,
+          "VALIDATION_ERROR"
+        );
+      }
+      const projectId = typeof body.projectId === "string" && body.projectId.trim() ? body.projectId.trim() : tenant.projectId || "";
+      if (tenant.projectId && projectId && projectId !== tenant.projectId) {
+        throw new CommercialError("Project-scoped API key cannot emit usage for another project.", 403, "FORBIDDEN");
+      }
+      if (body.enforceQuota) {
+        const result = await quotaEngine.reserveQuotaAndMeterAtomic({
+          quotaRequest: {
+            tenantId,
+            projectedRequests: usageCategory === "api_request" || usageCategory === "web_retrieval" || usageCategory === "workspace_request" ? quantity : 0,
+            projectedTokens: usageCategory === "tokens_input" || usageCategory === "tokens_output" ? quantity : 0,
+            projectedStorageBytes: usageCategory === "storage_bytes" ? quantity : 0
+          },
+          usageEvent: {
+            tenantId,
+            projectId,
+            apiKeyId: tenant.apiKeyId ?? null,
+            usageCategory,
+            operationId,
+            meterCode: typeof body.meterCode === "string" ? body.meterCode.trim() : void 0,
+            quantity,
+            unit: typeof body.unit === "string" ? body.unit.trim() : void 0,
+            unitPriceCents: body.unitPriceCents !== void 0 ? Number(body.unitPriceCents) : void 0,
+            idempotencyKey,
+            providerName: typeof body.providerName === "string" ? body.providerName.trim() : "",
+            metadata: body.metadata && typeof body.metadata === "object" ? body.metadata : {},
+            occurredAt: typeof body.occurredAt === "string" ? body.occurredAt : void 0
+          }
+        });
+        return res.status(result.usage.duplicate ? 200 : 201).json({
+          ...result.usage,
+          quota: result.quota
+        });
+      }
+      const recorded = await meteringService.recordUsageEvent({
+        tenantId,
+        projectId,
+        apiKeyId: tenant.apiKeyId ?? null,
+        usageCategory,
+        operationId,
+        meterCode: typeof body.meterCode === "string" ? body.meterCode.trim() : void 0,
+        quantity,
+        unit: typeof body.unit === "string" ? body.unit.trim() : void 0,
+        unitPriceCents: body.unitPriceCents !== void 0 ? Number(body.unitPriceCents) : void 0,
+        idempotencyKey,
+        providerName: typeof body.providerName === "string" ? body.providerName.trim() : "",
+        metadata: body.metadata && typeof body.metadata === "object" ? body.metadata : {},
+        occurredAt: typeof body.occurredAt === "string" ? body.occurredAt : void 0
+      });
+      return res.status(recorded.duplicate ? 200 : 201).json(recorded);
+    })
+  );
+  router.get(
+    "/quotas",
+    wrapAsync(async (req, res) => {
+      const { tenantId } = resolveTenantScope2(req);
+      const check = await quotaEngine.checkQuota({ tenantId });
+      return res.json(check);
+    })
+  );
+  router.post(
+    "/quotas/check",
+    wrapAsync(async (req, res) => {
+      const { tenantId } = resolveTenantScope2(req);
+      const b = req.body ?? {};
+      const result = await quotaEngine.checkQuota({
+        tenantId,
+        projectedRequests: b.projectedRequests,
+        projectedTokens: b.projectedTokens,
+        projectedStorageBytes: b.projectedStorageBytes,
+        projectedSpendCents: b.projectedSpendCents,
+        currentConcurrency: b.currentConcurrency,
+        resourceCountType: b.resourceCountType,
+        currentResourceCount: b.currentResourceCount
+      });
+      return res.status(result.allowed ? 200 : result.statusCode || 402).json(result);
+    })
+  );
+  router.get(
+    "/admin/organizations",
+    requireCommercialAdmin,
+    wrapAsync(async (_req, res) => {
+      const orgs = await pricingEngine.store.listAllOrganizationsSummary();
+      const items = await Promise.all(
+        orgs.map(async (org) => {
+          const [limitsInfo, live] = await Promise.all([
+            quotaEngine.resolveEffectiveLimits(org.orgId),
+            pricingEngine.store.getLivePlatformConsumption(org.orgId)
+          ]);
+          return {
+            ...org,
+            subscription: limitsInfo.subscription,
+            account: limitsInfo.account,
+            hasOverride: Boolean(limitsInfo.override),
+            usage: {
+              requests: live.meteredRequestsCount,
+              tokens: live.meteredTokensCount,
+              storageBytes: live.vaultStorageBytes,
+              connectors: live.connectorsCount,
+              spaces: live.spacesCount,
+              estimatedSpendCents: Math.round(live.meteredEstimatedSpendCents)
+            }
+          };
+        })
+      );
+      return res.json({ organizations: items });
+    })
+  );
+  router.put(
+    "/admin/plans/:planCode",
+    requireCommercialAdmin,
+    wrapAsync(async (req, res) => {
+      const { tenant } = resolveTenantScope2(req);
+      const planCode = req.params.planCode.trim().toUpperCase();
+      if (!/^[A-Z0-9_-]{2,32}$/.test(planCode)) {
+        throw new CommercialError("Invalid planCode format (use 2\u201332 alphanumeric/underscore chars).", 400, "VALIDATION_ERROR");
+      }
+      const plan = await pricingEngine.configurePlan(planCode, req.body ?? {}, tenant.userId ?? null);
+      return res.json({ plan });
+    })
+  );
+  router.post(
+    "/admin/subscriptions/:orgId/lifecycle",
+    requireCommercialAdmin,
+    wrapAsync(async (req, res) => {
+      const { tenant } = resolveTenantScope2(req);
+      const targetOrgId = req.params.orgId.trim();
+      const b = req.body ?? {};
+      if (typeof b.planCode === "string" && b.planCode.trim()) {
+        await pricingEngine.changeSubscriptionPlan({
+          tenantId: targetOrgId,
+          planCode: b.planCode.trim().toUpperCase(),
+          billingInterval: b.billingInterval === "annual" ? "annual" : "monthly",
+          actorUserId: tenant.userId ?? null
+        });
+      }
+      const sub = typeof b.status === "string" && b.status.trim() ? await pricingEngine.transitionLifecycleStatus({
+        tenantId: targetOrgId,
+        status: b.status.trim(),
+        cancelAtPeriodEnd: b.cancelAtPeriodEnd,
+        graceDays: typeof b.graceDays === "number" ? b.graceDays : void 0,
+        reason: typeof b.reason === "string" ? b.reason : "Admin lifecycle transition",
+        actorUserId: tenant.userId ?? null
+      }) : await pricingEngine.store.getOrCreateSubscription(targetOrgId);
+      return res.json({ subscription: sub });
+    })
+  );
+  router.post(
+    "/admin/quotas/:orgId/override",
+    requireCommercialAdmin,
+    wrapAsync(async (req, res) => {
+      const { tenant } = resolveTenantScope2(req);
+      const targetOrgId = req.params.orgId.trim();
+      const policy = await quotaEngine.setAdminOverride(targetOrgId, req.body ?? {}, tenant.userId ?? null);
+      return res.json({ policy });
+    })
+  );
+  router.post(
+    "/admin/adjustments",
+    requireCommercialAdmin,
+    wrapAsync(async (req, res) => {
+      const { tenant } = resolveTenantScope2(req);
+      const b = req.body ?? {};
+      const targetOrgId = typeof b.tenantId === "string" ? b.tenantId.trim() : "";
+      if (!targetOrgId) {
+        throw new CommercialError("tenantId is required for adjustments.", 400, "VALIDATION_ERROR");
+      }
+      const adj = await pricingEngine.applyBillingAdjustment({
+        tenantId: targetOrgId,
+        invoiceId: typeof b.invoiceId === "string" ? b.invoiceId.trim() || null : null,
+        adjustmentType: b.adjustmentType || "credit",
+        amountCents: Number(b.amountCents),
+        currency: typeof b.currency === "string" ? b.currency : "usd",
+        reason: String(b.reason || ""),
+        createdByUserId: tenant.userId ?? null
+      });
+      return res.status(201).json({ adjustment: adj });
+    })
+  );
+  router.get(
+    "/admin/payment-events",
+    requireCommercialAdmin,
+    wrapAsync(async (req, res) => {
+      const events = await pricingEngine.store.listPaymentEvents({
+        tenantId: typeof req.query.tenantId === "string" ? req.query.tenantId : void 0,
+        status: typeof req.query.status === "string" ? req.query.status : void 0,
+        limit: Number(req.query.limit) || 100
+      });
+      return res.json({ paymentEvents: events });
+    })
+  );
+  router.get(
+    "/admin/payment-providers",
+    requireCommercialAdmin,
+    wrapAsync(async (_req, res) => {
+      return res.json({ providers: paymentRouter.listProviderStatuses() });
+    })
+  );
+  router.get(
+    "/admin/diagnostics/:orgId",
+    requireCommercialAdmin,
+    wrapAsync(async (req, res) => {
+      const targetOrgId = req.params.orgId.trim();
+      const [limitsInfo, invoices, adjustments, paymentEvents, onboarding, auditLogs] = await Promise.all([
+        quotaEngine.resolveEffectiveLimits(targetOrgId),
+        pricingEngine.store.listInvoices(targetOrgId, 20),
+        pricingEngine.store.listAdjustments(targetOrgId),
+        pricingEngine.store.listPaymentEvents({ tenantId: targetOrgId, limit: 25 }),
+        onboardingService.getOnboardingState({ tenantId: targetOrgId }),
+        Promise.resolve(getDatabase().listAuditLogsForOrg(targetOrgId, 30)).catch(() => [])
+      ]);
+      return res.json({
+        orgId: targetOrgId,
+        subscription: limitsInfo.subscription,
+        account: {
+          billingEmail: limitsInfo.account.billingEmail,
+          companyName: limitsInfo.account.companyName,
+          countryCode: limitsInfo.account.countryCode,
+          preferredProvider: limitsInfo.account.preferredProvider,
+          monthlySpendingLimitCents: limitsInfo.account.monthlySpendingLimitCents,
+          softAlertThresholdPct: limitsInfo.account.softAlertThresholdPct,
+          allowTemporaryOverage: limitsInfo.account.allowTemporaryOverage
+        },
+        effectiveLimits: limitsInfo.limits,
+        quotaOverride: limitsInfo.override,
+        onboardingSummary: {
+          completedCount: onboarding.completedCount,
+          totalSteps: onboarding.totalSteps,
+          activated: onboarding.activated
+        },
+        invoices,
+        adjustments,
+        paymentEvents,
+        recentAuditLogs: auditLogs
+      });
+    })
+  );
+  return router;
+}
+
 // server.ts
 var __dirname2 = path13.dirname(fileURLToPath2(import.meta.url));
 var projectRoot = fs22.existsSync(path13.resolve(__dirname2, "dist")) ? __dirname2 : path13.resolve(__dirname2, "..");
@@ -54796,7 +58816,7 @@ async function createOriginZeroApp(options = {}) {
       "Production startup failed: ORIGINZERO_ADMIN_KEY must be at least 16 characters in production mode."
     );
   }
-  const app = express14();
+  const app = express15();
   app.disable("x-powered-by");
   app.set("trust proxy", config.security.trustProxy);
   app.use((req, res, next) => {
@@ -54885,7 +58905,7 @@ async function createOriginZeroApp(options = {}) {
   });
   app.post(
     "/api/webhooks/billing",
-    express14.raw({ type: "application/json", limit: "256kb" }),
+    express15.raw({ type: "application/json", limit: "256kb" }),
     createBillingWebhookHandler(config)
   );
   let connectorWebhookRouter = null;
@@ -54895,7 +58915,21 @@ async function createOriginZeroApp(options = {}) {
     }
     return next();
   });
-  app.use(express14.json({ limit: "64kb" }));
+  const commercialStore = new CommercialStore();
+  const meteringService = new MeteringService(commercialStore);
+  const pricingEngine = new PricingEngine(commercialStore);
+  const paymentRouter = new PaymentRouterService({
+    store: commercialStore,
+    pricing: pricingEngine,
+    config
+  });
+  const quotaEngine = new QuotaEngine({
+    store: commercialStore,
+    pricing: pricingEngine
+  });
+  const onboardingService = new OnboardingService(commercialStore);
+  app.use("/api/commercial/webhooks", createCommercialWebhookRouter(paymentRouter));
+  app.use(express15.json({ limit: "64kb" }));
   app.use((err, _req, res, next) => {
     if (err instanceof SyntaxError && "status" in err && err.status === 400) {
       return res.status(400).json({
@@ -55086,7 +59120,7 @@ async function createOriginZeroApp(options = {}) {
     const headerKey = (req.header("x-admin-key") || bearer).trim();
     const a = Buffer.from(headerKey);
     const b = Buffer.from(configuredAdminKey);
-    if (a.length === 0 || a.length !== b.length || !crypto64.timingSafeEqual(a, b)) {
+    if (a.length === 0 || a.length !== b.length || !crypto69.timingSafeEqual(a, b)) {
       return res.status(401).json({
         error: "Valid admin key required in Authorization Bearer or X-Admin-Key header.",
         code: "UNAUTHORIZED"
@@ -55207,7 +59241,7 @@ async function createOriginZeroApp(options = {}) {
       });
       if (orgId) {
         await db.recordAuditLog({
-          auditId: `aud_${crypto64.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto69.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId,
           userId: tenant?.userId ?? null,
           action: "api_key.created",
@@ -55282,7 +59316,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (outcome.ok && tenant.orgId) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto64.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto69.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
           action: "api_key.renamed",
@@ -55331,7 +59365,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (tenant.orgId || outcome.issued.orgId) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto64.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto69.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: outcome.issued.orgId ?? tenant.orgId ?? null,
           userId: tenant.userId ?? null,
           action: "api_key.rotated",
@@ -55440,6 +59474,21 @@ async function createOriginZeroApp(options = {}) {
       res.set("X-OriginZero-Trace-Id", result.traceId);
       res.set("X-OriginZero-Layer", result.selectedLayer);
       res.set("X-OriginZero-Cache", result.cacheStatus);
+      await meteringService.recordUsageEvent({
+        tenantId: tenantScope,
+        projectId: effectiveProjectId || "",
+        apiKeyId: tenant.apiKeyId ?? null,
+        usageCategory: "web_retrieval",
+        operationId: result.requestId,
+        meterCode: "web_retrieval",
+        quantity: 1,
+        idempotencyKey: `retr_${result.requestId}`,
+        metadata: {
+          layer: result.selectedLayer,
+          cacheStatus: result.cacheStatus
+        }
+      }).catch(() => {
+      });
       return res.status(200).json(result);
     } catch (err) {
       if (abortController.signal.aborted) {
@@ -55661,7 +59710,7 @@ async function createOriginZeroApp(options = {}) {
       }
       if (tenant.orgId && outcome2.revoked) {
         await getDatabase().recordAuditLog({
-          auditId: `aud_${crypto64.randomUUID().replace(/-/g, "").slice(0, 16)}`,
+          auditId: `aud_${crypto69.randomUUID().replace(/-/g, "").slice(0, 16)}`,
           orgId: tenant.orgId,
           userId: tenant.userId ?? null,
           action: "api_key.revoked",
@@ -56180,6 +60229,23 @@ async function createOriginZeroApp(options = {}) {
     workspaceService
   });
   app.use(
+    "/api/commercial",
+    (req, res, next) => {
+      if (req.path.startsWith("/webhooks")) {
+        return next();
+      }
+      return requireTenantAuth(req, res, next);
+    },
+    createCommercialRouter({
+      meteringService,
+      pricingEngine,
+      paymentRouter,
+      quotaEngine,
+      onboardingService,
+      verifiedEmailGuard
+    })
+  );
+  app.use(
     createSaasRouter({
       config,
       customerAuth,
@@ -56314,7 +60380,7 @@ export class ErrorOverlay {}
       });
     } else {
       const distPath = path13.resolve(projectRoot, "dist");
-      app.use(express14.static(distPath, { index: false }));
+      app.use(express15.static(distPath, { index: false }));
       app.get("*", (_req, res) => {
         res.set({
           "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
@@ -56342,6 +60408,12 @@ export class ErrorOverlay {}
     monitoringScheduler,
     backupService,
     readinessService,
+    commercialStore,
+    meteringService,
+    pricingEngine,
+    paymentRouter,
+    quotaEngine,
+    onboardingService,
     config,
     mcpServer
   };

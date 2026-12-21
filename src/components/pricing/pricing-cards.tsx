@@ -7,7 +7,7 @@ import { cn } from '@/src/lib/utils';
 type Billing = 'monthly' | 'annual';
 
 export function PricingCards({ onSelectTier }: { onSelectTier?: (tierName: string) => void }) {
-  const [billing, setBilling] = useState<Billing>('monthly');
+  const [billing, setBilling] = useState<Billing>('annual');
 
   const handleAction = (tierName: string) => {
     if (onSelectTier) {
@@ -20,7 +20,7 @@ export function PricingCards({ onSelectTier }: { onSelectTier?: (tierName: strin
 
   return (
     <div>
-      {/* Billing Segmented Toggle */}
+      {/* Billing Interval Segmented Control */}
       <div className="flex justify-center">
         <div
           role="group"
@@ -38,7 +38,7 @@ export function PricingCards({ onSelectTier }: { onSelectTier?: (tierName: strin
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
-            Pay-as-you-go
+            Monthly Billing
           </button>
           <button
             type="button"
@@ -51,13 +51,13 @@ export function PricingCards({ onSelectTier }: { onSelectTier?: (tierName: strin
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
-            Annual Commit · Save 25%
+            Annual Billing · Save up to 20%
           </button>
         </div>
       </div>
 
-      {/* 3-Column Tier Grid */}
-      <div className="mt-10 grid gap-5 lg:grid-cols-3 lg:items-stretch">
+      {/* 5-Column Responsive Tier Grid */}
+      <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-5 lg:items-stretch">
         {pricingTiers.map((tier) => (
           <PricingCard
             key={tier.id}
@@ -86,34 +86,37 @@ function PricingCard({
   return (
     <article
       className={cn(
-        'card-interactive relative flex flex-col justify-between rounded-xl p-8 bg-white text-foreground',
+        'relative flex flex-col justify-between rounded-xl p-6 bg-white text-foreground transition-all',
         featured
-          ? 'border border-brand-accent ring-1 ring-brand-accent/20 shadow-card'
-          : 'border border-border shadow-subtle'
+          ? 'border-2 border-brand-accent ring-1 ring-brand-accent/20 shadow-md'
+          : 'border border-border shadow-subtle hover:border-border/80'
       )}
     >
       <div>
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-lg font-semibold text-foreground">
+        <div className="flex items-baseline justify-between gap-1">
+          <h3 className="text-base font-bold text-foreground">
             {tier.name}
           </h3>
           {featured && (
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-accent">
-              Recommended
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-accent">
+              Popular
             </span>
           )}
         </div>
 
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground line-clamp-3">
           {tier.tagline}
         </p>
 
-        <div className="mt-7 flex items-baseline gap-2">
-          <span className="font-display text-4xl font-semibold tracking-[-0.04em] tabular-nums text-foreground sm:text-5xl">
+        <div className="mt-5 flex items-baseline gap-1">
+          <span className="font-display text-3xl font-bold tracking-tight tabular-nums text-foreground">
             {price}
           </span>
+          {price !== '$0' && price !== 'Custom' && (
+            <span className="text-xs text-muted-foreground">/mo</span>
+          )}
         </div>
-        <p className="mt-1.5 font-mono text-xs text-muted-foreground">
+        <p className="mt-1 font-mono text-[11px] text-muted-foreground">
           {tier.cadence}
         </p>
 
@@ -121,21 +124,45 @@ function PricingCard({
           type="button"
           onClick={onSelect}
           className={cn(
-            buttonVariants({ variant: featured ? 'accent' : 'outline', size: 'xl' }),
-            'mt-7 w-full cursor-pointer'
+            buttonVariants({ variant: featured ? 'accent' : 'outline', size: 'lg' }),
+            'mt-6 w-full text-xs font-semibold cursor-pointer'
           )}
         >
           {tier.ctaLabel}
         </button>
 
-        <ul className="mt-8 flex flex-col gap-3 border-t border-border pt-7 text-sm text-foreground">
+        <div className="mt-6 border-t border-border pt-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
+            Included Limits
+          </p>
+          <dl className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+            <div className="flex justify-between">
+              <dt>Tokens:</dt>
+              <dd className="font-medium text-foreground tabular-nums">{tier.specs.monthlyTokens}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>Vault:</dt>
+              <dd className="font-medium text-foreground">{tier.specs.vaultStorage}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>Spaces:</dt>
+              <dd className="font-medium text-foreground">{tier.specs.spaces}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>Connectors:</dt>
+              <dd className="font-medium text-foreground">{tier.specs.connectors}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <ul className="mt-6 flex flex-col gap-2 border-t border-border pt-4 text-xs text-foreground">
           {tier.features.map((feat) => (
-            <li key={feat} className="flex items-start gap-2.5">
+            <li key={feat} className="flex items-start gap-2">
               <Check
-                className="mt-0.5 size-4 shrink-0 text-brand-accent"
+                className="mt-0.5 size-3.5 shrink-0 text-brand-accent"
                 aria-hidden="true"
               />
-              <span>{feat}</span>
+              <span className="leading-tight">{feat}</span>
             </li>
           ))}
         </ul>

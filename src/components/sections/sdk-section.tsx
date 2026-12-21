@@ -3,11 +3,18 @@ import { ArrowRight, Check, Copy } from 'lucide-react';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { cn } from '@/src/lib/utils';
 
-type TabId = 'typescript' | 'python' | 'curl' | 'mcp';
+type TabId =
+  | 'typescript'
+  | 'python'
+  | 'ts-knowledge'
+  | 'py-training'
+  | 'curl'
+  | 'mcp';
 
 const TABS: Array<{
   id: TabId;
   label: string;
+  category: 'web' | 'model';
   filename: string;
   title: string;
   copy: string;
@@ -16,7 +23,8 @@ const TABS: Array<{
 }> = [
   {
     id: 'typescript',
-    label: 'TypeScript',
+    label: 'TypeScript (Web)',
+    category: 'web',
     filename: 'retrieve.ts',
     title: 'Standard REST fetch from Node or edge runtimes',
     copy: 'Call POST /api/retrieve with header-only auth and inspect both clean Markdown and the exact routing layer chosen.',
@@ -43,7 +51,8 @@ console.log(data.selectedLayer, data.markdown);`,
   },
   {
     id: 'python',
-    label: 'Python',
+    label: 'Python (Web)',
+    category: 'web',
     filename: 'retrieve.py',
     title: 'Drop straight into research and agent pipelines',
     copy: 'Retrieve structured Markdown, JSON-LD, and source freshness over standard HTTP without managing Playwright clusters.',
@@ -71,8 +80,68 @@ payload = resp.json()
 print(payload["selectedLayer"], payload["markdown"][:400])`,
   },
   {
+    id: 'ts-knowledge',
+    label: 'TypeScript (Knowledge)',
+    category: 'model',
+    filename: 'knowledge-search.ts',
+    title: 'Query governed Knowledge Spaces with citation verification',
+    copy: 'Execute hybrid searches (BM25 + Dense Vectors + RRF) across private enterprise spaces and chat with evidence verification.',
+    bullets: [
+      'Official @originzero/sdk typed package',
+      'Reciprocal Rank Fusion merges keyword and semantic rankings',
+      'Mandatory citation footnotes link directly to source vault artifacts',
+    ],
+    code: `import { OriginZeroClient } from "@originzero/sdk";
+
+const client = new OriginZeroClient({ apiKey: process.env.ORIGINZERO_API_KEY! });
+
+// Hybrid search across governed Knowledge Space
+const results = await client.spaces.query({
+  spaceId: "spc_engineering_specs",
+  query: "What is the retry backoff policy for webhook dispatches?",
+  topK: 3,
+  hybridWeight: { bm25: 0.5, semantic: 0.5 },
+});
+
+// Grounded chat with verifiable citations
+const answer = await client.workspace.chat({
+  spaceId: "spc_engineering_specs",
+  model: "claude-3-5-sonnet",
+  prompt: "Summarize the webhook failure recovery procedure.",
+  requireCitations: true,
+});
+
+console.log(answer.message, answer.citations);`,
+  },
+  {
+    id: 'py-training',
+    label: 'Python (Training)',
+    category: 'model',
+    filename: 'finetune-dataset.py',
+    title: 'Generate fine-tuning datasets from private knowledge',
+    copy: 'Export synthetic reasoning pairs from governed spaces directly to JSONL or Parquet for model fine-tuning.',
+    bullets: [
+      'Pip install originzero for seamless ML pipeline integration',
+      'Automated LLM-as-a-judge quality filtering eliminates low-quality pairs',
+      'Enforces training consent governance: restricted spaces are strictly blocked',
+    ],
+    code: `import os
+from originzero import OriginZeroClient
+
+client = OriginZeroClient(api_key=os.environ["ORIGINZERO_API_KEY"])
+
+# Generate synthetic Q&A dataset for model fine-tuning
+dataset = client.datasets.generate(
+    space_id="spc_engineering_specs",
+    count=500,
+    format="jsonl_chat",
+)
+dataset.download("./datasets/engineering-finetune.jsonl")`,
+  },
+  {
     id: 'curl',
     label: 'cURL',
+    category: 'web',
     filename: 'request.sh',
     title: 'Verify runtime readiness and retrieve in one command',
     copy: 'Use GET /api/health to inspect active database driver, cache backend, and LIVE browser availability before sending traffic.',
@@ -92,6 +161,7 @@ print(payload["selectedLayer"], payload["markdown"][:400])`,
   {
     id: 'mcp',
     label: 'MCP Client',
+    category: 'web',
     filename: 'mcp.json',
     title: 'Connect Claude Desktop, Cursor, or custom MCP agents',
     copy: 'OriginZero exposes a Streamable HTTP MCP server at /mcp with 6 schema-validated tools and tenant-bound sessions.',
@@ -145,7 +215,7 @@ export function SdkSection() {
           </p>
         </div>
 
-        {/* OpenBot-style .deployment-tabs outline buttons */}
+        {/* Tab Selection */}
         <div
           role="tablist"
           aria-label="Integration examples"
@@ -161,7 +231,7 @@ export function SdkSection() {
                 aria-selected={isActive}
                 onClick={() => setActive(tab.id)}
                 className={cn(
-                  'rounded-lg border px-5 py-2.5 text-[13px] font-medium transition-colors cursor-pointer',
+                  'rounded-lg border px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap',
                   isActive
                     ? 'border-[#101116] bg-[#101116] text-white'
                     : 'border-[#101116]/35 bg-transparent text-[#101116] hover:border-[#101116]'
