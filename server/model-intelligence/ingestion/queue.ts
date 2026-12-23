@@ -6,8 +6,8 @@
  */
 import crypto from 'node:crypto';
 import express, {type NextFunction, type Request, type Response} from 'express';
-import {Queue, Worker, type ConnectionOptions, type Job, type JobsOptions} from 'bullmq';
-import {logStructured} from '../../observability/telemetry.ts';
+import {Queue, QueueEvents, Worker, type ConnectionOptions, type Job, type JobsOptions} from 'bullmq';
+import {logStructured, type IngestionQueueMetricsSnapshot} from '../../observability/telemetry.ts';
 import type {TenantContext} from '../../types.ts';
 import type {ExtractionService} from '../extraction/extractionService.ts';
 import type {IndexingService} from '../indexing/indexingService.ts';
@@ -31,17 +31,67 @@ export interface IngestionJobPayload {
   vaultObjectKey: string;
 }
 
+export interface IngestionQueueCounts {
+  waiting: number;
+  active: number;
+  completed: number;
+  failed: number;
+  delayed: number;
+}
+
 export interface IngestionQueueLike {
   add(
     name: string,
     data: IngestionJobPayload,
     opts?: JobsOptions
   ): Promise<{id?: string | number | null}>;
+  getJobCounts?(...types: string[]): Promise<Record<string, number>>;
   close(): Promise<void>;
 }
 
 export interface IngestionWorkerLike {
   close(): Promise<void>;
+}
+
+export interface IngestionQueueEventsLike {
+  close(): Promise<void>;
+}
+
+const JOB_COUNT_STATES = ['waiting', 'active', 'completed', 'failed', 'delayed'] as const;
+
+function zeroCounts(): IngestionQueueCounts {
+  return {waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0};
+}
+
+function normalizeQueueCounts(raw: Record<string, unknown> | null | undefined): IngestionQueueCounts {
+  const counts = zeroCounts();
+  if (!raw) return counts;
+  for (const state of JOB_COUNT_STATES) {
+    const val = Number(raw[state] ?? 0);
+    counts[state] = Number.isFinite(val) && val > 0 ? Math.trunc(val) : 0;
+  }
+  return counts;
+}
+
+let activeIngestionQueueService: IngestionQueueService | null = null;
+
+/**
+ * Registers the active IngestionQueueService used by standalone
+ * getIngestionQueueCounts() calls when no explicit service is supplied.
+ */
+export function setActiveIngestionQueueService(service: IngestionQueueService | null): void {
+  activeIngestionQueueService = service;
+}
+
+/**
+ * Returns live BullMQ queue counts for the active (or supplied) ingestion queue.
+ * Never throws: returns `null` when async ingest is disabled or the queue is uninitialized.
+ */
+export async function getIngestionQueueCounts(
+  service: IngestionQueueService | null | undefined = activeIngestionQueueService
+): Promise<IngestionQueueCounts | null> {
+  if (!service) return null;
+  return service.getJobCounts();
 }
 
 export function isAsyncIngestEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -79,6 +129,9 @@ export class IngestionQueueService {
   private readonly queueOverride?: IngestionQueueLike;
   private queue: IngestionQueueLike | null = null;
   private worker: IngestionWorkerLike | null = null;
+  private queueEvents: IngestionQueueEventsLike | null = null;
+  // Maintained in memory so Prometheus scraping (formatPrometheusMetrics) remains synchronous.
+  private cachedCounts: IngestionQueueCounts = zeroCounts();
   private closed = false;
 
   constructor(options: {
@@ -109,6 +162,53 @@ export class IngestionQueueService {
 
   isActive(): boolean {
     return this.enabled && (Boolean(this.redisUrl) || Boolean(this.queueOverride));
+  }
+
+  /**
+   * Synchronous metrics snapshot for Prometheus exposition (`formatPrometheusMetrics`).
+   * Updated by QueueEvents listeners, enqueue/process hooks, and `getJobCounts()`.
+   */
+  getMetricsSnapshot(): IngestionQueueMetricsSnapshot {
+    if (!this.isActive() || this.closed) {
+      return {enabled: false, counts: null};
+    }
+    return {
+      enabled: true,
+      counts: {...this.cachedCounts},
+    };
+  }
+
+  /**
+   * Fetches queue depth across waiting/active/completed/failed/delayed states.
+   * Returns `null` (without throwing) if async ingest is disabled or the queue is unavailable.
+   */
+  async getJobCounts(): Promise<IngestionQueueCounts | null> {
+    if (!this.isActive() || this.closed) {
+      return null;
+    }
+    const queue = this.queue ?? this.queueOverride ?? null;
+    if (!queue) {
+      return null;
+    }
+    if (typeof queue.getJobCounts !== 'function') {
+      return {...this.cachedCounts};
+    }
+    try {
+      const raw = await queue.getJobCounts(...JOB_COUNT_STATES);
+      const normalized = normalizeQueueCounts(raw);
+      this.cachedCounts = normalized;
+      return {...normalized};
+    } catch (err) {
+      logStructured('warn', 'mi_async_ingestion_queue_counts_failed', {
+        error: err instanceof Error ? err.message : 'Unable to read queue counts',
+      });
+      return null;
+    }
+  }
+
+  private async refreshCachedCountsBestEffort(): Promise<void> {
+    if (!this.isActive() || this.closed) return;
+    await this.getJobCounts();
   }
 
   private getOrCreateQueue(): IngestionQueueLike {
@@ -156,6 +256,8 @@ export class IngestionQueueService {
       ...DEFAULT_INGESTION_JOB_OPTIONS,
       jobId,
     });
+    this.cachedCounts.waiting += 1;
+    void this.refreshCachedCountsBestEffort();
 
     return {jobId, status: 'queued', record};
   }
@@ -211,6 +313,8 @@ export class IngestionQueueService {
         attempts: attemptNumber,
         error: null,
       });
+      this.cachedCounts.completed += 1;
+      void this.refreshCachedCountsBestEffort();
 
       return completed!;
     } catch (err) {
@@ -220,6 +324,8 @@ export class IngestionQueueService {
         attempts: attemptNumber,
         error: message,
       });
+      this.cachedCounts.failed += 1;
+      void this.refreshCachedCountsBestEffort();
       throw err;
     }
   }
@@ -262,6 +368,39 @@ export class IngestionQueueService {
     });
 
     this.worker = worker;
+
+    // Attach QueueEvents listener so the synchronous Prometheus snapshot stays accurate
+    // across multiple worker processes sharing the same Valkey/Redis instance.
+    if (!this.queueEvents) {
+      try {
+        const events = new QueueEvents(INGESTION_QUEUE_NAME, {connection});
+        const refresh = () => {
+          void this.refreshCachedCountsBestEffort();
+        };
+        events.on('waiting', refresh);
+        events.on('active', refresh);
+        events.on('completed', refresh);
+        events.on('failed', refresh);
+        events.on('delayed', refresh);
+        events.on('error', (err) => {
+          logStructured('warn', 'mi_async_ingestion_queue_events_error', {
+            error: err?.message ?? 'QueueEvents error',
+          });
+        });
+        this.queueEvents = events;
+      } catch (err) {
+        logStructured('warn', 'mi_async_ingestion_queue_events_init_failed', {
+          error: err instanceof Error ? err.message : 'Unable to attach QueueEvents',
+        });
+      }
+    }
+
+    // Ensure queue handle exists for count queries and seed initial snapshot.
+    try {
+      this.getOrCreateQueue();
+      void this.refreshCachedCountsBestEffort();
+    } catch {}
+
     return this.worker;
   }
 
@@ -269,6 +408,10 @@ export class IngestionQueueService {
     if (this.closed) return;
     this.closed = true;
     const tasks: Promise<void>[] = [];
+    if (this.queueEvents) {
+      tasks.push(this.queueEvents.close().catch(() => {}));
+      this.queueEvents = null;
+    }
     if (this.worker) {
       tasks.push(this.worker.close().catch(() => {}));
       this.worker = null;
@@ -276,6 +419,9 @@ export class IngestionQueueService {
     if (this.queue) {
       tasks.push(this.queue.close().catch(() => {}));
       this.queue = null;
+    }
+    if (activeIngestionQueueService === this) {
+      activeIngestionQueueService = null;
     }
     await Promise.all(tasks);
   }

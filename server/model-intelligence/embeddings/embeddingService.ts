@@ -18,6 +18,7 @@ import type {ChunkEmbeddingRecord, IntelligenceChunk} from '../types/retrievalTy
 import {createEmbeddingAdapterFromConfig} from './embeddingProviders.ts';
 import {loadEmbeddingConfig, type EmbeddingConfig, type EmbeddingProviderAdapter, type EmbeddingVectorResult} from './types.ts';
 import type {RetrievalStore} from '../retrieval/retrievalStore.ts';
+import type {VectorStoreAdapter, VectorStoreMode} from '../retrieval/vectorStore.ts';
 
 export interface BatchEmbeddingOutcome {
   available: boolean;
@@ -92,6 +93,9 @@ export class EmbeddingService {
   private config: EmbeddingConfig;
   private adapter: EmbeddingProviderAdapter;
   private readonly retryBaseDelayMs: number;
+  private readonly vectorStore: VectorStoreAdapter | null;
+  private readonly vectorStoreMode: VectorStoreMode;
+  private readonly vectorDualWrite: boolean;
 
   constructor(options: {
     store: RetrievalStore;
@@ -100,6 +104,9 @@ export class EmbeddingService {
     batchSize?: number;
     maxRetries?: number;
     retryBaseDelayMs?: number;
+    vectorStore?: VectorStoreAdapter | null;
+    vectorStoreMode?: VectorStoreMode;
+    vectorDualWrite?: boolean;
   }) {
     this.store = options.store;
     const baseConfig = options.config ?? loadEmbeddingConfig();
@@ -118,6 +125,31 @@ export class EmbeddingService {
     };
     this.adapter = options.adapter ?? createEmbeddingAdapterFromConfig(this.config);
     this.retryBaseDelayMs = Math.max(0, options.retryBaseDelayMs ?? 150);
+    this.vectorStore = options.vectorStore ?? null;
+    this.vectorStoreMode = options.vectorStoreMode ?? 'legacy';
+    this.vectorDualWrite = Boolean(options.vectorDualWrite);
+  }
+
+  private async syncVectorToExternalStore(
+    tenantId: string,
+    chunkId: string,
+    vector: number[]
+  ): Promise<void> {
+    if (!this.vectorStore || !this.vectorStore.isAvailable()) return;
+    const shouldWrite = this.vectorDualWrite || this.vectorStoreMode === 'pgvector';
+    if (!shouldWrite) return;
+    if (!Array.isArray(vector) || vector.length === 0) return;
+    try {
+      await this.vectorStore.upsert(tenantId, chunkId, vector);
+    } catch (err) {
+      logStructured('warn', 'mi_vector_store_write_failed', {
+        tenantId,
+        chunkId,
+        store: this.vectorStore.storeName,
+        dualWrite: this.vectorDualWrite,
+        error: err instanceof Error ? err.message : 'Unable to upsert vector',
+      });
+    }
   }
 
   setAdapter(adapter: EmbeddingProviderAdapter): void {
@@ -349,6 +381,7 @@ export class EmbeddingService {
           createdAt: now,
         };
         await this.store.upsertChunkEmbedding(cloned);
+        await this.syncVectorToExternalStore(tenantId, chunk.chunkId, reusable.vector);
         reused++;
         continue;
       }
@@ -403,6 +436,7 @@ export class EmbeddingService {
         errorMessage: null,
         createdAt: new Date().toISOString(),
       });
+      await this.syncVectorToExternalStore(tenantId, ch.chunkId, item.vector);
       computed++;
     }
 

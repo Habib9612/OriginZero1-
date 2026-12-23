@@ -13,7 +13,12 @@ import {
 } from './server/config/env.ts';
 import {IntelligenceEngine, mapRetrievalErrorToHttp} from './server/intelligence/routerEngine.ts';
 import {installGhostRetrieveHook} from './server/memory/installGhostRetrieveHook.ts';
-import {formatPrometheusMetrics, logStructured, telemetryStore} from './server/observability/telemetry.ts';
+import {
+  formatPrometheusMetrics,
+  logStructured,
+  setIngestionQueueMetricsProvider,
+  telemetryStore,
+} from './server/observability/telemetry.ts';
 import {AuthRegistry, createAuthMiddleware} from './server/security/auth.ts';
 import {TenantRateLimiter} from './server/security/rateLimiter.ts';
 import {isConsumerEmailDomain, ResendEmailService} from './server/email/resendService.ts';
@@ -130,8 +135,14 @@ import {
   IngestionQueueService,
   isAsyncIngestEnabled,
   resolveValkeyConnectionUrl,
+  setActiveIngestionQueueService,
   type IngestionQueueLike,
 } from './server/model-intelligence/ingestion/queue.ts';
+import {
+  resolveVectorStoreStack,
+  type PgVectorStore,
+  type VectorStoreStack,
+} from './server/model-intelligence/retrieval/vectorStore.ts';
 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -154,6 +165,7 @@ export async function createOriginZeroApp(options: {
   asyncIngestQueueOverride?: IngestionQueueLike;
   enableAsyncIngestWorker?: boolean;
   asyncIngestEnabledOverride?: boolean;
+  pgVectorStoreOverride?: PgVectorStore;
 } = {}) {
   const config = options.config ?? loadOriginZeroConfig();
   if (config.research.enabled && !config.research.geminiApiKey && !options.researchAnswerModel) {
@@ -455,6 +467,9 @@ export async function createOriginZeroApp(options: {
     });
   });
 
+  let ingestionQueueRef: IngestionQueueService | null = null;
+  let vectorStoreStackRef: VectorStoreStack | null = null;
+
   app.get('/api/ready', async (_req, res) => {
     const dbHealth = await checkDatabaseHealthAsync().catch((err: unknown) => ({
       healthy: false,
@@ -488,6 +503,22 @@ export async function createOriginZeroApp(options: {
     if (isAsyncIngestEnabled(process.env) && !resolveValkeyConnectionUrl(process.env)) {
       warnings.push(
         'ORIGINZERO_ASYNC_INGEST=true requires VALKEY_URL; async ingestion queue is disabled and synchronous upload fallback is active.'
+      );
+    }
+    if (ingestionQueueRef?.isActive()) {
+      const counts = await ingestionQueueRef.getJobCounts();
+      if (counts && counts.failed > 0) {
+        warnings.push(
+          `${counts.failed} ingestion job${counts.failed === 1 ? ' has' : 's have'} failed; inspect ingestion_jobs table.`
+        );
+      }
+    }
+    if (vectorStoreStackRef?.fallbackActive) {
+      const reason = vectorStoreStackRef.getFallbackReason();
+      warnings.push(
+        reason
+          ? `ORIGINZERO_VECTOR_STORE=pgvector fallback active: ${reason}`
+          : 'ORIGINZERO_VECTOR_STORE=pgvector is unavailable; legacy vector store fallback is active.'
       );
     }
 
@@ -1408,8 +1439,6 @@ export async function createOriginZeroApp(options: {
     vaultService: rawVaultService,
   });
 
-  let ingestionQueueRef: IngestionQueueService | null = null;
-
   app.use(
     '/api/model-intelligence/vault',
     requireTenantAuth,
@@ -1439,11 +1468,27 @@ export async function createOriginZeroApp(options: {
 
   const spacesService = new SpacesService();
   const retrievalStore = new RetrievalStore();
-  const embeddingService = new EmbeddingService({store: retrievalStore});
+  const vectorStoreStack = resolveVectorStoreStack({
+    env: process.env,
+    pgVectorStore: options.pgVectorStoreOverride,
+  });
+  vectorStoreStackRef = vectorStoreStack;
+  if (vectorStoreStack.modeRequested === 'pgvector' || vectorStoreStack.dualWrite) {
+    await vectorStoreStack.probeAvailability();
+  }
+  const embeddingService = new EmbeddingService({
+    store: retrievalStore,
+    vectorStore: vectorStoreStack.pgVectorStore,
+    vectorStoreMode: vectorStoreStack.modeRequested,
+    vectorDualWrite: vectorStoreStack.dualWrite,
+  });
   const knowledgeGraphEngine = new KnowledgeGraphEngine(retrievalStore);
   const evidenceService = new EvidenceService(retrievalStore);
   const keywordRetriever = new KeywordRetriever(retrievalStore);
-  const semanticRetriever = new SemanticRetriever(retrievalStore, embeddingService);
+  const semanticRetriever = new SemanticRetriever(retrievalStore, embeddingService, {
+    vectorStore: vectorStoreStack.pgVectorStore,
+    vectorStoreMode: vectorStoreStack.modeRequested,
+  });
   const structuredRetriever = new StructuredRetriever(retrievalStore);
   const hybridRetriever = new HybridRetriever({
     keywordRetriever,
@@ -1471,6 +1516,8 @@ export async function createOriginZeroApp(options: {
     queueOverride: options.asyncIngestQueueOverride,
   });
   ingestionQueueRef = ingestionQueue;
+  setActiveIngestionQueueService(ingestionQueue);
+  setIngestionQueueMetricsProvider(() => ingestionQueue.getMetricsSnapshot());
   if (ingestionQueue.isActive() && options.enableAsyncIngestWorker !== false) {
     ingestionQueue.startWorker();
   }

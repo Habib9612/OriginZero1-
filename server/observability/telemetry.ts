@@ -228,6 +228,32 @@ export function logStructured(
   }
 }
 
+export interface IngestionQueueMetricsSnapshot {
+  enabled: boolean;
+  counts: {
+    waiting: number;
+    active: number;
+    completed: number;
+    failed: number;
+    delayed: number;
+  } | null;
+}
+
+const INGESTION_QUEUE_STATES = ['waiting', 'active', 'completed', 'failed', 'delayed'] as const;
+
+let ingestionQueueMetricsProvider: (() => IngestionQueueMetricsSnapshot) | null = null;
+
+/**
+ * Registers a synchronous snapshot provider so formatPrometheusMetrics() stays
+ * synchronous while reflecting live BullMQ queue counts (maintained via
+ * QueueEvents / job-transition hooks or explicit refreshes).
+ */
+export function setIngestionQueueMetricsProvider(
+  provider: (() => IngestionQueueMetricsSnapshot) | null
+): void {
+  ingestionQueueMetricsProvider = provider;
+}
+
 export function formatPrometheusMetrics(): string {
   const s = telemetryStore.getSummary();
   const lines: string[] = [
@@ -271,6 +297,26 @@ export function formatPrometheusMetrics(): string {
     const safeLayer = layer.replace(/[^a-z0-9_]/gi, '_');
     lines.push(`originzero_layer_requests_total{layer="${safeLayer}"} ${count}`);
   }
+
+  const queueSnapshot = ingestionQueueMetricsProvider
+    ? ingestionQueueMetricsProvider()
+    : {enabled: false, counts: null};
+  lines.push(
+    '# HELP oz_ingestion_queue_enabled Whether the async ingestion queue is enabled and active (1 or 0).',
+    '# TYPE oz_ingestion_queue_enabled gauge',
+    `oz_ingestion_queue_enabled ${queueSnapshot.enabled ? 1 : 0}`
+  );
+  if (queueSnapshot.enabled && queueSnapshot.counts) {
+    lines.push(
+      '# HELP oz_ingestion_queue_jobs Number of jobs in the async ingestion queue by state.',
+      '# TYPE oz_ingestion_queue_jobs gauge'
+    );
+    for (const state of INGESTION_QUEUE_STATES) {
+      const value = Math.max(0, Math.trunc(Number(queueSnapshot.counts[state] ?? 0) || 0));
+      lines.push(`oz_ingestion_queue_jobs{state="${state}"} ${value}`);
+    }
+  }
+
   return `${lines.join('\n')}\n`;
 }
 

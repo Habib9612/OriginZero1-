@@ -1447,6 +1447,52 @@ export class RetrievalStore {
     }));
   }
 
+  async getChunksWithArtifactsByIds(
+    tenantId: string,
+    chunkIds: string[],
+    includeHistorical = false
+  ): Promise<ChunkWithArtifactInfo[]> {
+    const uniqueIds = Array.from(new Set(chunkIds.map((id) => String(id ?? '').trim()).filter(Boolean)));
+    if (uniqueIds.length === 0) return [];
+    const backend = this.resolveBackend();
+    const activeCond = includeHistorical ? '' : 'AND c.is_active = 1';
+    if (backend.driver === 'sqlite') {
+      const placeholders = uniqueIds.map(() => '?').join(', ');
+      const rows = backend.db
+        .prepare(
+          `SELECT c.*, a.sanitized_filename, a.file_category, a.file_extension, a.metadata_json as art_metadata
+           FROM mi_chunks c
+           JOIN mi_raw_artifacts a ON a.artifact_id = c.artifact_id
+           WHERE c.tenant_id = ? AND c.chunk_id IN (${placeholders}) AND a.status != 'deleted' ${activeCond}`
+        )
+        .all(tenantId, ...uniqueIds);
+      return rows.map((r: any) => ({
+        chunk: mapChunkRow(r),
+        artifactFilename: String(r.sanitized_filename),
+        artifactCategory: String(r.file_category),
+        artifactFileExtension: String(r.file_extension),
+        artifactMetadata: safeJsonParse<Record<string, unknown>>(r.art_metadata, {}),
+        score: 0,
+      }));
+    }
+
+    const res = await backend.db.executeQuery(
+      `SELECT c.*, a.sanitized_filename, a.file_category, a.file_extension, a.metadata_json as art_metadata
+       FROM mi_chunks c
+       JOIN mi_raw_artifacts a ON a.artifact_id = c.artifact_id
+       WHERE c.tenant_id = $1 AND c.chunk_id = ANY($2) AND a.status != 'deleted' ${activeCond}`,
+      [tenantId, uniqueIds]
+    );
+    return res.rows.map((r: any) => ({
+      chunk: mapChunkRow(r),
+      artifactFilename: String(r.sanitized_filename),
+      artifactCategory: String(r.file_category),
+      artifactFileExtension: String(r.file_extension),
+      artifactMetadata: safeJsonParse<Record<string, unknown>>(r.art_metadata, {}),
+      score: 0,
+    }));
+  }
+
   async saveEvidenceRecords(records: EvidenceRecord[]): Promise<void> {
     if (records.length === 0) return;
     const backend = this.resolveBackend();
