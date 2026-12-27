@@ -44,7 +44,6 @@ export function getGieConfigSummary(env: NodeJS.ProcessEnv = process.env): {
       'verification_human_review_workflow',
     ],
     deferredCapabilities: [
-      'pgvector_migration_deferred',
       'ontology_alignment_and_promotion_gie06',
       'global_acquisition_and_signals_gie07',
     ],

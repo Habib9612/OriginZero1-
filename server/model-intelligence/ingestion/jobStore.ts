@@ -171,6 +171,34 @@ export class IngestionJobStore {
     return {job: found, forbidden: false};
   }
 
+  async listJobsForTenant(tenantId: string, limit = 50): Promise<IngestionJobRecord[]> {
+    const backend = this.resolveBackend();
+    const safeLimit = Math.min(200, Math.max(1, Math.trunc(limit)));
+
+    if (backend.driver === 'postgres') {
+      const res = await backend.pgAdapter.executeQuery<Record<string, unknown>>(
+        `SELECT id, tenant_id, file_id, status, error, attempts, created_at, updated_at
+         FROM ingestion_jobs
+         WHERE tenant_id = $1
+         ORDER BY updated_at DESC
+         LIMIT $2`,
+        [tenantId, safeLimit]
+      );
+      return res.rows.map(mapRow);
+    }
+
+    const rows = backend.sqliteDb
+      .prepare(
+        `SELECT id, tenant_id, file_id, status, error, attempts, created_at, updated_at
+         FROM ingestion_jobs
+         WHERE tenant_id = ?
+         ORDER BY updated_at DESC
+         LIMIT ?`
+      )
+      .all(tenantId, safeLimit) as Record<string, unknown>[];
+    return rows.map(mapRow);
+  }
+
   async updateJob(
     jobId: string,
     patch: {

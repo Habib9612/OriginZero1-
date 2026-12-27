@@ -1527,6 +1527,7 @@ export async function createOriginZeroApp(options: {
     requireTenantAuth,
     createIngestionJobsRouter(ingestionQueue.jobStore, {
       beforeRead: (req, res, next) => enforceTenantRateLimit(req, res, next),
+      isQueueEnabled: () => ingestionQueue.isActive(),
     })
   );
 

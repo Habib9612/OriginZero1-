@@ -435,10 +435,29 @@ export function createIngestionJobsRouter(
   jobStore: IngestionJobStore,
   options: {
     beforeRead?: (req: Request, res: Response, next: NextFunction) => void;
+    isQueueEnabled?: () => boolean;
   } = {}
 ) {
   const router = express.Router();
   const readGuard = options.beforeRead ?? ((_req, _res, next) => next());
+
+  // GET /api/model-intelligence/ingestion/jobs
+  router.get('/jobs', readGuard, async (req: RequestWithTenant, res: Response) => {
+    try {
+      const tenant = req.tenant;
+      if (!tenant?.tenantId) {
+        return res.status(401).json({error: 'Authentication required.', code: 'UNAUTHORIZED'});
+      }
+      const rawLimit = Number(req.query.limit);
+      const limit = Number.isFinite(rawLimit) ? Math.min(200, Math.max(1, Math.trunc(rawLimit))) : 50;
+      const enabled = options.isQueueEnabled ? Boolean(options.isQueueEnabled()) : false;
+      const jobs = await jobStore.listJobsForTenant(tenant.tenantId, limit);
+      return res.json({enabled, jobs});
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to list ingestion jobs.';
+      return res.status(500).json({error: msg, code: 'INGESTION_JOB_ERROR'});
+    }
+  });
 
   // GET /api/model-intelligence/ingestion/jobs/:jobId
   router.get('/jobs/:jobId', readGuard, async (req: RequestWithTenant, res: Response) => {

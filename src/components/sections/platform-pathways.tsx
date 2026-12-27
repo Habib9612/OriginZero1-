@@ -1,11 +1,30 @@
-import { ArrowRight, BookOpen, Bot, Code, CreditCard } from 'lucide-react';
+import { ArrowRight, BookOpen, Bot, Code, Cpu, CreditCard, History } from 'lucide-react';
 import { Eyebrow } from '@/src/components/shared/section-heading';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
-import { cn } from '@/src/lib/utils';
 
 const PATHWAYS = [
   {
     index: '01',
+    href: '/product/model-intelligence',
+    eyebrow: 'Governed AI Data Pipeline',
+    title: 'Model Intelligence',
+    description:
+      'Universal connectors, immutable Raw Vault storage, Knowledge Spaces with RBAC, hybrid retrieval, BYOM gateway, and ModelOps.',
+    icon: Cpu,
+    cta: 'Explore Model Intelligence',
+  },
+  {
+    index: '02',
+    href: '/product/temporal-intelligence',
+    eyebrow: 'Snapshots & Drift Tracking',
+    title: 'Temporal Intelligence',
+    description:
+      'Scheduled URL monitors, verifiable historical snapshots, character and token-level diffs, and staleness tracking.',
+    icon: History,
+    cta: 'Explore Temporal Intelligence',
+  },
+  {
+    index: '03',
     href: '/api',
     eyebrow: 'Unified Retrieval API',
     title: 'API',
@@ -15,7 +34,7 @@ const PATHWAYS = [
     cta: 'Explore API',
   },
   {
-    index: '02',
+    index: '04',
     href: '/mcp',
     eyebrow: 'Model Context Protocol',
     title: 'MCP',
@@ -25,7 +44,7 @@ const PATHWAYS = [
     cta: 'Explore MCP',
   },
   {
-    index: '03',
+    index: '05',
     href: '/pricing',
     eyebrow: 'Usage-Based Tiers',
     title: 'Pricing',
@@ -35,12 +54,12 @@ const PATHWAYS = [
     cta: 'View Pricing',
   },
   {
-    index: '04',
+    index: '06',
     href: '/docs',
     eyebrow: 'Guides & Implementation',
     title: 'Docs',
     description:
-      'Quickstarts, API key authentication, retrieval layer reference, MCP client config, and Cloud SQL setup.',
+      'Quickstarts, API key authentication, retrieval layer reference, MCP client config, and PostgreSQL / pgvector setup.',
     icon: BookOpen,
     cta: 'Read Docs',
   },
@@ -55,14 +74,14 @@ export function PlatformPathways() {
         <div className="mx-auto max-w-2xl text-center">
           <Eyebrow>Platform Architecture</Eyebrow>
           <h2 className="mt-3 font-heading text-3xl font-semibold tracking-[-0.035em] text-foreground [text-wrap:balance] sm:text-4xl">
-            One platform. Every way to access the web.
+            One platform. Web, models, and temporal truth.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-            Explore dedicated technical references for our REST retrieval API, Streamable HTTP MCP server, transparent usage pricing, and integration guides.
+            Explore dedicated technical references for Model Intelligence, Temporal Intelligence, our REST retrieval API, Streamable HTTP MCP server, pricing, and integration guides.
           </p>
         </div>
 
-        <div className="mt-12 grid divide-y divide-border overflow-hidden rounded-xl border border-border bg-white shadow-subtle sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0">
+        <div className="mt-12 grid divide-y divide-border overflow-hidden rounded-xl border border-border bg-white shadow-subtle sm:grid-cols-2 lg:grid-cols-3">
           {PATHWAYS.map((item) => {
             const Icon = item.icon;
             return (

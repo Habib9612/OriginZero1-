@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Archive,
   Check,
+  Clock,
   Copy,
   Download,
   FileArchive,
@@ -75,6 +76,26 @@ interface VaultUploadResponse {
   deduplicated: boolean;
   newVersionCreated: boolean;
   physicalBlobCreated: boolean;
+  jobId?: string;
+  status?: string;
+}
+
+type IngestionJobStatus = 'queued' | 'processing' | 'completed' | 'failed';
+
+interface IngestionJobDto {
+  id: string;
+  tenantId: string;
+  fileId: string;
+  status: IngestionJobStatus;
+  error: string | null;
+  attempts: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface IngestionJobsResponse {
+  enabled: boolean;
+  jobs: IngestionJobDto[];
 }
 
 function formatBytes(bytes: number): string {
@@ -153,6 +174,10 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
   } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
 
+  const [jobsEnabled, setJobsEnabled] = useState(false);
+  const [jobs, setJobs] = useState<IngestionJobDto[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(false);
+
   const loadCapabilities = useCallback(async () => {
     try {
       const caps = await apiRequest<VaultCapabilitiesDto>('/api/model-intelligence/vault/capabilities');
@@ -190,13 +215,41 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
     }
   }, [selectedProjectId, searchQuery, categoryFilter, statusFilter]);
 
+  const loadJobs = useCallback(async (silent = false) => {
+    if (!silent) setJobsLoading(true);
+    try {
+      const res = await apiRequest<IngestionJobsResponse>(
+        '/api/model-intelligence/ingestion/jobs?limit=25'
+      );
+      setJobsEnabled(Boolean(res.enabled));
+      setJobs(Array.isArray(res.jobs) ? res.jobs : []);
+    } catch {
+      // Non-fatal if async ingestion jobs route is unavailable
+    } finally {
+      if (!silent) setJobsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadCapabilities();
-  }, [loadCapabilities]);
+    void loadJobs();
+  }, [loadCapabilities, loadJobs]);
 
   useEffect(() => {
     void loadArtifacts();
   }, [loadArtifacts]);
+
+  const hasActiveJobs = jobs.some(
+    (job) => job.status === 'queued' || job.status === 'processing'
+  );
+
+  useEffect(() => {
+    if (!hasActiveJobs) return;
+    const timer = window.setInterval(() => {
+      void loadJobs(true);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveJobs, loadJobs]);
 
   const loadVersionHistory = useCallback(async (artifact: VaultArtifactDto) => {
     setSelectedArtifact(artifact);
@@ -240,11 +293,14 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
         message: `${res.artifact.sanitizedFilename} preserved as v${res.version.versionNumber} (${formatBytes(res.version.byteSize)})`,
         detail: `SHA-256 ${res.version.sha256.slice(0, 16)}… · ${
           res.physicalBlobCreated ? 'stored new blob' : 'deduplicated existing blob'
-        }`,
+        }${res.jobId ? ` · queued ingestion job ${res.jobId}` : ''}`,
       });
 
       await loadArtifacts();
       await loadVersionHistory(res.artifact);
+      if (res.jobId || jobsEnabled) {
+        await loadJobs(true);
+      }
     } catch (err) {
       setUploadNotice({
         kind: 'error',
@@ -464,6 +520,92 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
           </div>
         )}
       </div>
+
+      {/* Async Ingestion Jobs (visible when async ingest is enabled or jobs exist) */}
+      {(jobsEnabled || jobs.length > 0) && (
+        <div className="rounded-xl border border-border bg-card shadow-subtle overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3">
+            <div className="flex items-center gap-2">
+              <Clock className="size-4 text-brand-accent" />
+              <div>
+                <h2 className="text-xs font-semibold text-foreground">Async Ingestion Jobs</h2>
+                <p className="font-mono text-[10px] text-muted-foreground">
+                  {hasActiveJobs
+                    ? 'Auto-polling every 4s while jobs are queued or processing'
+                    : 'Background extraction and embedding queue status'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadJobs(false)}
+              disabled={jobsLoading}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={cn('size-3', jobsLoading && 'animate-spin')} />
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          {jobs.length === 0 ? (
+            <div className="px-5 py-6 text-xs text-muted-foreground">
+              Async ingestion queue is active. Uploaded files will appear here as they are extracted and indexed.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border bg-secondary/40 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2">Job ID</th>
+                    <th className="px-4 py-2">File ID</th>
+                    <th className="px-4 py-2">Status</th>
+                    <th className="px-4 py-2">Attempts</th>
+                    <th className="px-4 py-2">Updated</th>
+                    <th className="px-4 py-2">Error</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {jobs.map((job) => (
+                    <tr key={job.id}>
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-foreground whitespace-nowrap">
+                        {job.id}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                        {job.fileId}
+                      </td>
+                      <td className="px-4 py-2.5 whitespace-nowrap">
+                        <span
+                          className={cn(
+                            'inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase',
+                            job.status === 'completed'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              : job.status === 'failed'
+                                ? 'border-rose-200 bg-rose-50 text-rose-700'
+                                : job.status === 'processing'
+                                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                                  : 'border-amber-200 bg-amber-50 text-amber-800'
+                          )}
+                        >
+                          {job.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-[11px] tabular-nums">
+                        {job.attempts}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                        {formatDateTime(job.updatedAt)}
+                      </td>
+                      <td className="px-4 py-2.5 text-[11px] text-rose-700 max-w-[260px] truncate">
+                        {job.error || '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Filter Toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

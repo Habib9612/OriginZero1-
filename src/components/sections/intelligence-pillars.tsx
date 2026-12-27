@@ -1,4 +1,4 @@
-import { ArrowRight, Database, Globe, History, Shield, Cpu, RefreshCw } from 'lucide-react';
+import { ArrowRight, Globe, History, Cpu, Network } from 'lucide-react';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 
 export function IntelligencePillars() {
@@ -60,6 +60,24 @@ export function IntelligencePillars() {
       ],
       cta: 'Explore Temporal Intelligence',
     },
+    {
+      id: 'global-intelligence',
+      index: '04',
+      title: 'Global Intelligence Engine',
+      badge: 'Opt-in Beta',
+      icon: Network,
+      href: '/console/gie-ontology',
+      summary:
+        'Feature-flagged knowledge layer (ORIGINZERO_GIE_ENABLED) that turns extracted evidence into versioned ontologies, resolved entities, bitemporal graphs, and verified claims.',
+      highlights: [
+        'L1 / L2 / L3 ontologies with versioning, validation & rollback',
+        'Multilingual entity resolution (en/ar/fr/ko) with review queue',
+        'Evidence-backed bitemporal knowledge graph & bounded traversal',
+        'Claim verification, contradiction detection & deterministic reasoning',
+        'Off by default — opt in via ORIGINZERO_GIE_ENABLED=true',
+      ],
+      cta: 'Open Global Intelligence',
+    },
   ];
 
   return (
@@ -67,17 +85,17 @@ export function IntelligencePillars() {
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
         <div className="max-w-[720px]">
           <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.12em] text-blue-600">
-            Three Continuous Intelligence Engines
+            Four Intelligence Engines
           </p>
           <h2 className="mt-3 text-[clamp(2rem,3.8vw,3rem)] leading-[1.1] font-semibold tracking-[-0.03em] text-[#101116] [text-wrap:balance]">
-            From external web signals to private model fine-tuning.
+            From external web signals to verified knowledge and fine-tuning.
           </h2>
           <p className="mt-4 text-[1.125rem] leading-[1.6] text-[#56585D]">
-            OriginZero is the unified infrastructure platform that prepares, governs, retrieves, and evaluates knowledge for autonomous agents and production enterprise AI.
+            OriginZero is the unified infrastructure platform that retrieves, governs, verifies, and evaluates knowledge for autonomous agents and production enterprise AI.
           </p>
         </div>
 
-        <div className="mt-14 grid gap-8 lg:grid-cols-3">
+        <div className="mt-14 grid gap-8 md:grid-cols-2">
           {PILLARS.map((pillar) => {
             const Icon = pillar.icon;
             return (

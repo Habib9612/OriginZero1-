@@ -5,12 +5,14 @@ import {
   BarChart2,
   BarChart3,
   Bot,
+  CheckCircle2,
   Compass,
   CreditCard,
   Cpu,
   FolderKanban,
   FolderLock,
   Gauge,
+  GitBranch,
   Globe,
   GraduationCap,
   History,
@@ -20,6 +22,7 @@ import {
   Mail,
   Menu,
   MessageSquare,
+  Network,
   Play,
   Plug,
   RefreshCw,
@@ -27,6 +30,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react';
 import { Logo } from '@/src/components/shared/logo';
@@ -60,6 +64,10 @@ const CommercialAdminSection = lazy(() => import('@/src/components/dashboard/sec
 const SettingsSection = lazy(() => import('@/src/components/dashboard/sections/SettingsSection').then(m => ({ default: m.SettingsSection })));
 const IntegrationCommandCenterSection = lazy(() => import('@/src/components/dashboard/sections/IntegrationCommandCenterSection').then(m => ({ default: m.IntegrationCommandCenterSection })));
 const AiDiscoverySection = lazy(() => import('@/src/components/dashboard/sections/AiDiscoverySection').then(m => ({ default: m.AiDiscoverySection })));
+const GieOntologySection = lazy(() => import('@/src/components/dashboard/sections/GieOntologySection').then(m => ({ default: m.GieOntologySection })));
+const GieEntitiesSection = lazy(() => import('@/src/components/dashboard/sections/GieEntitiesSection').then(m => ({ default: m.GieEntitiesSection })));
+const GieGraphSection = lazy(() => import('@/src/components/dashboard/sections/GieGraphSection').then(m => ({ default: m.GieGraphSection })));
+const GieVerificationSection = lazy(() => import('@/src/components/dashboard/sections/GieVerificationSection').then(m => ({ default: m.GieVerificationSection })));
 
 interface NavGroupDef {
   category: string;
@@ -108,6 +116,15 @@ const NAV_GROUPS: NavGroupDef[] = [
     category: 'Temporal Intelligence',
     items: [
       { id: 'temporal', label: 'Snapshots & Diffs', icon: History },
+    ],
+  },
+  {
+    category: 'Global Intelligence',
+    items: [
+      { id: 'gie-ontology', label: 'Ontology', icon: Network, badge: 'Beta' },
+      { id: 'gie-entities', label: 'Entity Resolution', icon: Users, badge: 'Beta' },
+      { id: 'gie-graph', label: 'Knowledge Graph', icon: GitBranch, badge: 'Beta' },
+      { id: 'gie-verification', label: 'Verification', icon: CheckCircle2, badge: 'Beta' },
     ],
   },
   {
@@ -658,6 +675,10 @@ export function ConsoleShell() {
                 )}
                 {section === 'integrations' && <IntegrationCommandCenterSection />}
                 {section === 'discovery' && <AiDiscoverySection />}
+                {section === 'gie-ontology' && <GieOntologySection />}
+                {section === 'gie-entities' && <GieEntitiesSection />}
+                {section === 'gie-graph' && <GieGraphSection />}
+                {section === 'gie-verification' && <GieVerificationSection />}
                 {section === 'settings' && <SettingsSection />}
               </Suspense>
             </div>

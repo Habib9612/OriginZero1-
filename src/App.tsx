@@ -7,7 +7,9 @@ import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { Hero } from '@/src/components/sections/hero';
 import { LogoCloud } from '@/src/components/sections/logo-cloud';
+import { IntelligencePillars } from '@/src/components/sections/intelligence-pillars';
 import { Features } from '@/src/components/sections/features';
+import { ModelIntelligenceWorkflow } from '@/src/components/sections/model-intelligence-workflow';
 import { PlatformPathways } from '@/src/components/sections/platform-pathways';
 import { ConsoleShowcase } from '@/src/components/sections/console-showcase';
 import { SdkSection } from '@/src/components/sections/sdk-section';
@@ -38,21 +40,16 @@ function LandingPage() {
     <div id="top" className="oz-marketing min-h-screen bg-[#FAFAFA] text-[#101116]">
       <SiteHeader />
       <main id="main-content" tabIndex={-1} className="outline-none">
-        {/* Original Hero */}
         <Hero />
-        {/* Original Social Proof */}
         <LogoCloud />
-        {/* Original Web Intelligence Features */}
+        <IntelligencePillars />
         <Features />
-        {/* Original Platform Architecture Pathways */}
+        <ModelIntelligenceWorkflow />
         <PlatformPathways />
         <ConsoleShowcase />
         <SdkSection />
-        {/* Original Testimonials */}
         <Testimonials />
-        {/* Original FAQ */}
         <Faq />
-        {/* Original Access CTA Form */}
         <Cta volume={volume} setVolume={setVolume} />
       </main>
       <SiteFooter />

@@ -72,7 +72,7 @@ export function Cta({
         </h2>
 
         <p className="mt-4 max-w-[50ch] text-[1.125rem] leading-[1.6] text-[#56585D]">
-          Request pilot access to the retrieval API, operator console, and Streamable HTTP MCP server.
+          Request pilot access to the web retrieval API, Model Intelligence pipeline, operator console, and Streamable HTTP MCP server.
         </p>
 
         <div className="mt-10 w-full max-w-[540px] rounded-[16px] border border-[#101116]/10 bg-white p-6 text-left shadow-[0_20px_50px_-35px_rgba(0,0,0,0.28)] sm:p-7">

@@ -22,15 +22,15 @@ export interface FaqItem {
 }
 
 export const heroData = {
-  eyebrow: 'Adaptive Retrieval Infrastructure',
-  title: 'Web Access Infrastructure for AI Agents',
+  eyebrow: 'Web & Model Intelligence Infrastructure',
+  title: 'Web Retrieval and Governed Data Infrastructure for AI',
   description:
-    'Give your AI agents the power to access the web through one API and MCP server. Adaptive retrieval across GHOST caching, LITE HTTP, EDGE extraction, Feed-of-Feeds, and optional LIVE Chromium sandboxes.',
+    'One platform for both AI agents and production models. Run adaptive web retrieval across GHOST cache, LITE HTTP, EDGE extraction, feeds, and optional LIVE Chromium alongside governed Model Intelligence connectors, Raw Vault storage, hybrid retrieval, evaluation, and ModelOps.',
   highlights: [
-    'Conditional ETag / 304 GHOST caching',
-    'Direct HTTP, RSS, Atom & sitemap feeds',
-    'SSRF socket pinning & RFC1918 blocking',
-    'Streamable HTTP MCP server with 6 tools',
+    'Multi-layer web retrieval & Streamable HTTP MCP server',
+    'Universal connectors, immutable Raw Vault & Knowledge Spaces',
+    'Hybrid retrieval (BM25 + vector + RRF) & BYOM gateway',
+    'Temporal diffs & opt-in Global Intelligence Engine (GIE-02–05)',
   ],
 };
 
@@ -109,20 +109,25 @@ export const capabilityStatus = {
   description:
     'We publish machine-readable discovery documents that distinguish implemented functionality from optional deployments and planned work—without fabricated benchmarks or endorsements.',
   implemented: [
-    'Four-layer retrieval pipeline (GHOST, LITE, EDGE, optional LIVE fallback)',
-    'REST API with OpenAPI 3.1 spec at /openapi.json and health probe at /api/health',
+    'Four-layer web retrieval pipeline (GHOST, LITE, EDGE, optional LIVE fallback) with OpenAPI 3.1 spec at /openapi.json',
     'Streamable HTTP MCP server at /mcp with 6 schema-validated tools and header-only auth',
-    'SSRF socket pinning, private IP/metadata blocking, and HMAC-SHA256 API key storage',
-    'Dual database adapter (SQLite default for single-node; PostgreSQL supported via env)',
+    'Model Intelligence pipeline: Raw Vault (SHA-256 versioning), document extraction, chunking, and batch embeddings',
+    'Hybrid retrieval (SQLite FTS5 / Postgres tsvector + semantic vectors + structured filters + evidence provenance)',
+    'Universal connectors, governed Knowledge Spaces (RBAC & PII redaction), BYOM gateway, Training Studio, Evaluation & ModelOps',
+    'Temporal Intelligence snapshot tracking, semantic diffs, and scheduled background drift monitors',
+    'SSRF socket pinning, private IP/metadata blocking, HMAC-SHA256 API keys, and dual SQLite / PostgreSQL adapter (migrations 001–018)',
     'Public AI Discovery Layer (/llms.txt, /llms-full.txt, /agents.json, /sitemap.xml, /robots.txt)',
   ],
   boundaries: [
+    'Global Intelligence Engine (GIE-02–05: ontologies, entity resolution, graph, verification) is off by default; set ORIGINZERO_GIE_ENABLED=true',
+    'Async ingestion queue (BullMQ) requires ORIGINZERO_ASYNC_INGEST=true and VALKEY_URL; otherwise uploads run synchronously',
+    'PostgreSQL pgvector backend is opt-in (ORIGINZERO_VECTOR_STORE=pgvector) and falls back to the legacy store with a warning if unavailable',
     'Source Intelligence Registry (SIR) currently operates in shadow observation mode',
     'LIVE Chromium rendering requires sufficient host RAM and installed Playwright binaries',
     'Single-node SQLite + memory LRU is not horizontally scalable; multi-node requires Postgres + Valkey',
-    'Access-restricted, paywalled, or CAPTCHA-challenged sites intentionally report access_restricted',
     'Optional /api/research endpoint returns 503 unless explicitly enabled with a GEMINI_API_KEY',
-    'Transactional verification email requires Resend credentials to be configured on the server',
+    'Transactional verification email requires Resend credentials; Stripe keys unset runs billing in sandbox ledger mode',
+    'Access-restricted, paywalled, or CAPTCHA-challenged sites intentionally report access_restricted',
   ],
 };
 
@@ -157,11 +162,36 @@ export const faqData: {
       answer:
         'No. OriginZero respects access boundaries and reports restricted or challenged targets cleanly with access_restricted metadata rather than attempting to circumvent authentication walls or CAPTCHAs.',
     },
+    {
+      question: 'How are Knowledge Spaces isolated and governed with RBAC?',
+      answer:
+        'Documents are partitioned into tenant-scoped Knowledge Spaces with explicit role-based access rules evaluated on every query. Optional PII redaction and training-consent policies control what content can be retrieved or exported for fine-tuning.',
+    },
+    {
+      question: 'Which embedding providers are supported and how are token quotas enforced?',
+      answer:
+        'OriginZero supports OpenAI-compatible and local HTTP embedding endpoints via ORIGINZERO_EMBEDDING_PROVIDER with batching, retry/backoff, and content-hash reuse. Monthly per-tenant token limits (ORIGINZERO_EMBEDDING_MONTHLY_TOKEN_LIMIT) stop overages automatically; when unconfigured, retrieval transparently runs in keyword + structured mode.',
+    },
+    {
+      question: 'How are Bring-Your-Own-Model (BYOM) API keys stored?',
+      answer:
+        'Customer model provider keys are encrypted at rest with AES-256-GCM using ORIGINZERO_MODEL_ENCRYPTION_KEY. If the encryption key is unset, credential storage fails closed rather than falling back to plaintext.',
+    },
+    {
+      question: 'How does billing work when Stripe credentials are not configured?',
+      answer:
+        'When STRIPE_SECRET_KEY or STRIPE_WEBHOOK_SECRET is unset, OriginZero operates in sandbox ledger mode—usage metering, quotas, and invoice records remain inspectable locally without making external payment calls.',
+    },
+    {
+      question: 'What is the Global Intelligence Engine feature flag?',
+      answer:
+        'GIE-02 through GIE-05 (L1/L2/L3 ontologies, multilingual entity resolution, bitemporal knowledge graph, and claim verification & reasoning) are shipped behind ORIGINZERO_GIE_ENABLED=false by default. Set ORIGINZERO_GIE_ENABLED=true to activate /api/v1/gie and the console views; otherwise endpoints return 503 with GIE_DISABLED.',
+    },
   ],
 };
 
 export const ctaData = {
   title: 'Start building with OriginZero',
   description:
-    'Request pilot access to the multi-layer retrieval API, built-in operator console, and Streamable HTTP MCP server.',
+    'Request pilot access to the web retrieval API, Model Intelligence pipeline, operator console, and Streamable HTTP MCP server.',
 };

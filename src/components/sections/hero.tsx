@@ -11,12 +11,14 @@ export function Hero() {
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
         <div className="mx-auto flex max-w-[760px] flex-col items-center text-center">
           <h1 className="text-[clamp(2.5rem,5.2vw,4.25rem)] leading-[1.06] font-semibold tracking-[-0.035em] text-[#101116] [text-wrap:balance]">
-            Web access your AI agents can rely on.
+            Web retrieval and governed data infrastructure for AI.
           </h1>
 
           <p className="mt-6 max-w-[60ch] text-[1.125rem] leading-[1.6] text-[#56585D] sm:text-[1.2rem]">
-            One retrieval API and MCP server across GHOST cache, LITE HTTP, EDGE
-            intelligence, Feed-of-Feeds, and optional LIVE Chromium sandboxes.
+            One platform for AI agents and production models: multi-layer web
+            retrieval (GHOST, LITE, EDGE, LIVE) and MCP tooling alongside
+            connectors, Raw Vault storage, Knowledge Spaces, hybrid retrieval,
+            and continuous ModelOps.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">

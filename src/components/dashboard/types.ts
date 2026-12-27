@@ -22,7 +22,11 @@ export type ConsoleSectionId =
   | 'settings'
   | 'mcp'
   | 'integrations'
-  | 'discovery';
+  | 'discovery'
+  | 'gie-ontology'
+  | 'gie-entities'
+  | 'gie-graph'
+  | 'gie-verification';
 
 export interface ProjectSummary {
   projectId: string;
