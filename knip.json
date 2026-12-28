@@ -1,0 +1,38 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.tsx",
+    "server.ts",
+    "scripts/*.ts",
+    "scripts/*.sh",
+    "tests/*.test.ts",
+    "tests/e2e/*.spec.ts",
+    "src/__tests__/*.test.tsx",
+    "server/config/provisionSecrets.ts",
+    "sdk/typescript/**/*.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "server/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "server.ts"
+  ],
+  "ignore": [
+    "python-engine/**",
+    "dist/**",
+    "dist-server/**",
+    "data/**",
+    "sdk/**"
+  ],
+  "ignoreDependencies": [
+    "autoprefixer",
+    "tailwindcss",
+    "postcss",
+    "eslint-plugin-react-refresh",
+    "@infisical/sdk",
+    "resend",
+    "vitest",
+    "jsdom"
+  ]
+}

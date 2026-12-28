@@ -89,7 +89,15 @@ Platform env vars take precedence over Infisical values. In production an Infisi
 npm run secrets:generate -- --push-infisical
 ```
 
-## 9. Verification After Deploy
+## 9. Verification Before & After Deploy
+
+Pre-deploy gate (local / CI, against the production build):
+
+```bash
+npm run build && ./scripts/deploy_smoke.sh
+```
+
+Post-deploy verification (against the live deployed URL):
 
 ```bash
 BASE_URL=https://originzero.ai.studio scripts/smoke-production.sh
