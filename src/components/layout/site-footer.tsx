@@ -19,9 +19,9 @@ export function SiteFooter() {
 
   return (
     <footer className="border-t border-[#101116]/10 bg-[#FAFAFA] text-[#101116]">
-      <div className="mx-auto max-w-[1240px] px-5 pt-16 pb-10 sm:px-8">
-        <div className="grid gap-10 pb-14 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr]">
-          <div className="flex max-w-[260px] flex-col items-start gap-4">
+      <div className="mx-auto max-w-[1240px] px-4 pt-14 pb-10 sm:px-8 sm:pt-16">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-10 pb-12 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-[1.35fr_repeat(5,minmax(0,1fr))] sm:pb-14">
+          <div className="flex max-w-[280px] flex-col items-start gap-4">
             <Logo
               href="/"
               onClick={(e) => {
@@ -35,11 +35,11 @@ export function SiteFooter() {
           </div>
 
           {footerNav.map((group) => (
-            <div key={group.title}>
+            <div key={group.title} className="min-w-0">
               <h2 className="text-[13px] font-semibold text-[#101116]">
                 {group.title}
               </h2>
-              <ul className="mt-4 flex flex-col gap-2.5">
+              <ul className="mt-3.5 flex flex-col gap-1.5">
                 {group.items.map((item) => {
                   const isAsset = MACHINE_READABLE_PATHS.has(item.href);
                   const isInternal = item.href.startsWith('/') && !isAsset;
@@ -55,7 +55,7 @@ export function SiteFooter() {
                               }
                             : undefined
                         }
-                        className="text-[14px] text-[#56585D] transition-colors hover:text-[#101116]"
+                        className="inline-flex py-1 text-[14px] leading-snug text-[#56585D] transition-colors hover:text-[#101116]"
                       >
                         {item.label}
                       </a>
@@ -67,9 +67,11 @@ export function SiteFooter() {
           ))}
         </div>
 
-        <div className="flex flex-col items-start justify-between gap-2 border-t border-[#101116]/10 pt-6 text-[13px] text-[#56585D] sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start justify-between gap-2.5 border-t border-[#101116]/10 pt-6 text-[13px] text-[#56585D] sm:flex-row sm:items-center">
           <p>© <CurrentYear /> {siteConfig.name}.</p>
-          <p className="font-mono text-[12px]">GHOST · LITE · EDGE · Feed-of-Feeds · LIVE</p>
+          <p className="font-mono text-[12px] leading-relaxed">
+            GHOST · LITE · EDGE · Feed-of-Feeds · LIVE
+          </p>
         </div>
       </div>
     </footer>

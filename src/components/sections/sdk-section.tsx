@@ -133,14 +133,14 @@ export function SdkSection() {
   return (
     <section
       id="sdk"
-      className="scroll-mt-20 border-t border-[#101116]/10 bg-[#F1F3F7] py-20 sm:py-28"
+      className="scroll-mt-20 border-t border-[#101116]/10 bg-[#F1F3F7] py-14 sm:py-20 lg:py-24"
     >
-      <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
+      <div className="mx-auto max-w-[1240px] px-4 sm:px-8">
         <div className="max-w-[640px]">
-          <h2 className="text-[clamp(1.85rem,3.4vw,2.75rem)] leading-[1.12] font-semibold tracking-[-0.03em] text-[#101116] [text-wrap:balance]">
+          <h2 className="text-[clamp(1.65rem,3.4vw,2.75rem)] leading-[1.12] font-semibold tracking-[-0.03em] text-[#101116] [text-wrap:balance]">
             Run it where you need it.
           </h2>
-          <p className="mt-4 text-[1.125rem] leading-[1.6] text-[#56585D]">
+          <p className="mt-3.5 text-[1rem] leading-[1.6] text-[#56585D] sm:mt-4 sm:text-[1.125rem]">
             One clean REST endpoint for applications, and one Streamable HTTP MCP server for AI agents.
           </p>
         </div>
@@ -149,7 +149,7 @@ export function SdkSection() {
         <div
           role="tablist"
           aria-label="Integration examples"
-          className="mt-10 flex flex-wrap gap-2"
+          className="mt-8 flex gap-2 overflow-x-auto pb-1 scrollbar-none sm:mt-10 sm:flex-wrap sm:overflow-visible"
         >
           {TABS.map((tab) => {
             const isActive = tab.id === active;
@@ -161,10 +161,10 @@ export function SdkSection() {
                 aria-selected={isActive}
                 onClick={() => setActive(tab.id)}
                 className={cn(
-                  'rounded-lg border px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap',
+                  'min-h-[42px] shrink-0 rounded-lg border px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap sm:min-h-[38px]',
                   isActive
                     ? 'border-[#101116] bg-[#101116] text-white'
-                    : 'border-[#101116]/35 bg-transparent text-[#101116] hover:border-[#101116]'
+                    : 'border-[#101116]/30 bg-white/70 text-[#101116] hover:border-[#101116] hover:bg-white'
                 )}
               >
                 {tab.label}
@@ -173,30 +173,30 @@ export function SdkSection() {
           })}
         </div>
 
-        <div className="mt-10 grid gap-10 lg:grid-cols-[0.88fr_1.12fr] lg:items-start">
-          <div>
-            <h3 className="text-[22px] font-semibold leading-snug text-[#101116]">
+        <div className="mt-8 grid gap-8 sm:mt-10 lg:grid-cols-[0.88fr_1.12fr] lg:items-start lg:gap-10">
+          <div className="min-w-0">
+            <h3 className="text-[20px] font-semibold leading-snug text-[#101116] sm:text-[22px]">
               {current.title}
             </h3>
-            <p className="mt-3 text-[15px] leading-[1.65] text-[#56585D]">
+            <p className="mt-3 text-[14.5px] leading-[1.65] text-[#56585D] sm:text-[15px]">
               {current.copy}
             </p>
             <ul className="mt-6 space-y-2.5 text-[14px] text-[#101116]">
               {current.bullets.map((b) => (
-                <li key={b} className="flex items-start gap-2.5">
+                <li key={b} className="flex min-w-0 items-start gap-2.5">
                   <Check className="mt-0.5 size-4 shrink-0 text-[#01654C]" aria-hidden="true" />
-                  <span>{b}</span>
+                  <span className="min-w-0 break-words">{b}</span>
                 </li>
               ))}
             </ul>
-            <div className="mt-8 flex flex-wrap items-center gap-6 text-[14px] font-medium">
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-[14px] font-medium sm:mt-8">
               <a
                 href="/api"
                 onClick={(e) => {
                   e.preventDefault();
                   navigate('/api');
                 }}
-                className="inline-flex items-center gap-1.5 text-[#101116] hover:text-[#4A54B8] transition-colors"
+                className="inline-flex min-h-[40px] items-center gap-1.5 text-[#101116] transition-colors hover:text-[#4A54B8] sm:min-h-0"
               >
                 <span>API reference</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -207,7 +207,7 @@ export function SdkSection() {
                   e.preventDefault();
                   navigate('/mcp');
                 }}
-                className="inline-flex items-center gap-1.5 text-[#101116] hover:text-[#4A54B8] transition-colors"
+                className="inline-flex min-h-[40px] items-center gap-1.5 text-[#101116] transition-colors hover:text-[#4A54B8] sm:min-h-0"
               >
                 <span>MCP setup guide</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -215,19 +215,19 @@ export function SdkSection() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-[14px] bg-[#161618] text-[#F2F2F4]">
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
-              <span className="font-mono text-[12px] text-[#A4A4A5]">{current.filename}</span>
+          <div className="min-w-0 overflow-hidden rounded-[14px] bg-[#161618] text-[#F2F2F4]">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5 sm:px-5 sm:py-3">
+              <span className="truncate font-mono text-[12px] text-[#A4A4A5]">{current.filename}</span>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 text-[12px] text-[#A4A4A5] hover:text-white transition-colors cursor-pointer"
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 px-1 text-[12px] text-[#A4A4A5] transition-colors hover:text-white cursor-pointer"
               >
                 {copied ? <Check className="size-3.5 text-[#8FD4B2]" /> : <Copy className="size-3.5" />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
-            <pre className="overflow-x-auto p-6 font-mono text-[13px] leading-[1.7] text-[#F2F2F4]">
+            <pre className="max-w-full overflow-x-auto p-4 font-mono text-[12px] leading-[1.68] text-[#F2F2F4] sm:p-6 sm:text-[13px] sm:leading-[1.7]">
               <code>{current.code}</code>
             </pre>
           </div>

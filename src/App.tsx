@@ -57,7 +57,7 @@ function LandingPage() {
   );
 }
 
-function OriginZeroRouter() {
+export function OriginZeroRouter() {
   const { ready, authenticated, routePath, navigate } = useCustomerAuth();
 
   useEffect(() => {

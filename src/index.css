@@ -134,6 +134,7 @@
   font-family: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
   background-color: var(--oz-paper);
   color: var(--oz-ink);
+  overflow-x: clip;
 }
 
 .oz-marketing h1,
@@ -196,7 +197,8 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased overflow-x-hidden;
+    @apply bg-background text-foreground antialiased;
+    overflow-x: clip;
   }
 
   :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
@@ -261,4 +263,12 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgb(100 116 139 / 0.5);
+}
+
+@utility scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Check, Database, FileText, Layers, ShieldCheck, Cpu, BarChart2 } from 'lucide-react';
+import { ArrowRight, Database, FileText, Layers, ShieldCheck, Cpu, BarChart2 } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 
@@ -167,37 +167,38 @@ export function ModelIntelligenceWorkflow() {
   const Icon = current.icon;
 
   return (
-    <section className="border-t border-[#101116]/10 bg-[#F8F9FA] py-20 sm:py-28">
-      <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
+    <section className="border-t border-[#101116]/10 bg-[#FAFAFA] py-14 sm:py-20 lg:py-24">
+      <div className="mx-auto max-w-[1240px] px-4 sm:px-8">
         <div className="max-w-[760px]">
-          <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.12em] text-blue-600">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4A54B8]">
             End-To-End Architecture
           </p>
-          <h2 className="mt-3 text-[clamp(2rem,3.8vw,3rem)] leading-[1.1] font-semibold tracking-[-0.03em] text-[#101116] [text-wrap:balance]">
+          <h2 className="mt-3 text-[clamp(1.65rem,3.6vw,2.85rem)] leading-[1.1] font-semibold tracking-[-0.03em] text-[#101116] [text-wrap:balance]">
             The complete journey from private files to fine-tuned intelligence.
           </h2>
-          <p className="mt-4 text-[1.125rem] leading-[1.6] text-[#56585D]">
-            Explore each stage of OriginZero's Model Intelligence lifecycle. Every step is governed, measurable, and accessible via API.
+          <p className="mt-3.5 text-[1rem] leading-[1.6] text-[#56585D] sm:mt-4 sm:text-[1.125rem]">
+            Explore each stage of OriginZero&apos;s Model Intelligence lifecycle. Every step is governed, measurable, and accessible via API.
           </p>
         </div>
 
         {/* Step Selector Horizontal Bar */}
-        <div className="mt-12 flex gap-2 overflow-x-auto pb-2 border-b border-[#101116]/10">
+        <div className="mt-9 flex gap-2 overflow-x-auto border-b border-[#101116]/10 pb-3 scrollbar-none sm:mt-12">
           {STEPS.map((step) => {
             const isSelected = step.id === activeStepId;
             return (
               <button
                 key={step.id}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => setActiveStepId(step.id)}
                 className={cn(
-                  'flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer',
+                  'flex min-h-[42px] items-center gap-2 rounded-lg px-3.5 py-2 text-[13px] font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer sm:px-4',
                   isSelected
-                    ? 'bg-[#101116] text-white shadow-sm'
-                    : 'text-[#56585D] hover:bg-neutral-200/60 hover:text-[#101116]'
+                    ? 'bg-[#101116] text-white'
+                    : 'text-[#56585D] hover:bg-[#F1F3F7] hover:text-[#101116]'
                 )}
               >
-                <span className={cn('font-mono tabular-nums', isSelected ? 'text-white/70' : 'text-[#56585D]/60')}>
+                <span className={cn('font-mono text-[11px] tabular-nums', isSelected ? 'text-white/70' : 'text-[#56585D]/65')}>
                   {step.stepNum}
                 </span>
                 <span>{step.name}</span>
@@ -207,53 +208,53 @@ export function ModelIntelligenceWorkflow() {
         </div>
 
         {/* Active Stage Details Card */}
-        <div className="mt-8 grid gap-8 lg:grid-cols-12 rounded-2xl border border-[#101116]/10 bg-white p-7 sm:p-10 shadow-sm">
-          <div className="lg:col-span-6 flex flex-col justify-between">
+        <div className="mt-6 grid gap-7 rounded-2xl border border-[#101116]/10 bg-white p-5 shadow-[0_18px_40px_-30px_rgba(16,17,22,0.18)] sm:mt-8 sm:gap-8 sm:p-8 lg:grid-cols-12 lg:p-10">
+          <div className="flex min-w-0 flex-col justify-between lg:col-span-6">
             <div>
-              <div className="flex items-center gap-3">
-                <div className="flex size-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                  <Icon className="size-5" aria-hidden="true" />
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#F6F4FB] text-[#4A54B8]">
+                  <Icon className="size-4.5" aria-hidden="true" />
                 </div>
-                <span className="font-mono text-xs font-semibold text-blue-600">
+                <span className="font-mono text-[11.5px] font-semibold text-[#4A54B8]">
                   Stage {current.stepNum} · {current.name}
                 </span>
               </div>
 
-              <h3 className="mt-4 text-2xl font-bold tracking-tight text-[#101116]">
+              <h3 className="mt-4 text-[21px] font-semibold leading-snug tracking-tight text-[#101116] sm:text-[24px]">
                 {current.headline}
               </h3>
-              <p className="mt-3 text-base leading-relaxed text-[#56585D]">
+              <p className="mt-3 text-[14.5px] leading-[1.65] text-[#56585D] sm:text-[15.5px]">
                 {current.description}
               </p>
 
-              <div className="mt-6 space-y-4 border-t border-[#101116]/8 pt-5">
+              <div className="mt-6 space-y-4 border-t border-[#101116]/10 pt-5">
                 <div>
-                  <p className="text-xs font-semibold text-[#101116] uppercase tracking-wider">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#101116]">
                     Technical Mechanism
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#56585D]">
+                  <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#56585D] sm:text-[14px]">
                     {current.technicalMechanism}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#01654C]">
                     Measurable Outcome
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#56585D]">
+                  <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#56585D] sm:text-[14px]">
                     {current.measurableOutcome}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="mt-8 pt-4">
+            <div className="mt-6 pt-2 sm:mt-8">
               <a
                 href={current.docHref}
                 onClick={(e) => {
                   e.preventDefault();
                   navigate(current.docHref);
                 }}
-                className="inline-flex items-center gap-2 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                className="inline-flex min-h-[40px] items-center gap-2 text-[13.5px] font-semibold text-[#4A54B8] transition-colors hover:text-[#101116] sm:min-h-0 sm:text-[14px]"
               >
                 <span>Read detailed technical specifications</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -261,12 +262,12 @@ export function ModelIntelligenceWorkflow() {
             </div>
           </div>
 
-          <div className="lg:col-span-6 flex flex-col">
-            <div className="flex items-center justify-between rounded-t-xl bg-[#161618] px-4 py-2.5 text-xs font-mono text-[#A4A4A5] border-b border-white/10">
+          <div className="flex min-w-0 flex-col lg:col-span-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-white/10 bg-[#161618] px-4 py-2.5 font-mono text-[11px] text-[#A4A4A5] sm:text-[12px]">
               <span>{current.id}.json</span>
               <span>REST Response / Request</span>
             </div>
-            <pre className="flex-1 overflow-x-auto rounded-b-xl bg-[#161618] p-5 font-mono text-xs leading-relaxed text-[#F2F2F4]">
+            <pre className="max-w-full flex-1 overflow-x-auto rounded-b-xl bg-[#161618] p-4 font-mono text-[11.5px] leading-[1.65] text-[#F2F2F4] sm:p-5 sm:text-[12px]">
               <code>{current.codeSnippet}</code>
             </pre>
           </div>

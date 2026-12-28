@@ -62,30 +62,30 @@ export function Cta({
   return (
     <section
       id="access"
-      className="scroll-mt-20 border-t border-[#101116]/10 bg-[#F1F3F7] py-24 sm:py-32"
+      className="scroll-mt-20 border-t border-[#101116]/10 bg-[#F1F3F7] py-16 sm:py-24 lg:py-28"
     >
-      <div className="mx-auto flex max-w-[680px] flex-col items-center px-5 text-center sm:px-8">
-        <Logo href="#top" className="ml-0 mb-7" />
+      <div className="mx-auto flex max-w-[680px] flex-col items-center px-4 text-center sm:px-8">
+        <Logo href="#top" className="ml-0 mb-5 sm:mb-7" />
 
-        <h2 className="text-[clamp(2.1rem,4.4vw,3.4rem)] leading-[1.08] font-semibold tracking-[-0.035em] text-[#101116] [text-wrap:balance]">
+        <h2 className="text-[clamp(1.85rem,4.4vw,3.4rem)] leading-[1.08] font-semibold tracking-[-0.035em] text-[#101116] [text-wrap:balance]">
           Your agents. Your web infrastructure.
         </h2>
 
-        <p className="mt-4 max-w-[50ch] text-[1.125rem] leading-[1.6] text-[#56585D]">
+        <p className="mt-4 max-w-[50ch] text-[1rem] leading-[1.6] text-[#56585D] sm:text-[1.125rem]">
           Request pilot access to the web retrieval API, Model Intelligence pipeline, operator console, and Streamable HTTP MCP server.
         </p>
 
-        <div className="mt-10 w-full max-w-[540px] rounded-[16px] border border-[#101116]/10 bg-white p-6 text-left shadow-[0_20px_50px_-35px_rgba(0,0,0,0.28)] sm:p-7">
+        <div className="mt-8 w-full max-w-[540px] rounded-[16px] border border-[#101116]/10 bg-white p-5 text-left shadow-[0_20px_50px_-35px_rgba(0,0,0,0.28)] sm:mt-10 sm:p-7">
           {submittedEmail ? (
             <div className="py-2">
               <div className="flex items-center gap-2 text-[#01654C]">
-                <CheckCircle2 className="size-5" aria-hidden="true" />
+                <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
                 <h3 className="text-[17px] font-semibold text-[#101116]">
                   Request received
                 </h3>
               </div>
-              <p className="mt-2 text-[14px] leading-relaxed text-[#56585D]">
-                Queued <span className="font-mono text-[#101116]">{submittedEmail}</span> for{' '}
+              <p className="mt-2 text-[14px] leading-relaxed text-[#56585D] break-words">
+                Queued <span className="font-mono text-[#101116] break-all">{submittedEmail}</span> for{' '}
                 {workload} ({volume}).
               </p>
               <button
@@ -94,7 +94,7 @@ export function Cta({
                   setSubmittedEmail(null);
                   setEmail('');
                 }}
-                className="mt-5 inline-flex h-9 items-center rounded-lg border border-[#101116]/25 px-4 text-[13px] font-medium text-[#101116] hover:border-[#101116] cursor-pointer"
+                className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#101116]/25 px-4 text-[13.5px] font-medium text-[#101116] hover:border-[#101116] cursor-pointer sm:min-h-[40px] sm:w-auto sm:text-[13px]"
               >
                 Submit another request
               </button>
@@ -119,7 +119,7 @@ export function Cta({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@company.com"
-                  className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3.5 text-[14px] text-[#101116] placeholder:text-[#56585D]/60 focus:border-[#101116] focus:bg-white focus:outline-none"
+                  className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3.5 text-[16px] text-[#101116] placeholder:text-[#56585D]/60 focus:border-[#101116] focus:bg-white focus:outline-none sm:text-[14px]"
                 />
               </div>
 
@@ -132,7 +132,7 @@ export function Cta({
                     id="access-workload"
                     value={workload}
                     onChange={(e) => setWorkload(e.target.value)}
-                    className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 text-[13px] text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 text-[16px] text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none sm:text-[13px]"
                   >
                     <option>Research & Autonomous RAG</option>
                     <option>Market & Competitive Monitoring</option>
@@ -149,7 +149,7 @@ export function Cta({
                     id="access-volume"
                     value={volume}
                     onChange={(e) => setVolume(e.target.value)}
-                    className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 text-[13px] text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 text-[16px] text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none sm:text-[13px]"
                   >
                     <option>Under 100k requests / mo</option>
                     <option>100k – 1M requests / mo</option>

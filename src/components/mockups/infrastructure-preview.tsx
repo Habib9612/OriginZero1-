@@ -133,23 +133,25 @@ export function InfrastructurePreview() {
 
   return (
     <div className="overflow-hidden rounded-[16px] border border-[#D2C8DF] bg-white shadow-[0_30px_80px_-45px_rgba(0,0,0,0.44)]">
-      {/* Soft lavender window bar matching OpenBot's workspace-frame chrome */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#101116]/10 bg-[#F3EFF8] px-4 py-2.5 text-[12px] text-[#56585D]">
-        <div className="flex items-center gap-2 font-mono text-[11px] text-[#6D637A]">
-          <Lock className="size-3.5" aria-hidden="true" />
-          <span className="truncate max-w-[300px] sm:max-w-none">{active.url}</span>
+      {/* Window chrome */}
+      <div className="flex items-center justify-between gap-3 border-b border-[#101116]/10 bg-[#F3EFF8] px-4 py-2.5 text-[12px] text-[#56585D]">
+        <div className="flex min-w-0 flex-1 items-center gap-2 font-mono text-[11px] text-[#6D637A]">
+          <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">{active.url}</span>
         </div>
-        <span className="font-mono text-[11px] text-[#6D637A]">POST /api/retrieve</span>
+        <span className="shrink-0 hidden font-mono text-[11px] text-[#6D637A] sm:inline">
+          POST /api/retrieve
+        </span>
       </div>
 
-      {/* Clean horizontal workspace split — generous breathing room, minimal borders */}
+      {/* Horizontal workspace split */}
       <div className="grid lg:grid-cols-[240px_1fr]">
-        {/* Left: Calm stage rail */}
-        <aside className="border-b border-[#101116]/10 bg-[#FAFAFA] p-4 lg:border-r lg:border-b-0">
-          <p className="px-2.5 pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-[#56585D]">
+        {/* Stage rail */}
+        <aside className="min-w-0 border-b border-[#101116]/10 bg-[#FAFAFA] p-3 sm:p-4 lg:border-r lg:border-b-0">
+          <p className="px-2 pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-[#56585D]">
             Retrieval path
           </p>
-          <div className="flex gap-1 overflow-x-auto lg:flex-col">
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none lg:flex-col lg:gap-1 lg:overflow-visible">
             {PRESETS.map((preset) => {
               const isActive = preset.id === active.id;
               return (
@@ -159,7 +161,7 @@ export function InfrastructurePreview() {
                   aria-pressed={isActive}
                   onClick={() => setSelected(preset.id)}
                   className={cn(
-                    'flex items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                    'flex min-h-[40px] items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer lg:min-h-[38px] lg:w-full',
                     isActive
                       ? 'bg-[#101116] text-white font-medium'
                       : 'text-[#56585D] hover:bg-[#F1F3F7] hover:text-[#101116]'
@@ -183,35 +185,35 @@ export function InfrastructurePreview() {
           </p>
         </aside>
 
-        {/* Right: Calm detail + output */}
-        <div className="grid md:grid-cols-[0.92fr_1.08fr]">
-          <div className="flex flex-col justify-between gap-6 border-b border-[#101116]/10 p-6 sm:p-7 md:border-r md:border-b-0">
+        {/* Detail + output */}
+        <div className="grid min-w-0 md:grid-cols-[0.92fr_1.08fr]">
+          <div className="flex min-w-0 flex-col justify-between gap-6 border-b border-[#101116]/10 p-5 sm:p-7 md:border-r md:border-b-0">
             <div>
-              <p className="font-mono text-[11px] text-[#01654C] font-medium">
+              <p className="font-mono text-[11px] font-medium text-[#01654C]">
                 {active.mode}
               </p>
-              <h2 className="mt-2 text-[22px] font-semibold leading-tight text-[#101116]">
+              <h2 className="mt-2 text-[20px] font-semibold leading-tight text-[#101116] sm:text-[22px]">
                 {active.label} layer
               </h2>
-              <p className="mt-3 text-[15px] leading-[1.6] text-[#56585D]">
+              <p className="mt-3 text-[14.5px] leading-[1.6] text-[#56585D] sm:text-[15px]">
                 {active.summary}
               </p>
             </div>
 
             <dl className="grid grid-cols-2 gap-4 border-t border-[#101116]/10 pt-5 text-[13px]">
-              <div>
+              <div className="min-w-0">
                 <dt className="text-[#56585D]">Browser</dt>
-                <dd className="mt-0.5 font-medium text-[#101116]">{active.browser}</dd>
+                <dd className="mt-0.5 font-medium text-[#101116] break-words">{active.browser}</dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-[#56585D]">Mode</dt>
-                <dd className="mt-0.5 font-medium text-[#101116]">{active.cacheNote}</dd>
+                <dd className="mt-0.5 font-medium text-[#101116] break-words">{active.cacheNote}</dd>
               </div>
             </dl>
           </div>
 
-          <div className="flex flex-col bg-[#FFFFFF]">
-            <div className="flex items-center justify-between border-b border-[#101116]/10 px-5 py-3">
+          <div className="flex min-w-0 flex-col bg-[#FFFFFF]">
+            <div className="flex items-center justify-between gap-3 border-b border-[#101116]/10 px-4 py-2 sm:px-5 sm:py-2.5">
               <div role="tablist" aria-label="Response format" className="flex items-center gap-4">
                 {(['markdown', 'json'] as const).map((mode) => (
                   <button
@@ -221,7 +223,7 @@ export function InfrastructurePreview() {
                     aria-selected={tab === mode}
                     onClick={() => setTab(mode)}
                     className={cn(
-                      'text-[12px] font-medium pb-0.5 border-b-2 transition-colors cursor-pointer',
+                      'min-h-[36px] text-[12px] font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap',
                       tab === mode
                         ? 'border-[#101116] text-[#101116]'
                         : 'border-transparent text-[#56585D] hover:text-[#101116]'
@@ -234,14 +236,14 @@ export function InfrastructurePreview() {
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 text-[12px] text-[#56585D] hover:text-[#101116] transition-colors cursor-pointer"
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 px-1 text-[12px] text-[#56585D] hover:text-[#101116] transition-colors cursor-pointer"
               >
                 {copied ? <Check className="size-3.5 text-[#01654C]" /> : <Copy className="size-3.5" />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
 
-            <pre className="flex-1 overflow-auto bg-[#FAFAFA] p-5 font-mono text-[12px] leading-[1.65] text-[#101116] whitespace-pre-wrap min-h-[240px]">
+            <pre className="min-h-[200px] max-w-full flex-1 overflow-x-auto bg-[#FAFAFA] p-4 font-mono text-[11.5px] leading-[1.65] text-[#101116] whitespace-pre-wrap break-words sm:min-h-[240px] sm:p-5 sm:text-[12px]">
               {output}
             </pre>
           </div>

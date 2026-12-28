@@ -48,6 +48,9 @@ jobs:
             exit 1
           fi
 
+      - name: Run frontend UI test suite
+        run: npm run test:ui
+
   postgres-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 20
