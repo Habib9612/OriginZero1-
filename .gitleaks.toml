@@ -6,8 +6,6 @@ useDefault = true
 [allowlist]
 description = "Public client config, docs placeholders, and intentional test fixtures"
 paths = [
-  '''firebase-applet-config\.json$''',
-  '''src/firebase/config\.ts$''',
   '''(^|/)tests/.*''',
   '''MCP_GUIDE\.md$''',
   '''(^|/)dist/''',

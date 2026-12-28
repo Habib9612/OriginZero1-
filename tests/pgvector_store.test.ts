@@ -199,9 +199,10 @@ test('EmbeddingService dual-write persists to both legacy store and PgVectorStor
     const extractionService = new ExtractionService({vaultService});
     const retrievalStore = new RetrievalStore();
 
+    const runSuffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const tenant: TenantContext = {
-      tenantId: 'org_pgvec_test',
-      orgId: 'org_pgvec_test',
+      tenantId: `org_pgvec_test_${runSuffix}`,
+      orgId: `org_pgvec_test_${runSuffix}`,
       label: 'PgVec Tenant',
       concurrencyLimit: 4,
       authMode: 'api_key',
@@ -221,7 +222,7 @@ test('EmbeddingService dual-write persists to both legacy store and PgVectorStor
     });
 
     const chunk: IntelligenceChunk = {
-      chunkId: 'chk_dual_1',
+      chunkId: `chk_dual_${runSuffix}`,
       tenantId: tenant.tenantId,
       projectId: null,
       artifactId: uploaded.artifact.artifactId,
@@ -239,7 +240,7 @@ test('EmbeddingService dual-write persists to both legacy store and PgVectorStor
       pageNumbers: [1],
       crossReferences: [],
       metadata: {},
-      contentHash: 'hash_dual_1',
+      contentHash: `hash_dual_${runSuffix}`,
       sourceConfidence: 1,
       isActive: true,
       artifactCreatedAt: new Date().toISOString(),
@@ -334,8 +335,16 @@ test('EmbeddingService dual-write persists to both legacy store and PgVectorStor
     assert.ok(pgMock.queries.some((q) => /SELECT chunk_id/i.test(q.sql) && /WHERE tenant_id = \$1/i.test(q.sql)));
   } finally {
     await closeDatabase().catch(() => {});
-    process.env.ORIGINZERO_SQLITE_PATH = prevSqlitePath;
-    process.env.ORIGINZERO_DATABASE_DRIVER = prevDriver;
+    if (prevSqlitePath === undefined) {
+      delete process.env.ORIGINZERO_SQLITE_PATH;
+    } else {
+      process.env.ORIGINZERO_SQLITE_PATH = prevSqlitePath;
+    }
+    if (prevDriver === undefined) {
+      delete process.env.ORIGINZERO_DATABASE_DRIVER;
+    } else {
+      process.env.ORIGINZERO_DATABASE_DRIVER = prevDriver;
+    }
     fs.rmSync(tmpDir, {recursive: true, force: true});
   }
 });

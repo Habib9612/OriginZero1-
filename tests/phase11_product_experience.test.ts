@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headerNavGroups, footerNav } from '../src/config/navigation';
-import { pricingTiers } from '../src/config/pricing';
-import { siteConfig } from '../src/config/site';
+import { headerNavGroups, footerNav } from '../src/config/navigation.ts';
+import { pricingTiers } from '../src/config/pricing.ts';
+import { siteConfig } from '../src/config/site.ts';
 
 test('Phase 11: Navigation and Marketing Configuration Integrity', async (t) => {
   await t.test('headerNavGroups contains Product, Developers, and Resources with complete routes', () => {

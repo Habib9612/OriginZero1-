@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-server/
+build/
+coverage/
+data/
+bun.lock
+python-engine/
+playwright-report/
+test-results/
+.aistudio/

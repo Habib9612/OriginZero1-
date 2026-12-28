@@ -3,13 +3,14 @@ OriginZero Official Python SDK (Public v1 Endpoints Only).
 
 Zero-external-dependency standard library client supporting:
 - Web Retrieval & Cited Research
-- Raw Vault & Knowledge Spaces
-- Hybrid Retrieval & Evidence Inspection
+- Raw Vault, Async Ingestion & Knowledge Spaces
+- Hybrid Retrieval, Embeddings Status & Evidence Inspection
 - BYOM Models & AI Workspace Chat
 - Universal Connectors
 - Datasets & Model Evaluation
 - Temporal Monitoring & ModelOps Observability
 - Commercial Onboarding, Usage Metering, Quotas & Billing
+- Global Intelligence Engine (Ontology, Entities, Knowledge Graph, Verification)
 
 Explicitly excludes administrative or internal infrastructure endpoints.
 """
@@ -17,9 +18,11 @@ Explicitly excludes administrative or internal infrastructure endpoints.
 from __future__ import annotations
 
 import json
+import mimetypes
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from typing import Any, Dict, List, Optional
 
 
@@ -96,6 +99,55 @@ class OriginZeroClient:
                 bool(parsed.get("retryable", False)),
             ) from exc
 
+    def _request_multipart(
+        self,
+        path: str,
+        fields: Dict[str, str],
+        file_field: str,
+        filename: str,
+        content: bytes,
+        content_type: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        boundary = f"----OriginZeroBoundary{uuid.uuid4().hex}"
+        chunks: List[bytes] = []
+        for k, v in fields.items():
+            chunks.append(f"--{boundary}\r\n".encode("utf-8"))
+            chunks.append(f'Content-Disposition: form-data; name="{k}"\r\n\r\n'.encode("utf-8"))
+            chunks.append(f"{v}\r\n".encode("utf-8"))
+        guessed_type = content_type or mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        safe_name = filename.replace('"', "_")
+        chunks.append(f"--{boundary}\r\n".encode("utf-8"))
+        chunks.append(
+            f'Content-Disposition: form-data; name="{file_field}"; filename="{safe_name}"\r\n'.encode("utf-8")
+        )
+        chunks.append(f"Content-Type: {guessed_type}\r\n\r\n".encode("utf-8"))
+        chunks.append(content)
+        chunks.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+        data = b"".join(chunks)
+
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "Accept": "application/json",
+        }
+        req = urllib.request.Request(url=f"{self.base_url}{path}", data=data, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_seconds) as resp:
+                raw = resp.read().decode("utf-8")
+                return json.loads(raw) if raw else {}
+        except urllib.error.HTTPError as exc:
+            raw_err = exc.read().decode("utf-8") if exc.fp else "{}"
+            try:
+                parsed = json.loads(raw_err)
+            except Exception:
+                parsed = {}
+            raise OriginZeroApiError(
+                parsed.get("error", f"OriginZero HTTP {exc.code}"),
+                exc.code,
+                parsed.get("code", "API_ERROR"),
+                bool(parsed.get("retryable", False)),
+            ) from exc
+
     # 1. Web Retrieval & Research
     def retrieve_url(
         self,
@@ -122,9 +174,81 @@ class OriginZeroClient:
     def research(self, question: str, urls: List[str]) -> Dict[str, Any]:
         return self._request("POST", "/api/research", body={"question": question, "urls": urls})
 
-    # 2. Knowledge Vault & Spaces
-    def list_vault_artifacts(self) -> Dict[str, Any]:
-        return self._request("GET", "/api/model-intelligence/vault/artifacts")
+    # 2. Knowledge Vault, Async Ingestion & Spaces
+    def get_vault_capabilities(self) -> Dict[str, Any]:
+        return self._request("GET", "/api/model-intelligence/vault/capabilities")
+
+    def upload_vault_file(
+        self,
+        filename: str,
+        content: bytes,
+        content_type: Optional[str] = None,
+        project_id: Optional[str] = None,
+        source_type: Optional[str] = None,
+        source_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        fields: Dict[str, str] = {}
+        eff_proj = project_id or self.project_id
+        if eff_proj:
+            fields["projectId"] = eff_proj
+        if source_type:
+            fields["sourceType"] = source_type
+        if source_id:
+            fields["sourceId"] = source_id
+        return self._request_multipart(
+            "/api/model-intelligence/vault/upload",
+            fields=fields,
+            file_field="file",
+            filename=filename,
+            content=content,
+            content_type=content_type,
+        )
+
+    def list_vault_artifacts(
+        self,
+        project_id: Optional[str] = None,
+        search: Optional[str] = None,
+        category: Optional[str] = None,
+        status: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/model-intelligence/vault/artifacts",
+            query={
+                "projectId": project_id,
+                "search": search,
+                "category": category,
+                "status": status,
+                "limit": limit,
+            },
+        )
+
+    def get_vault_artifact(self, artifact_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/model-intelligence/vault/artifacts/{urllib.parse.quote(artifact_id, safe='')}"
+        )
+
+    def get_vault_artifact_versions(self, artifact_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            f"/api/model-intelligence/vault/artifacts/{urllib.parse.quote(artifact_id, safe='')}/versions",
+        )
+
+    def delete_vault_artifact(self, artifact_id: str, mode: str = "delete") -> Dict[str, Any]:
+        return self._request(
+            "DELETE",
+            f"/api/model-intelligence/vault/artifacts/{urllib.parse.quote(artifact_id, safe='')}",
+            query={"mode": "archive"} if mode == "archive" else None,
+        )
+
+    def list_ingestion_jobs(self, limit: Optional[int] = None) -> Dict[str, Any]:
+        return self._request("GET", "/api/model-intelligence/ingestion/jobs", query={"limit": limit})
+
+    def get_ingestion_job(self, job_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/model-intelligence/ingestion/jobs/{urllib.parse.quote(job_id, safe='')}"
+        )
 
     def list_spaces(self) -> Dict[str, Any]:
         return self._request("GET", "/api/model-intelligence/spaces")
@@ -136,7 +260,54 @@ class OriginZeroClient:
             body={"name": name, "description": description, "projectId": project_id or self.project_id},
         )
 
-    # 3. Hybrid Retrieval & Evidence
+    def get_space(self, space_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/model-intelligence/spaces/{urllib.parse.quote(space_id, safe='')}"
+        )
+
+    def update_space(self, space_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request(
+            "PATCH",
+            f"/api/model-intelligence/spaces/{urllib.parse.quote(space_id, safe='')}",
+            body=patch,
+        )
+
+    def delete_space(self, space_id: str) -> Dict[str, Any]:
+        return self._request(
+            "DELETE", f"/api/model-intelligence/spaces/{urllib.parse.quote(space_id, safe='')}"
+        )
+
+    def list_space_documents(self, space_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/model-intelligence/spaces/{urllib.parse.quote(space_id, safe='')}/documents"
+        )
+
+    def add_space_document(
+        self, space_id: str, artifact_id: str, artifact_version_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {"artifactId": artifact_id}
+        if artifact_version_id:
+            body["artifactVersionId"] = artifact_version_id
+        return self._request(
+            "POST",
+            f"/api/model-intelligence/spaces/{urllib.parse.quote(space_id, safe='')}/documents",
+            body=body,
+        )
+
+    def get_space_permissions(self, space_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/model-intelligence/spaces/{urllib.parse.quote(space_id, safe='')}/permissions"
+        )
+
+    def get_space_governance(self, space_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/model-intelligence/spaces/{urllib.parse.quote(space_id, safe='')}/governance"
+        )
+
+    # 3. Hybrid Retrieval, Embeddings Status & Evidence
+    def get_retrieval_capabilities(self) -> Dict[str, Any]:
+        return self._request("GET", "/api/model-intelligence/retrieval/capabilities")
+
     def search_hybrid(
         self,
         query: str,
@@ -148,6 +319,45 @@ class OriginZeroClient:
         if space_ids:
             payload["spaceIds"] = space_ids
         return self._request("POST", "/api/model-intelligence/retrieval/search", body=payload)
+
+    def search_lexical(
+        self, query: str, space_ids: Optional[List[str]] = None, top_k: int = 10
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {"query": query, "topK": top_k}
+        if space_ids:
+            payload["spaceIds"] = space_ids
+        return self._request("POST", "/api/model-intelligence/retrieval/search/lexical", body=payload)
+
+    def search_semantic(
+        self, query: str, space_ids: Optional[List[str]] = None, top_k: int = 10
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {"query": query, "topK": top_k}
+        if space_ids:
+            payload["spaceIds"] = space_ids
+        return self._request("POST", "/api/model-intelligence/retrieval/search/semantic", body=payload)
+
+    def run_indexing(
+        self,
+        artifact_id: str,
+        artifact_version_id: str,
+        extraction_id: str,
+        artifact_filename: str,
+        artifact_category: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "artifactId": artifact_id,
+            "artifactVersionId": artifact_version_id,
+            "extractionId": extraction_id,
+            "artifactFilename": artifact_filename,
+        }
+        if artifact_category:
+            payload["artifactCategory"] = artifact_category
+        return self._request("POST", "/api/model-intelligence/indexing/run", body=payload)
+
+    def get_indexing_status(self, job_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/model-intelligence/indexing/status/{urllib.parse.quote(job_id, safe='')}"
+        )
 
     def build_retrieval_context(
         self, query: str, space_ids: Optional[List[str]] = None, max_tokens: int = 4000
@@ -182,11 +392,45 @@ class OriginZeroClient:
         )
 
     # 5. Connectors
-    def list_connector_catalog(self) -> Dict[str, Any]:
-        return self._request("GET", "/api/model-intelligence/connectors/catalog")
+    def list_connector_catalog(
+        self, include_planned: bool = True, category: Optional[str] = None
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/model-intelligence/connectors/catalog",
+            query={"includePlanned": str(include_planned).lower(), "category": category},
+        )
 
-    def list_connectors(self) -> Dict[str, Any]:
-        return self._request("GET", "/api/model-intelligence/connectors")
+    def list_connectors(self, provider: Optional[str] = None) -> Dict[str, Any]:
+        return self._request("GET", "/api/model-intelligence/connectors", query={"provider": provider})
+
+    def create_connector(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        body = dict(payload)
+        if self.project_id and "projectId" not in body:
+            body["projectId"] = self.project_id
+        return self._request("POST", "/api/model-intelligence/connectors", body=body)
+
+    def get_connector(self, connector_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/model-intelligence/connectors/{urllib.parse.quote(connector_id, safe='')}"
+        )
+
+    def update_connector(self, connector_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request(
+            "PATCH",
+            f"/api/model-intelligence/connectors/{urllib.parse.quote(connector_id, safe='')}",
+            body=patch,
+        )
+
+    def delete_connector(self, connector_id: str) -> Dict[str, Any]:
+        return self._request(
+            "DELETE", f"/api/model-intelligence/connectors/{urllib.parse.quote(connector_id, safe='')}"
+        )
+
+    def list_connector_dead_letter(self, connector_id: Optional[str] = None) -> Dict[str, Any]:
+        return self._request(
+            "GET", "/api/model-intelligence/connectors/dead-letter", query={"connectorId": connector_id}
+        )
 
     def sync_connector(self, connector_id: str, mode: str = "incremental") -> Dict[str, Any]:
         return self._request(
@@ -285,3 +529,234 @@ class OriginZeroClient:
 
     def list_invoices(self) -> Dict[str, Any]:
         return self._request("GET", "/api/commercial/invoices")
+
+    # 9. Global Intelligence Engine (opt-in beta: ORIGINZERO_GIE_ENABLED=true)
+    def get_gie_status(self) -> Dict[str, Any]:
+        return self._request("GET", "/api/v1/gie/status")
+
+    def list_ontologies(self) -> Dict[str, Any]:
+        return self._request("GET", "/api/v1/gie/ontologies")
+
+    def get_ontology(self, ontology_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/v1/gie/ontologies/{urllib.parse.quote(ontology_id, safe='')}"
+        )
+
+    def list_ontology_versions(self, ontology_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/v1/gie/ontologies/{urllib.parse.quote(ontology_id, safe='')}/versions"
+        )
+
+    def list_source_policies(self) -> Dict[str, Any]:
+        return self._request("GET", "/api/v1/gie/sources/policies")
+
+    def list_entities(
+        self,
+        limit: Optional[int] = None,
+        include_global: Optional[bool] = None,
+        entity_type_uri: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/v1/gie/entities",
+            query={
+                "limit": limit,
+                "includeGlobal": str(include_global).lower() if include_global is not None else None,
+                "entityTypeUri": entity_type_uri,
+            },
+        )
+
+    def create_entity(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request("POST", "/api/v1/gie/entities", body=payload)
+
+    def get_entity(self, entity_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/v1/gie/entities/{urllib.parse.quote(entity_id, safe='')}"
+        )
+
+    def normalize_entity_name(self, name: str, language: Optional[str] = None) -> Dict[str, Any]:
+        body: Dict[str, Any] = {"name": name}
+        if language:
+            body["language"] = language
+        return self._request("POST", "/api/v1/gie/entities/normalize", body=body)
+
+    def resolve_entity(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request("POST", "/api/v1/gie/entities/resolve", body=payload)
+
+    def list_entity_reviews(
+        self, status: Optional[str] = None, limit: Optional[int] = None
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET", "/api/v1/gie/entities/reviews", query={"status": status, "limit": limit}
+        )
+
+    def decide_entity_review(
+        self, review_id: str, status: str, notes: str = ""
+    ) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/api/v1/gie/entities/reviews/{urllib.parse.quote(review_id, safe='')}/decide",
+            body={"status": status, "notes": notes},
+        )
+
+    def list_relationship_candidates(
+        self, status: Optional[str] = None, limit: Optional[int] = None
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/v1/gie/relationships/candidates",
+            query={"status": status, "limit": limit},
+        )
+
+    def list_relationship_reviews(
+        self, status: Optional[str] = None, limit: Optional[int] = None
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/v1/gie/relationships/reviews",
+            query={"status": status, "limit": limit},
+        )
+
+    def decide_relationship_review(
+        self, review_id: str, status: str, notes: str = ""
+    ) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/api/v1/gie/relationships/reviews/{urllib.parse.quote(review_id, safe='')}/decide",
+            body={"status": status, "notes": notes},
+        )
+
+    def get_entity_relationships(
+        self,
+        entity_id: str,
+        direction: Optional[str] = None,
+        include_evidence: Optional[bool] = None,
+        limit: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            f"/api/v1/gie/relationships/entity/{urllib.parse.quote(entity_id, safe='')}",
+            query={
+                "direction": direction,
+                "includeEvidence": str(include_evidence).lower()
+                if include_evidence is not None
+                else None,
+                "limit": limit,
+            },
+        )
+
+    def get_relationship(self, assertion_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/v1/gie/relationships/{urllib.parse.quote(assertion_id, safe='')}"
+        )
+
+    def traverse_graph(
+        self,
+        start_entity_id: str,
+        max_depth: Optional[int] = None,
+        max_nodes: Optional[int] = None,
+        max_relationships: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {"startEntityId": start_entity_id}
+        if max_depth is not None:
+            body["maxDepth"] = max_depth
+        if max_nodes is not None:
+            body["maxNodes"] = max_nodes
+        if max_relationships is not None:
+            body["maxRelationships"] = max_relationships
+        return self._request("POST", "/api/v1/gie/graph/traverse", body=body)
+
+    def submit_claim(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request("POST", "/api/v1/gie/verification/claims", body=payload)
+
+    def list_claims(
+        self,
+        status: Optional[str] = None,
+        predicate_key: Optional[str] = None,
+        subject_entity_id: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/v1/gie/verification/claims",
+            query={
+                "status": status,
+                "predicateKey": predicate_key,
+                "subjectEntityId": subject_entity_id,
+                "limit": limit,
+            },
+        )
+
+    def get_claim(self, claim_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET", f"/api/v1/gie/verification/claims/{urllib.parse.quote(claim_id, safe='')}"
+        )
+
+    def reassess_claim(
+        self,
+        claim_id: str,
+        reason: Optional[str] = None,
+        additional_evidence: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {}
+        if reason:
+            body["reason"] = reason
+        if additional_evidence is not None:
+            body["additionalEvidence"] = additional_evidence
+        return self._request(
+            "POST",
+            f"/api/v1/gie/verification/claims/{urllib.parse.quote(claim_id, safe='')}/verify",
+            body=body,
+        )
+
+    def list_contradictions(
+        self, only_true: Optional[bool] = None, limit: Optional[int] = None
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/v1/gie/verification/contradictions",
+            query={
+                "onlyTrue": str(only_true).lower() if only_true is not None else None,
+                "limit": limit,
+            },
+        )
+
+    def list_source_assessments(
+        self, source_id: Optional[str] = None, limit: Optional[int] = None
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/v1/gie/verification/sources",
+            query={"sourceId": source_id, "limit": limit},
+        )
+
+    def list_verification_reviews(
+        self,
+        claim_id: Optional[str] = None,
+        status: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/v1/gie/verification/reviews",
+            query={"claimId": claim_id, "status": status, "limit": limit},
+        )
+
+    def decide_verification_review(
+        self, review_id: str, decision: str, reason: str
+    ) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/api/v1/gie/verification/reviews/{urllib.parse.quote(review_id, safe='')}/decide",
+            body={"decision": decision, "reason": reason},
+        )
+
+    def run_reasoning(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request("POST", "/api/v1/gie/verification/reasoning/derive", body=payload)
+
+    def list_derivations(self, limit: Optional[int] = None) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/v1/gie/verification/reasoning/derivations",
+            query={"limit": limit},
+        )

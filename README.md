@@ -266,10 +266,13 @@ GitHub Actions (`.github/workflows/ci.yml` and `.github/workflows/gitleaks.yml`)
   - [`DEPLOY_CHECKLIST.md`](./DEPLOY_CHECKLIST.md) — Production secrets, Infisical, Resend, and post-deploy verification
   - [`DESIGN.md`](./DESIGN.md) — Frontend visual identity, palette, typography, and component tokens
   - [`security_spec.md`](./security_spec.md) — Threat model and security controls
-  - [`walkthrough.md`](./walkthrough.md) — Architecture, security audit log, and operational walkthrough
+  - [`docs/README.md`](./docs/README.md) — Documentation index
+  - [`docs/reports/walkthrough.md`](./docs/reports/walkthrough.md) — Architecture, security audit log, and operational walkthrough
+  - [`SECURITY.md`](./SECURITY.md) — Security reporting and runtime controls
+  - [`CONTRIBUTING.md`](./CONTRIBUTING.md) — Development, testing, and PR workflow
 
 ---
 
 ## License
 
-Private / All rights reserved.
+MIT License — see [`LICENSE`](./LICENSE). (Default selected; confirm preferred license before public release.)
