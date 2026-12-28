@@ -23,6 +23,7 @@ import {
 import { Logo } from '@/src/components/shared/logo';
 import { ProductSwitcher } from '@/src/components/shared/ProductSwitcher';
 import { getNavQuotaGate, useTenantPlan } from '@/src/components/shared/planGating';
+import { MOVED_TO_STUDIO } from '@/src/components/shared/productRouting';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
@@ -66,26 +67,26 @@ const NAV_GROUPS: NavGroupDef[] = [
     category: 'Web Intelligence',
     items: [
       { id: 'playground', label: 'Playground', icon: Play },
-      { id: 'requests', label: 'Traced Requests', icon: Activity },
-      { id: 'intelligence', label: 'Host Profiles', icon: Compass },
-      { id: 'benchmarks', label: 'Layer Benchmarks', icon: BarChart3 },
+      { id: 'requests', label: 'Request History', icon: Activity },
+      { id: 'intelligence', label: 'Site Intelligence', icon: Compass },
+      { id: 'benchmarks', label: 'Benchmarks', icon: BarChart3 },
     ],
   },
   {
     category: 'Developers & Protocol',
     items: [
       { id: 'keys', label: 'API Keys', icon: Key },
-      { id: 'mcp', label: 'MCP Protocol Server', icon: Bot },
-      { id: 'integrations', label: 'Command Center', icon: Cpu },
-      { id: 'discovery', label: 'AI Discovery', icon: Globe },
+      { id: 'mcp', label: 'Agent Connection (MCP)', icon: Bot },
+      { id: 'integrations', label: 'Integrations', icon: Cpu },
+      { id: 'discovery', label: 'Agent Discovery', icon: Globe },
     ],
   },
   {
     category: 'Operations & Billing',
     items: [
-      { id: 'billing', label: 'Usage & Billing', icon: CreditCard },
-      { id: 'commercial-admin', label: 'Commercial Admin', icon: ShieldCheck, adminOnly: true },
-      { id: 'settings', label: 'Workspace Settings', icon: Settings },
+      { id: 'billing', label: 'Billing', icon: CreditCard },
+      { id: 'commercial-admin', label: 'Plan Admin', icon: ShieldCheck, adminOnly: true },
+      { id: 'settings', label: 'Settings', icon: Settings },
     ],
   },
 ];
@@ -96,18 +97,32 @@ function resolveSectionFromPath(pathname: string): {
   section: ConsoleSectionId;
   openDocs: boolean;
   explicitSubroute: boolean;
+  redirectTo: string | null;
 } {
   const seg = pathname.split('/')[2];
-  if (seg === 'analytics') return { section: 'overview', openDocs: false, explicitSubroute: true };
-  if (seg === 'docs') return { section: 'playground', openDocs: true, explicitSubroute: true };
+  if (seg && seg in MOVED_TO_STUDIO) {
+    return {
+      section: 'overview',
+      openDocs: false,
+      explicitSubroute: true,
+      redirectTo: MOVED_TO_STUDIO[seg],
+    };
+  }
+  if (seg === 'analytics') {
+    return { section: 'overview', openDocs: false, explicitSubroute: true, redirectTo: null };
+  }
+  if (seg === 'docs') {
+    return { section: 'playground', openDocs: true, explicitSubroute: true, redirectTo: null };
+  }
   if (seg && ALL_NAV_ITEMS.some((i) => i.id === seg)) {
     return {
       section: seg as ConsoleSectionId,
       openDocs: false,
       explicitSubroute: seg !== 'overview',
+      redirectTo: null,
     };
   }
-  return { section: 'overview', openDocs: false, explicitSubroute: false };
+  return { section: 'overview', openDocs: false, explicitSubroute: false, redirectTo: null };
 }
 
 export function ConsoleShell() {
@@ -116,8 +131,13 @@ export function ConsoleShell() {
 
   const initialRoute =
     typeof window !== 'undefined'
-      ? resolveSectionFromPath(window.location.pathname)
-      : { section: 'overview' as ConsoleSectionId, openDocs: false, explicitSubroute: false };
+      ? resolveSectionFromPath(routePath || window.location.pathname)
+      : {
+          section: 'overview' as ConsoleSectionId,
+          openDocs: false,
+          explicitSubroute: false,
+          redirectTo: null,
+        };
 
   const [section, setSection] = useState<ConsoleSectionId>(initialRoute.section);
   const [openDocsFromAlias, setOpenDocsFromAlias] = useState<boolean>(initialRoute.openDocs);
@@ -127,12 +147,16 @@ export function ConsoleShell() {
 
   useEffect(() => {
     const resolved = resolveSectionFromPath(routePath);
+    if (resolved.redirectTo) {
+      navigate(resolved.redirectTo);
+      return;
+    }
     setSection(resolved.section);
     setOpenDocsFromAlias(resolved.openDocs);
     if (resolved.explicitSubroute) {
       setOnboardingDismissed(true);
     }
-  }, [routePath]);
+  }, [routePath, navigate]);
 
   const [mobileOpen, setMobileOpen] = useState(false);
 

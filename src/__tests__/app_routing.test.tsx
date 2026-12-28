@@ -64,7 +64,7 @@ describe('OriginZeroRouter smoke tests', () => {
     );
     expect(
       screen.getByRole('heading', {
-        name: /Web Retrieval and Governed Data Infrastructure for AI/i,
+        name: /The web data layer for AI agents and models\./i,
       })
     ).toBeInTheDocument();
   });

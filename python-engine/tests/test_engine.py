@@ -154,3 +154,44 @@ def test_extract_html_rejects_removed_stub_engines(monkeypatch):
             json={"url": "https://example.com", "html": "<p>test</p>", "engine": stub},
         )
         assert res.status_code == 400
+
+
+def test_synthesize_dataset_requires_valid_token(monkeypatch):
+    monkeypatch.setenv("PYTHON_SERVICE_TOKEN", TEST_TOKEN)
+    payload = {
+        "mode": "instruction_augmentation",
+        "count": 2,
+        "seeds": [{"prompt": "What is OriginZero?", "completion": "An intelligence platform."}],
+    }
+    res_missing = client.post("/v1/synthesize-dataset", json=payload)
+    assert res_missing.status_code == 401
+
+    res_wrong = client.post(
+        "/v1/synthesize-dataset",
+        headers={"X-OriginZero-Python-Token": "wrong-token"},
+        json=payload,
+    )
+    assert res_wrong.status_code == 401
+
+
+def test_synthesize_dataset_modes_return_records_with_zero_egress(monkeypatch):
+    monkeypatch.setenv("PYTHON_SERVICE_TOKEN", TEST_TOKEN)
+    seeds = [
+        {
+            "prompt": "How does OriginZero isolate tenant data?",
+            "completion": "Every query is tenant-scoped and credentials are encrypted with AES-256-GCM.",
+            "context": "Security controls section 1.",
+        }
+    ]
+    for mode in ("instruction_augmentation", "hard_negative_mining", "claim_backed_qa"):
+        res = client.post(
+            "/v1/synthesize-dataset",
+            headers={"X-OriginZero-Python-Token": TEST_TOKEN},
+            json={"mode": mode, "count": 3, "dataset_name": "Sec QA", "seeds": seeds},
+        )
+        assert res.status_code == 200, f"mode {mode} failed: {res.text}"
+        body = res.json()
+        assert body["egress_enabled"] is False
+        assert len(body["records"]) == 3
+        assert all(r["prompt"] and r["completion"] for r in body["records"])
+

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockApiRequest = vi.fn();
 const mockNavigate = vi.fn();
+let mockRoutePath = '/console/overview';
 
 vi.mock('@/src/lib/apiClient', () => ({
   ApiError: class ApiError extends Error {
@@ -40,7 +41,7 @@ vi.mock('@/src/contexts/CustomerAuthContext', () => ({
       hasSuccessfulRequest: true,
       completed: true,
     },
-    routePath: '/console/overview',
+    routePath: mockRoutePath,
     navigate: mockNavigate,
     logout: vi.fn(async () => {}),
     refreshAuth: vi.fn(async () => {}),
@@ -53,6 +54,7 @@ describe('ConsoleShell Agent Console split test', () => {
   beforeEach(() => {
     mockApiRequest.mockReset();
     mockNavigate.mockReset();
+    mockRoutePath = '/console/overview';
     mockApiRequest.mockImplementation(async (url: string) => {
       if (url.includes('/api/projects')) return { projects: [] };
       if (url.includes('/api/commercial/subscription')) {
@@ -91,5 +93,32 @@ describe('ConsoleShell Agent Console split test', () => {
     render(<ConsoleShell />);
     fireEvent.click(screen.getByRole('button', { name: /^Models$/i }));
     expect(mockNavigate).toHaveBeenCalledWith('/studio');
+  });
+
+  it('redirects stale /console/training deep links to /studio/training', async () => {
+    mockRoutePath = '/console/training';
+    window.history.pushState({}, '', '/console/training');
+
+    render(<ConsoleShell />);
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('/studio/training');
+    });
+  });
+
+  it('falls back to overview for unknown /console section ids instead of blank render', async () => {
+    mockRoutePath = '/console/nonexistent-section';
+    window.history.pushState({}, '', '/console/nonexistent-section');
+
+    render(<ConsoleShell />);
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /^Overview$/i })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    await waitFor(() => {
+      expect(mockApiRequest).toHaveBeenCalled();
+    });
   });
 });

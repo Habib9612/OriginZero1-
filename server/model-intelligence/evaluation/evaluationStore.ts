@@ -8,9 +8,11 @@ import type {PersistentDatabase} from '../../db/persistentDb.ts';
 import type {PostgresDatabaseAdapter} from '../../db/postgresAdapter.ts';
 import {
   EvaluationError,
+  type ComparisonReport,
   type EvaluationResultRecord,
   type EvaluationRunRecord,
   type EvaluationRunStatus,
+  type EvaluationRunType,
   type EvaluationRunMetricsSummary,
   type ImprovementRecommendationRecord,
   type ImprovementCategory,
@@ -39,15 +41,50 @@ type DbBackend =
 export class EvaluationStore {
   private readonly explicitSqlite?: DatabaseSync;
   private readonly explicitPg?: PostgresDatabaseAdapter;
+  private readonly migratedSqlite = new WeakSet<DatabaseSync>();
 
   constructor(options: {sqliteDb?: DatabaseSync; pgAdapter?: PostgresDatabaseAdapter} = {}) {
     this.explicitSqlite = options.sqliteDb;
     this.explicitPg = options.pgAdapter;
   }
 
+  private ensureSqliteEvaluationColumns(db: DatabaseSync): void {
+    if (this.migratedSqlite.has(db)) return;
+    try {
+      const rows = db.prepare('PRAGMA table_info(mi_evaluation_runs)').all() as Array<{name?: string}>;
+      if (rows.length > 0) {
+        const cols = new Set(rows.map((r) => String(r.name)));
+        if (!cols.has('run_type')) {
+          db.exec("ALTER TABLE mi_evaluation_runs ADD COLUMN run_type TEXT NOT NULL DEFAULT 'single'");
+        }
+        if (!cols.has('base_model_id')) {
+          db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN base_model_id TEXT');
+        }
+        if (!cols.has('tuned_model_id')) {
+          db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN tuned_model_id TEXT');
+        }
+        if (!cols.has('dataset_split')) {
+          db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN dataset_split TEXT');
+        }
+        if (!cols.has('comparison_report_json')) {
+          db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN comparison_report_json TEXT');
+        }
+        if (!cols.has('regression_detected')) {
+          db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN regression_detected INTEGER NOT NULL DEFAULT 0');
+        }
+        this.migratedSqlite.add(db);
+      }
+    } catch {
+      // Table may not exist before migrations run.
+    }
+  }
+
   private resolveBackend(): DbBackend {
     if (this.explicitPg) return {driver: 'postgres', db: this.explicitPg};
-    if (this.explicitSqlite) return {driver: 'sqlite', db: this.explicitSqlite};
+    if (this.explicitSqlite) {
+      this.ensureSqliteEvaluationColumns(this.explicitSqlite);
+      return {driver: 'sqlite', db: this.explicitSqlite};
+    }
     const pg = getPostgresAdapter();
     if (pg) return {driver: 'postgres', db: pg};
     const pDb = getDatabase() as PersistentDatabase & {rawDb?: DatabaseSync};
@@ -56,6 +93,7 @@ export class EvaluationStore {
     if (!raw) {
       throw new EvaluationError('Database handle unavailable for evaluation.', 503, 'DB_UNAVAILABLE');
     }
+    this.ensureSqliteEvaluationColumns(raw);
     return {driver: 'sqlite', db: raw};
   }
 
@@ -86,6 +124,9 @@ export class EvaluationStore {
   // ── Evaluation Runs ────────────────────────────────────────────────────────
 
   private mapRunRow(row: any): EvaluationRunRecord {
+    const splitRaw = row.dataset_split ? String(row.dataset_split) : null;
+    const datasetSplit =
+      splitRaw === 'train' || splitRaw === 'val' || splitRaw === 'all' ? splitRaw : null;
     return {
       runId: String(row.run_id),
       tenantId: String(row.tenant_id),
@@ -97,6 +138,14 @@ export class EvaluationStore {
       provider: String(row.provider),
       modelName: String(row.model_name),
       status: String(row.status ?? 'running') as EvaluationRunStatus,
+      runType: (row.run_type === 'compare' ? 'compare' : 'single') as EvaluationRunType,
+      baseModelId: row.base_model_id ? String(row.base_model_id) : null,
+      tunedModelId: row.tuned_model_id ? String(row.tuned_model_id) : null,
+      datasetSplit,
+      comparisonReport: row.comparison_report_json
+        ? safeJsonParse<ComparisonReport | null>(row.comparison_report_json, null)
+        : null,
+      regressionDetected: Number(row.regression_detected ?? 0) === 1,
       metricsSummary: safeJsonParse(row.metrics_summary_json, {
         totalEvaluated: 0,
         passedCount: 0,
@@ -125,15 +174,20 @@ export class EvaluationStore {
     modelId: string;
     provider: string;
     modelName: string;
+    runType?: EvaluationRunType;
+    baseModelId?: string | null;
+    tunedModelId?: string | null;
+    datasetSplit?: 'train' | 'val' | 'all' | null;
   }): Promise<EvaluationRunRecord> {
     const runId = input.runId ?? `eval_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
     const now = new Date().toISOString();
     await this.execute(
       `INSERT INTO mi_evaluation_runs (
         run_id, tenant_id, project_id, name, dataset_id, dataset_version_id,
-        model_id, provider, model_name, status, metrics_summary_json,
-        total_cost_usd, total_tokens, avg_latency_ms, created_at, completed_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'running', '{}', 0.0, 0, 0.0, ?, NULL)`,
+        model_id, provider, model_name, status, run_type, base_model_id,
+        tuned_model_id, dataset_split, comparison_report_json, regression_detected,
+        metrics_summary_json, total_cost_usd, total_tokens, avg_latency_ms, created_at, completed_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?, ?, NULL, 0, '{}', 0.0, 0, 0.0, ?, NULL)`,
       [
         runId,
         input.tenantId,
@@ -144,6 +198,10 @@ export class EvaluationStore {
         input.modelId,
         input.provider,
         input.modelName,
+        input.runType ?? 'single',
+        input.baseModelId ?? null,
+        input.tunedModelId ?? null,
+        input.datasetSplit ?? null,
         now,
       ]
     );
@@ -178,18 +236,25 @@ export class EvaluationStore {
     summary: EvaluationRunMetricsSummary,
     totalCost: number,
     totalTokens: number,
-    avgLatency: number
+    avgLatency: number,
+    options?: {
+      comparisonReport?: ComparisonReport | null;
+      regressionDetected?: boolean;
+    }
   ): Promise<void> {
     await this.execute(
       `UPDATE mi_evaluation_runs
        SET status = 'completed', metrics_summary_json = ?, total_cost_usd = ?,
-           total_tokens = ?, avg_latency_ms = ?, completed_at = ?
+           total_tokens = ?, avg_latency_ms = ?, comparison_report_json = ?,
+           regression_detected = ?, completed_at = ?
        WHERE tenant_id = ? AND run_id = ?`,
       [
         JSON.stringify(summary),
         totalCost,
         totalTokens,
         avgLatency,
+        options?.comparisonReport ? JSON.stringify(options.comparisonReport) : null,
+        options?.regressionDetected ? 1 : 0,
         new Date().toISOString(),
         tenantId,
         runId,

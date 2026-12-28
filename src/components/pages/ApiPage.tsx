@@ -22,7 +22,7 @@ export function ApiPage() {
                 One API across edge cache, direct HTTP, and browser sandboxes.
               </h1>
               <p className="mt-5 text-base sm:text-lg text-muted-foreground leading-relaxed">
-                OriginZero abstracts complex web scraping, anti-bot challenges, and JavaScript rendering behind a single lightning-fast REST endpoint.
+                OriginZero handles page fetching, feed discovery, and JavaScript rendering behind a single REST endpoint.
               </p>
               <div className="mt-8 flex flex-wrap justify-center gap-3.5">
                 <Button onClick={() => navigate('/register')} variant="accent" size="xl">
@@ -90,16 +90,16 @@ export function ApiPage() {
             </div>
             <div className="p-6 sm:p-7 transition-colors hover:bg-[#F8FAFC]">
               <ShieldCheck className="mb-4 h-4.5 w-4.5 text-brand-accent" aria-hidden="true" />
-              <h3 className="font-display font-semibold text-foreground">SSRF &amp; IP Guard</h3>
+              <h3 className="font-display font-semibold text-foreground">Private-Address Blocking</h3>
               <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                Built-in private IP blocking, DNS rebinding protection, and strict protocol checks secure your backend infrastructure.
+                Blocks private and internal addresses, DNS rebinding, and unsafe protocols to protect your backend infrastructure.
               </p>
             </div>
             <div className="p-6 sm:p-7 transition-colors hover:bg-[#F8FAFC]">
               <Layers className="mb-4 h-4.5 w-4.5 text-brand-accent" aria-hidden="true" />
               <h3 className="font-display font-semibold text-foreground">Source Intelligence</h3>
               <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                Persistent domain profiling records anti-bot behavior, sitemaps, RSS feeds, and ETag freshness for every target.
+                Learns how each website behaves over time — tracking sitemaps, RSS feeds, freshness headers, and whether a browser is needed.
               </p>
             </div>
           </div>

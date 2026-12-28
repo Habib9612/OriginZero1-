@@ -12,15 +12,10 @@ import {
 import { Logo } from '@/src/components/shared/logo';
 import { Button } from '@/src/components/ui/button';
 import { useCustomerAuth, type ProductIntent } from '@/src/contexts/CustomerAuthContext';
+import { parseProductParam, resolvePostAuthPath } from '@/src/components/shared/productRouting';
 import { apiRequest } from '@/src/lib/apiClient';
 
 export type AuthScreenMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify';
-
-function parseProductParam(search: string): ProductIntent | null {
-  const val = new URLSearchParams(search).get('product')?.trim().toLowerCase();
-  if (val === 'agents' || val === 'models') return val;
-  return null;
-}
 
 export function CustomerAuthView({
   initialMode,
@@ -29,7 +24,8 @@ export function CustomerAuthView({
   initialMode: AuthScreenMode;
   defaultProduct?: ProductIntent;
 }) {
-  const { authenticated, user, login, register, navigate, refreshAuth } = useCustomerAuth();
+  const { authenticated, user, activeOrg, organizations, login, register, navigate, refreshAuth } =
+    useCustomerAuth();
   const [mode, setMode] = useState<AuthScreenMode>(initialMode);
   const [name, setName] = useState('');
   const [orgName, setOrgName] = useState('');
@@ -71,16 +67,22 @@ export function CustomerAuthView({
         body: { token },
       })
         .then(async () => {
-          setNotice('Email address verified. Redirecting to your workspace console.');
+          setNotice('Email address verified. Redirecting to your workspace.');
           await refreshAuth();
-          setTimeout(() => navigate('/console'), 1000);
+          const target = resolvePostAuthPath({
+            fallbackIntent: defaultProduct,
+            user,
+            activeOrg,
+            organizations,
+          });
+          setTimeout(() => navigate(target), 1000);
         })
         .catch((err) => {
           setError(err instanceof Error ? err.message : 'Verification link invalid or expired.');
         })
         .finally(() => setLoading(false));
     }
-  }, [mode, token, navigate, refreshAuth]);
+  }, [mode, token, navigate, refreshAuth, defaultProduct, user, activeOrg, organizations]);
 
   const handleResendVerification = async () => {
     setError(null);
@@ -93,8 +95,18 @@ export function CustomerAuthView({
       );
       if (res.alreadyVerified) {
         await refreshAuth();
-        setNotice('Your email address is already verified. Entering console...');
-        setTimeout(() => navigate('/console'), 800);
+        const target = resolvePostAuthPath({
+          fallbackIntent: defaultProduct,
+          user,
+          activeOrg,
+          organizations,
+        });
+        setNotice(
+          target === '/studio'
+            ? 'Your email address is already verified. Entering Model Studio...'
+            : 'Your email address is already verified. Entering console...'
+        );
+        setTimeout(() => navigate(target), 800);
       } else if (res.sent) {
         setNotice('A fresh verification link has been sent to your email address.');
       } else {
@@ -118,26 +130,39 @@ export function CustomerAuthView({
     try {
       if (mode === 'login') {
         const res = await login(email.trim(), password);
-        const orgIntent = res?.organizations?.[0]?.productIntent ?? null;
-        const resolvedIntent = productIntent ?? orgIntent;
-        navigate(resolvedIntent === 'models' ? '/studio' : '/console');
+        const urlIntent =
+          typeof window !== 'undefined' ? parseProductParam(window.location.search) : null;
+        // Post-auth redirect priority: URL ?product -> defaultProduct -> user.defaultOrgId org -> organizations[0] -> /console
+        const target = resolvePostAuthPath({
+          explicitIntent: urlIntent,
+          fallbackIntent: defaultProduct,
+          user: res?.user ?? null,
+          organizations: res?.organizations ?? [],
+        });
+        navigate(target);
       } else if (mode === 'register') {
+        const urlIntent =
+          typeof window !== 'undefined' ? parseProductParam(window.location.search) : null;
+        const submitIntent = urlIntent ?? defaultProduct ?? undefined;
         const res = await register({
           name,
           email,
           password,
           organizationName: orgName.trim() || undefined,
-          productIntent: productIntent ?? undefined,
+          productIntent: submitIntent,
+        });
+        const target = resolvePostAuthPath({
+          explicitIntent: urlIntent,
+          fallbackIntent: res.productIntent ?? defaultProduct,
         });
         if (!res.verificationEmailSent) {
           setNotice(
-            productIntent === 'models'
+            target === '/studio'
               ? 'Workspace created. Entering Model Studio.'
               : 'Workspace created. Entering setup console.'
           );
         }
-        const resolvedIntent = res.productIntent ?? productIntent;
-        navigate(resolvedIntent === 'models' ? '/studio' : '/console');
+        navigate(target);
       } else if (mode === 'forgot') {
         const res = await apiRequest<{ message?: string }>('/api/auth/forgot-password', {
           method: 'POST',

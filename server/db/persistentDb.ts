@@ -270,7 +270,7 @@ export class PersistentDatabase implements IDatabase {
         name TEXT NOT NULL,
         slug TEXT UNIQUE NOT NULL,
         owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-        product_intent TEXT,
+        product_intent TEXT CHECK (product_intent IS NULL OR product_intent IN ('agents', 'models')),
         created_at TEXT NOT NULL
       );
 
@@ -553,6 +553,10 @@ export class PersistentDatabase implements IDatabase {
     if (!orgCols.has('product_intent')) {
       this.db.exec(`ALTER TABLE organizations ADD COLUMN product_intent TEXT`);
     }
+    // One-time defensive cleanup for pre-existing databases upgraded via ALTER TABLE
+    this.db.exec(
+      `UPDATE organizations SET product_intent = NULL WHERE product_intent IS NOT NULL AND product_intent NOT IN ('agents', 'models')`
+    );
 
     this.ensureCustomerSaasIndexes();
   }
@@ -617,7 +621,7 @@ export class PersistentDatabase implements IDatabase {
               name TEXT NOT NULL,
               slug TEXT NOT NULL,
               owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-              product_intent TEXT,
+              product_intent TEXT CHECK (product_intent IS NULL OR product_intent IN ('agents', 'models')),
               created_at TEXT NOT NULL
             );
             INSERT INTO organizations_fk (org_id, name, slug, owner_user_id, product_intent, created_at)
@@ -2253,6 +2257,10 @@ export class PersistentDatabase implements IDatabase {
     createdAt?: string;
   }): void {
     const now = record.createdAt ?? new Date().toISOString();
+    const normalizedIntent: 'agents' | 'models' | null =
+      record.productIntent === 'agents' || record.productIntent === 'models'
+        ? record.productIntent
+        : null;
     this.db
       .prepare(
         'INSERT INTO organizations (org_id, name, slug, owner_user_id, product_intent, created_at) VALUES (?, ?, ?, ?, ?, ?)'
@@ -2262,7 +2270,7 @@ export class PersistentDatabase implements IDatabase {
         record.name.trim(),
         record.slug,
         record.ownerUserId,
-        record.productIntent ?? null,
+        normalizedIntent,
         now
       );
     this.db

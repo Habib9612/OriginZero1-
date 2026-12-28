@@ -27,10 +27,10 @@ export const heroData = {
   description:
     'One platform for both AI agents and production models. Run adaptive web retrieval across GHOST cache, LITE HTTP, EDGE extraction, feeds, and optional LIVE Chromium alongside governed Model Intelligence connectors, Raw Vault storage, hybrid retrieval, evaluation, and ModelOps.',
   highlights: [
-    'Multi-layer web retrieval & Streamable HTTP MCP server',
-    'Universal connectors, immutable Raw Vault & Knowledge Spaces',
-    'Hybrid retrieval (BM25 + vector + RRF) & BYOM gateway',
-    'Temporal diffs & opt-in Global Intelligence Engine (GIE-02–05)',
+    'Multi-layer web retrieval & MCP server',
+    'Universal connectors, tamper-proof file storage & Knowledge Spaces',
+    'Keyword + semantic search & connect your own models',
+    'Change tracking & opt-in Knowledge Graph (Beta)',
   ],
 };
 
@@ -88,9 +88,9 @@ export const featuresData: {
     },
     {
       icon: ShieldCheck,
-      title: 'SSRF Guards & Tenant Isolation',
+      title: 'Private-Address Blocking & Isolation',
       description:
-        'Validates URLs against private RFC1918 ranges, loopbacks, link-local, and cloud metadata IPs with DNS socket pinning and HMAC-SHA256 hashed API keys.',
+        'Blocks private networks, local machines, and cloud metadata addresses with DNS pinning and hashed API keys.',
       visual: 'security',
     },
   ],
@@ -110,12 +110,12 @@ export const capabilityStatus = {
     'We publish machine-readable discovery documents that distinguish implemented functionality from optional deployments and planned work—without fabricated benchmarks or endorsements.',
   implemented: [
     'Four-layer web retrieval pipeline (GHOST, LITE, EDGE, optional LIVE fallback) with OpenAPI 3.1 spec at /openapi.json',
-    'Streamable HTTP MCP server at /mcp with 6 schema-validated tools and header-only auth',
-    'Model Intelligence pipeline: Raw Vault (SHA-256 versioning), document extraction, chunking, and batch embeddings',
-    'Hybrid retrieval (SQLite FTS5 / Postgres tsvector + semantic vectors + structured filters + evidence provenance)',
-    'Universal connectors, governed Knowledge Spaces (RBAC & PII redaction), BYOM gateway, Training Studio, Evaluation & ModelOps',
-    'Temporal Intelligence snapshot tracking, semantic diffs, and scheduled background drift monitors',
-    'SSRF socket pinning, private IP/metadata blocking, HMAC-SHA256 API keys, and dual SQLite / PostgreSQL adapter (migrations 001–018)',
+    'MCP server at /mcp with 6 schema-validated tools and header-only auth',
+    'Model Studio pipeline: tamper-proof file storage (SHA-256 versioning), document extraction, chunking, and batch embeddings',
+    'Hybrid search (SQLite FTS5 / Postgres tsvector + semantic vectors + structured filters + source citations)',
+    'Universal connectors, governed Knowledge Spaces (access controls & PII redaction), connect your own models, Training Studio, Evaluations & Monitoring',
+    'Change tracking snapshots, word-level diffs, and scheduled background monitors',
+    'Private-address blocking, metadata IP protection, hashed API keys, and dual SQLite / PostgreSQL adapter',
     'Public AI Discovery Layer (/llms.txt, /llms-full.txt, /agents.json, /sitemap.xml, /robots.txt)',
   ],
   boundaries: [
@@ -145,17 +145,17 @@ export const faqData: {
     {
       question: 'How does OriginZero decide which retrieval layer to execute?',
       answer:
-        'Requests start at GHOST (cache and conditional 304 revalidation). On a miss, LITE fetches direct HTTP or detects native RSS/Atom/XML feeds. EDGE evaluates content density and applies offline extraction rescue when needed. Only unhydrated client-side apps escalate to LIVE Chromium—if LIVE is enabled on the host.',
+        'Requests start at GHOST (cache). On a miss, LITE fetches direct HTTP or detects RSS/Atom/XML feeds. EDGE scores content quality and runs a backup extraction pass when needed. Only empty JavaScript app shells escalate to a real browser (headless Chromium) when enabled.',
     },
     {
       question: 'Does the Python extraction rescue engine make outbound network requests?',
       answer:
-        'No. Offline extraction adapters operate strictly on HTML already fetched by Node.js. All outbound network requests pass through Node.js SSRF validation and DNS socket pinning.',
+        'No. Backup extraction adapters run strictly in memory on HTML already fetched by Node.js. All outbound traffic stays inside Node.js private-address blocking and DNS pinning.',
     },
     {
       question: 'How do AI agents authenticate with the MCP server?',
       answer:
-        'The Streamable HTTP server at /mcp accepts credentials strictly in HTTP headers (Authorization: Bearer or X-API-Key). Query-string API keys are rejected to prevent accidental credential leakage in logs.',
+        'The MCP server at /mcp accepts credentials strictly in HTTP headers (Authorization: Bearer or X-API-Key). Query-string API keys are rejected to prevent accidental credential leakage in logs.',
     },
     {
       question: 'Does OriginZero bypass paywalls or CAPTCHA challenges?',
@@ -183,9 +183,9 @@ export const faqData: {
         'When STRIPE_SECRET_KEY or STRIPE_WEBHOOK_SECRET is unset, OriginZero operates in sandbox ledger mode—usage metering, quotas, and invoice records remain inspectable locally without making external payment calls.',
     },
     {
-      question: 'What is the Global Intelligence Engine feature flag?',
+      question: 'What is the Knowledge Graph (Beta) feature flag?',
       answer:
-        'GIE-02 through GIE-05 (L1/L2/L3 ontologies, multilingual entity resolution, bitemporal knowledge graph, and claim verification & reasoning) are shipped behind ORIGINZERO_GIE_ENABLED=false by default. Set ORIGINZERO_GIE_ENABLED=true to activate /api/v1/gie and the console views; otherwise endpoints return 503 with GIE_DISABLED.',
+        'The Knowledge Graph modules (ontologies, multilingual entity resolution, knowledge graph that tracks when facts were true, and claim verification) are off by default. Set ORIGINZERO_GIE_ENABLED=true to enable them; otherwise endpoints return 503 with GIE_DISABLED.',
     },
   ],
 };
@@ -193,5 +193,5 @@ export const faqData: {
 export const ctaData = {
   title: 'Start building with OriginZero',
   description:
-    'Request pilot access to the web retrieval API, Model Intelligence pipeline, operator console, and Streamable HTTP MCP server.',
+    'Start using the web retrieval API, Model Studio pipeline, dashboards, and MCP server.',
 };

@@ -85,7 +85,7 @@ const PRESETS: RoutePreset[] = [
       'Detects native XML syndication or advertised alternate feeds and normalizes structured entries without browser overhead.',
     browser: 'Not used',
     cacheNote: 'application/rss+xml',
-    markdown: `# Syndicated Feed Digest\n\n- **OriginZero Retrieval Pipeline** — Conditional cache and HTTP before Chromium\n- **Socket-Level SSRF Pinning** — Validated public IP connection pinning\n- **Machine-Readable Discovery** — OpenAPI 3.1, llms.txt, and MCP descriptors`,
+    markdown: `# Syndicated Feed Digest\n\n- **OriginZero Retrieval Pipeline** — Conditional cache and direct fetch before a real browser\n- **Private-Address Blocking** — Blocks internal and cloud metadata IP addresses\n- **Machine-Readable Discovery** — OpenAPI 3.1, llms.txt, and MCP descriptors`,
     json: {
       selectedLayer: 'lite_feed',
       encodingFormat: 'application/rss+xml',
@@ -103,7 +103,7 @@ const PRESETS: RoutePreset[] = [
       'When static HTML exposes an empty JS root shell and LIVE is enabled on the host, renders inside a sandboxed BrowserContext.',
     browser: 'Allocated (optional)',
     cacheNote: 'Subrequest firewall',
-    markdown: `# Product Changelog\n\n## Streamable HTTP MCP Server\n- Six standardized tools with header-only Bearer or \`X-API-Key\` auth\n- Tenant-bound sessions and step-by-step execution trace inspection`,
+    markdown: `# Product Changelog\n\n## MCP Server\n- Six standardized tools with header-only Bearer or \`X-API-Key\` auth\n- Workspace-private sessions and step-by-step execution trace inspection`,
     json: {
       selectedLayer: 'live',
       spaShellDetected: true,

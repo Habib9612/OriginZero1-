@@ -44,7 +44,35 @@ export function createEvaluationRouter(
       const {tenantId} = getTenant(req);
       const datasetId = typeof req.query.datasetId === 'string' ? req.query.datasetId : undefined;
       const runs = await service.listRuns(tenantId, datasetId);
-      res.json({runs});
+      res.json({runs, comparisonEvalEnabled: service.isComparisonEnabled()});
+    })
+  );
+
+  router.post(
+    '/compare',
+    ...mutateGuards,
+    handle(async (req, res) => {
+      const {tenantId, projectId, userId} = getTenant(req);
+      const body = req.body ?? {};
+      const split =
+        body.split === 'train' || body.split === 'val' || body.split === 'all'
+          ? body.split
+          : 'val';
+      const run = await service.compareModels({
+        tenantId,
+        projectId: body.projectId ?? projectId,
+        name: typeof body.name === 'string' ? body.name : undefined,
+        datasetId: String(body.datasetId ?? ''),
+        versionId: typeof body.versionId === 'string' ? body.versionId : undefined,
+        baseModelId: String(body.baseModelId ?? ''),
+        tunedModelId: String(body.tunedModelId ?? ''),
+        split,
+        splitRatio: body.splitRatio !== undefined ? Number(body.splitRatio) : undefined,
+        regressionThresholdPct:
+          body.regressionThresholdPct !== undefined ? Number(body.regressionThresholdPct) : undefined,
+        userId,
+      });
+      res.status(201).json({run});
     })
   );
 

@@ -20,10 +20,10 @@ const TIERS: TierDetail[] = [
   {
     id: 'ghost',
     name: 'GHOST',
-    role: 'Reuse · Cache & 304',
-    headline: 'Cryptographic Edge Cache & Conditional Revalidation',
+    role: 'Cache · ~1ms',
+    headline: "Instant answers for pages we've already read",
     mechanism:
-      'GHOST checks tenant-partitioned Valkey and bounded LRU caches using SHA-256 URL hashes. When TTL expires, conditional If-None-Match requests return 304 Not Modified in 1ms with zero payload egress.',
+      "We remember pages we've already read. If the site confirms nothing changed, you get the saved copy in about a millisecond.",
     latencyRange: '1 – 5 ms',
     unitCost: '$0.12 / 1k',
     typicalShare: '32% of production requests',
@@ -31,63 +31,63 @@ const TIERS: TierDetail[] = [
       'Repeated agent research queries',
       'Documentation and API references',
       'High-frequency changelog polling',
-      'Cached syndication feeds',
+      'Cached RSS and Atom feeds',
     ],
     techStack: 'Valkey / Redis · Bounded LRU · SHA-256 · HTTP 304',
   },
   {
     id: 'lite',
     name: 'LITE',
-    role: 'Fetch · HTTP & Feeds',
-    headline: 'Streaming HTTP & Syndication Discovery',
+    role: 'Direct fetch · ~50ms',
+    headline: 'Fast, cheap reads for normal web pages',
     mechanism:
-      'LITE streams HTTP payloads directly over undici with socket-level DNS pinning to guarantee SSRF isolation. Native RSS 2.0, Atom, and JSON payloads are parsed immediately without DOM rendering.',
+      'A direct download of the page — the same way your browser gets it, minus the rendering. Feeds and simple pages are handled here.',
     latencyRange: '35 – 75 ms',
     unitCost: '$0.12 – $0.28 / 1k',
     typicalShare: '53% of production requests',
     idealFor: [
-      'Server-rendered articles & blogs',
+      'Standard articles & blogs',
       'RSS, Atom, and JSON feeds',
       'Static documentation portals',
-      'Public REST payloads',
+      'Public API responses',
     ],
-    techStack: 'undici · fast-xml-parser · Socket DNS Pinning',
+    techStack: 'Direct HTTP · XML feed parser · Blocks private addresses',
   },
   {
     id: 'edge',
     name: 'EDGE',
-    role: 'Extract · Semantic Gate',
-    headline: 'Deterministic Readability & Quality Scoring',
+    role: 'Quality gate · ~100ms',
+    headline: 'Automatic quality check before spending more',
     mechanism:
-      'EDGE processes HTML through Mozilla Readability, Turndown Markdown, and the Python Trafilatura / Crawl4AI sidecar. It grades content density (0–100) and upgrades to alternate feeds when present.',
+      "We grade what we got: enough real text? Or an empty shell or a bot-check wall? Thin results get a second extraction attempt; pages that say 'no' (404, 403, rate limits) are respected, not fought.",
     latencyRange: '80 – 150 ms',
     unitCost: '$0.28 / 1k',
     typicalShare: 'Evaluates 100% of HTML pages',
     idealFor: [
       'Ad-heavy news & editorial pages',
       'Product specs & long-form prose',
-      'Token-optimized LLM Markdown',
+      'Clean Markdown sized for AI models',
       'Structured JSON-LD extraction',
     ],
-    techStack: 'linkedom · @mozilla/readability · Turndown · Trafilatura',
+    techStack: 'Readability · Turndown · Trafilatura backup pass',
   },
   {
     id: 'live',
     name: 'LIVE',
-    role: 'Browser · Playwright',
-    headline: 'Isolated Chromium Contexts on Demand',
+    role: 'Real browser · ~1s',
+    headline: 'A real browser, only when nothing else works',
     mechanism:
-      'LIVE launches ephemeral Playwright BrowserContexts only when EDGE detects client-side hydration shells. In-page subrequests pass through context.route SSRF firewalls while heavy media is blocked.',
+      'A fresh, isolated browser opens the page, reads the result, and closes. Reserved for JavaScript-heavy apps — about 15% of real traffic.',
     latencyRange: '800 – 1,400 ms',
     unitCost: '$2.40 / 1k',
     typicalShare: '15% of production requests',
     idealFor: [
-      'Client-rendered React & Next.js SPAs',
-      'Interactive dashboards & changelogs',
-      'Authenticated or dynamic DOM state',
-      'JavaScript-dependent web apps',
+      'JavaScript-heavy React & Next.js apps',
+      'Dynamic changelogs & dashboards',
+      'Pages empty without JavaScript',
+      'Modern single-page web apps',
     ],
-    techStack: 'Playwright Chromium · Subrequest SSRF Firewall',
+    techStack: 'Real browser (headless Chromium) · Private-address firewall',
   },
 ];
 
@@ -131,9 +131,9 @@ export function ArchitectureSection() {
         <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
           <SectionHeading
             align="left"
-            eyebrow="Intelligence Engine"
+            eyebrow="How It Works"
             title="Not every web request needs a browser."
-            description="OriginZero orchestrates four progressive execution layers so your agents pay for headless Chromium only when JavaScript rendering is genuinely required."
+            description="Four ways to read a page, from cheapest to most expensive. OriginZero always tries the cheap way first — most pages never need a browser at all."
           />
 
           {/* Interactive View Segmented Control */}
@@ -168,7 +168,7 @@ export function ArchitectureSection() {
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              Compute Savings Model
+              See the savings
             </button>
           </div>
         </div>

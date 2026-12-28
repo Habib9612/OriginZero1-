@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { ProductSwitcher } from '@/src/components/shared/ProductSwitcher';
 import { getNavQuotaGate, useTenantPlan } from '@/src/components/shared/planGating';
+import { MOVED_TO_CONSOLE } from '@/src/components/shared/productRouting';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
@@ -150,50 +151,59 @@ export const STUDIO_NAV_GROUPS: StudioNavGroupDef[] = [
   {
     category: 'Data Pipeline',
     items: [
-      { id: 'model-intelligence', label: 'Model Intelligence Hub', icon: Sparkles, badge: 'Core' },
-      { id: 'connectors', label: 'Universal Connectors', icon: Plug },
-      { id: 'vault', label: 'Raw Vault Storage', icon: Archive },
+      { id: 'model-intelligence', label: 'Overview', icon: Sparkles, badge: 'Core' },
+      { id: 'connectors', label: 'Data Sources', icon: Plug },
+      { id: 'vault', label: 'File Storage', icon: Archive },
       { id: 'spaces', label: 'Knowledge Spaces', icon: FolderLock },
-      { id: 'retrieval', label: 'Hybrid Retrieval Lab', icon: Search },
+      { id: 'retrieval', label: 'Search Lab', icon: Search },
     ],
   },
   {
     category: 'Model Lifecycle',
     items: [
-      { id: 'models', label: 'Connected AI Models', icon: Cpu },
-      { id: 'workspace', label: 'Grounded AI Workspace', icon: MessageSquare },
+      { id: 'models', label: 'Your Models', icon: Cpu },
+      { id: 'workspace', label: 'AI Workspace', icon: MessageSquare },
       { id: 'training', label: 'Training Studio', icon: GraduationCap },
-      { id: 'evaluation', label: 'Model Evaluation Suite', icon: BarChart2 },
-      { id: 'modelops', label: 'Continuous ModelOps', icon: Gauge },
+      { id: 'evaluation', label: 'Evaluations', icon: BarChart2 },
+      { id: 'modelops', label: 'Monitoring', icon: Gauge },
     ],
   },
   {
     category: 'Intelligence Layers',
     items: [
-      { id: 'temporal', label: 'Temporal Intelligence', icon: History },
-      { id: 'gie-ontology', label: 'Ontology', icon: Network, badge: 'Beta' },
-      { id: 'gie-entities', label: 'Entity Resolution', icon: Users, badge: 'Beta' },
+      { id: 'temporal', label: 'Change History', icon: History },
+      { id: 'gie-ontology', label: 'Knowledge Schema', icon: Network, badge: 'Beta' },
+      { id: 'gie-entities', label: 'Entities', icon: Users, badge: 'Beta' },
       { id: 'gie-graph', label: 'Knowledge Graph', icon: GitBranch, badge: 'Beta' },
-      { id: 'gie-verification', label: 'Verification', icon: CheckCircle2, badge: 'Beta' },
+      { id: 'gie-verification', label: 'Fact Checking', icon: CheckCircle2, badge: 'Beta' },
     ],
   },
   {
     category: 'Operations & Billing',
     items: [
-      { id: 'billing', label: 'Usage & Billing', icon: CreditCard },
-      { id: 'settings', label: 'Workspace Settings', icon: Settings },
+      { id: 'billing', label: 'Billing', icon: CreditCard },
+      { id: 'settings', label: 'Settings', icon: Settings },
     ],
   },
 ];
 
 const ALL_STUDIO_NAV_ITEMS = STUDIO_NAV_GROUPS.flatMap((g) => g.items);
 
-function resolveStudioSectionFromPath(pathname: string): StudioSectionId {
+function resolveStudioSectionFromPath(pathname: string): {
+  section: StudioSectionId;
+  redirectTo: string | null;
+} {
   const seg = pathname.split('/')[2];
-  if (seg && ALL_STUDIO_NAV_ITEMS.some((item) => item.id === seg)) {
-    return seg as StudioSectionId;
+  if (seg && seg in MOVED_TO_CONSOLE) {
+    return {
+      section: 'model-intelligence',
+      redirectTo: MOVED_TO_CONSOLE[seg],
+    };
   }
-  return 'model-intelligence';
+  if (seg && ALL_STUDIO_NAV_ITEMS.some((item) => item.id === seg)) {
+    return { section: seg as StudioSectionId, redirectTo: null };
+  }
+  return { section: 'model-intelligence', redirectTo: null };
 }
 
 function StudioBrandMark({ onClick }: { onClick: () => void }) {
@@ -226,12 +236,12 @@ function StudioBrandMark({ onClick }: { onClick: () => void }) {
 export function StudioShell() {
   const { user, activeOrg, logout, navigate, refreshAuth, routePath } = useCustomerAuth();
 
-  const initialSection =
+  const initialRoute =
     typeof window !== 'undefined'
-      ? resolveStudioSectionFromPath(window.location.pathname)
-      : 'model-intelligence';
+      ? resolveStudioSectionFromPath(routePath || window.location.pathname)
+      : { section: 'model-intelligence' as StudioSectionId, redirectTo: null };
 
-  const [section, setSection] = useState<StudioSectionId>(initialSection);
+  const [section, setSection] = useState<StudioSectionId>(initialRoute.section);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
@@ -241,8 +251,13 @@ export function StudioShell() {
   const activeGate = getNavQuotaGate(section, tenantPlan);
 
   useEffect(() => {
-    setSection(resolveStudioSectionFromPath(routePath));
-  }, [routePath]);
+    const resolved = resolveStudioSectionFromPath(routePath);
+    if (resolved.redirectTo) {
+      navigate(resolved.redirectTo);
+      return;
+    }
+    setSection(resolved.section);
+  }, [routePath, navigate]);
 
   useEffect(() => {
     if (!mobileOpen) return;

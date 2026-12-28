@@ -94,7 +94,7 @@ print(payload["selectedLayer"], payload["markdown"][:400])`,
     label: 'MCP Client',
     filename: 'mcp.json',
     title: 'Connect Claude Desktop, Cursor, or custom MCP agents',
-    copy: 'OriginZero exposes a Streamable HTTP MCP server at /mcp with 6 schema-validated tools and tenant-bound sessions.',
+    copy: 'OriginZero exposes an MCP server at /mcp with 6 schema-validated tools and private, workspace-scoped sessions.',
     bullets: [
       'Tools: retrieve_url, extract_content, extract_structured_data',
       'Inspection: check_freshness, inspect_source, get_retrieval_trace',
@@ -141,7 +141,7 @@ export function SdkSection() {
             Run it where you need it.
           </h2>
           <p className="mt-3.5 text-[1rem] leading-[1.6] text-[#56585D] sm:mt-4 sm:text-[1.125rem]">
-            One clean REST endpoint for applications, and one Streamable HTTP MCP server for AI agents.
+            One clean REST endpoint for applications, and one MCP server for AI agents.
           </p>
         </div>
 

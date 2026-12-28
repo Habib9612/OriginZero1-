@@ -13,12 +13,21 @@ import {
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
 
-type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'openai_compatible' | 'ollama';
+type ProviderId =
+  | 'openai'
+  | 'anthropic'
+  | 'gemini'
+  | 'openai_compatible'
+  | 'ollama'
+  | 'litellm'
+  | 'llamafactory';
 
 interface ProviderDescriptor {
   id: ProviderId;
   displayName: string;
   implemented: boolean;
+  enabled?: boolean;
+  disabledReason?: string | null;
   requiresApiKey: boolean;
   requiresEndpointUrl: boolean;
   defaultEndpointUrl: string | null;
@@ -59,12 +68,24 @@ interface ModelConfig {
   updatedAt: string;
 }
 
+interface UsageByModelItem {
+  modelId: string;
+  provider: ProviderId;
+  modelName: string;
+  requests: number;
+  actualCostUsd: number | null;
+  estimatedCostUsd: number | null;
+  avgActualCostPerRequestUsd: number | null;
+  costSource: string | null;
+}
+
 interface UsageSummary {
   totalRequests: number;
   errorCount: number;
   totalInputTokens: number | null;
   totalOutputTokens: number | null;
   totalEstimatedCostUsd: number | null;
+  totalActualCostUsd?: number | null;
   avgLatencyMs: number;
   byProvider: Array<{
     provider: ProviderId;
@@ -72,8 +93,27 @@ interface UsageSummary {
     inputTokens: number | null;
     outputTokens: number | null;
     estimatedCostUsd: number | null;
+    actualCostUsd?: number | null;
     errors: number;
   }>;
+  byModel?: UsageByModelItem[];
+}
+
+function getProviderBadgeClass(provider: ProviderId): string {
+  switch (provider) {
+    case 'litellm':
+      return 'border-indigo-500/30 bg-indigo-500/10 text-indigo-300';
+    case 'llamafactory':
+      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+    case 'openai':
+      return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
+    case 'anthropic':
+      return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
+    case 'gemini':
+      return 'border-blue-500/30 bg-blue-500/10 text-blue-300';
+    default:
+      return 'border-border bg-muted/50 text-muted-foreground';
+  }
 }
 
 export function ModelsSection() {
@@ -365,8 +405,9 @@ export function ModelsSection() {
                 className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
               >
                 {providers.map((p) => (
-                  <option key={p.id} value={p.id}>
+                  <option key={p.id} value={p.id} disabled={p.enabled === false}>
                     {p.displayName}
+                    {p.enabled === false ? ' (Disabled)' : ''}
                   </option>
                 ))}
               </select>
@@ -459,6 +500,9 @@ export function ModelsSection() {
                   Localhost endpoints are blocked unless ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS=true.
                 </span>
               )}
+              {selectedProvider.enabled === false && selectedProvider.disabledReason && (
+                <span className="ml-1 text-amber-300">{selectedProvider.disabledReason}</span>
+              )}
             </p>
           )}
 
@@ -506,11 +550,17 @@ export function ModelsSection() {
           </div>
         </div>
         <div className="rounded-lg border border-border bg-card p-4">
-          <div className="text-xs text-muted-foreground">Configured cost est.</div>
+          <div className="text-xs text-muted-foreground">
+            {usage?.totalActualCostUsd !== null && usage?.totalActualCostUsd !== undefined
+              ? 'Actual LiteLLM spend'
+              : 'Configured cost est.'}
+          </div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">
-            {usage?.totalEstimatedCostUsd !== null && usage?.totalEstimatedCostUsd !== undefined
-              ? `$${usage.totalEstimatedCostUsd.toFixed(4)}`
-              : '—'}
+            {usage?.totalActualCostUsd !== null && usage?.totalActualCostUsd !== undefined
+              ? `$${usage.totalActualCostUsd.toFixed(6)}`
+              : usage?.totalEstimatedCostUsd !== null && usage?.totalEstimatedCostUsd !== undefined
+                ? `$${usage.totalEstimatedCostUsd.toFixed(4)}`
+                : '—'}
           </div>
         </div>
       </div>
@@ -533,12 +583,22 @@ export function ModelsSection() {
           </div>
         ) : (
           <div className="divide-y divide-border">
-            {models.map((m) => (
+            {models.map((m) => {
+              const modelUsage = usage?.byModel?.find((u) => u.modelId === m.modelId);
+              return (
               <div key={m.modelId} className="space-y-3 p-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-sm text-foreground">{m.displayName}</span>
+                      <span
+                        className={cn(
+                          'inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase',
+                          getProviderBadgeClass(m.provider)
+                        )}
+                      >
+                        {m.provider}
+                      </span>
                       {m.isDefault && (
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-primary">
                           <Star className="size-3 fill-current" />
@@ -546,14 +606,17 @@ export function ModelsSection() {
                         </span>
                       )}
                       <span className="font-mono text-xs text-muted-foreground">
-                        {m.provider} / {m.modelName}
+                        {m.modelName}
                       </span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <span>
                         Key:{' '}
                         <span className="font-mono text-foreground">
-                          {m.credentialMaskedPreview || (m.provider === 'ollama' ? 'Not required' : 'None')}
+                          {m.credentialMaskedPreview ||
+                            (m.provider === 'ollama' || m.provider === 'litellm' || m.provider === 'llamafactory'
+                              ? 'Env / optional'
+                              : 'None')}
                         </span>
                       </span>
                       <span>
@@ -575,6 +638,18 @@ export function ModelsSection() {
                           ? `$${m.pricing.inputCostPer1MTokensUsd ?? '—'} in / $${m.pricing.outputCostPer1MTokensUsd ?? '—'} out`
                           : 'Unknown'}
                       </span>
+                      {modelUsage && modelUsage.avgActualCostPerRequestUsd !== null && (
+                        <span className="font-mono text-indigo-300">
+                          LiteLLM cost/req: ${modelUsage.avgActualCostPerRequestUsd.toFixed(6)} (real)
+                        </span>
+                      )}
+                      {modelUsage &&
+                        modelUsage.avgActualCostPerRequestUsd === null &&
+                        modelUsage.estimatedCostUsd !== null && (
+                          <span className="font-mono text-muted-foreground">
+                            Total est.: ${modelUsage.estimatedCostUsd.toFixed(4)} (modeled)
+                          </span>
+                        )}
                       {m.lastTestStatus && (
                         <span
                           className={
@@ -677,7 +752,8 @@ export function ModelsSection() {
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -689,12 +765,26 @@ export function ModelsSection() {
         </div>
         <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
           {providers.map((p) => (
-            <div key={p.id} className="bg-card p-4 text-xs">
-              <div className="font-medium text-foreground">{p.displayName}</div>
+            <div
+              key={p.id}
+              className={cn('bg-card p-4 text-xs', p.enabled === false && 'opacity-60')}
+              title={p.enabled === false ? p.disabledReason ?? 'Disabled by feature flag' : undefined}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-medium text-foreground">{p.displayName}</div>
+                {p.enabled === false && (
+                  <span className="rounded border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                    disabled
+                  </span>
+                )}
+              </div>
               <div className="mt-1 font-mono text-[11px] text-muted-foreground">
                 auth: {p.authHeaderType} · stream: {p.supportsStreaming ? 'yes' : 'no'}
               </div>
               <p className="mt-2 leading-relaxed text-muted-foreground">{p.notes}</p>
+              {p.enabled === false && p.disabledReason && (
+                <p className="mt-1.5 text-[11px] text-amber-300">{p.disabledReason}</p>
+              )}
             </div>
           ))}
         </div>

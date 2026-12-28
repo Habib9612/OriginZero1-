@@ -37,7 +37,7 @@ const CAPABILITY_CONFIGS: Record<CapabilitySlug, CapabilityConfig> = {
     icon: Database,
     architectureDetails: [
       'Automated cron-based scheduling with jitter to prevent endpoint thundering herds',
-      'Incremental sync engine detects modified timestamps and ETags to minimize network egress',
+      'Incremental sync engine detects modified timestamps and ETags to minimize outbound traffic',
       'Encrypted credential store keeps third-party OAuth and API keys strictly isolated',
       'Automatic cursor pagination and backoff handling for rate-limited SaaS APIs',
     ],

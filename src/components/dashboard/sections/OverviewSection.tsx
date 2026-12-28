@@ -221,7 +221,7 @@ export function OverviewSection({
 
         <div className="card-interactive rounded-xl border border-border bg-card p-5">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>GHOST Cache Hit Rate</span>
+            <span>Cache Hit Rate (GHOST)</span>
             <span className="flex size-7 items-center justify-center rounded-md border border-border bg-secondary text-brand-accent">
               <Zap className="size-4" />
             </span>
@@ -345,7 +345,7 @@ export function OverviewSection({
                 Daily Request &amp; Cache Volume
               </h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Fresh origin retrievals vs GHOST cache hits (last 14 active days).
+                Direct fetches vs. cached hits (last 14 active days).
               </p>
             </div>
             <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
@@ -419,7 +419,7 @@ export function OverviewSection({
               Layer Routing Distribution
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              GHOST → LITE → EDGE → LIVE layer resolution in this window.
+              Cache → direct fetch → quality check → browser resolution in this window.
             </p>
           </div>
 
@@ -484,7 +484,7 @@ export function OverviewSection({
             <p className="mt-0.5 text-xs text-muted-foreground">
               {latestDetail
                 ? `Latest recorded decision for ${latestDetail.hostname} (${latestDetail.requestId})`
-                : 'Execute a request via API or Playground to inspect the live GHOST → LITE → EDGE → LIVE trace.'}
+                : 'Run a request via the API or Playground to inspect the step-by-step routing trace.'}
             </p>
           </div>
           {latestDetail && (

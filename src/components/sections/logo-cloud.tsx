@@ -2,12 +2,12 @@ const AUDIENCES = [
   {
     title: 'AI agents',
     description:
-      'Connect via the Streamable HTTP MCP server at /mcp. Six schema-validated tools return clean Markdown, JSON-LD metadata, and source freshness headers.',
+      'Connect via the MCP server at /mcp. Six schema-validated tools return clean Markdown, structured metadata, and freshness headers.',
   },
   {
     title: 'Platform teams',
     description:
-      'Enforce SSRF socket pinning, RFC1918 and metadata IP blocking, HMAC-SHA256 API keys, and project-scoped quotas from one central control plane.',
+      'Block private and internal addresses, protect cloud metadata endpoints, issue hashed API keys, and enforce project-scoped quotas from one place.',
   },
   {
     title: 'Engineers',
@@ -25,7 +25,7 @@ export function LogoCloud() {
             One retrieval layer. Built for the whole stack.
           </h2>
           <p className="mt-3.5 text-[1rem] leading-[1.6] text-[#56585D] sm:mt-4 sm:text-[1.125rem]">
-            Stop sending every page straight to a headless browser. OriginZero selects the lightest layer that can read the source reliably.
+            Stop sending every page straight to a real browser. OriginZero selects the lightest layer that can read the source reliably.
           </p>
         </div>
 

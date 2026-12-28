@@ -827,6 +827,8 @@ export class WorkspaceService {
       totalLatencyMs,
       retrievalResultCount: built.includedHits.length,
       estimatedCostUsd: modelResult.response.estimatedCostUsd,
+      actualCostUsd: modelResult.response.actualCostUsd ?? null,
+      costSource: modelResult.response.costSource ?? null,
       errorCode: null,
     });
 

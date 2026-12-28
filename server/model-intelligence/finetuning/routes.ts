@@ -44,10 +44,12 @@ export function createFinetuningRouter(
       const {tenantId} = getTenant(req);
       const datasetId = typeof req.query.datasetId === 'string' ? req.query.datasetId : undefined;
       const enabled = service.isEnabled();
+      const capabilities = service.getProviderCapabilities();
       const jobs = await service.listJobs(tenantId, datasetId);
       const compatibleModels = await service.listCompatibleModels(tenantId);
       res.json({
         enabled,
+        capabilities,
         jobs,
         compatibleModels: compatibleModels.map((m) => ({
           modelId: m.modelId,
@@ -56,6 +58,28 @@ export function createFinetuningRouter(
           displayName: m.displayName,
         })),
       });
+    })
+  );
+
+  router.post(
+    '/preflight',
+    ...readGuards,
+    handle(async (req, res) => {
+      const {tenantId} = getTenant(req);
+      const body = req.body ?? {};
+      const preflight = await service.runPreflight(tenantId, {
+        datasetId: String(body.datasetId ?? ''),
+        versionId: typeof body.versionId === 'string' ? body.versionId : undefined,
+        provider: typeof body.provider === 'string' ? body.provider : undefined,
+        modelId: typeof body.modelId === 'string' ? body.modelId : undefined,
+        baseModel: typeof body.baseModel === 'string' ? body.baseModel : undefined,
+        valSplitRatio: body.valSplitRatio !== undefined ? Number(body.valSplitRatio) : undefined,
+        hyperparameters:
+          body.hyperparameters && typeof body.hyperparameters === 'object'
+            ? body.hyperparameters
+            : undefined,
+      });
+      res.json({preflight});
     })
   );
 
@@ -75,6 +99,14 @@ export function createFinetuningRouter(
         baseModel: typeof body.baseModel === 'string' ? body.baseModel : undefined,
         suffix: typeof body.suffix === 'string' ? body.suffix : undefined,
         displayName: typeof body.displayName === 'string' ? body.displayName : undefined,
+        adapterName: typeof body.adapterName === 'string' ? body.adapterName : undefined,
+        valSplitRatio: body.valSplitRatio !== undefined ? Number(body.valSplitRatio) : undefined,
+        datasetFormat:
+          body.datasetFormat === 'alpaca' ||
+          body.datasetFormat === 'sharegpt' ||
+          body.datasetFormat === 'chat'
+            ? body.datasetFormat
+            : undefined,
         hyperparameters:
           body.hyperparameters && typeof body.hyperparameters === 'object'
             ? body.hyperparameters

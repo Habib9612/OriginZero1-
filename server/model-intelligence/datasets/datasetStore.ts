@@ -14,6 +14,7 @@ import {
   type DatasetStatus,
   type DatasetType,
   type DatasetVersionRecord,
+  type GenerationSource,
   type QualityScores,
   type ValidationStatus,
 } from './types.ts';
@@ -41,15 +42,35 @@ type DbBackend =
 export class DatasetStore {
   private readonly explicitSqlite?: DatabaseSync;
   private readonly explicitPg?: PostgresDatabaseAdapter;
+  private readonly migratedSqlite = new WeakSet<DatabaseSync>();
 
   constructor(options: {sqliteDb?: DatabaseSync; pgAdapter?: PostgresDatabaseAdapter} = {}) {
     this.explicitSqlite = options.sqliteDb;
     this.explicitPg = options.pgAdapter;
   }
 
+  private ensureSqliteDatasetColumns(db: DatabaseSync): void {
+    if (this.migratedSqlite.has(db)) return;
+    try {
+      const rows = db.prepare('PRAGMA table_info(mi_dataset_records)').all() as Array<{name?: string}>;
+      if (rows.length > 0) {
+        const cols = new Set(rows.map((r) => String(r.name)));
+        if (!cols.has('generation_source')) {
+          db.exec("ALTER TABLE mi_dataset_records ADD COLUMN generation_source TEXT NOT NULL DEFAULT 'space'");
+        }
+        this.migratedSqlite.add(db);
+      }
+    } catch {
+      // Table may not exist yet before migrations run.
+    }
+  }
+
   private resolveBackend(): DbBackend {
     if (this.explicitPg) return {driver: 'postgres', db: this.explicitPg};
-    if (this.explicitSqlite) return {driver: 'sqlite', db: this.explicitSqlite};
+    if (this.explicitSqlite) {
+      this.ensureSqliteDatasetColumns(this.explicitSqlite);
+      return {driver: 'sqlite', db: this.explicitSqlite};
+    }
     const pg = getPostgresAdapter();
     if (pg) return {driver: 'postgres', db: pg};
     const pDb = getDatabase() as PersistentDatabase & {rawDb?: DatabaseSync};
@@ -58,6 +79,7 @@ export class DatasetStore {
     if (!raw) {
       throw new DatasetError('Database handle unavailable for datasets.', 503, 'DB_UNAVAILABLE');
     }
+    this.ensureSqliteDatasetColumns(raw);
     return {driver: 'sqlite', db: raw};
   }
 
@@ -120,7 +142,13 @@ export class DatasetStore {
     const row = await this.queryOne(
       `SELECT d.*,
               (SELECT MAX(v.version_number) FROM mi_dataset_versions v WHERE v.dataset_id = d.dataset_id) AS latest_version_number,
-              (SELECT v.record_count FROM mi_dataset_versions v WHERE v.dataset_id = d.dataset_id ORDER BY v.version_number DESC LIMIT 1) AS record_count
+              (SELECT v.record_count FROM mi_dataset_versions v WHERE v.dataset_id = d.dataset_id ORDER BY v.version_number DESC LIMIT 1) AS record_count,
+              (SELECT COUNT(*) FROM mi_dataset_records r
+                 WHERE r.dataset_id = d.dataset_id
+                   AND r.tenant_id = d.tenant_id
+                   AND r.validation_status = 'approved'
+                   AND r.version_id = (SELECT v.version_id FROM mi_dataset_versions v WHERE v.dataset_id = d.dataset_id ORDER BY v.version_number DESC LIMIT 1)
+              ) AS approved_count
        FROM mi_datasets d
        WHERE d.tenant_id = ? AND d.dataset_id = ? LIMIT 1`,
       [tenantId, datasetId]
@@ -137,8 +165,9 @@ export class DatasetStore {
       createdByUserId: row.created_by_user_id ? String(row.created_by_user_id) : null,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
-      latestVersionNumber: row.latest_version_number !== null ? Number(row.latest_version_number) : undefined,
-      recordCount: row.record_count !== null ? Number(row.record_count) : undefined,
+      latestVersionNumber: row.latest_version_number !== null && row.latest_version_number !== undefined ? Number(row.latest_version_number) : undefined,
+      recordCount: row.record_count !== null && row.record_count !== undefined ? Number(row.record_count) : undefined,
+      approvedCount: row.approved_count !== null && row.approved_count !== undefined ? Number(row.approved_count) : 0,
     };
   }
 
@@ -152,7 +181,13 @@ export class DatasetStore {
     const rows = await this.queryAll(
       `SELECT d.*,
               (SELECT MAX(v.version_number) FROM mi_dataset_versions v WHERE v.dataset_id = d.dataset_id) AS latest_version_number,
-              (SELECT v.record_count FROM mi_dataset_versions v WHERE v.dataset_id = d.dataset_id ORDER BY v.version_number DESC LIMIT 1) AS record_count
+              (SELECT v.record_count FROM mi_dataset_versions v WHERE v.dataset_id = d.dataset_id ORDER BY v.version_number DESC LIMIT 1) AS record_count,
+              (SELECT COUNT(*) FROM mi_dataset_records r
+                 WHERE r.dataset_id = d.dataset_id
+                   AND r.tenant_id = d.tenant_id
+                   AND r.validation_status = 'approved'
+                   AND r.version_id = (SELECT v.version_id FROM mi_dataset_versions v WHERE v.dataset_id = d.dataset_id ORDER BY v.version_number DESC LIMIT 1)
+              ) AS approved_count
        FROM mi_datasets d
        WHERE ${clauses.join(' AND ')}
        ORDER BY d.updated_at DESC`,
@@ -169,8 +204,9 @@ export class DatasetStore {
       createdByUserId: row.created_by_user_id ? String(row.created_by_user_id) : null,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
-      latestVersionNumber: row.latest_version_number !== null ? Number(row.latest_version_number) : undefined,
-      recordCount: row.record_count !== null ? Number(row.record_count) : undefined,
+      latestVersionNumber: row.latest_version_number !== null && row.latest_version_number !== undefined ? Number(row.latest_version_number) : undefined,
+      recordCount: row.record_count !== null && row.record_count !== undefined ? Number(row.record_count) : undefined,
+      approvedCount: row.approved_count !== null && row.approved_count !== undefined ? Number(row.approved_count) : 0,
     }));
   }
 
@@ -266,6 +302,7 @@ export class DatasetStore {
         explanation: [],
       }),
       validationStatus: String(row.validation_status ?? 'pending_review') as ValidationStatus,
+      generationSource: (row.generation_source === 'synthetic' ? 'synthetic' : 'space') as GenerationSource,
       reviewNotes: row.review_notes ? String(row.review_notes) : null,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
@@ -284,6 +321,7 @@ export class DatasetStore {
     sourceMetadata: Record<string, unknown>;
     qualityScores: QualityScores;
     validationStatus?: ValidationStatus;
+    generationSource?: GenerationSource;
     reviewNotes?: string | null;
   }): Promise<DatasetRecordRecord> {
     const recordId = input.recordId ?? `drec_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
@@ -291,9 +329,9 @@ export class DatasetStore {
     await this.execute(
       `INSERT INTO mi_dataset_records (
         record_id, dataset_id, version_id, tenant_id, external_id, prompt, completion,
-        context, source_metadata_json, quality_scores_json, validation_status, review_notes,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        context, source_metadata_json, quality_scores_json, validation_status, generation_source,
+        review_notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         recordId,
         input.datasetId,
@@ -306,6 +344,7 @@ export class DatasetStore {
         JSON.stringify(input.sourceMetadata),
         JSON.stringify(input.qualityScores),
         input.validationStatus ?? 'pending_review',
+        input.generationSource ?? 'space',
         input.reviewNotes ?? null,
         now,
         now,
@@ -326,7 +365,7 @@ export class DatasetStore {
     tenantId: string,
     datasetId: string,
     versionId?: string,
-    options?: {status?: ValidationStatus; limit?: number}
+    options?: {status?: ValidationStatus; generationSource?: GenerationSource; limit?: number}
   ): Promise<DatasetRecordRecord[]> {
     const clauses: string[] = ['tenant_id = ?', 'dataset_id = ?'];
     const params: unknown[] = [tenantId, datasetId];
@@ -338,7 +377,11 @@ export class DatasetStore {
       clauses.push('validation_status = ?');
       params.push(options.status);
     }
-    const limit = Math.max(1, Math.min(1000, options?.limit ?? 200));
+    if (options?.generationSource) {
+      clauses.push('generation_source = ?');
+      params.push(options.generationSource);
+    }
+    const limit = Math.max(1, Math.min(5000, options?.limit ?? 200));
     params.push(limit);
     const rows = await this.queryAll(
       `SELECT * FROM mi_dataset_records WHERE ${clauses.join(' AND ')} ORDER BY created_at DESC LIMIT ?`,

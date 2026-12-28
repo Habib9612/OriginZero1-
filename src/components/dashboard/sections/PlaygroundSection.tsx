@@ -405,7 +405,7 @@ export function PlaygroundSection({
                       onChange={(e) => setBypassCache(e.target.checked)}
                       className="accent-brand-accent"
                     />
-                    <span>Bypass GHOST Cache</span>
+                    <span>Bypass cache (GHOST)</span>
                   </label>
                   <label className="inline-flex items-center gap-2 cursor-pointer">
                     <input
@@ -414,7 +414,7 @@ export function PlaygroundSection({
                       onChange={(e) => setAllowBrowser(e.target.checked)}
                       className="accent-brand-accent"
                     />
-                    <span>Allow LIVE Browser Escalation</span>
+                    <span>Allow real browser (LIVE)</span>
                   </label>
                 </div>
 

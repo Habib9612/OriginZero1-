@@ -310,7 +310,7 @@ export function SourceIntelligencePanel({
               Source Intelligence Discovery
             </h4>
             <p className="mt-1 text-xs text-muted-foreground">
-              Probe robots.txt, sitemaps, llms.txt, RSS/Atom feeds, OpenAPI, and structured metadata over SSRF-pinned sockets.
+              Probe robots.txt, sitemaps, llms.txt, RSS/Atom feeds, OpenAPI, and structured metadata with private-address blocking enabled.
             </p>
           </div>
           <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-[11px] font-medium text-indigo-700">
@@ -370,7 +370,7 @@ export function SourceIntelligencePanel({
               Registered Domain Profiles
             </h4>
             <p className="text-xs text-muted-foreground">
-              Tenant-scoped reliability, quality, and capability metrics persisted in SQLite.
+              Reliability, quality, and capability metrics private to your workspace.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -429,7 +429,7 @@ export function SourceIntelligencePanel({
                     <td className="py-3 tabular-nums text-muted-foreground">
                       {d.avgLatencyMs} / {d.p95LatencyMs} ms
                     </td>
-                    <td className="py-3 tabular-nums">{d.avgQualityScore}/100</td>
+                    <td className="py-3 tabular-nums">Quality: {d.avgQualityScore}/100</td>
                     <td className="py-3 tabular-nums">
                       {d.confidence.toFixed(2)} ({d.confidenceLabel})
                     </td>
@@ -444,7 +444,7 @@ export function SourceIntelligencePanel({
               {domains.length === 0 && (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-muted-foreground">
-                    No domain profiles observed yet. Run a retrieval in the Playground or run Discovery above.
+                    We learn how each website behaves as you use it. Retrieve a few pages and profiles will appear here.
                   </td>
                 </tr>
               )}
@@ -598,7 +598,7 @@ export function SourceIntelligencePanel({
                       <td className="p-3 tabular-nums text-muted-foreground">
                         {pp.avgLatencyMs} / {pp.p95LatencyMs} ms
                       </td>
-                      <td className="p-3 tabular-nums">{pp.avgQualityScore}/100</td>
+                      <td className="p-3 tabular-nums">Quality: {pp.avgQualityScore}/100</td>
                       <td className="p-3 tabular-nums">{pp.browserEscalationCount}</td>
                     </tr>
                   ))}

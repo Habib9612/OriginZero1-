@@ -1,9 +1,10 @@
-from typing import Any, Dict, Literal
+from typing import Any, Dict, List, Literal, Optional
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from extractors import UnsupportedEngineError, extract_from_html, get_available_engines
+from synthesizer import SUPPORTED_MODES, is_distilabel_installed, synthesize_dataset
 from security import (
     allow_loopback_metadata_urls,
     get_max_html_bytes,
@@ -53,6 +54,23 @@ class LegacyExtractUrlRequest(BaseModel):
     output_format: str = Field("markdown")
 
 
+class SeedRecord(BaseModel):
+    prompt: str = Field(..., min_length=1, max_length=4000)
+    completion: str = Field(..., min_length=1, max_length=8000)
+    context: Optional[str] = Field(None, max_length=8000)
+
+
+class SynthesizeDatasetRequest(BaseModel):
+    mode: Literal["instruction_augmentation", "hard_negative_mining", "claim_backed_qa"] = Field(
+        "instruction_augmentation"
+    )
+    count: int = Field(10, ge=1, le=200)
+    dataset_name: Optional[str] = Field(None, max_length=200)
+    seeds: List[SeedRecord] = Field(default_factory=list, max_length=100)
+    eval_run_id: Optional[str] = Field(None, max_length=120)
+    injected_completions: Optional[List[str]] = Field(None, max_length=200)
+
+
 @app.get("/health")
 def health_check() -> Dict[str, Any]:
     return {
@@ -61,6 +79,8 @@ def health_check() -> Dict[str, Any]:
         "mode": "pure_html_extraction",
         "egress_enabled": False,
         "engines": get_available_engines(),
+        "synthesizer_modes": SUPPORTED_MODES,
+        "distilabel_installed": is_distilabel_installed(),
         "max_html_bytes": get_max_html_bytes(),
     }
 
@@ -102,3 +122,26 @@ def deprecated_extract_url_endpoint(_payload: LegacyExtractUrlRequest) -> Dict[s
             "submit already-fetched HTML to POST /v1/extract-html."
         ),
     )
+
+
+@app.post("/v1/synthesize-dataset", dependencies=[Depends(verify_internal_token)])
+def synthesize_dataset_endpoint(payload: SynthesizeDatasetRequest) -> Dict[str, Any]:
+    """Generate synthetic training record candidates strictly zero-egress."""
+    try:
+        return synthesize_dataset(
+            mode=payload.mode,
+            count=payload.count,
+            seeds=[s.model_dump() for s in payload.seeds],
+            dataset_name=payload.dataset_name,
+            injected_completions=payload.injected_completions,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Synthetic generation failed: {type(exc).__name__}",
+        ) from exc

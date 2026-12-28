@@ -46,6 +46,21 @@ function isLocalAllowed(options?: EndpointGuardOptions): boolean {
   );
 }
 
+function getConfiguredTrustedServiceOrigin(provider: ProviderId): string | null {
+  const raw =
+    provider === 'litellm'
+      ? process.env.LITELLM_PROXY_URL
+      : provider === 'llamafactory'
+        ? process.env.LLAMAFACTORY_API_URL
+        : undefined;
+  if (!raw?.trim()) return null;
+  try {
+    return new URL(raw.trim()).origin.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 export async function validateModelEndpointUrl(
   provider: ProviderId,
   rawUrl: string,
@@ -74,7 +89,11 @@ export async function validateModelEndpointUrl(
   }
 
   const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  const allowLocal = isLocalAllowed(options);
+  const trustedServiceOrigin = getConfiguredTrustedServiceOrigin(provider);
+  const isTrustedConfiguredSidecar = Boolean(
+    trustedServiceOrigin && parsed.origin.toLowerCase() === trustedServiceOrigin
+  );
+  const allowLocal = isLocalAllowed(options) || isTrustedConfiguredSidecar;
 
   // Cloud official providers: require HTTPS and strict official host allowlist
   // (unless explicitly overridden in loopback tests)
@@ -97,9 +116,9 @@ export async function validateModelEndpointUrl(
     }
   }
 
-  // Require HTTPS for custom remote hosts unless loopback/local opt-in is active
+  // Require HTTPS for custom remote hosts unless loopback/local opt-in or exact configured sidecar is active
   const isLoopback = host === 'localhost' || host === '127.0.0.1' || host === '::1';
-  if (parsed.protocol === 'http:' && !(isLoopback && allowLocal)) {
+  if (parsed.protocol === 'http:' && !(isLoopback && allowLocal) && !isTrustedConfiguredSidecar) {
     throw new ModelGatewayError(
       'Custom model endpoints must use https:// unless local endpoints are explicitly enabled.',
       400,
@@ -118,6 +137,12 @@ export async function validateModelEndpointUrl(
       403,
       'SSRF_BLOCKED'
     );
+  }
+
+  // Exact operator-configured Docker sidecar URLs (LITELLM_PROXY_URL / LLAMAFACTORY_API_URL)
+  // bypass public-IP check only for that exact origin; metadata addresses remain blocked above.
+  if (isTrustedConfiguredSidecar) {
+    return {url: parsed};
   }
 
   try {

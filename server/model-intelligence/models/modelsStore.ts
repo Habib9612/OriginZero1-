@@ -133,6 +133,8 @@ CREATE TABLE IF NOT EXISTS mi_model_usage (
   total_latency_ms INTEGER NOT NULL DEFAULT 0,
   retrieval_result_count INTEGER NOT NULL DEFAULT 0,
   estimated_cost_usd REAL,
+  actual_cost_usd REAL,
+  cost_source TEXT,
   error_code TEXT,
   created_at TEXT NOT NULL
 );
@@ -167,8 +169,21 @@ DROP TABLE IF EXISTS mi_model_configs;
 DROP TABLE IF EXISTS mi_model_credentials;
 `;
 
+function ensureSqliteModelsColumns(db: DatabaseSync): void {
+  const cols = new Set(
+    (db.prepare(`PRAGMA table_info(mi_model_usage)`).all() as Array<{name: string}>).map((c) => c.name)
+  );
+  if (!cols.has('actual_cost_usd')) {
+    db.exec(`ALTER TABLE mi_model_usage ADD COLUMN actual_cost_usd REAL`);
+  }
+  if (!cols.has('cost_source')) {
+    db.exec(`ALTER TABLE mi_model_usage ADD COLUMN cost_source TEXT`);
+  }
+}
+
 export function applySqliteModelsSchema(db: DatabaseSync): void {
   db.exec(SQLITE_MODELS_UP_SQL);
+  ensureSqliteModelsColumns(db);
 }
 
 export function rollbackSqliteModelsSchema(db: DatabaseSync): void {
@@ -329,6 +344,11 @@ function mapUsageRow(row: Record<string, any>): ModelUsageRecord {
       row.estimated_cost_usd === null || row.estimated_cost_usd === undefined
         ? null
         : Number(row.estimated_cost_usd),
+    actualCostUsd:
+      row.actual_cost_usd === null || row.actual_cost_usd === undefined
+        ? null
+        : Number(row.actual_cost_usd),
+    costSource: row.cost_source ? String(row.cost_source) : null,
     errorCode: row.error_code ? String(row.error_code) : null,
     createdAt: String(row.created_at),
   };
@@ -790,8 +810,8 @@ export class ModelsStore {
         usage_id, tenant_id, project_id, workspace_id, conversation_id, request_id,
         model_id, provider, model_name, actor_type, actor_id, input_tokens, output_tokens,
         retrieval_latency_ms, inference_latency_ms, total_latency_ms, retrieval_result_count,
-        estimated_cost_usd, error_code, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        estimated_cost_usd, actual_cost_usd, cost_source, error_code, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         usageId,
         input.tenantId,
@@ -811,6 +831,8 @@ export class ModelsStore {
         Math.max(0, Math.round(input.totalLatencyMs)),
         Math.max(0, Math.round(input.retrievalResultCount)),
         input.estimatedCostUsd,
+        input.actualCostUsd ?? null,
+        input.costSource ?? null,
         input.errorCode ?? null,
         createdAt,
       ]
@@ -838,6 +860,7 @@ export class ModelsStore {
     totalInputTokens: number | null;
     totalOutputTokens: number | null;
     totalEstimatedCostUsd: number | null;
+    totalActualCostUsd: number | null;
     avgLatencyMs: number;
     byProvider: Array<{
       provider: ProviderId;
@@ -845,7 +868,18 @@ export class ModelsStore {
       inputTokens: number | null;
       outputTokens: number | null;
       estimatedCostUsd: number | null;
+      actualCostUsd: number | null;
       errors: number;
+    }>;
+    byModel: Array<{
+      modelId: string | null;
+      provider: ProviderId;
+      modelName: string;
+      requests: number;
+      actualCostUsd: number | null;
+      avgActualCostPerRequestUsd: number | null;
+      estimatedCostUsd: number | null;
+      costSource: string;
     }>;
     recent: ModelUsageRecord[];
   }> {
@@ -867,6 +901,7 @@ export class ModelsStore {
     let totalInput: number | null = null;
     let totalOutput: number | null = null;
     let totalCost: number | null = null;
+    let totalActualCost: number | null = null;
     let latencySum = 0;
     let errorCount = 0;
 
@@ -878,7 +913,22 @@ export class ModelsStore {
         inputTokens: number | null;
         outputTokens: number | null;
         estimatedCostUsd: number | null;
+        actualCostUsd: number | null;
         errors: number;
+      }
+    >();
+
+    const modelMap = new Map<
+      string,
+      {
+        modelId: string | null;
+        provider: ProviderId;
+        modelName: string;
+        requests: number;
+        actualCostCount: number;
+        actualCostUsd: number | null;
+        estimatedCostUsd: number | null;
+        costSource: string;
       }
     >();
 
@@ -888,6 +938,9 @@ export class ModelsStore {
       if (r.inputTokens !== null) totalInput = (totalInput ?? 0) + r.inputTokens;
       if (r.outputTokens !== null) totalOutput = (totalOutput ?? 0) + r.outputTokens;
       if (r.estimatedCostUsd !== null) totalCost = (totalCost ?? 0) + r.estimatedCostUsd;
+      if (r.actualCostUsd !== null && r.actualCostUsd !== undefined) {
+        totalActualCost = (totalActualCost ?? 0) + r.actualCostUsd;
+      }
 
       let p = providerMap.get(r.provider);
       if (!p) {
@@ -897,6 +950,7 @@ export class ModelsStore {
           inputTokens: null,
           outputTokens: null,
           estimatedCostUsd: null,
+          actualCostUsd: null,
           errors: 0,
         };
         providerMap.set(r.provider, p);
@@ -908,6 +962,34 @@ export class ModelsStore {
       if (r.estimatedCostUsd !== null) {
         p.estimatedCostUsd = (p.estimatedCostUsd ?? 0) + r.estimatedCostUsd;
       }
+      if (r.actualCostUsd !== null && r.actualCostUsd !== undefined) {
+        p.actualCostUsd = (p.actualCostUsd ?? 0) + r.actualCostUsd;
+      }
+
+      const mKey = r.modelId || `${r.provider}:${r.modelName}`;
+      let m = modelMap.get(mKey);
+      if (!m) {
+        m = {
+          modelId: r.modelId,
+          provider: r.provider,
+          modelName: r.modelName,
+          requests: 0,
+          actualCostCount: 0,
+          actualCostUsd: null,
+          estimatedCostUsd: null,
+          costSource: r.costSource || (r.estimatedCostUsd !== null ? 'modeled' : 'unknown'),
+        };
+        modelMap.set(mKey, m);
+      }
+      m.requests++;
+      if (r.actualCostUsd !== null && r.actualCostUsd !== undefined) {
+        m.actualCostUsd = (m.actualCostUsd ?? 0) + r.actualCostUsd;
+        m.actualCostCount++;
+        m.costSource = r.costSource || 'litellm';
+      }
+      if (r.estimatedCostUsd !== null) {
+        m.estimatedCostUsd = (m.estimatedCostUsd ?? 0) + r.estimatedCostUsd;
+      }
     }
 
     return {
@@ -916,11 +998,26 @@ export class ModelsStore {
       totalInputTokens: totalInput,
       totalOutputTokens: totalOutput,
       totalEstimatedCostUsd: totalCost !== null ? Number(totalCost.toFixed(6)) : null,
+      totalActualCostUsd: totalActualCost !== null ? Number(totalActualCost.toFixed(6)) : null,
       avgLatencyMs: records.length > 0 ? Math.round(latencySum / records.length) : 0,
       byProvider: Array.from(providerMap.values()).map((p) => ({
         ...p,
         estimatedCostUsd:
           p.estimatedCostUsd !== null ? Number(p.estimatedCostUsd.toFixed(6)) : null,
+        actualCostUsd: p.actualCostUsd !== null ? Number(p.actualCostUsd.toFixed(6)) : null,
+      })),
+      byModel: Array.from(modelMap.values()).map((m) => ({
+        modelId: m.modelId,
+        provider: m.provider,
+        modelName: m.modelName,
+        requests: m.requests,
+        actualCostUsd: m.actualCostUsd !== null ? Number(m.actualCostUsd.toFixed(6)) : null,
+        avgActualCostPerRequestUsd:
+          m.actualCostUsd !== null && m.actualCostCount > 0
+            ? Number((m.actualCostUsd / m.actualCostCount).toFixed(6))
+            : null,
+        estimatedCostUsd: m.estimatedCostUsd !== null ? Number(m.estimatedCostUsd.toFixed(6)) : null,
+        costSource: m.costSource,
       })),
       recent: records.slice(0, limit),
     };

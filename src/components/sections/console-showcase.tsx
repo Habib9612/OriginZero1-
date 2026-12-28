@@ -52,7 +52,7 @@ const TABS: Array<{
     label: 'MCP & Discovery',
     route: '/console/mcp',
     icon: Bot,
-    description: 'Six Streamable HTTP MCP tools, header-only auth setup, and live AI Discovery audits.',
+    description: 'Six MCP tools, header-only auth setup, and live AI Discovery audits.',
   },
 ];
 

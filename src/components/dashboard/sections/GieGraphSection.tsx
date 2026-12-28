@@ -157,7 +157,7 @@ export function GieGraphSection() {
     return (
       <GieDisabledEmptyState
         title="Evidence-Backed Knowledge Graph"
-        description="Explore bitemporal relationship assertions, bounded multi-hop graph traversals, extracted relationship candidates, and review queues."
+        description="Explore relationships that track when facts were true, multi-step graph links, extracted candidates, and review queues."
         onRetry={() => {
           setDisabled(false);
           void reloadStatus();

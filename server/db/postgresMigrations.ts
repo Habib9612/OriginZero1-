@@ -168,6 +168,12 @@ export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
       sql: loadMigrationFile(path.join('migrations', '020_organization_product_intent.up.sql')),
       downSql: loadMigrationFile(path.join('migrations', '020_organization_product_intent.down.sql')),
     },
+    {
+      version: 21,
+      name: '021_model_studio_oss_integrations',
+      sql: loadMigrationFile(path.join('migrations', '021_model_studio_oss_integrations.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '021_model_studio_oss_integrations.down.sql')),
+    },
   ];
 }
 

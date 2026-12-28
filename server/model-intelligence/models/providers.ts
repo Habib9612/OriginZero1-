@@ -96,6 +96,32 @@ export const PROVIDER_CATALOG: ProviderDescriptor[] = [
     suggestedModels: [],
     notes: 'Connects to self-hosted Ollama /api/chat (NDJSON streaming). Local loopback requires ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS=true.',
   },
+  {
+    id: 'litellm',
+    displayName: 'LiteLLM Proxy',
+    implemented: true,
+    requiresApiKey: false,
+    requiresEndpointUrl: false,
+    defaultEndpointUrl: null,
+    authHeaderType: 'optional_bearer',
+    supportsStreaming: true,
+    supportsToolCalling: true,
+    suggestedModels: ['gpt-4o-mini', 'claude-sonnet-4-20250514', 'gemini/gemini-2.5-flash'],
+    notes: 'Routes through the optional LiteLLM proxy sidecar and captures real per-request cost via x-litellm-response-cost. Requires LITELLM_ENABLED=true.',
+  },
+  {
+    id: 'llamafactory',
+    displayName: 'LLaMA-Factory (Local Adapter)',
+    implemented: true,
+    requiresApiKey: false,
+    requiresEndpointUrl: false,
+    defaultEndpointUrl: null,
+    authHeaderType: 'optional_bearer',
+    supportsStreaming: true,
+    supportsToolCalling: 'unknown',
+    suggestedModels: [],
+    notes: 'Serves local LoRA/QLoRA adapters via llamafactory-cli api (OpenAI-compatible). Requires LLAMAFACTORY_ENABLED=true and a GPU host.',
+  },
 ];
 
 function trimTrailingSlash(url: string): string {
@@ -207,7 +233,7 @@ export class OpenAiCompatibleProvider implements ModelProvider {
   private readonly guardOptions: EndpointGuardOptions;
 
   constructor(
-    id: 'openai' | 'openai_compatible',
+    id: 'openai' | 'openai_compatible' | 'litellm' | 'llamafactory',
     displayName: string,
     defaultBaseUrl: string | null,
     requireKey: boolean,
@@ -230,8 +256,16 @@ export class OpenAiCompatibleProvider implements ModelProvider {
     return {valid: true};
   }
 
-  private resolveChatUrl(endpointUrl?: string | null): string {
-    const raw = trimTrailingSlash((endpointUrl || this.defaultBaseUrl || '').trim());
+  protected resolveDefaultBaseUrl(): string {
+    return this.defaultBaseUrl || '';
+  }
+
+  protected resolveEffectiveApiKey(apiKey?: string | null): string | null {
+    return apiKey?.trim() || null;
+  }
+
+  protected resolveChatUrl(endpointUrl?: string | null): string {
+    const raw = trimTrailingSlash((endpointUrl || this.resolveDefaultBaseUrl()).trim());
     if (raw.endsWith('/chat/completions')) return raw;
     if (raw.endsWith('/v1')) return `${raw}/chat/completions`;
     return `${raw}/v1/chat/completions`;
@@ -272,8 +306,9 @@ export class OpenAiCompatibleProvider implements ModelProvider {
     const start = performance.now();
     const url = this.resolveChatUrl(request.endpointUrl);
     const headers: Record<string, string> = {'content-type': 'application/json'};
-    if (request.apiKey?.trim()) {
-      headers.authorization = `Bearer ${request.apiKey.trim()}`;
+    const effectiveKey = this.resolveEffectiveApiKey(request.apiKey);
+    if (effectiveKey) {
+      headers.authorization = `Bearer ${effectiveKey}`;
     }
 
     const body = JSON.stringify({
@@ -301,7 +336,7 @@ export class OpenAiCompatibleProvider implements ModelProvider {
         request.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES
       );
       if (!response.ok) {
-        throw toSafeProviderHttpError(response.status, text, request.apiKey);
+        throw toSafeProviderHttpError(response.status, text, effectiveKey);
       }
       const data = JSON.parse(text) as any;
       const choice = data?.choices?.[0];
@@ -311,6 +346,7 @@ export class OpenAiCompatibleProvider implements ModelProvider {
         outputTokens:
           typeof data?.usage?.completion_tokens === 'number' ? data.usage.completion_tokens : null,
       };
+      const headerCost = this.extractActualCostUsd(response, data);
       return {
         provider: this.id,
         modelName: typeof data?.model === 'string' ? data.model : request.modelName,
@@ -318,11 +354,16 @@ export class OpenAiCompatibleProvider implements ModelProvider {
         finishReason: typeof choice?.finish_reason === 'string' ? choice.finish_reason : null,
         usage,
         latencyMs: Math.round(performance.now() - start),
-        estimatedCostUsd: null,
+        estimatedCostUsd: headerCost,
+        ...(headerCost !== null ? {actualCostUsd: headerCost, costSource: 'litellm' as const} : {}),
       };
     } finally {
       cleanup();
     }
+  }
+
+  protected extractActualCostUsd(_response: {headers: {get(name: string): string | null}}, _data: any): number | null {
+    return null;
   }
 
   async *stream(request: ModelCompletionRequest): AsyncGenerator<ModelStreamChunk, void, unknown> {
@@ -941,6 +982,72 @@ export class OllamaProvider implements ModelProvider {
   }
 }
 
+export class LiteLlmProvider extends OpenAiCompatibleProvider {
+  constructor(guardOptions: EndpointGuardOptions = {}) {
+    super('litellm', 'LiteLLM Proxy', null, false, guardOptions);
+  }
+
+  protected override resolveDefaultBaseUrl(): string {
+    return (process.env.LITELLM_PROXY_URL || '').trim();
+  }
+
+  protected override resolveEffectiveApiKey(apiKey?: string | null): string | null {
+    return apiKey?.trim() || process.env.LITELLM_MASTER_KEY?.trim() || null;
+  }
+
+  override validateConfig(config: {modelName: string; endpointUrl?: string | null; apiKey?: string | null}) {
+    if (!config.modelName?.trim()) return {valid: false, error: 'Model name is required.'};
+    const base = (config.endpointUrl || this.resolveDefaultBaseUrl()).trim();
+    if (!base) {
+      return {valid: false, error: 'LITELLM_PROXY_URL or an endpoint URL is required for LiteLLM.'};
+    }
+    return {valid: true};
+  }
+
+  protected override extractActualCostUsd(
+    response: {headers: {get(name: string): string | null}},
+    data: any
+  ): number | null {
+    const rawHeader =
+      response.headers.get('x-litellm-response-cost') ??
+      response.headers.get('X-LiteLLM-Response-Cost');
+    if (rawHeader !== null && rawHeader.trim() !== '') {
+      const parsed = Number(rawHeader.trim());
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        return Number(parsed.toFixed(6));
+      }
+    }
+    const hiddenCost = data?._hidden_params?.response_cost ?? data?.response_cost;
+    if (typeof hiddenCost === 'number' && Number.isFinite(hiddenCost) && hiddenCost >= 0) {
+      return Number(hiddenCost.toFixed(6));
+    }
+    return null;
+  }
+}
+
+export class LlamaFactoryModelProvider extends OpenAiCompatibleProvider {
+  constructor(guardOptions: EndpointGuardOptions = {}) {
+    super('llamafactory', 'LLaMA-Factory (Local Adapter)', null, false, guardOptions);
+  }
+
+  protected override resolveDefaultBaseUrl(): string {
+    return (process.env.LLAMAFACTORY_API_URL || '').trim();
+  }
+
+  protected override resolveEffectiveApiKey(apiKey?: string | null): string | null {
+    return apiKey?.trim() || process.env.LLAMAFACTORY_API_TOKEN?.trim() || null;
+  }
+
+  override validateConfig(config: {modelName: string; endpointUrl?: string | null; apiKey?: string | null}) {
+    if (!config.modelName?.trim()) return {valid: false, error: 'Adapter/model name is required.'};
+    const base = (config.endpointUrl || this.resolveDefaultBaseUrl()).trim();
+    if (!base) {
+      return {valid: false, error: 'LLAMAFACTORY_API_URL or an endpoint URL is required for LLaMA-Factory.'};
+    }
+    return {valid: true};
+  }
+}
+
 export function createProviderRegistry(
   guardOptions: EndpointGuardOptions = {}
 ): Map<ProviderId, ModelProvider> {
@@ -956,5 +1063,7 @@ export function createProviderRegistry(
     new OpenAiCompatibleProvider('openai_compatible', 'OpenAI-Compatible', null, false, guardOptions)
   );
   map.set('ollama', new OllamaProvider(guardOptions));
+  map.set('litellm', new LiteLlmProvider(guardOptions));
+  map.set('llamafactory', new LlamaFactoryModelProvider(guardOptions));
   return map;
 }

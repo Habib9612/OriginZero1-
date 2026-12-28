@@ -16,21 +16,31 @@ import {
   safeProviderFetch,
   type EndpointGuardOptions,
 } from '../models/endpointGuard.ts';
+import {
+  convertToAlpacaJson,
+  convertToShareGptJson,
+  normalizeSplitRatio,
+  splitRecords,
+} from '../datasets/datasetExporter.ts';
 import type {ModelConfigRecord} from '../models/types.ts';
 import type {MeteringService} from '../commercial/meteringService.ts';
 import type {QuotaEngine} from '../commercial/quotaEngine.ts';
 import {FinetuningStore} from './finetuningStore.ts';
 import {
   FinetuneError,
+  deriveFinetuneErrorHint,
   isCompatibleFinetuneModel,
+  isFinetuneProviderEnabled,
   isFinetuningEnabled,
   isSupportedFinetuneProvider,
   isTerminalFinetuneStatus,
   mapProviderFinetuneStatus,
   type CreateFinetuneJobInput,
+  type FinetuneDatasetFormat,
   type FinetuneHyperparameters,
   type FinetuneJobRecord,
   type FinetuneMetrics,
+  type FinetunePreflightResult,
   type FinetuneProviderId,
 } from './types.ts';
 
@@ -45,17 +55,36 @@ export interface FinetuningServiceDeps {
   meteringService?: MeteringService;
   guardOptions?: EndpointGuardOptions;
   env?: NodeJS.ProcessEnv;
+  onJobSucceeded?: (
+    job: FinetuneJobRecord,
+    userId?: string | null
+  ) => Promise<{runId?: string} | void>;
 }
 
-function normalizeOpenAiApiBase(provider: FinetuneProviderId, endpointUrl: string | null): string {
-  const raw = (endpointUrl?.trim() || (provider === 'openai' ? DEFAULT_OPENAI_API_BASE : '')).replace(
-    /\/+$/,
-    ''
-  );
+function normalizeOpenAiApiBase(
+  provider: FinetuneProviderId,
+  endpointUrl: string | null,
+  env: NodeJS.ProcessEnv = process.env
+): string {
+  const fallbackBase =
+    provider === 'openai'
+      ? DEFAULT_OPENAI_API_BASE
+      : provider === 'litellm'
+        ? env.LITELLM_PROXY_URL?.trim() || ''
+        : provider === 'llamafactory'
+          ? env.LLAMAFACTORY_API_URL?.trim() || ''
+          : '';
+  const raw = (endpointUrl?.trim() || fallbackBase).replace(/\/+$/, '');
   if (!raw) {
+    const label =
+      provider === 'litellm'
+        ? 'LITELLM_PROXY_URL'
+        : provider === 'llamafactory'
+          ? 'LLAMAFACTORY_API_URL'
+          : 'endpointUrl';
     throw new FinetuneError(
-      'An endpoint URL is required for openai_compatible fine-tuning providers.',
-      400,
+      `An endpoint URL (${label}) is required for ${provider} fine-tuning.`,
+      provider === 'litellm' || provider === 'llamafactory' ? 503 : 400,
       'INVALID_ENDPOINT'
     );
   }
@@ -174,12 +203,20 @@ function extractMetricsFromProvider(
       : existing.estimatedFinish ?? null;
   const providerStatus = data.status ? String(data.status) : existing.providerStatus ?? null;
 
+  const progressPct =
+    typeof data.progress === 'number' && Number.isFinite(data.progress)
+      ? Math.max(0, Math.min(100, Math.round(data.progress <= 1 ? data.progress * 100 : data.progress)))
+      : typeof data.progress_pct === 'number' && Number.isFinite(data.progress_pct)
+        ? Math.max(0, Math.min(100, Math.round(data.progress_pct)))
+        : existing.progressPct ?? null;
+
   return {
     ...existing,
     trainedTokens,
     resultFiles,
     trainingLoss,
     validationLoss,
+    progressPct,
     estimatedFinish,
     providerStatus,
   };
@@ -199,6 +236,37 @@ function extractCostFromProvider(data: Record<string, any>, existing: number | n
   return existing;
 }
 
+function estimateFinetuneCostUsd(
+  provider: FinetuneProviderId,
+  trainRecords: number,
+  epochs: number,
+  avgCharsPerRecord: number
+): {estimatedCostUsd: number; costSource: 'litellm' | 'modeled'; costNote: string} {
+  const estTokensPerRecord = Math.max(32, Math.round(avgCharsPerRecord / 4));
+  const totalTrainTokens = Math.max(0, trainRecords) * estTokensPerRecord * Math.max(1, epochs);
+  if (provider === 'llamafactory') {
+    return {
+      estimatedCostUsd: 0,
+      costSource: 'modeled',
+      costNote: 'Self-hosted GPU compute via LLaMA-Factory (modeled: $0.00 API fee).',
+    };
+  }
+  const ratePer1k = provider === 'litellm' ? 0.003 : provider === 'openai' ? 0.008 : 0.005;
+  const cost = Number(((totalTrainTokens / 1000) * ratePer1k).toFixed(4));
+  if (provider === 'litellm') {
+    return {
+      estimatedCostUsd: cost,
+      costSource: 'litellm',
+      costNote: `Estimated via LiteLLM routing (${totalTrainTokens.toLocaleString()} est. train tokens @ $${ratePer1k}/1k). Actual spend captured on response.`,
+    };
+  }
+  return {
+    estimatedCostUsd: cost,
+    costSource: 'modeled',
+    costNote: `Modeled estimate (${totalTrainTokens.toLocaleString()} est. train tokens @ $${ratePer1k}/1k). Provider invoice may vary.`,
+  };
+}
+
 export class FinetuningService {
   readonly store: FinetuningStore;
   readonly datasetService: DatasetService;
@@ -208,6 +276,7 @@ export class FinetuningService {
   private readonly meteringService?: MeteringService;
   private readonly guardOptions?: EndpointGuardOptions;
   private readonly env: NodeJS.ProcessEnv;
+  private readonly onJobSucceeded?: FinetuningServiceDeps['onJobSucceeded'];
 
   constructor(deps: FinetuningServiceDeps) {
     this.store = deps.store ?? new FinetuningStore();
@@ -218,13 +287,51 @@ export class FinetuningService {
     this.meteringService = deps.meteringService;
     this.guardOptions = deps.guardOptions;
     this.env = deps.env ?? process.env;
+    this.onJobSucceeded = deps.onJobSucceeded;
   }
 
   isEnabled(): boolean {
     return isFinetuningEnabled(this.env);
   }
 
-  private assertEnabled(): void {
+  getProviderCapabilities(): {
+    finetuning: boolean;
+    openai: boolean;
+    openai_compatible: boolean;
+    litellm: boolean;
+    llamafactory: boolean;
+  } {
+    const ft = isFinetuningEnabled(this.env);
+    return {
+      finetuning: ft,
+      openai: ft,
+      openai_compatible: ft,
+      litellm: isFinetuneProviderEnabled('litellm', this.env),
+      llamafactory: isFinetuneProviderEnabled('llamafactory', this.env),
+    };
+  }
+
+  private assertProviderEnabled(provider: FinetuneProviderId): void {
+    if (provider === 'litellm') {
+      if (!isFinetuneProviderEnabled('litellm', this.env)) {
+        throw new FinetuneError(
+          'LiteLLM fine-tuning is disabled. Set LITELLM_ENABLED=true to enable.',
+          503,
+          'LITELLM_DISABLED'
+        );
+      }
+      return;
+    }
+    if (provider === 'llamafactory') {
+      if (!isFinetuneProviderEnabled('llamafactory', this.env)) {
+        throw new FinetuneError(
+          'LLaMA-Factory local training is disabled. Set LLAMAFACTORY_ENABLED=true to enable.',
+          503,
+          'LLAMAFACTORY_DISABLED'
+        );
+      }
+      return;
+    }
     if (!this.isEnabled()) {
       throw new FinetuneError(
         'Provider fine-tuning is disabled. Set ORIGINZERO_FINETUNING_ENABLED=true to enable.',
@@ -234,9 +341,152 @@ export class FinetuningService {
     }
   }
 
+  private assertAnyEnabled(): void {
+    const caps = this.getProviderCapabilities();
+    if (!caps.finetuning && !caps.litellm && !caps.llamafactory) {
+      throw new FinetuneError(
+        'Provider fine-tuning is disabled. Set ORIGINZERO_FINETUNING_ENABLED=true (or LITELLM_ENABLED / LLAMAFACTORY_ENABLED) to enable.',
+        503,
+        'FINETUNING_DISABLED'
+      );
+    }
+  }
+
   async listCompatibleModels(tenantId: string): Promise<ModelConfigRecord[]> {
     const models = await this.modelsService.store.listModelConfigs(tenantId, {includeDisabled: false});
-    return models.filter(isCompatibleFinetuneModel);
+    return models.filter((m) => isCompatibleFinetuneModel(m, this.env));
+  }
+
+  async runPreflight(
+    tenantId: string,
+    input: {
+      datasetId: string;
+      versionId?: string;
+      provider?: string;
+      modelId?: string;
+      baseModel?: string;
+      valSplitRatio?: number;
+      hyperparameters?: FinetuneHyperparameters;
+    }
+  ): Promise<FinetunePreflightResult> {
+    const datasetId = input.datasetId?.trim();
+    if (!datasetId) {
+      throw new FinetuneError('datasetId is required for pre-flight check.', 400, 'VALIDATION_ERROR');
+    }
+
+    const requestedProvider = input.provider?.trim() || 'openai';
+    const provider: FinetuneProviderId = isSupportedFinetuneProvider(requestedProvider)
+      ? requestedProvider
+      : 'openai';
+
+    const versions = await this.datasetService.store.listVersions(tenantId, datasetId);
+    if (versions.length === 0) {
+      throw new FinetuneError('Dataset not found or has no versions.', 404, 'VERSION_NOT_FOUND');
+    }
+    const targetVersion = input.versionId?.trim()
+      ? versions.find((v) => v.versionId === input.versionId?.trim())
+      : versions[0];
+    if (!targetVersion) {
+      throw new FinetuneError('Dataset version not found.', 404, 'VERSION_NOT_FOUND');
+    }
+
+    const records = await this.datasetService.store.listRecords(
+      tenantId,
+      datasetId,
+      targetVersion.versionId,
+      {limit: 5000}
+    );
+    const governed = records.filter(
+      (r) => !r.sourceMetadata.isTrainingBlocked && r.sourceMetadata.governanceState === 'INCLUDED'
+    );
+    const approved = governed.filter((r) => r.validationStatus === 'approved');
+    const valSplitRatio = normalizeSplitRatio(input.valSplitRatio);
+    const partitioned = splitRecords(approved, 'all', valSplitRatio);
+
+    let high = 0;
+    let medium = 0;
+    let low = 0;
+    let scoreSum = 0;
+    let charSum = 0;
+    for (const r of approved) {
+      const s = Number(r.qualityScores?.overallScore ?? 0);
+      scoreSum += s;
+      charSum += (r.prompt?.length ?? 0) + (r.completion?.length ?? 0) + (r.context?.length ?? 0);
+      if (s >= 80) high += 1;
+      else if (s >= 60) medium += 1;
+      else low += 1;
+    }
+    const avgScore = approved.length > 0 ? Math.round((scoreSum / approved.length) * 10) / 10 : 0;
+    const avgChars = approved.length > 0 ? Math.round(charSum / approved.length) : 256;
+    const epochs =
+      typeof input.hyperparameters?.nEpochs === 'number' && input.hyperparameters.nEpochs >= 1
+        ? input.hyperparameters.nEpochs
+        : 3;
+
+    const costInfo = estimateFinetuneCostUsd(provider, partitioned.train.length, epochs, avgChars);
+    const blockingIssues: string[] = [];
+    const warnings: string[] = [];
+
+    if (!isSupportedFinetuneProvider(requestedProvider)) {
+      blockingIssues.push(`Unsupported provider "${requestedProvider}".`);
+    } else if (!isFinetuneProviderEnabled(provider, this.env)) {
+      const flag =
+        provider === 'litellm'
+          ? 'LITELLM_ENABLED'
+          : provider === 'llamafactory'
+            ? 'LLAMAFACTORY_ENABLED'
+            : 'ORIGINZERO_FINETUNING_ENABLED';
+      blockingIssues.push(`Provider "${provider}" is disabled. Enable ${flag}=true to submit jobs.`);
+    }
+
+    if (approved.length === 0) {
+      blockingIssues.push('No approved, governance-cleared records found in this dataset version.');
+    } else if (approved.length < 10) {
+      warnings.push(
+        `Only ${approved.length} approved record(s) found. Providers typically recommend at least 10 examples for reliable tuning.`
+      );
+    }
+
+    if (partitioned.val.length === 0 && approved.length > 0) {
+      warnings.push('Need at least 2 approved records to reserve a held-out validation split.');
+    }
+
+    const baseModel = input.baseModel?.trim() || (provider === 'llamafactory' ? 'meta-llama/Llama-3.1-8B-Instruct' : 'gpt-4o-mini');
+    if (!baseModel) {
+      blockingIssues.push('A base model identifier is required.');
+    }
+
+    const syntheticPending = records.filter(
+      (r) => r.generationSource === 'synthetic' && r.validationStatus === 'pending_review'
+    ).length;
+    if (syntheticPending > 0) {
+      warnings.push(
+        `${syntheticPending} synthetic record(s) are still pending human review and excluded from export.`
+      );
+    }
+
+    if (low > 0) {
+      warnings.push(`${low} approved record(s) scored below 60 on quality checks.`);
+    }
+
+    return {
+      canSubmit: blockingIssues.length === 0,
+      datasetId,
+      versionId: targetVersion.versionId,
+      provider,
+      baseModel,
+      totalRecordCount: records.length,
+      approvedRecordCount: approved.length,
+      trainCount: partitioned.train.length,
+      valCount: partitioned.val.length,
+      valSplitRatio,
+      qualityDistribution: {high, medium, low, avgScore},
+      estimatedCostUsd: costInfo.estimatedCostUsd,
+      costSource: costInfo.costSource,
+      costNote: costInfo.costNote,
+      warnings,
+      blockingIssues,
+    };
   }
 
   private async resolveModelAndCredential(
@@ -251,42 +501,77 @@ export class FinetuningService {
     apiBase: string;
   }> {
     let modelConfig: ModelConfigRecord | null = null;
+    const requestedProvider = input.provider?.trim();
+
     if (input.modelId?.trim()) {
       modelConfig = await this.modelsService.store.getModelConfigById(tenantId, input.modelId.trim());
       if (!modelConfig) {
         throw new FinetuneError('Selected BYOM model configuration was not found.', 404, 'MODEL_NOT_FOUND');
       }
-      if (!isCompatibleFinetuneModel(modelConfig)) {
+      if (!isCompatibleFinetuneModel(modelConfig, this.env)) {
         throw new FinetuneError(
-          'Selected model must be an enabled openai or openai_compatible model with a valid credential/endpoint.',
+          'Selected model must be an enabled openai, openai_compatible, litellm, or llamafactory model with a valid credential/endpoint.',
           400,
           'INCOMPATIBLE_MODEL'
         );
       }
     } else {
-      const compatible = await this.listCompatibleModels(tenantId);
-      const requestedProvider = input.provider?.trim();
       if (requestedProvider && !isSupportedFinetuneProvider(requestedProvider)) {
         throw new FinetuneError(
-          `Provider "${requestedProvider}" does not support fine-tuning yet. Supported: openai, openai_compatible.`,
+          `Provider "${requestedProvider}" does not support fine-tuning yet. Supported: openai, openai_compatible, litellm, llamafactory.`,
           400,
           'UNSUPPORTED_PROVIDER'
         );
       }
-      modelConfig =
-        (requestedProvider
-          ? compatible.find((m) => m.provider === requestedProvider)
-          : compatible[0]) ?? null;
-      if (!modelConfig) {
-        throw new FinetuneError(
-          'No compatible BYOM provider key is configured. Add an active OpenAI or OpenAI-compatible model in Connected AI Models first.',
-          400,
-          'NO_COMPATIBLE_MODEL'
-        );
+
+      // Allow operator-configured sidecars (litellm / llamafactory) without requiring a BYOM model row first.
+      if (requestedProvider === 'litellm' || requestedProvider === 'llamafactory') {
+        this.assertProviderEnabled(requestedProvider);
+        const compatible = await this.listCompatibleModels(tenantId);
+        modelConfig = compatible.find((m) => m.provider === requestedProvider) ?? null;
+
+        if (!modelConfig) {
+          const baseModel = input.baseModel?.trim();
+          if (!baseModel) {
+            throw new FinetuneError('baseModel is required.', 400, 'INVALID_BASE_MODEL');
+          }
+          const endpointUrl =
+            requestedProvider === 'litellm'
+              ? this.env.LITELLM_PROXY_URL?.trim() || null
+              : this.env.LLAMAFACTORY_API_URL?.trim() || null;
+          const apiBase = normalizeOpenAiApiBase(requestedProvider, endpointUrl, this.env);
+          const apiKey =
+            requestedProvider === 'litellm'
+              ? this.env.LITELLM_MASTER_KEY?.trim() || null
+              : this.env.LLAMAFACTORY_API_TOKEN?.trim() || null;
+          return {
+            provider: requestedProvider,
+            baseModel,
+            credentialId: null,
+            endpointUrl,
+            apiKey,
+            apiBase,
+          };
+        }
+      } else {
+        const compatible = await this.listCompatibleModels(tenantId);
+        modelConfig =
+          (requestedProvider
+            ? compatible.find((m) => m.provider === requestedProvider)
+            : compatible[0]) ?? null;
+        if (!modelConfig) {
+          throw new FinetuneError(
+            'No compatible BYOM provider key is configured. Add an active OpenAI or OpenAI-compatible model in Connected AI Models first.',
+            400,
+            'NO_COMPATIBLE_MODEL'
+          );
+        }
       }
     }
 
     const provider = modelConfig.provider as FinetuneProviderId;
+    this.assertProviderEnabled(provider);
+
     const baseModel = input.baseModel?.trim() || modelConfig.modelName;
     if (!baseModel) {
       throw new FinetuneError('baseModel is required.', 400, 'INVALID_BASE_MODEL');
@@ -297,13 +582,13 @@ export class FinetuningService {
       provider,
       modelConfig.credentialId
     );
-    const apiBase = normalizeOpenAiApiBase(provider, modelConfig.endpointUrl);
+    const apiBase = normalizeOpenAiApiBase(provider, modelConfig.endpointUrl, this.env);
 
     return {
       provider,
       baseModel,
       credentialId: modelConfig.credentialId,
-      endpointUrl: modelConfig.endpointUrl,
+      endpointUrl: modelConfig.endpointUrl ?? apiBase,
       apiKey,
       apiBase,
     };
@@ -321,6 +606,12 @@ export class FinetuningService {
           400,
           'MISSING_PROVIDER_KEY'
         );
+      }
+      if (provider === 'litellm') {
+        return this.env.LITELLM_MASTER_KEY?.trim() || null;
+      }
+      if (provider === 'llamafactory') {
+        return this.env.LLAMAFACTORY_API_TOKEN?.trim() || null;
       }
       return null;
     }
@@ -351,7 +642,10 @@ export class FinetuningService {
       return job;
     }
 
-    const displayName = `${job.fineTunedModel} (Fine-tuned)`;
+    const displayName =
+      job.provider === 'llamafactory'
+        ? `${job.adapterName || job.fineTunedModel} (LoRA Adapter)`
+        : `${job.fineTunedModel} (Fine-tuned)`;
     const registered = await this.modelsService.store.createModelConfig({
       tenantId: job.tenantId,
       provider: job.provider,
@@ -377,17 +671,42 @@ export class FinetuningService {
         provider: job.provider,
         baseModel: job.baseModel,
         fineTunedModel: job.fineTunedModel,
+        adapterName: job.adapterName,
       },
     });
 
-    const updated = await this.store.updateJob(job.tenantId, job.jobId, {
-      registeredModelId: registered.modelId,
-    });
-    return updated ?? job;
+    let updated =
+      (await this.store.updateJob(job.tenantId, job.jobId, {
+        registeredModelId: registered.modelId,
+      })) ?? job;
+
+    if (this.onJobSucceeded && !updated.comparisonEvalRunId) {
+      try {
+        const hookRes = await this.onJobSucceeded(updated, userId);
+        if (hookRes && typeof hookRes === 'object' && hookRes.runId) {
+          updated =
+            (await this.store.updateJob(updated.tenantId, updated.jobId, {
+              comparisonEvalRunId: hookRes.runId,
+            })) ?? updated;
+        }
+      } catch (hookErr) {
+        console.warn(
+          '[finetuning] onJobSucceeded hook failed for job',
+          updated.jobId,
+          hookErr instanceof Error ? hookErr.message : 'unknown error'
+        );
+      }
+    }
+
+    return updated;
   }
 
   async createJob(input: CreateFinetuneJobInput): Promise<FinetuneJobRecord> {
-    this.assertEnabled();
+    if (input.provider && isSupportedFinetuneProvider(input.provider.trim())) {
+      this.assertProviderEnabled(input.provider.trim() as FinetuneProviderId);
+    } else {
+      this.assertAnyEnabled();
+    }
 
     const tenantId = input.tenantId?.trim();
     const datasetId = input.datasetId?.trim();
@@ -426,51 +745,104 @@ export class FinetuningService {
       throw new FinetuneError('Dataset version not found.', 404, 'VERSION_NOT_FOUND');
     }
 
-    // 3. Resolve compatible BYOM model & decrypt credential in memory only
+    // 3. Resolve compatible model & decrypt credential in memory only
     const target = await this.resolveModelAndCredential(tenantId, {
       modelId: input.modelId,
       provider: input.provider,
       baseModel: input.baseModel,
     });
 
-    // 4. Export approved records via DatasetExporter ('chat' format) and convert to JSONL
-    const exported = await this.datasetService.exportDataset(
+    // 4. Export approved records deterministically using train split (reserving val split for comparison eval)
+    const valSplitRatio = normalizeSplitRatio(input.valSplitRatio);
+    const allRecords = await this.datasetService.store.listRecords(
       tenantId,
       datasetId,
       targetVersion.versionId,
-      'chat'
+      {limit: 5000}
     );
-    let chatEntries: unknown;
-    try {
-      chatEntries = JSON.parse(exported.body);
-    } catch {
-      throw new FinetuneError('Failed to serialize dataset export for fine-tuning.', 500, 'EXPORT_ERROR');
-    }
-    if (!Array.isArray(chatEntries) || chatEntries.length === 0) {
+    const governedApproved = allRecords.filter(
+      (r) =>
+        !r.sourceMetadata.isTrainingBlocked &&
+        r.sourceMetadata.governanceState === 'INCLUDED' &&
+        r.validationStatus === 'approved'
+    );
+    if (governedApproved.length === 0) {
       throw new FinetuneError(
         'Selected dataset version has no approved records eligible for fine-tuning.',
         400,
         'NO_APPROVED_RECORDS'
       );
     }
-    const jsonlBody = chatEntries.map((entry) => JSON.stringify(entry)).join('\n') + '\n';
+
+    const partition = splitRecords(governedApproved, 'train', valSplitRatio);
+    const trainRecords = partition.train;
+
+    let uploadFilename = `oz-${datasetId}-${targetVersion.versionNumber}.jsonl`;
+    let uploadContentType = 'application/jsonl';
+    let uploadBody = '';
+    const effectiveFormat: FinetuneDatasetFormat =
+      target.provider === 'llamafactory'
+        ? input.datasetFormat === 'sharegpt'
+          ? 'sharegpt'
+          : 'alpaca'
+        : 'chat';
+
+    if (target.provider === 'llamafactory') {
+      uploadFilename = `oz-${datasetId}-${targetVersion.versionNumber}-${effectiveFormat}.json`;
+      uploadContentType = 'application/json';
+      uploadBody =
+        effectiveFormat === 'sharegpt'
+          ? convertToShareGptJson(trainRecords)
+          : convertToAlpacaJson(trainRecords);
+    } else {
+      const exported = await this.datasetService.exportDataset(
+        tenantId,
+        datasetId,
+        targetVersion.versionId,
+        'chat',
+        {split: 'train', splitRatio: valSplitRatio}
+      );
+      let chatEntries: unknown;
+      try {
+        chatEntries = JSON.parse(exported.body);
+      } catch {
+        throw new FinetuneError('Failed to serialize dataset export for fine-tuning.', 500, 'EXPORT_ERROR');
+      }
+      if (!Array.isArray(chatEntries) || chatEntries.length === 0) {
+        throw new FinetuneError(
+          'Selected dataset version has no approved records eligible for fine-tuning.',
+          400,
+          'NO_APPROVED_RECORDS'
+        );
+      }
+      uploadBody = chatEntries.map((entry) => JSON.stringify(entry)).join('\n') + '\n';
+    }
 
     const hyperparameters = sanitizeHyperparameters(input.hyperparameters);
     const suffix = sanitizeSuffix(input.suffix);
+    const adapterName =
+      target.provider === 'llamafactory'
+        ? sanitizeSuffix(input.adapterName || suffix || `${datasetId}-v${targetVersion.versionNumber}`) ?? null
+        : input.adapterName
+          ? sanitizeSuffix(input.adapterName) ?? null
+          : null;
     const authHeaders: Record<string, string> = {};
     if (target.apiKey) {
       authHeaders.Authorization = `Bearer ${target.apiKey}`;
     }
 
     try {
-      // 5. Upload JSONL training file to /v1/files
+      // 5. Upload training file to /v1/files
       const multipart = buildMultipartBody(
-        [{name: 'purpose', value: 'fine-tune'}],
+        [
+          {name: 'purpose', value: 'fine-tune'},
+          ...(target.provider === 'llamafactory' ? [{name: 'format', value: effectiveFormat}] : []),
+        ],
         {
           name: 'file',
-          filename: `oz-${datasetId}-${targetVersion.versionNumber}.jsonl`,
-          contentType: 'application/jsonl',
-          content: jsonlBody,
+          filename: uploadFilename,
+          contentType: uploadContentType,
+          content: uploadBody,
         }
       );
       const uploadCall = await safeProviderFetch({
@@ -515,6 +887,10 @@ export class FinetuningService {
         model: target.baseModel,
       };
       if (suffix) jobPayload.suffix = suffix;
+      if (target.provider === 'llamafactory') {
+        jobPayload.dataset_format = effectiveFormat;
+        if (adapterName) jobPayload.adapter_name = adapterName;
+      }
       const providerHp = toProviderHyperparameters(hyperparameters);
       if (providerHp) jobPayload.hyperparameters = providerHp;
 
@@ -557,13 +933,23 @@ export class FinetuningService {
       const jobId = `ftj_${crypto.randomUUID().replace(/-/g, '').slice(0, 18)}`;
       const status = mapProviderFinetuneStatus(providerJobData.status);
       const metrics = extractMetricsFromProvider(providerJobData, {
-        approvedRecords: chatEntries.length,
+        approvedRecords: governedApproved.length,
+        trainRecords: trainRecords.length,
+        valRecords: partition.val.length,
+        costSource: target.provider === 'litellm' ? 'litellm' : 'provider',
       });
       const cost = extractCostFromProvider(providerJobData, null);
       const fineTunedModel =
         typeof providerJobData.fine_tuned_model === 'string' && providerJobData.fine_tuned_model.trim()
           ? providerJobData.fine_tuned_model.trim()
-          : null;
+          : typeof providerJobData.adapter_name === 'string' && providerJobData.adapter_name.trim()
+            ? providerJobData.adapter_name.trim()
+            : null;
+      const errorMsg = providerJobData.error?.message
+        ? sanitizeSecretFromMessage(String(providerJobData.error.message), [target.apiKey])
+        : null;
+      const errorHint =
+        status === 'failed' || errorMsg ? deriveFinetuneErrorHint(errorMsg, target.provider) : null;
 
       let job = await this.store.createJob({
         jobId,
@@ -578,12 +964,13 @@ export class FinetuningService {
         providerJobId: String(providerJobData.id),
         status,
         fineTunedModel,
+        adapterName,
+        valSplitRatio,
+        errorHint,
         metrics,
         hyperparameters,
         cost,
-        error: providerJobData.error?.message
-          ? sanitizeSecretFromMessage(String(providerJobData.error.message), [target.apiKey])
-          : null,
+        error: errorMsg,
         createdByUserId: input.userId ?? null,
       });
 
@@ -602,7 +989,10 @@ export class FinetuningService {
               datasetId,
               versionId: targetVersion.versionId,
               baseModel: target.baseModel,
-              approvedRecords: chatEntries.length,
+              approvedRecords: governedApproved.length,
+              trainRecords: trainRecords.length,
+              valRecords: partition.val.length,
+              valSplitRatio,
               providerJobId: job.providerJobId,
             },
           });
@@ -629,7 +1019,7 @@ export class FinetuningService {
           versionId: targetVersion.versionId,
           provider: target.provider,
           baseModel: target.baseModel,
-          approvedRecords: chatEntries.length,
+          approvedRecords: governedApproved.length,
           status: job.status,
         },
       });
@@ -667,7 +1057,7 @@ export class FinetuningService {
       options.sync !== false &&
       !isTerminalFinetuneStatus(job.status) &&
       Boolean(job.providerJobId) &&
-      this.isEnabled();
+      isFinetuneProviderEnabled(job.provider, this.env);
 
     if (!shouldSync) {
       return job;
@@ -685,7 +1075,7 @@ export class FinetuningService {
     let apiKey: string | null = null;
     try {
       apiKey = await this.decryptCredentialForJob(job.tenantId, job.provider, job.credentialId);
-      const apiBase = normalizeOpenAiApiBase(job.provider, job.endpointUrl);
+      const apiBase = normalizeOpenAiApiBase(job.provider, job.endpointUrl, this.env);
       const headers: Record<string, string> = {};
       if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 
@@ -719,7 +1109,9 @@ export class FinetuningService {
       const fineTunedModel =
         typeof data.fine_tuned_model === 'string' && data.fine_tuned_model.trim()
           ? data.fine_tuned_model.trim()
-          : job.fineTunedModel;
+          : typeof data.adapter_name === 'string' && data.adapter_name.trim()
+            ? data.adapter_name.trim()
+            : job.fineTunedModel;
       const metrics = extractMetricsFromProvider(data, job.metrics);
       const cost = extractCostFromProvider(data, job.cost);
       const error = data.error?.message
@@ -727,6 +1119,10 @@ export class FinetuningService {
         : nextStatus === 'failed'
           ? job.error || 'Provider reported fine-tuning failure.'
           : null;
+      const errorHint =
+        nextStatus === 'failed' || error
+          ? deriveFinetuneErrorHint(error, job.provider)
+          : job.errorHint;
 
       let updated =
         (await this.store.updateJob(job.tenantId, job.jobId, {
@@ -735,6 +1131,7 @@ export class FinetuningService {
           metrics,
           cost,
           error,
+          errorHint,
         })) ?? job;
 
       if (updated.status === 'succeeded' && updated.fineTunedModel && !updated.registeredModelId) {
@@ -760,12 +1157,11 @@ export class FinetuningService {
     jobId: string,
     userId?: string | null
   ): Promise<FinetuneJobRecord> {
-    this.assertEnabled();
-
     const job = await this.store.getJobById(tenantId, jobId);
     if (!job) {
       throw new FinetuneError('Fine-tuning job not found.', 404, 'JOB_NOT_FOUND');
     }
+    this.assertProviderEnabled(job.provider);
     if (isTerminalFinetuneStatus(job.status)) {
       return job;
     }
@@ -774,7 +1170,7 @@ export class FinetuningService {
     try {
       if (job.providerJobId) {
         apiKey = await this.decryptCredentialForJob(tenantId, job.provider, job.credentialId);
-        const apiBase = normalizeOpenAiApiBase(job.provider, job.endpointUrl);
+        const apiBase = normalizeOpenAiApiBase(job.provider, job.endpointUrl, this.env);
         const headers: Record<string, string> = {};
         if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 

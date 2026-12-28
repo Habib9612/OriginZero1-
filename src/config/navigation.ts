@@ -84,7 +84,7 @@ export const headerNavGroups: NavGroup[] = [
       {
         label: 'MCP Protocol Server',
         href: '/mcp',
-        description: 'Streamable HTTP MCP server for Claude Desktop, Cursor, and agents.',
+        description: 'MCP server for Claude Desktop, Cursor, and AI agents.',
       },
       {
         label: 'TypeScript SDK',
@@ -124,7 +124,7 @@ export const headerNavGroups: NavGroup[] = [
       {
         label: 'Security & Trust',
         href: '/resources/security',
-        description: 'Zero credential exposure, SSRF isolation, RBAC, and audit logs.',
+        description: 'Zero credential exposure, blocks private addresses, access controls, and audit logs.',
       },
     ],
   },

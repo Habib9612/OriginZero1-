@@ -33,8 +33,8 @@ export function SecurityPage() {
       icon: FileCheck,
     },
     {
-      title: 'Air-Gapped & VPC Deployment',
-      desc: 'For enterprise customers requiring strict data sovereignty, OriginZero can be deployed within single-tenant VPCs or air-gapped on-premise Docker environments with Bring-Your-Own-Key (BYOK) encryption.',
+      title: 'Private Cloud & Fully Offline Deployment',
+      desc: 'For enterprise customers requiring strict data sovereignty, OriginZero can be deployed within single-tenant private clouds or fully offline on-premise Docker environments with your own encryption keys.',
       icon: Server,
     },
   ];

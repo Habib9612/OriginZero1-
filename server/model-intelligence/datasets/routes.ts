@@ -103,6 +103,34 @@ export function createDatasetsRouter(
     })
   );
 
+  router.post(
+    '/:datasetId/synthesize',
+    ...mutateGuards,
+    handle(async (req, res) => {
+      const {tenantId, userId} = getTenant(req);
+      const body = req.body ?? {};
+      const mode = String(body.mode ?? 'instruction_augmentation') as any;
+      const spaceIds = Array.isArray(body.spaceIds) ? body.spaceIds.map(String) : undefined;
+      const seedRecords = Array.isArray(body.seedRecords) ? body.seedRecords : undefined;
+      const result = await service.generateSyntheticRecords({
+        tenantId,
+        datasetId: String(req.params.datasetId),
+        mode,
+        count: body.count !== undefined ? Number(body.count) : undefined,
+        spaceIds,
+        evalRunId: typeof body.evalRunId === 'string' ? body.evalRunId : null,
+        seedRecords,
+        userId,
+      });
+      res.status(201).json({
+        version: result.version,
+        records: result.records,
+        syntheticEngine: result.syntheticEngine,
+        count: result.records.length,
+      });
+    })
+  );
+
   router.get(
     '/:datasetId/records',
     ...readGuards,
@@ -110,7 +138,14 @@ export function createDatasetsRouter(
       const {tenantId} = getTenant(req);
       const versionId = typeof req.query.versionId === 'string' ? req.query.versionId : undefined;
       const status = typeof req.query.status === 'string' ? (req.query.status as any) : undefined;
-      const records = await service.listRecords(tenantId, String(req.params.datasetId), versionId, {status});
+      const generationSource =
+        req.query.generationSource === 'synthetic' || req.query.generationSource === 'space'
+          ? req.query.generationSource
+          : undefined;
+      const records = await service.listRecords(tenantId, String(req.params.datasetId), versionId, {
+        status,
+        generationSource,
+      });
       res.json({records});
     })
   );
@@ -151,8 +186,27 @@ export function createDatasetsRouter(
       const {tenantId} = getTenant(req);
       const versionId = typeof req.query.versionId === 'string' ? req.query.versionId : undefined;
       const format = typeof req.query.format === 'string' ? (req.query.format as any) : 'jsonl';
-      const result = await service.exportDataset(tenantId, String(req.params.datasetId), versionId, format);
+      const rawSplit = typeof req.query.split === 'string' ? req.query.split : 'all';
+      if (rawSplit !== 'train' && rawSplit !== 'val' && rawSplit !== 'all') {
+        res.status(400).json({error: 'Invalid split parameter. Expected train, val, or all.', code: 'INVALID_SPLIT'});
+        return;
+      }
+      const rawRatio = typeof req.query.splitRatio === 'string' ? Number(req.query.splitRatio) : undefined;
+      if (rawRatio !== undefined && (!Number.isFinite(rawRatio) || rawRatio <= 0 || rawRatio >= 1)) {
+        res.status(400).json({error: 'Invalid splitRatio parameter. Must be strictly between 0 and 1.', code: 'INVALID_SPLIT_RATIO'});
+        return;
+      }
+      const result = await service.exportDataset(
+        tenantId,
+        String(req.params.datasetId),
+        versionId,
+        format,
+        {split: rawSplit, splitRatio: rawRatio}
+      );
       res.setHeader('Content-Type', result.contentType);
+      res.setHeader('X-Dataset-Split', result.split);
+      res.setHeader('X-Dataset-Split-Ratio', String(result.splitRatio));
+      res.setHeader('X-Dataset-Record-Count', String(result.recordCount));
       res.send(result.body);
     })
   );

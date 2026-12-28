@@ -18,7 +18,7 @@ export function BenchmarksSection() {
           Benchmarks
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Run live dataset benchmark suites against OriginZero GHOST → LITE → EDGE → LIVE and export reproducible JSON metrics.
+          Compare speed, cost, and accuracy across cache, direct fetch, quality check, and real browser runs. Export JSON results.
         </p>
       </div>
       <BenchmarkDashboard getHeaders={getHeaders} initSession={initSession} />

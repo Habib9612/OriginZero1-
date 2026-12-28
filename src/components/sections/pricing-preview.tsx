@@ -9,7 +9,7 @@ export function PricingPreview({ onSelectTier }: { onSelectTier?: (tierName: str
         <SectionHeading
           eyebrow="Pricing"
           title="Pay only for the execution tier each page requires."
-          description="Transparent usage rates per 1,000 requests. Avoid full headless Chromium costs on static HTML and syndicated feeds."
+          description="Transparent usage rates per 1,000 requests. Avoid real browser costs on standard web pages and feeds."
         />
         <div className="mt-12">
           <PricingCards onSelectTier={onSelectTier} />

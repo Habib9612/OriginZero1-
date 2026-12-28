@@ -445,6 +445,18 @@ export async function createOriginZeroApp(options: {
 
 
 
+  const getStudioCapabilities = () => ({
+    litellm: process.env.LITELLM_ENABLED?.trim().toLowerCase() === 'true',
+    llamafactory: process.env.LLAMAFACTORY_ENABLED?.trim().toLowerCase() === 'true',
+    syntheticData: process.env.SYNTHETIC_DATA_ENABLED?.trim().toLowerCase() === 'true',
+    comparisonEval: process.env.COMPARISON_EVAL_ENABLED?.trim().toLowerCase() === 'true',
+    finetuning: process.env.ORIGINZERO_FINETUNING_ENABLED?.trim().toLowerCase() === 'true',
+  });
+
+  app.get('/api/studio/capabilities', (_req, res) => {
+    res.json(getStudioCapabilities());
+  });
+
   app.get('/api/health', (_req, res) => {
     const cacheBackend = engine.ghost.getBackendMode();
     const browserMode = engine.browserRenderer.mode;
@@ -463,6 +475,7 @@ export async function createOriginZeroApp(options: {
       },
       ...(browserMode === 'disabled' ? {liveDisabledReason: engine.browserRenderer.disabledReasonCode} : {}),
       research: researchModel ? 'enabled' : 'disabled',
+      studioCapabilities: getStudioCapabilities(),
       auth: {
         requireApiKey: config.auth.requireApiKey,
         adminConfigured: authRegistry.hasAdminConfigured(),
@@ -1652,6 +1665,30 @@ export async function createOriginZeroApp(options: {
     quotaEngine,
     meteringService,
     guardOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+    onJobSucceeded: async (job, userId) => {
+      if (!modelEvaluationService.isComparisonEnabled() || !job.registeredModelId) {
+        return;
+      }
+      const models = await modelsService.store.listModelConfigs(job.tenantId, {includeDisabled: false});
+      const baseModel =
+        models.find((m) => m.modelName === job.baseModel && m.provider === job.provider && m.modelId !== job.registeredModelId) ??
+        models.find((m) => m.modelName === job.baseModel && m.modelId !== job.registeredModelId);
+      if (!baseModel) {
+        return;
+      }
+      const run = await modelEvaluationService.compareModels({
+        tenantId: job.tenantId,
+        name: `Auto-compare: ${job.baseModel} vs ${job.fineTunedModel || job.adapterName || 'tuned'}`,
+        datasetId: job.datasetId,
+        versionId: job.versionId,
+        baseModelId: baseModel.modelId,
+        tunedModelId: job.registeredModelId,
+        split: 'val',
+        splitRatio: job.valSplitRatio ?? 0.9,
+        userId,
+      });
+      return {runId: run.runId};
+    },
   });
 
   app.use(

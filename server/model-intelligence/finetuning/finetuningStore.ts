@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS mi_finetune_jobs (
   status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')),
   fine_tuned_model TEXT,
   registered_model_id TEXT,
+  adapter_name TEXT,
+  val_split_ratio REAL,
+  comparison_eval_run_id TEXT,
+  error_hint TEXT,
   metrics_json TEXT NOT NULL DEFAULT '{}',
   hyperparameters_json TEXT NOT NULL DEFAULT '{}',
   cost REAL,
@@ -55,6 +59,23 @@ const initializedSqliteConnections = new WeakSet<DatabaseSync>();
 export function applySqliteFinetuneJobsSchema(db: DatabaseSync): void {
   if (initializedSqliteConnections.has(db)) return;
   db.exec(SQLITE_FINETUNE_JOBS_UP_SQL);
+  const cols = new Set(
+    (db.prepare('PRAGMA table_info(mi_finetune_jobs)').all() as Array<{name?: string}>).map((r) =>
+      String(r.name)
+    )
+  );
+  if (!cols.has('adapter_name')) {
+    db.exec('ALTER TABLE mi_finetune_jobs ADD COLUMN adapter_name TEXT');
+  }
+  if (!cols.has('val_split_ratio')) {
+    db.exec('ALTER TABLE mi_finetune_jobs ADD COLUMN val_split_ratio REAL');
+  }
+  if (!cols.has('comparison_eval_run_id')) {
+    db.exec('ALTER TABLE mi_finetune_jobs ADD COLUMN comparison_eval_run_id TEXT');
+  }
+  if (!cols.has('error_hint')) {
+    db.exec('ALTER TABLE mi_finetune_jobs ADD COLUMN error_hint TEXT');
+  }
   initializedSqliteConnections.add(db);
 }
 
@@ -94,6 +115,13 @@ function mapRow(row: Record<string, unknown>): FinetuneJobRecord {
     status: String(row.status) as FinetuneJobStatus,
     fineTunedModel: row.fine_tuned_model ? String(row.fine_tuned_model) : null,
     registeredModelId: row.registered_model_id ? String(row.registered_model_id) : null,
+    adapterName: row.adapter_name ? String(row.adapter_name) : null,
+    valSplitRatio:
+      row.val_split_ratio !== null && row.val_split_ratio !== undefined && row.val_split_ratio !== ''
+        ? Number(row.val_split_ratio)
+        : null,
+    comparisonEvalRunId: row.comparison_eval_run_id ? String(row.comparison_eval_run_id) : null,
+    errorHint: row.error_hint ? String(row.error_hint) : null,
     metrics: safeJsonParse<FinetuneMetrics>(row.metrics_json, {}),
     hyperparameters: safeJsonParse<FinetuneHyperparameters>(row.hyperparameters_json, {}),
     cost: costNum !== null && Number.isFinite(costNum) ? costNum : null,
@@ -176,6 +204,10 @@ export class FinetuningStore {
     status?: FinetuneJobStatus;
     fineTunedModel?: string | null;
     registeredModelId?: string | null;
+    adapterName?: string | null;
+    valSplitRatio?: number | null;
+    comparisonEvalRunId?: string | null;
+    errorHint?: string | null;
     metrics?: FinetuneMetrics;
     hyperparameters?: FinetuneHyperparameters;
     cost?: number | null;
@@ -187,9 +219,10 @@ export class FinetuningStore {
       `INSERT INTO mi_finetune_jobs (
         job_id, tenant_id, dataset_id, version_id, provider, base_model,
         credential_id, endpoint_url, training_file_id, provider_job_id,
-        status, fine_tuned_model, registered_model_id, metrics_json,
-        hyperparameters_json, cost, error, created_by_user_id, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        status, fine_tuned_model, registered_model_id, adapter_name,
+        val_split_ratio, comparison_eval_run_id, error_hint,
+        metrics_json, hyperparameters_json, cost, error, created_by_user_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         input.jobId,
         input.tenantId,
@@ -204,6 +237,10 @@ export class FinetuningStore {
         input.status ?? 'queued',
         input.fineTunedModel ?? null,
         input.registeredModelId ?? null,
+        input.adapterName ?? null,
+        input.valSplitRatio ?? null,
+        input.comparisonEvalRunId ?? null,
+        input.errorHint ?? null,
         JSON.stringify(input.metrics ?? {}),
         JSON.stringify(input.hyperparameters ?? {}),
         input.cost ?? null,
@@ -259,6 +296,10 @@ export class FinetuningStore {
       trainingFileId?: string | null;
       fineTunedModel?: string | null;
       registeredModelId?: string | null;
+      adapterName?: string | null;
+      valSplitRatio?: number | null;
+      comparisonEvalRunId?: string | null;
+      errorHint?: string | null;
       metrics?: FinetuneMetrics;
       cost?: number | null;
       error?: string | null;
@@ -286,6 +327,22 @@ export class FinetuningStore {
     if (patch.registeredModelId !== undefined) {
       sets.push('registered_model_id = ?');
       params.push(patch.registeredModelId);
+    }
+    if (patch.adapterName !== undefined) {
+      sets.push('adapter_name = ?');
+      params.push(patch.adapterName);
+    }
+    if (patch.valSplitRatio !== undefined) {
+      sets.push('val_split_ratio = ?');
+      params.push(patch.valSplitRatio);
+    }
+    if (patch.comparisonEvalRunId !== undefined) {
+      sets.push('comparison_eval_run_id = ?');
+      params.push(patch.comparisonEvalRunId);
+    }
+    if (patch.errorHint !== undefined) {
+      sets.push('error_hint = ?');
+      params.push(patch.errorHint);
     }
     if (patch.metrics !== undefined) {
       sets.push('metrics_json = ?');

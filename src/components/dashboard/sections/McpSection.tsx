@@ -1508,7 +1508,7 @@ console.log(result.content[0].text);`;
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">{req.latencyMs}ms</td>
                         <td className="px-4 py-3 text-foreground">
-                          {typeof req.qualityScore === 'number' ? `${req.qualityScore}/100` : '—'}
+                          {typeof req.qualityScore === 'number' ? `Quality: ${req.qualityScore}/100` : '—'}
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">
                           {new Date(req.timestamp).toLocaleTimeString()}
@@ -1539,10 +1539,9 @@ console.log(result.content[0].text);`;
             <h2 className="font-display text-base font-semibold text-foreground">Model Context Protocol Architecture</h2>
             <p className="text-xs text-muted-foreground leading-relaxed">
               OriginZero implements the Model Context Protocol specification (2024-11-05) via Streamable HTTP transports.
-              Rather than having agents execute arbitrary headless browser sessions locally, OriginZero acts as an intelligent
-              retrieval boundary. It intercepts web requests, consults the GHOST cache, attempts fast LITE HTTP extraction,
-              evaluates content quality via EDGE, and escalates to LIVE headless browsers only when JavaScript execution or
-              anti-bot challenge resolution is required.
+              Rather than having agents run their own browser sessions locally, OriginZero acts as a single retrieval layer.
+              It checks the cache (GHOST), tries a direct fetch (LITE), runs a quality check (EDGE), and uses a real browser (LIVE)
+              only when a page requires JavaScript rendering to read.
             </p>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 pt-2">
@@ -1550,14 +1549,14 @@ console.log(result.content[0].text);`;
                 <div className="font-semibold text-xs text-foreground">1. Authentication & Security</div>
                 <div className="text-xs text-muted-foreground">
                   Every MCP request must provide your OriginZero API key via <code className="font-mono text-foreground">Authorization: Bearer oz_live_...</code>.
-                  Requests are strictly tenant-isolated and bounded by your project concurrency and rate limits.
+                  Requests are private to your workspace and bounded by your project concurrency and rate limits.
                 </div>
               </div>
 
               <div className="rounded-lg bg-secondary/65 p-4 space-y-1.5">
-                <div className="font-semibold text-xs text-foreground">2. Anti-SSRF Defense</div>
+                <div className="font-semibold text-xs text-foreground">2. Private-Address Blocking</div>
                 <div className="text-xs text-muted-foreground">
-                  All destination URLs provided to tools are validated against internal IP ranges (127.0.0.1, 10.0.0.0/8, 169.254.169.254, localhost)
+                  All destination URLs provided to tools are checked to block private and internal IP ranges (127.0.0.1, 10.0.0.0/8, 169.254.169.254, localhost)
                   and DNS rebinding attacks before any network socket is opened.
                 </div>
               </div>

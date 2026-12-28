@@ -38,7 +38,7 @@ export type ErrorCategory =
   | 'validation_error'
   | 'internal_error';
 
-export type CostSource = 'customer_configured' | 'estimated' | 'unknown';
+export type CostSource = 'litellm' | 'customer_configured' | 'estimated' | 'unknown';
 
 export interface ObservabilitySpanRecord {
   spanId: string;

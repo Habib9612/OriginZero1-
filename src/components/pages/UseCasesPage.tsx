@@ -20,7 +20,7 @@ export function UseCasesPage() {
       subtitle: 'High-speed web intelligence and real-time temporal monitoring',
       icon: Bot,
       problem: 'AI agents navigating the web face rate limits, broken headless browser scripts, stale HTML caches, and silent content drift.',
-      solution: 'Use OriginZero’s unified REST API and Streamable HTTP MCP server. Agents query through GHOST cache and direct HTTP, falling back to offline rescue and sandboxed Chromium only when necessary.',
+      solution: 'Use OriginZero’s unified REST API and MCP server. Agents read through cache and direct HTTP first, falling back to a backup extraction pass and a real browser (headless Chromium) only when necessary.',
       stats: '92% reduction in browser sandbox compute costs',
     },
     {
@@ -101,7 +101,7 @@ export function UseCasesPage() {
           <div className="mt-16 rounded-2xl border border-[#101116]/10 bg-[#161618] p-8 sm:p-12 text-white">
             <h2 className="text-2xl font-bold">Ready to deploy OriginZero for your enterprise?</h2>
             <p className="mt-3 text-sm text-[#A4A4A5] max-w-[60ch]">
-              Get started with our free pilot or talk to engineering for VPC peering, air-gapped on-premise Docker bundles, and custom SLAs.
+              Get started with our free pilot or talk to engineering for private cloud peering, fully offline on-premise Docker bundles, and custom SLAs.
             </p>
             <div className="mt-6 flex flex-wrap gap-4">
               <a

@@ -46,7 +46,10 @@ interface CustomerAuthContextValue {
   routePath: string;
   navigate: (to: string) => void;
   refreshAuth: () => Promise<void>;
-  login: (email: string, password: string) => Promise<{ organizations: CustomerOrg[] }>;
+  login: (
+    email: string,
+    password: string
+  ) => Promise<{ user: CustomerUser | null; organizations: CustomerOrg[] }>;
   register: (input: {
     name: string;
     email: string;
@@ -186,6 +189,7 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
       }
       await establishSession(res?.sessionToken);
       return {
+        user: (res?.user as CustomerUser | null) ?? null,
         organizations: Array.isArray(res?.organizations) ? (res.organizations as CustomerOrg[]) : [],
       };
     },

@@ -6,77 +6,74 @@ export function IntelligencePillars() {
 
   const PILLARS = [
     {
-      id: 'model-intelligence',
-      index: '01',
-      title: 'AI Model Intelligence',
-      badge: 'Core Engine',
-      icon: Cpu,
-      href: '/product/model-intelligence',
-      summary:
-        'Transform private enterprise knowledge into governed, reliable AI models. Connect 8+ data sources, enforce strict access policies, run hybrid retrieval, and benchmark accuracy.',
-      highlights: [
-        'Universal connectors for Notion, Slack, Drive, Postgres & GitHub',
-        'Immutable Raw Vault with SHA-256 hashing & OCR extraction',
-        'Governed Knowledge Spaces with RBAC & PII auto-redaction',
-        'Hybrid retrieval (BM25 + Semantic Embeddings + RRF)',
-        'BYOM Gateway & Grounded Workspace with evidence lineage',
-        'Synthetic Q&A dataset generation & Continuous ModelOps',
-      ],
-      cta: 'Explore Model Intelligence',
-    },
-    {
       id: 'web-intelligence',
-      index: '02',
-      title: 'Web Intelligence',
-      badge: 'High-Speed Web',
+      index: '01',
+      title: 'Web Retrieval for AI Agents',
+      badge: 'For AI Agents',
       icon: Globe,
       href: '/product/web-intelligence',
       summary:
-        'Sub-millisecond web extraction across GHOST cache, direct HTTP with Readability, offline Python rescue adapters, and isolated Chromium browser sandboxes.',
+        'Give your agent a URL, get back clean data. OriginZero reads any page at the lowest cost — cache first, browser last — and plugs into Claude, Cursor, and any MCP-compatible agent in one config block.',
       highlights: [
-        'Multi-layer routing (GHOST, LITE, EDGE, LIVE, Feeds)',
-        'Zero-overhead conditional ETag revalidation (304 hits)',
-        'Socket-level SSRF defense with pinned public IPs',
-        'Streamable HTTP MCP server for Claude and Cursor',
-        'Trafilatura & Scrapling offline in-memory rescue',
+        'Works with Claude Desktop, Cursor & LangChain via MCP — one config block',
+        'Reads any page: articles, docs, feeds, JavaScript apps',
+        'Pays for a real browser only when the page needs it',
+        'Every request shows its cost and the path it took',
+        'Blocks private/internal addresses — safe for enterprise use',
       ],
-      cta: 'Explore Web Intelligence',
+      cta: 'Explore Web Retrieval',
+    },
+    {
+      id: 'model-intelligence',
+      index: '02',
+      title: 'Model Studio for AI Training',
+      badge: 'For AI Teams',
+      icon: Cpu,
+      href: '/product/model-intelligence',
+      summary:
+        "Turn your company's documents and web data into governed datasets and fine-tuned models. Connect your sources, review generated training data, export it, and fine-tune — all in one place.",
+      highlights: [
+        'Connect Notion, Slack, Drive, Postgres & GitHub in minutes',
+        'Every file stored with tamper-proof hashing',
+        'Generate training datasets and approve them before export',
+        'Fine-tune OpenAI-compatible models from your own data',
+        'Evaluate models and catch quality regressions automatically',
+      ],
+      cta: 'Explore Model Studio',
     },
     {
       id: 'temporal-intelligence',
       index: '03',
-      title: 'Temporal Intelligence',
-      badge: 'Time-Travel & Diffs',
+      title: 'Change Tracking',
+      badge: 'Included',
       icon: History,
       href: '/product/temporal-intelligence',
       summary:
-        'Audit how knowledge and web sources evolve over time. Automatically track content drift, capture verifiable historical snapshots, and inspect semantic diffs.',
+        'Know when a source changes. OriginZero watches pages and documents over time, keeps verifiable snapshots, and shows you exactly what changed.',
       highlights: [
-        'Continuous scheduled background diff monitors',
-        'Visual character and token-level change diffs',
-        'Semantic drift scoring and staleness warnings',
-        'Temporal evidence auditing for high-stakes decisions',
-        'Proactive webhook notifications upon document revision',
+        'Automatic monitoring of pages and documents',
+        'See exactly what changed, down to the word',
+        'Get notified when a source is updated',
+        'Prove what a page said at any point in time',
       ],
-      cta: 'Explore Temporal Intelligence',
+      cta: 'Explore Change Tracking',
     },
     {
       id: 'global-intelligence',
       index: '04',
-      title: 'Global Intelligence Engine',
-      badge: 'Opt-in Beta',
+      title: 'Knowledge Graph (Beta)',
+      badge: 'Beta — opt in',
       icon: Network,
-      href: '/console/gie-ontology',
+      href: '/studio/gie-ontology',
       summary:
-        'Feature-flagged knowledge layer (ORIGINZERO_GIE_ENABLED) that turns extracted evidence into versioned ontologies, resolved entities, bitemporal graphs, and verified claims.',
+        'Turn extracted content into a verified knowledge graph: entities, claims, and contradictions — with evidence for every fact.',
       highlights: [
-        'L1 / L2 / L3 ontologies with versioning, validation & rollback',
-        'Multilingual entity resolution (en/ar/fr/ko) with review queue',
-        'Evidence-backed bitemporal knowledge graph & bounded traversal',
-        'Claim verification, contradiction detection & deterministic reasoning',
-        'Off by default — opt in via ORIGINZERO_GIE_ENABLED=true',
+        'Resolves the same entity across languages and sources',
+        'Every claim links back to its source evidence',
+        'Detects contradictions between sources automatically',
+        "Off by default — enable it when you're ready",
       ],
-      cta: 'Open Global Intelligence',
+      cta: 'Open Knowledge Graph',
     },
   ];
 
@@ -85,13 +82,14 @@ export function IntelligencePillars() {
       <div className="mx-auto max-w-[1240px] px-4 sm:px-8">
         <div className="max-w-[720px]">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4A54B8]">
-            Four Intelligence Engines
+            One Platform
           </p>
           <h2 className="mt-3 text-[clamp(1.65rem,3.6vw,2.85rem)] leading-[1.1] font-semibold tracking-[-0.03em] text-[#101116] [text-wrap:balance]">
-            From external web signals to verified knowledge and fine-tuning.
+            Two products. One platform.
           </h2>
           <p className="mt-3.5 text-[1rem] leading-[1.6] text-[#56585D] sm:mt-4 sm:text-[1.125rem]">
-            OriginZero is the unified infrastructure platform that retrieves, governs, verifies, and evaluates knowledge for autonomous agents and production enterprise AI.
+            Whether you&apos;re giving an agent live web access or building training data for your
+            own models, it runs on the same engine.
           </p>
         </div>
 

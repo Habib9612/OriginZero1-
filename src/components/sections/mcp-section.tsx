@@ -28,42 +28,40 @@ const MCP_FEATURE_TOOLS = [
     name: 'retrieve_url',
     category: 'Full Pipeline',
     description:
-      'GHOST cache → LITE HTTP → EDGE gate → LIVE browser escalation. Delivers token-optimized markdown and routing decision metadata.',
+      'Reads any page and returns clean Markdown — picks the cheapest method automatically.',
     example: 'retrieve_url({ url: "https://news.ycombinator.com", mode: "auto" })',
   },
   {
     name: 'extract_content',
     category: 'Clean Text',
-    description:
-      'Strips navigation headers, cookie walls, sticky banners, and noise, outputting pristine reader-mode markdown.',
+    description: 'Strips ads, menus, and popups. Returns just the article text.',
     example: 'extract_content({ url: "https://example.com/post", include_metadata: true })',
   },
   {
     name: 'extract_structured_data',
-    category: 'Schema & Entities',
+    category: 'Structured Data',
     description:
-      'Extracts structured JSON-LD schemas, OpenGraph tags, Twitter cards, and Schema.org entities directly from the DOM.',
+      'Pulls structured data (JSON-LD, OpenGraph, product info) straight from the page.',
     example: 'extract_structured_data({ url: "https://github.com", format: "jsonld" })',
   },
   {
     name: 'check_freshness',
-    category: 'Cache Intelligence',
-    description:
-      'Checks cache age, HTTP Last-Modified, ETag headers, and change frequency before initiating high-overhead fetches.',
+    category: 'Cache Check',
+    description: 'Checks if a page changed before paying to re-read it.',
     example: 'check_freshness({ url: "https://news.ycombinator.com" })',
   },
   {
     name: 'inspect_source',
-    category: 'SIR Registry',
+    category: 'Site Profile',
     description:
-      'Queries Source Intelligence Registry (SIR) for historical domain reliability, bot challenges, and recommended retrieval tiers.',
+      'Looks up what we know about a domain — reliability, bot protection, best way to read it.',
     example: 'inspect_source({ url: "https://bloomberg.com" })',
   },
   {
     name: 'get_retrieval_trace',
-    category: 'Telemetry',
+    category: 'Request Trace',
     description:
-      'Inspects latency breakdown, decision rationale, and quality evaluation scores for any OriginZero request ID.',
+      'Shows exactly how a request was handled: time, cost, and why each decision was made.',
     example: 'get_retrieval_trace({ request_id: "oz_9f82d1c0..." })',
   },
 ];
@@ -142,9 +140,8 @@ export function McpSection() {
             </h1>
 
             <p className="mt-5 text-base text-muted-foreground sm:text-lg leading-relaxed">
-              Stop forcing agents to manage fragile local browser scrapers. OriginZero provides an
-              authoritative Model Context Protocol server, giving Claude Desktop, Cursor, and autonomous
-              runtimes direct access to a managed multi-tier retrieval pipeline.
+              One config block gives Claude, Cursor, or your own agent reliable access to the live
+              web — no scrapers to maintain, no browsers to babysit.
             </p>
           </div>
 
@@ -184,7 +181,7 @@ export function McpSection() {
                 <Server className="mx-auto size-4.5 text-foreground" aria-hidden="true" />
                 <div className="font-semibold text-xs text-foreground pt-1">MCP Server Boundary</div>
                 <div className="font-mono text-[11px] text-muted-foreground">Streamable HTTP</div>
-                <div className="text-[10px] text-muted-foreground">Auth, Quotas &amp; Anti-SSRF</div>
+                <div className="text-[10px] text-muted-foreground">Auth, Quotas &amp; Private-IP Blocking</div>
               </div>
 
               <div className="border-t-2 border-t-brand-accent bg-white p-5 text-center space-y-1.5">

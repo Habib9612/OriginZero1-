@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockApiRequest = vi.fn();
 const mockNavigate = vi.fn();
+let mockRoutePath = '/studio/model-intelligence';
 
 vi.mock('@/src/lib/apiClient', () => ({
   ApiError: class ApiError extends Error {
@@ -41,7 +42,7 @@ vi.mock('@/src/contexts/CustomerAuthContext', () => ({
       hasSuccessfulRequest: true,
       completed: true,
     },
-    routePath: '/studio/model-intelligence',
+    routePath: mockRoutePath,
     navigate: mockNavigate,
     logout: vi.fn(async () => {}),
     refreshAuth: vi.fn(async () => {}),
@@ -54,6 +55,7 @@ describe('StudioShell Model Studio test', () => {
   beforeEach(() => {
     mockApiRequest.mockReset();
     mockNavigate.mockReset();
+    mockRoutePath = '/studio/model-intelligence';
     mockApiRequest.mockImplementation(async (url: string) => {
       if (url.includes('/api/projects')) return { projects: [] };
       if (url.includes('/api/commercial/subscription')) {
@@ -106,5 +108,28 @@ describe('StudioShell Model Studio test', () => {
     render(<StudioShell />);
     fireEvent.click(screen.getByRole('button', { name: /^Agents$/i }));
     expect(mockNavigate).toHaveBeenCalledWith('/console');
+  });
+
+  it('redirects /studio/playground deep links to /console/playground', async () => {
+    mockRoutePath = '/studio/playground';
+    window.history.pushState({}, '', '/studio/playground');
+
+    render(<StudioShell />);
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('/console/playground');
+    });
+  });
+
+  it('falls back to model-intelligence for unknown /studio section ids', async () => {
+    mockRoutePath = '/studio/unknown-page';
+    window.history.pushState({}, '', '/studio/unknown-page');
+
+    render(<StudioShell />);
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: /^Overview Core$/i })
+    ).toHaveAttribute('aria-current', 'page');
   });
 });

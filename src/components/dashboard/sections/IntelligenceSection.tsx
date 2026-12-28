@@ -15,10 +15,10 @@ export function IntelligenceSection() {
     <div className="space-y-6">
       <div>
         <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
-          SIR Intelligence Center
+          Site Intelligence
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Inspect Source Intelligence Registry domain profiles, verified capabilities, discovery evidence, freshness, and shadow strategy telemetry.
+          See how each website behaves, what feeds and structured data it offers, and which retrieval method works best.
         </p>
       </div>
       <SourceIntelligencePanel initSession={initSession} getHeaders={getHeaders} />

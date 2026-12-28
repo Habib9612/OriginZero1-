@@ -84,12 +84,54 @@ describe('CustomerAuthView product-aware flows', () => {
   it('routes login to /studio when returned org has productIntent: models', async () => {
     window.history.pushState({}, '', '/login');
     mockLogin.mockResolvedValue({
+      user: { defaultOrgId: 'org_1' },
       organizations: [{ orgId: 'org_1', name: 'Studio Org', slug: 'studio', productIntent: 'models' }],
     });
 
     render(<CustomerAuthView initialMode="login" />);
 
     fireEvent.change(screen.getByLabelText(/Work Email/i), { target: { value: 'ada@studio.test' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass!2026' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('/studio');
+    });
+  });
+
+  it('prefers explicit ?product=models on login over first-org agents intent', async () => {
+    window.history.pushState({}, '', '/login?product=models');
+    mockLogin.mockResolvedValue({
+      user: { defaultOrgId: 'org_agents' },
+      organizations: [
+        { orgId: 'org_agents', name: 'Agents Org', slug: 'agents', productIntent: 'agents' },
+      ],
+    });
+
+    render(<CustomerAuthView initialMode="login" />);
+
+    fireEvent.change(screen.getByLabelText(/Work Email/i), { target: { value: 'ada@multi.test' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass!2026' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('/studio');
+    });
+  });
+
+  it('uses user.defaultOrgId org intent instead of organizations[0] on login', async () => {
+    window.history.pushState({}, '', '/login');
+    mockLogin.mockResolvedValue({
+      user: { defaultOrgId: 'org_models' },
+      organizations: [
+        { orgId: 'org_agents', name: 'Agents Org', slug: 'agents', productIntent: 'agents' },
+        { orgId: 'org_models', name: 'Models Org', slug: 'models', productIntent: 'models' },
+      ],
+    });
+
+    render(<CustomerAuthView initialMode="login" />);
+
+    fireEvent.change(screen.getByLabelText(/Work Email/i), { target: { value: 'ada@multi.test' } });
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass!2026' } });
     fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
 

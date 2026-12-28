@@ -4,7 +4,7 @@ import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 
 const DOC_LINKS = [
   { title: 'Unified API', href: '/api', note: 'Routing policies, layers, and traces' },
-  { title: 'MCP Server', href: '/mcp', note: '6 Streamable HTTP tools & client config' },
+  { title: 'MCP Server', href: '/mcp', note: '6 MCP tools & client config' },
   { title: 'Pricing', href: '/pricing', note: 'Usage metering & plan breakdown' },
   { title: 'Documentation', href: '/docs', note: 'Guides, auth, and deployment notes' },
 ];

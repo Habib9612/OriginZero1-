@@ -322,9 +322,41 @@ interface ProductionReadinessPayload {
   warnings: string[];
 }
 
+interface FinetuneJobSummary {
+  jobId: string;
+  provider: string;
+  baseModel: string;
+  adapterName?: string | null;
+  status: string;
+  cost: number | null;
+  error: string | null;
+  errorHint?: string | null;
+  metrics?: {
+    trainedTokens?: number | null;
+    costSource?: string | null;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+function formatElapsedTime(createdAt: string, updatedAt: string, status: string): string {
+  const start = new Date(createdAt).getTime();
+  const end =
+    status === 'queued' || status === 'running'
+      ? Date.now()
+      : new Date(updatedAt).getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return '—';
+  const secs = Math.floor((end - start) / 1000);
+  if (secs < 60) return `${secs}s`;
+  const mins = Math.floor(secs / 60);
+  if (mins < 60) return `${mins}m ${secs % 60}s`;
+  const hrs = Math.floor(mins / 60);
+  return `${hrs}h ${mins % 60}m`;
+}
+
 function StatusBadge({ status }: { status: string }) {
   const tone =
-    status === 'healthy' || status === 'ok' || status === 'passed' || status === 'resolved' || status === 'completed'
+    status === 'healthy' || status === 'ok' || status === 'passed' || status === 'resolved' || status === 'completed' || status === 'succeeded'
       ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
       : status === 'critical' || status === 'error' || status === 'failed' || status === 'open' || status === 'breached'
         ? 'border-rose-200 bg-rose-50 text-rose-700'
@@ -351,6 +383,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
   const [settings, setSettings] = useState<ObservabilitySettings | null>(null);
   const [readiness, setReadiness] = useState<ProductionReadinessPayload | null>(null);
   const [readinessForbidden, setReadinessForbidden] = useState(false);
+  const [finetuneJobs, setFinetuneJobs] = useState<FinetuneJobSummary[]>([]);
 
   // Filters
   const [traceOpFilter, setTraceOpFilter] = useState('');
@@ -417,6 +450,14 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
       setRuns(rnRes.runs || []);
       setAlerts(alRes.alerts || []);
       setDiagnostics(dgRes.reports || []);
+      try {
+        const ftRes = await apiRequest<{ jobs: FinetuneJobSummary[] }>(
+          '/api/model-intelligence/finetuning/jobs'
+        );
+        setFinetuneJobs(ftRes.jobs || []);
+      } catch {
+        setFinetuneJobs([]);
+      }
       if (stRes.settings) {
         setSettings(stRes.settings);
         setRetDays(String(stRes.settings.traceRetentionDays));
@@ -955,7 +996,97 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
             )}
           </div>
 
-          {/* 4. Evaluation History */}
+          {/* 4. Training Observatory */}
+          <div className="rounded-xl border border-border bg-white overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Training Observatory</h2>
+                <p className="text-xs text-muted-foreground">
+                  Active and recent fine-tune jobs with tokens processed, elapsed time, spend source, and failure diagnosis.
+                </p>
+              </div>
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                {finetuneJobs.filter((j) => j.status === 'queued' || j.status === 'running').length} active
+              </span>
+            </div>
+            {finetuneJobs.length === 0 ? (
+              <div className="px-5 py-8 text-center text-xs text-muted-foreground">
+                No fine-tune jobs yet — generate a dataset in Training Studio to get started.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-border bg-muted/30 font-mono text-[11px] uppercase text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-2.5">Model / Adapter</th>
+                      <th className="px-4 py-2.5">Provider</th>
+                      <th className="px-4 py-2.5">Status</th>
+                      <th className="px-4 py-2.5">Tokens</th>
+                      <th className="px-4 py-2.5">Elapsed</th>
+                      <th className="px-4 py-2.5">Cost</th>
+                      <th className="px-4 py-2.5">Diagnosis</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {finetuneJobs.slice(0, 10).map((job) => (
+                      <tr key={job.jobId} className="hover:bg-muted/20">
+                        <td className="px-4 py-3 font-medium">
+                          <div>{job.baseModel}</div>
+                          {job.adapterName && (
+                            <div className="font-mono text-[10px] text-muted-foreground">
+                              {job.adapterName}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-mono uppercase text-[11px]">{job.provider}</td>
+                        <td className="px-4 py-3">
+                          <StatusBadge status={job.status} />
+                        </td>
+                        <td className="px-4 py-3 font-mono tabular-nums">
+                          {job.metrics?.trainedTokens ? job.metrics.trainedTokens.toLocaleString() : '—'}
+                        </td>
+                        <td className="px-4 py-3 font-mono tabular-nums">
+                          {formatElapsedTime(job.createdAt, job.updatedAt, job.status)}
+                        </td>
+                        <td className="px-4 py-3 font-mono tabular-nums">
+                          {typeof job.cost === 'number' ? (
+                            <div>
+                              <div>${job.cost.toFixed(4)}</div>
+                              <div className="text-[10px] text-muted-foreground">
+                                {job.metrics?.costSource === 'litellm' || job.provider === 'litellm'
+                                  ? 'LiteLLM spend'
+                                  : 'modeled / provider'}
+                              </div>
+                            </div>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-4 py-3 max-w-xs">
+                          {job.status === 'failed' ? (
+                            <div className="text-[11px] text-rose-700 space-y-0.5">
+                              <div className="font-medium">
+                                {job.errorHint || 'Check provider logs, credentials, and dataset quality.'}
+                              </div>
+                              {job.error && (
+                                <div className="truncate text-[10px] text-rose-600/80" title={job.error}>
+                                  {job.error}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* 5. Evaluation History */}
           <div className="rounded-xl border border-border bg-white overflow-hidden">
             <div className="border-b border-border px-5 py-3.5">
               <h2 className="text-sm font-semibold text-foreground">Continuous Evaluation History</h2>
@@ -1583,7 +1714,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                 checked={webhookEnabled}
                 onChange={(e) => setWebhookEnabled(e.target.checked)}
               />
-              Enable Outbound Webhook Notifications (SSRF-validated HTTPS endpoint)
+              Enable Outbound Webhook Notifications (HTTPS only, private addresses blocked)
             </label>
             {webhookEnabled && (
               <div>

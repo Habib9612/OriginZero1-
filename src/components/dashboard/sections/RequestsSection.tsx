@@ -189,7 +189,7 @@ export function RequestsSection({
       }),
       columnHelper.accessor('qualityScore', {
         header: 'Quality',
-        cell: (info) => <span className="tabular-nums">{info.getValue()}/100</span>,
+        cell: (info) => <span className="tabular-nums">Quality: {info.getValue()}/100</span>,
       }),
       columnHelper.accessor('timestamp', {
         header: () => <div className="text-right">Timestamp</div>,
@@ -328,7 +328,7 @@ export function RequestsSection({
               {!loading && items.length === 0 && (
                 <tr>
                   <td colSpan={columns.length} className="py-10 text-center text-muted-foreground">
-                    No requests recorded for these filters.
+                    No requests yet. Try the Playground to read your first page.
                   </td>
                 </tr>
               )}

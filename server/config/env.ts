@@ -90,6 +90,18 @@ export interface OriginZeroConfig {
     timeoutMs: number;
     maxOutputTokens: number;
   };
+  modelStudio: {
+    litellmEnabled: boolean;
+    litellmProxyUrl: string | null;
+    litellmMasterKey: string | null;
+    llamafactoryEnabled: boolean;
+    llamafactoryApiUrl: string | null;
+    llamafactoryApiToken: string | null;
+    comparisonEvalEnabled: boolean;
+    evalRegressionThresholdPct: number;
+    syntheticDataEnabled: boolean;
+    finetuningEnabled: boolean;
+  };
 }
 
 function clampInt(
@@ -399,6 +411,18 @@ export function loadOriginZeroConfig(
       maxSourceChars: clampInt(env.ORIGINZERO_RESEARCH_MAX_SOURCE_CHARS, 12000, 1000, 50000),
       timeoutMs: clampInt(env.ORIGINZERO_RESEARCH_TIMEOUT_MS, 45000, 5000, 120000),
       maxOutputTokens: clampInt(env.ORIGINZERO_RESEARCH_MAX_OUTPUT_TOKENS, 1024, 128, 4096),
+    },
+    modelStudio: {
+      litellmEnabled: parseBooleanFlag(env.LITELLM_ENABLED, false),
+      litellmProxyUrl: sanitizeOptionalHttpUrl(env.LITELLM_PROXY_URL),
+      litellmMasterKey: env.LITELLM_MASTER_KEY?.trim() || null,
+      llamafactoryEnabled: parseBooleanFlag(env.LLAMAFACTORY_ENABLED, false),
+      llamafactoryApiUrl: sanitizeOptionalHttpUrl(env.LLAMAFACTORY_API_URL),
+      llamafactoryApiToken: env.LLAMAFACTORY_API_TOKEN?.trim() || null,
+      comparisonEvalEnabled: parseBooleanFlag(env.COMPARISON_EVAL_ENABLED, false),
+      evalRegressionThresholdPct: clampInt(env.EVAL_REGRESSION_THRESHOLD_PCT, 5, 0, 100),
+      syntheticDataEnabled: parseBooleanFlag(env.SYNTHETIC_DATA_ENABLED, false),
+      finetuningEnabled: parseBooleanFlag(env.ORIGINZERO_FINETUNING_ENABLED, false),
     },
   };
 }

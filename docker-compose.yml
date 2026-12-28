@@ -28,6 +28,14 @@ services:
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-}
       - ERROR_REPORTING_WEBHOOK_URL=${ERROR_REPORTING_WEBHOOK_URL:-}
+      - LITELLM_ENABLED=${LITELLM_ENABLED:-false}
+      - LITELLM_PROXY_URL=${LITELLM_PROXY_URL:-http://litellm:4000}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-}
+      - LLAMAFACTORY_ENABLED=${LLAMAFACTORY_ENABLED:-false}
+      - LLAMAFACTORY_API_URL=${LLAMAFACTORY_API_URL:-http://llamafactory:8001}
+      - LLAMAFACTORY_API_TOKEN=${LLAMAFACTORY_API_TOKEN:-}
+      - COMPARISON_EVAL_ENABLED=${COMPARISON_EVAL_ENABLED:-false}
+      - SYNTHETIC_DATA_ENABLED=${SYNTHETIC_DATA_ENABLED:-false}
     networks:
       - originzero_egress
       - originzero_internal
@@ -46,6 +54,45 @@ services:
       - PYTHON_SERVICE_TOKEN=${PYTHON_SERVICE_TOKEN:?PYTHON_SERVICE_TOKEN must be set}
       - PYTHON_MAX_HTML_BYTES=${PYTHON_MAX_HTML_BYTES:-2097152}
     # Attached ONLY to the internal network so Python cannot open outbound internet sockets.
+    networks:
+      - originzero_internal
+    restart: unless-stopped
+
+  # Optional LiteLLM proxy sidecar (enable with: docker compose --profile litellm up)
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    profiles:
+      - litellm
+    expose:
+      - "4000"
+    environment:
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-}
+    networks:
+      - originzero_egress
+      - originzero_internal
+    restart: unless-stopped
+
+  # Optional LLaMA-Factory LoRA/QLoRA GPU sidecar (enable with: docker compose --profile llamafactory up)
+  # Requires an NVIDIA GPU host with nvidia-container-toolkit installed.
+  llamafactory:
+    image: hiyouga/llamafactory:latest
+    profiles:
+      - llamafactory
+    expose:
+      - "8001"
+    command: ["llamafactory-cli", "api"]
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=8001
+      - API_KEY=${LLAMAFACTORY_API_TOKEN:-}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    # Attached ONLY to the internal network so fine-tuning jobs have no direct outbound internet egress.
     networks:
       - originzero_internal
     restart: unless-stopped

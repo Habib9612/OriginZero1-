@@ -1,30 +1,77 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AlertCircle,
+  AlertTriangle,
   BarChart2,
   CheckCircle2,
   Clock,
-  ExternalLink,
-  Layers,
-  Play,
+  GitCompare,
+  Lock,
   Plus,
   RefreshCw,
   Sparkles,
-  Zap,
 } from 'lucide-react';
 import { apiRequest } from '@/src/lib/apiClient';
+import { fetchStudioCapabilities } from '@/src/lib/studioCapabilities';
 import { cn } from '@/src/lib/utils';
+
+interface ComparisonMetricDelta {
+  key: string;
+  label: string;
+  baseValue: number;
+  tunedValue: number;
+  delta: number;
+  regressed: boolean;
+}
+
+interface ComparisonReport {
+  baseModelId: string;
+  baseModelName: string;
+  tunedModelId: string;
+  tunedModelName: string;
+  datasetId: string;
+  datasetVersionId: string;
+  datasetSplit: 'train' | 'val' | 'all';
+  splitRatio: number;
+  evaluatedRecords: number;
+  regressionThresholdPct: number;
+  metrics: ComparisonMetricDelta[];
+  regressedMetrics: string[];
+  overallStatus: 'improved' | 'unchanged' | 'regressed';
+  regressionDetected: boolean;
+  baseAvgLatencyMs: number;
+  tunedAvgLatencyMs: number;
+  baseTotalCostUsd: number;
+  tunedTotalCostUsd: number;
+}
 
 interface EvaluationRun {
   runId: string;
   name: string;
   datasetId: string;
+  datasetVersionId?: string;
   modelId: string;
+  modelName?: string;
+  provider?: string;
   status: 'pending' | 'running' | 'completed' | 'failed';
-  totalSamples: number;
-  completedSamples: number;
-  overallScore: number;
-  metrics: {
+  runType?: 'single' | 'compare';
+  baseModelId?: string | null;
+  tunedModelId?: string | null;
+  datasetSplit?: 'train' | 'val' | 'all' | null;
+  comparisonReport?: ComparisonReport | null;
+  regressionDetected?: boolean;
+  metricsSummary?: {
+    totalEvaluated?: number;
+    passRatePct?: number;
+    avgAnswerCorrectness?: number;
+    avgFaithfulness?: number;
+    avgContextRelevance?: number;
+    avgCitationAccuracy?: number;
+  };
+  avgLatencyMs?: number;
+  totalCostUsd?: number;
+  // Legacy optional fields
+  overallScore?: number;
+  metrics?: {
     faithfulness?: number;
     answerRelevance?: number;
     contextRecall?: number;
@@ -35,23 +82,67 @@ interface EvaluationRun {
 }
 
 interface Recommendation {
-  id: string;
+  recommendationId?: string;
+  id?: string;
   category: string;
   title: string;
   description: string;
-  suggestedAction: string;
-  impact: 'high' | 'medium' | 'low';
+  actionableGuidance?: string;
+  suggestedAction?: string;
+  impact?: 'high' | 'medium' | 'low';
 }
 
 interface ModelItem {
   modelId: string;
-  name: string;
+  displayName?: string;
+  modelName?: string;
+  name?: string;
   provider: string;
 }
 
 interface DatasetItem {
   datasetId: string;
   name: string;
+  approvedCount?: number;
+}
+
+function getRunFaithfulnessPct(run: EvaluationRun): number | null {
+  if (typeof run.metricsSummary?.avgFaithfulness === 'number') {
+    return run.metricsSummary.avgFaithfulness;
+  }
+  if (typeof run.metrics?.faithfulness === 'number') {
+    return run.metrics.faithfulness <= 1 ? run.metrics.faithfulness * 100 : run.metrics.faithfulness;
+  }
+  if (typeof run.overallScore === 'number') {
+    return run.overallScore <= 1 ? run.overallScore * 100 : run.overallScore;
+  }
+  return null;
+}
+
+function getRunRelevancePct(run: EvaluationRun): number | null {
+  if (typeof run.metricsSummary?.avgContextRelevance === 'number') {
+    return run.metricsSummary.avgContextRelevance;
+  }
+  if (typeof run.metrics?.answerRelevance === 'number') {
+    return run.metrics.answerRelevance <= 1
+      ? run.metrics.answerRelevance * 100
+      : run.metrics.answerRelevance;
+  }
+  return null;
+}
+
+function getRunLatencyMs(run: EvaluationRun): number | null {
+  if (typeof run.avgLatencyMs === 'number' && run.avgLatencyMs > 0) {
+    return run.avgLatencyMs;
+  }
+  if (typeof run.metrics?.averageLatencyMs === 'number' && run.metrics.averageLatencyMs > 0) {
+    return run.metrics.averageLatencyMs;
+  }
+  return null;
+}
+
+function modelLabel(m: ModelItem): string {
+  return m.displayName || m.name || m.modelName || m.modelId;
 }
 
 export function ModelEvaluationSection() {
@@ -59,10 +150,13 @@ export function ModelEvaluationSection() {
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [models, setModels] = useState<ModelItem[]>([]);
   const [datasets, setDatasets] = useState<DatasetItem[]>([]);
+  const [comparisonEnabled, setComparisonEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [selectedComparisonRunId, setSelectedComparisonRunId] = useState<string | null>(null);
 
-  // New Evaluation Run Form State
+  // Single Evaluation Run Form State
   const [showModal, setShowModal] = useState(false);
   const [runName, setRunName] = useState('');
   const [selectedModelId, setSelectedModelId] = useState('');
@@ -70,14 +164,25 @@ export function ModelEvaluationSection() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Compare Models Form State
+  const [showCompareModal, setShowCompareModal] = useState(false);
+  const [compareName, setCompareName] = useState('');
+  const [baseModelId, setBaseModelId] = useState('');
+  const [tunedModelId, setTunedModelId] = useState('');
+  const [compareDatasetId, setCompareDatasetId] = useState('');
+  const [compareSplit, setCompareSplit] = useState<'val' | 'train' | 'all'>('val');
+  const [compareThreshold, setCompareThreshold] = useState('5');
+  const [comparing, setComparing] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
+
   const fetchData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [runsRes, recsRes, modelsRes, datasetsRes] = await Promise.all([
-        apiRequest<{ runs: EvaluationRun[] }>('/api/model-intelligence/evaluation/runs').catch(() => ({
-          runs: [],
-        })),
+      const [runsRes, recsRes, modelsRes, datasetsRes, caps] = await Promise.all([
+        apiRequest<{ runs: EvaluationRun[]; comparisonEvalEnabled?: boolean }>(
+          '/api/model-intelligence/evaluation/runs'
+        ).catch(() => ({ runs: [], comparisonEvalEnabled: undefined })),
         apiRequest<{ recommendations: Recommendation[] }>(
           '/api/model-intelligence/evaluation/recommendations'
         ).catch(() => ({ recommendations: [] })),
@@ -87,25 +192,40 @@ export function ModelEvaluationSection() {
         apiRequest<{ datasets: DatasetItem[] }>('/api/model-intelligence/datasets').catch(() => ({
           datasets: [],
         })),
+        fetchStudioCapabilities(),
       ]);
 
-      setRuns(runsRes.runs || []);
+      const fetchedRuns = runsRes.runs || [];
+      setRuns(fetchedRuns);
       setRecommendations(recsRes.recommendations || []);
       setModels(modelsRes.models || []);
       setDatasets(datasetsRes.datasets || []);
+      setComparisonEnabled(
+        typeof runsRes.comparisonEvalEnabled === 'boolean'
+          ? runsRes.comparisonEvalEnabled
+          : caps.comparisonEval
+      );
 
-      if (modelsRes.models?.length && !selectedModelId) {
-        setSelectedModelId(modelsRes.models[0].modelId);
+      const firstCompare = fetchedRuns.find((r) => r.runType === 'compare' && r.comparisonReport);
+      if (firstCompare) {
+        setSelectedComparisonRunId((prev) => prev || firstCompare.runId);
       }
-      if (datasetsRes.datasets?.length && !selectedDatasetId) {
-        setSelectedDatasetId(datasetsRes.datasets[0].datasetId);
+
+      if (modelsRes.models?.length) {
+        setSelectedModelId((prev) => prev || modelsRes.models[0].modelId);
+        setBaseModelId((prev) => prev || modelsRes.models[0].modelId);
+        setTunedModelId((prev) => prev || (modelsRes.models[1]?.modelId ?? modelsRes.models[0].modelId));
+      }
+      if (datasetsRes.datasets?.length) {
+        setSelectedDatasetId((prev) => prev || datasetsRes.datasets[0].datasetId);
+        setCompareDatasetId((prev) => prev || datasetsRes.datasets[0].datasetId);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load evaluation data');
     } finally {
       setLoading(false);
     }
-  }, [selectedModelId, selectedDatasetId]);
+  }, []);
 
   useEffect(() => {
     void fetchData();
@@ -120,17 +240,25 @@ export function ModelEvaluationSection() {
 
     setSubmitting(true);
     setFormError(null);
+    setNotice(null);
     try {
+      const dsDetail = await apiRequest<{ versions?: Array<{ versionId: string }> }>(
+        `/api/model-intelligence/datasets/${encodeURIComponent(selectedDatasetId)}`
+      ).catch(() => ({ versions: [] }));
+      const versionId = dsDetail.versions?.[0]?.versionId ?? '';
+
       await apiRequest('/api/model-intelligence/evaluation/runs', {
         method: 'POST',
         body: JSON.stringify({
           name: runName.trim(),
           modelId: selectedModelId,
           datasetId: selectedDatasetId,
+          versionId,
         }),
       });
       setShowModal(false);
       setRunName('');
+      setNotice('Evaluation benchmark completed.');
       await fetchData();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to start evaluation run.');
@@ -138,6 +266,68 @@ export function ModelEvaluationSection() {
       setSubmitting(false);
     }
   };
+
+  const handleCompareModels = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!baseModelId || !tunedModelId || !compareDatasetId) {
+      setCompareError('Select a base model, tuned model, and dataset.');
+      return;
+    }
+    setComparing(true);
+    setCompareError(null);
+    setNotice(null);
+    try {
+      const res = await apiRequest<{ run: EvaluationRun }>(
+        '/api/model-intelligence/evaluation/compare',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: compareName.trim() || undefined,
+            baseModelId,
+            tunedModelId,
+            datasetId: compareDatasetId,
+            split: compareSplit,
+            regressionThresholdPct: Number(compareThreshold) || 5,
+          }),
+        }
+      );
+      setShowCompareModal(false);
+      setCompareName('');
+      setSelectedComparisonRunId(res.run.runId);
+      setNotice(
+        res.run.regressionDetected
+          ? 'Comparison complete — regression detected against base model.'
+          : 'Comparison complete — side-by-side delta report is ready.'
+      );
+      await fetchData();
+    } catch (err) {
+      setCompareError(err instanceof Error ? err.message : 'Model comparison failed.');
+    } finally {
+      setComparing(false);
+    }
+  };
+
+  const faithfulnessSamples = runs
+    .map(getRunFaithfulnessPct)
+    .filter((v): v is number => v !== null);
+  const avgFaithfulnessPct =
+    faithfulnessSamples.length > 0
+      ? `${(faithfulnessSamples.reduce((a, b) => a + b, 0) / faithfulnessSamples.length).toFixed(1)}%`
+      : '—';
+
+  const latencySamples = runs
+    .map(getRunLatencyMs)
+    .filter((v): v is number => v !== null);
+  const avgLatencyLabel =
+    latencySamples.length > 0
+      ? `${(latencySamples.reduce((a, b) => a + b, 0) / latencySamples.length).toFixed(0)} ms`
+      : '—';
+
+  const regressedRuns = runs.filter((r) => r.regressionDetected);
+  const activeComparisonRun =
+    runs.find((r) => r.runId === selectedComparisonRunId && r.comparisonReport) ??
+    runs.find((r) => r.runType === 'compare' && r.comparisonReport) ??
+    null;
 
   return (
     <div className="space-y-8">
@@ -153,11 +343,11 @@ export function ModelEvaluationSection() {
             Model Evaluation Suite
           </h1>
           <p className="mt-1 text-xs text-[#56585D]">
-            Benchmark model faithfulness, factual consistency, response latency, and inference cost against ground-truth datasets.
+            Benchmark model faithfulness, factual consistency, response latency, and compare fine-tuned models against base baselines.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => void fetchData()}
@@ -166,6 +356,25 @@ export function ModelEvaluationSection() {
           >
             <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
             <span>Refresh</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCompareModal(true)}
+            disabled={!comparisonEnabled}
+            title={
+              !comparisonEnabled
+                ? 'Enable COMPARISON_EVAL_ENABLED=true to run side-by-side model comparisons.'
+                : 'Compare a base model and fine-tuned model on the same dataset split'
+            }
+            className={cn(
+              'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-medium',
+              comparisonEnabled
+                ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 cursor-pointer'
+                : 'border-[#101116]/10 bg-neutral-100 text-[#56585D]/60 cursor-not-allowed'
+            )}
+          >
+            {comparisonEnabled ? <GitCompare className="size-3.5" /> : <Lock className="size-3.5" />}
+            <span>Compare Models</span>
           </button>
           <button
             type="button"
@@ -178,9 +387,36 @@ export function ModelEvaluationSection() {
         </div>
       </div>
 
+      {/* Regression Warning Banner */}
+      {regressedRuns.length > 0 && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+          <div>
+            <p className="font-semibold">
+              Regression detected in {regressedRuns.length} comparison run{regressedRuns.length === 1 ? '' : 's'}
+            </p>
+            <p className="mt-0.5 text-rose-800">
+              Latest flagged run: <span className="font-medium">{regressedRuns[0].name}</span>
+              {regressedRuns[0].comparisonReport?.regressedMetrics?.length
+                ? ` (${regressedRuns[0].comparisonReport.regressedMetrics.join(', ')})`
+                : ''}
+              . Review the delta table below before promoting the tuned model.
+            </p>
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-900">
           {error}
+        </div>
+      )}
+      {notice && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
+          {notice}
         </div>
       )}
 
@@ -195,7 +431,8 @@ export function ModelEvaluationSection() {
             {runs.length}
           </div>
           <p className="mt-1 text-[11px] text-[#56585D]">
-            {runs.filter((r) => r.status === 'completed').length} completed successfully
+            {runs.filter((r) => r.status === 'completed').length} completed ·{' '}
+            {runs.filter((r) => r.runType === 'compare').length} comparisons
           </p>
         </div>
 
@@ -205,15 +442,11 @@ export function ModelEvaluationSection() {
             <CheckCircle2 className="size-4 text-emerald-600" />
           </div>
           <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-emerald-700">
-            {runs.length > 0
-              ? `${(
-                  (runs.reduce((acc, r) => acc + (r.metrics.faithfulness ?? r.overallScore), 0) /
-                    runs.length) *
-                  100
-                ).toFixed(1)}%`
-              : '98.4%'}
+            {avgFaithfulnessPct}
           </div>
-          <p className="mt-1 text-[11px] text-[#56585D]">Factual accuracy against source chunks</p>
+          <p className="mt-1 text-[11px] text-[#56585D]">
+            {runs.length > 0 ? 'Factual accuracy across completed runs' : 'No completed evaluation runs yet'}
+          </p>
         </div>
 
         <div className="rounded-xl border border-[#101116]/10 bg-white p-5 shadow-sm">
@@ -222,14 +455,11 @@ export function ModelEvaluationSection() {
             <Clock className="size-4 text-purple-600" />
           </div>
           <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-[#101116]">
-            {runs.length > 0
-              ? `${(
-                  runs.reduce((acc, r) => acc + (r.metrics.averageLatencyMs ?? 150), 0) /
-                  runs.length
-                ).toFixed(0)} ms`
-              : '148 ms'}
+            {avgLatencyLabel}
           </div>
-          <p className="mt-1 text-[11px] text-[#56585D]">Round-trip prompt and generation time</p>
+          <p className="mt-1 text-[11px] text-[#56585D]">
+            {runs.length > 0 ? 'Round-trip prompt and generation time' : 'No latency samples recorded yet'}
+          </p>
         </div>
 
         <div className="rounded-xl border border-[#101116]/10 bg-white p-5 shadow-sm">
@@ -244,13 +474,98 @@ export function ModelEvaluationSection() {
         </div>
       </div>
 
+      {/* Side-by-Side Comparison Delta Table */}
+      {activeComparisonRun?.comparisonReport && (
+        <div className="rounded-2xl border border-[#101116]/10 bg-white shadow-sm overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#101116]/8 px-6 py-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <GitCompare className="size-4 text-blue-600" />
+                <h2 className="text-sm font-bold text-[#101116]">
+                  Side-by-Side Delta: {activeComparisonRun.comparisonReport.baseModelName} vs{' '}
+                  {activeComparisonRun.comparisonReport.tunedModelName}
+                </h2>
+                <span
+                  className={cn(
+                    'rounded px-2 py-0.5 font-mono text-[10px] font-semibold uppercase',
+                    activeComparisonRun.comparisonReport.regressionDetected
+                      ? 'bg-rose-100 text-rose-700'
+                      : activeComparisonRun.comparisonReport.overallStatus === 'improved'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-neutral-100 text-[#56585D]'
+                  )}
+                >
+                  {activeComparisonRun.comparisonReport.overallStatus}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-[#56585D]">
+                Split: <span className="font-mono">{activeComparisonRun.comparisonReport.datasetSplit}</span> ·{' '}
+                {activeComparisonRun.comparisonReport.evaluatedRecords} records · Regression threshold:{' '}
+                <span className="font-mono">{activeComparisonRun.comparisonReport.regressionThresholdPct}%</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#101116]/8 bg-[#FAFAFA] text-[#56585D]">
+                <tr>
+                  <th className="px-6 py-2.5 font-semibold">Metric</th>
+                  <th className="px-4 py-2.5 font-semibold text-right">Base Model</th>
+                  <th className="px-4 py-2.5 font-semibold text-right">Tuned Model</th>
+                  <th className="px-4 py-2.5 font-semibold text-right">Delta</th>
+                  <th className="px-6 py-2.5 font-semibold text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#101116]/5">
+                {activeComparisonRun.comparisonReport.metrics.map((m) => (
+                  <tr key={m.key}>
+                    <td className="px-6 py-3 font-medium text-[#101116]">{m.label}</td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-[#56585D]">
+                      {m.baseValue.toFixed(1)}%
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-[#101116]">
+                      {m.tunedValue.toFixed(1)}%
+                    </td>
+                    <td
+                      className={cn(
+                        'px-4 py-3 text-right font-mono font-semibold tabular-nums',
+                        m.regressed
+                          ? 'text-rose-700'
+                          : m.delta > 0
+                            ? 'text-emerald-700'
+                            : 'text-[#56585D]'
+                      )}
+                    >
+                      {m.delta > 0 ? `+${m.delta.toFixed(1)}` : m.delta.toFixed(1)}%
+                    </td>
+                    <td className="px-6 py-3 text-right">
+                      <span
+                        className={cn(
+                          'rounded px-2 py-0.5 font-mono text-[10px] font-semibold uppercase',
+                          m.regressed
+                            ? 'bg-rose-100 text-rose-700'
+                            : 'bg-emerald-50 text-emerald-700'
+                        )}
+                      >
+                        {m.regressed ? 'regressed' : 'pass'}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Evaluation Runs Table */}
       <div className="rounded-2xl border border-[#101116]/10 bg-white shadow-sm overflow-hidden">
         <div className="flex items-center justify-between border-b border-[#101116]/8 px-6 py-4">
           <div>
             <h2 className="text-sm font-bold text-[#101116]">Evaluation Runs History</h2>
             <p className="text-xs text-[#56585D]">
-              Full logs of model benchmark evaluations with metrics and quality scores.
+              Full logs of single benchmarks and side-by-side comparison evaluations.
             </p>
           </div>
         </div>
@@ -260,6 +575,7 @@ export function ModelEvaluationSection() {
             <thead className="border-b border-[#101116]/8 bg-[#FAFAFA] text-[#56585D]">
               <tr>
                 <th className="px-6 py-3 font-semibold">Run Name</th>
+                <th className="px-4 py-3 font-semibold">Type</th>
                 <th className="px-4 py-3 font-semibold">Model</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
                 <th className="px-4 py-3 font-semibold text-right">Faithfulness</th>
@@ -271,56 +587,87 @@ export function ModelEvaluationSection() {
             <tbody className="divide-y divide-[#101116]/5">
               {runs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-[#56585D]">
+                  <td colSpan={8} className="px-6 py-12 text-center text-[#56585D]">
                     <BarChart2 className="mx-auto size-8 text-[#56585D]/40 mb-2" />
                     <p className="font-semibold text-xs text-[#101116]">No evaluation runs yet</p>
                     <p className="mt-1 text-[11px]">
-                      Launch your first evaluation run against a dataset to benchmark accuracy and latency.
+                      Run your first eval to measure how accurate your model is.
                     </p>
                   </td>
                 </tr>
               ) : (
-                runs.map((run) => (
-                  <tr key={run.runId} className="hover:bg-neutral-50/60 transition-colors">
-                    <td className="px-6 py-3.5 font-medium text-[#101116]">
-                      {run.name}
-                      <span className="block font-mono text-[10px] text-[#56585D]/70">{run.runId}</span>
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-xs text-[#56585D]">{run.modelId}</td>
-                    <td className="px-4 py-3.5">
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
-                          run.status === 'completed'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : run.status === 'running'
-                              ? 'bg-blue-50 text-blue-700'
-                              : run.status === 'failed'
-                                ? 'bg-red-50 text-red-700'
-                                : 'bg-neutral-100 text-[#56585D]'
-                        )}
-                      >
-                        {run.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-emerald-700">
-                      {run.metrics.faithfulness
-                        ? `${(run.metrics.faithfulness * 100).toFixed(1)}%`
-                        : `${(run.overallScore * 100).toFixed(1)}%`}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#101116]">
-                      {run.metrics.answerRelevance
-                        ? `${(run.metrics.answerRelevance * 100).toFixed(1)}%`
-                        : '—'}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#56585D]">
-                      {run.metrics.averageLatencyMs ? `${run.metrics.averageLatencyMs.toFixed(0)} ms` : '—'}
-                    </td>
-                    <td className="px-6 py-3.5 text-right font-mono text-[#56585D]">
-                      {new Date(run.createdAt).toLocaleDateString()}
-                    </td>
-                  </tr>
-                ))
+                runs.map((run) => {
+                  const faith = getRunFaithfulnessPct(run);
+                  const rel = getRunRelevancePct(run);
+                  const lat = getRunLatencyMs(run);
+                  const isCompare = run.runType === 'compare';
+                  return (
+                    <tr
+                      key={run.runId}
+                      onClick={() => {
+                        if (isCompare && run.comparisonReport) {
+                          setSelectedComparisonRunId(run.runId);
+                        }
+                      }}
+                      className={cn(
+                        'transition-colors',
+                        isCompare && run.comparisonReport
+                          ? 'hover:bg-blue-50/40 cursor-pointer'
+                          : 'hover:bg-neutral-50/60'
+                      )}
+                    >
+                      <td className="px-6 py-3.5 font-medium text-[#101116]">
+                        {run.name}
+                        <span className="block font-mono text-[10px] text-[#56585D]/70">{run.runId}</span>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={cn(
+                            'rounded px-1.5 py-0.5 font-mono text-[10px] uppercase',
+                            isCompare
+                              ? run.regressionDetected
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-blue-100 text-blue-700'
+                              : 'bg-neutral-100 text-[#56585D]'
+                          )}
+                        >
+                          {isCompare ? (run.regressionDetected ? 'compare · regressed' : 'compare') : 'single'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-xs text-[#56585D]">
+                        {run.modelName || run.modelId}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
+                            run.status === 'completed'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : run.status === 'running'
+                                ? 'bg-blue-50 text-blue-700'
+                                : run.status === 'failed'
+                                  ? 'bg-red-50 text-red-700'
+                                  : 'bg-neutral-100 text-[#56585D]'
+                          )}
+                        >
+                          {run.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-emerald-700">
+                        {faith !== null ? `${faith.toFixed(1)}%` : '—'}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#101116]">
+                        {rel !== null ? `${rel.toFixed(1)}%` : '—'}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#56585D]">
+                        {lat !== null ? `${lat.toFixed(0)} ms` : '—'}
+                      </td>
+                      <td className="px-6 py-3.5 text-right font-mono text-[#56585D]">
+                        {new Date(run.createdAt).toLocaleDateString()}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -336,27 +683,155 @@ export function ModelEvaluationSection() {
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {recommendations.map((rec) => (
-              <div key={rec.id} className="rounded-xl border border-[#101116]/8 bg-[#FAFAFA] p-4 flex flex-col justify-between">
+              <div
+                key={rec.recommendationId || rec.id}
+                className="rounded-xl border border-[#101116]/8 bg-[#FAFAFA] p-4 flex flex-col justify-between"
+              >
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[10px] uppercase font-bold text-blue-600">{rec.category}</span>
-                    <span
-                      className={cn(
-                        'text-[10px] font-semibold uppercase',
-                        rec.impact === 'high' ? 'text-red-700' : 'text-amber-700'
-                      )}
-                    >
-                      {rec.impact} impact
-                    </span>
+                    {rec.impact && (
+                      <span
+                        className={cn(
+                          'text-[10px] font-semibold uppercase',
+                          rec.impact === 'high' ? 'text-red-700' : 'text-amber-700'
+                        )}
+                      >
+                        {rec.impact} impact
+                      </span>
+                    )}
                   </div>
                   <h3 className="mt-2 text-xs font-bold text-[#101116]">{rec.title}</h3>
                   <p className="mt-1 text-[11px] leading-relaxed text-[#56585D]">{rec.description}</p>
                 </div>
                 <div className="mt-4 pt-3 border-t border-[#101116]/5">
-                  <span className="text-[11px] font-semibold text-[#101116]">{rec.suggestedAction}</span>
+                  <span className="text-[11px] font-semibold text-[#101116]">
+                    {rec.actionableGuidance || rec.suggestedAction}
+                  </span>
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Compare Models Modal */}
+      {showCompareModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#101116]/10 bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-[#101116]">Compare Models</h3>
+            <p className="mt-1 text-xs text-[#56585D]">
+              Run a side-by-side evaluation comparing a base model against a fine-tuned model on the same dataset split.
+            </p>
+
+            <form onSubmit={handleCompareModels} className="mt-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#101116] mb-1">Comparison Name (optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Support v2 vs Base"
+                  value={compareName}
+                  onChange={(e) => setCompareName(e.target.value)}
+                  className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#101116] mb-1">Base Model</label>
+                  <select
+                    value={baseModelId}
+                    onChange={(e) => setBaseModelId(e.target.value)}
+                    className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                  >
+                    {models.map((m) => (
+                      <option key={m.modelId} value={m.modelId}>
+                        {modelLabel(m)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#101116] mb-1">Tuned Model</label>
+                  <select
+                    value={tunedModelId}
+                    onChange={(e) => setTunedModelId(e.target.value)}
+                    className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                  >
+                    {models.map((m) => (
+                      <option key={m.modelId} value={m.modelId}>
+                        {modelLabel(m)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#101116] mb-1">Dataset</label>
+                <select
+                  value={compareDatasetId}
+                  onChange={(e) => setCompareDatasetId(e.target.value)}
+                  className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                >
+                  {datasets.map((d) => (
+                    <option key={d.datasetId} value={d.datasetId}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#101116] mb-1">Dataset Split</label>
+                  <select
+                    value={compareSplit}
+                    onChange={(e) => setCompareSplit(e.target.value as 'val' | 'train' | 'all')}
+                    className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                  >
+                    <option value="val">Validation (val)</option>
+                    <option value="train">Training (train)</option>
+                    <option value="all">All Approved</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#101116] mb-1">Regression Threshold (%)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.5}
+                    value={compareThreshold}
+                    onChange={(e) => setCompareThreshold(e.target.value)}
+                    className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                  />
+                </div>
+              </div>
+
+              {compareError && (
+                <p className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
+                  {compareError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#101116]/8">
+                <button
+                  type="button"
+                  onClick={() => setShowCompareModal(false)}
+                  className="rounded-lg border border-[#101116]/20 px-4 py-2 text-xs font-medium text-[#101116] hover:bg-neutral-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={comparing || !baseModelId || !tunedModelId || !compareDatasetId}
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+                >
+                  {comparing ? 'Comparing...' : 'Run Comparison'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -367,7 +842,7 @@ export function ModelEvaluationSection() {
           <div className="w-full max-w-md rounded-2xl border border-[#101116]/10 bg-white p-6 shadow-xl">
             <h3 className="text-lg font-bold text-[#101116]">Launch Evaluation Run</h3>
             <p className="mt-1 text-xs text-[#56585D]">
-              Benchmark a model against a synthetic or curated evaluation dataset.
+              Benchmark a model against a curated or synthetic evaluation dataset.
             </p>
 
             <form onSubmit={handleStartRun} className="mt-5 space-y-4">
@@ -392,11 +867,11 @@ export function ModelEvaluationSection() {
                 >
                   {models.map((m) => (
                     <option key={m.modelId} value={m.modelId}>
-                      {m.name} ({m.provider})
+                      {modelLabel(m)} ({m.provider})
                     </option>
                   ))}
                   {models.length === 0 && (
-                    <option value="claude-3-5-sonnet">Claude 3.5 Sonnet (Default Gateway)</option>
+                    <option value="">No models connected</option>
                   )}
                 </select>
               </div>
@@ -414,7 +889,7 @@ export function ModelEvaluationSection() {
                     </option>
                   ))}
                   {datasets.length === 0 && (
-                    <option value="ds_default_benchmark">Default Golden Benchmark Set</option>
+                    <option value="">No datasets created</option>
                   )}
                 </select>
               </div>
@@ -435,7 +910,7 @@ export function ModelEvaluationSection() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !selectedModelId || !selectedDatasetId}
                   className="rounded-lg bg-[#101116] px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? 'Starting...' : 'Start Benchmark'}

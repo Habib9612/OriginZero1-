@@ -92,8 +92,8 @@ export function GieDisabledEmptyState({
         </div>
 
         <p className="text-xs text-muted-foreground">
-          Global Intelligence Engine modules (L1/L2/L3 ontologies, entity resolution, bitemporal
-          knowledge graph, and claim verification) are off by default until opted in.
+          Global Intelligence Engine modules (knowledge schemas, entity matching, time-aware
+          knowledge graph, and fact checking) are off by default until opted in.
         </p>
 
         {onRetry && (

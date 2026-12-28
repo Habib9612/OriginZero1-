@@ -47,6 +47,15 @@ export function getTierColorClasses(layerOrTier: string): {
   };
 }
 
+export function getTierPlainLabel(layerOrTier: string): string | null {
+  const v = layerOrTier.toLowerCase();
+  if (v.includes('ghost')) return 'cache';
+  if (v.includes('lite')) return 'direct fetch';
+  if (v.includes('edge')) return 'quality check';
+  if (v.includes('live') || v.includes('browser')) return 'browser';
+  return null;
+}
+
 export function TierBadge({
   label,
   className,
@@ -55,8 +64,10 @@ export function TierBadge({
   className?: string;
 }) {
   const colors = getTierColorClasses(label);
+  const plain = getTierPlainLabel(label);
   return (
     <span
+      title={plain ? `${label} — ${plain}` : label}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap',
         colors.badge,
@@ -65,6 +76,7 @@ export function TierBadge({
     >
       <span className={cn('size-1.5 rounded-full shrink-0', colors.dot)} aria-hidden="true" />
       <span>{label}</span>
+      {plain && <span className="font-sans text-[10px] font-normal opacity-75">({plain})</span>}
     </span>
   );
 }

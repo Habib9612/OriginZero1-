@@ -14,6 +14,15 @@ export type DatasetStatus = 'draft' | 'generating' | 'ready' | 'archived';
 
 export type ValidationStatus = 'approved' | 'rejected' | 'pending_review' | 'flagged';
 
+export type GenerationSource = 'space' | 'synthetic';
+
+export type DatasetSplit = 'train' | 'val' | 'all';
+
+export type SyntheticMode =
+  | 'instruction_augmentation'
+  | 'hard_negative_mining'
+  | 'claim_backed_qa';
+
 export interface DatasetSourceLineage {
   artifactId: string;
   artifactVersionId: string;
@@ -28,6 +37,8 @@ export interface DatasetSourceLineage {
   isTrainingBlocked: boolean;
   sourceFilename: string;
   sourceOwner?: string | null;
+  syntheticMode?: SyntheticMode;
+  syntheticEngine?: string;
 }
 
 export interface QualityScores {
@@ -54,6 +65,7 @@ export interface DatasetRecordRecord {
   sourceMetadata: DatasetSourceLineage;
   qualityScores: QualityScores;
   validationStatus: ValidationStatus;
+  generationSource: GenerationSource;
   reviewNotes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -82,6 +94,7 @@ export interface DatasetRecord {
   updatedAt: string;
   latestVersionNumber?: number;
   recordCount?: number;
+  approvedCount?: number;
 }
 
 export class DatasetError extends Error {

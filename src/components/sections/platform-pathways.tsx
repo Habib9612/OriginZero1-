@@ -5,60 +5,60 @@ const PATHWAYS = [
   {
     index: '01',
     href: '/product/model-intelligence',
-    eyebrow: 'Governed AI Data Pipeline',
-    title: 'Model Intelligence',
+    eyebrow: 'Model Studio',
+    title: 'Model Studio',
     description:
-      'Universal connectors, immutable Raw Vault storage, Knowledge Spaces with RBAC, hybrid retrieval, BYOM gateway, and ModelOps.',
+      'Connect your data, build governed datasets, fine-tune models, and keep them accurate over time.',
     icon: Cpu,
-    cta: 'Explore Model Intelligence',
+    cta: 'Explore Model Studio',
   },
   {
     index: '02',
     href: '/product/temporal-intelligence',
-    eyebrow: 'Snapshots & Drift Tracking',
-    title: 'Temporal Intelligence',
+    eyebrow: 'Change Tracking',
+    title: 'Change Tracking',
     description:
-      'Scheduled URL monitors, verifiable historical snapshots, character and token-level diffs, and staleness tracking.',
+      'Watch sources over time, keep verifiable snapshots, and see exactly what changed.',
     icon: History,
-    cta: 'Explore Temporal Intelligence',
+    cta: 'Explore Change Tracking',
   },
   {
     index: '03',
     href: '/api',
-    eyebrow: 'Unified Retrieval API',
+    eyebrow: 'Web Retrieval API',
     title: 'API',
     description:
-      'One API across edge cache, direct HTTP, and browser sandboxes with intelligent 4-tier routing and compute savings.',
+      'One API for reading the web — cache, direct fetch, or a real browser, chosen automatically per page.',
     icon: Code,
     cta: 'Explore API',
   },
   {
     index: '04',
     href: '/mcp',
-    eyebrow: 'Model Context Protocol',
+    eyebrow: 'Agent Integration',
     title: 'MCP',
     description:
-      'Streamable HTTP server exposing 6 standardized tools for Claude Desktop, Cursor, and autonomous agent runtimes.',
+      'Six ready-made tools for Claude Desktop, Cursor, and any MCP-compatible agent. One config block to connect.',
     icon: Bot,
     cta: 'Explore MCP',
   },
   {
     index: '05',
     href: '/pricing',
-    eyebrow: 'Usage-Based Tiers',
+    eyebrow: 'Usage-Based Plans',
     title: 'Pricing',
     description:
-      'Pay only for the execution layer each page requires—from sub-millisecond GHOST cache lookups to LIVE browser contexts.',
+      'Pay for what each page actually costs — cached reads are nearly free, browsers only when needed.',
     icon: CreditCard,
     cta: 'View Pricing',
   },
   {
     index: '06',
     href: '/docs',
-    eyebrow: 'Guides & Implementation',
+    eyebrow: 'Guides & Setup',
     title: 'Docs',
     description:
-      'Quickstarts, API key authentication, retrieval layer reference, MCP client config, and PostgreSQL / pgvector setup.',
+      'Quickstarts, API keys, MCP setup, and self-hosting guides.',
     icon: BookOpen,
     cta: 'Read Docs',
   },
@@ -75,10 +75,10 @@ export function PlatformPathways() {
             Platform Architecture
           </p>
           <h2 className="mt-3 text-[clamp(1.65rem,3.4vw,2.75rem)] leading-[1.12] font-semibold tracking-[-0.03em] text-[#101116] [text-wrap:balance]">
-            One platform. Web, models, and temporal truth.
+            Everything in one place.
           </h2>
           <p className="mt-3.5 text-[1rem] leading-[1.6] text-[#56585D] sm:mt-4 sm:text-[1.125rem]">
-            Explore dedicated technical references for Model Intelligence, Temporal Intelligence, our REST retrieval API, Streamable HTTP MCP server, pricing, and integration guides.
+            Dig into the details — product docs, the API, agent integration, and pricing.
           </p>
         </div>
 

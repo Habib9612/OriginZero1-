@@ -67,25 +67,26 @@ export function ModelIntelligencePage() {
           {/* Hero */}
           <div className="mt-8 max-w-[840px]">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-blue-600">
-              Core Platform Architecture
+              Model Studio
             </p>
             <h1 className="mt-3 text-[clamp(2.4rem,4.5vw,3.8rem)] leading-[1.08] font-semibold tracking-[-0.035em] text-[#101116] [text-wrap:balance]">
-              AI Model Intelligence for Enterprise Knowledge.
+              Your data in. Better models out.
             </h1>
             <p className="mt-6 text-lg leading-relaxed text-[#56585D]">
-              Transform internal documentation, communications, databases, and research into governed, high-precision AI capabilities. OriginZero bridges private corporate data to frontier LLMs and custom fine-tuned models with end-to-end evidence lineage.
+              Connect your sources, build approved training datasets, fine-tune models, and measure
+              the results.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <a
-                href={authenticated ? '/console' : '/register'}
+                href={authenticated ? '/studio' : '/signup?product=models'}
                 onClick={(e) => {
                   e.preventDefault();
-                  navigate(authenticated ? '/console' : '/register');
+                  navigate(authenticated ? '/studio' : '/signup?product=models');
                 }}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#101116] px-6 text-sm font-medium text-white transition-opacity hover:opacity-85"
               >
-                <span>{authenticated ? 'Open Model Intelligence Console' : 'Start Free Pilot'}</span>
+                <span>{authenticated ? 'Open Model Studio' : 'Start with Model Studio'}</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </a>
               <a
@@ -107,7 +108,7 @@ export function ModelIntelligencePage() {
               Engineered Subsystems
             </h2>
             <p className="mt-2 text-sm text-[#56585D]">
-              Six production-grade modules designed to operate seamlessly together or independently via REST and SDKs.
+              Six modules designed to work together or independently via REST and SDKs.
             </p>
 
             <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -334,6 +335,30 @@ Response:
                 </div>
               )}
             </div>
+          </div>
+        </div>
+
+        <div className="mx-auto mt-14 max-w-[1240px] px-5 sm:px-8">
+          <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-[#101116]/10 bg-white p-6 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-semibold text-[#101116]">
+                Also need live web access for your AI agents?
+              </p>
+              <p className="mt-1 text-xs text-[#56585D]">
+                Web Retrieval reads any page at the lowest cost with one API and one MCP config.
+              </p>
+            </div>
+            <a
+              href="/product/web-intelligence"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/product/web-intelligence');
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-[#101116] hover:text-blue-600"
+            >
+              <span>Explore Web Retrieval</span>
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </a>
           </div>
         </div>
 

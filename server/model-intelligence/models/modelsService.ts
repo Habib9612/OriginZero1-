@@ -35,7 +35,17 @@ const VALID_PROVIDERS = new Set<ProviderId>([
   'gemini',
   'openai_compatible',
   'ollama',
+  'litellm',
+  'llamafactory',
 ]);
+
+export function isLiteLlmEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.LITELLM_ENABLED?.trim().toLowerCase() === 'true';
+}
+
+export function isLlamaFactoryEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.LLAMAFACTORY_ENABLED?.trim().toLowerCase() === 'true';
+}
 
 function calculateEstimatedCostUsd(usage: TokenUsage, pricing: ModelPricing): number | null {
   if (pricing.source !== 'customer_configured') return null;
@@ -81,19 +91,40 @@ export class ModelsService {
   getProviderCatalog(): {
     encryptionConfigured: boolean;
     localEndpointsAllowed: boolean;
+    litellmEnabled: boolean;
+    llamafactoryEnabled: boolean;
     providers: ProviderDescriptor[];
   } {
     return {
       encryptionConfigured: this.vault.isConfigured(),
       localEndpointsAllowed: process.env.ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS === 'true',
+      litellmEnabled: isLiteLlmEnabled(),
+      llamafactoryEnabled: isLlamaFactoryEnabled(),
       providers: PROVIDER_CATALOG,
     };
+  }
+
+  private assertProviderEnabled(provider: ProviderId): void {
+    if (provider === 'litellm' && !isLiteLlmEnabled()) {
+      throw new ModelGatewayError(
+        'LiteLLM proxy provider is disabled. Set LITELLM_ENABLED=true and LITELLM_PROXY_URL to enable.',
+        503,
+        'LITELLM_DISABLED'
+      );
+    }
+    if (provider === 'llamafactory' && !isLlamaFactoryEnabled()) {
+      throw new ModelGatewayError(
+        'LLaMA-Factory local adapter provider is disabled. Set LLAMAFACTORY_ENABLED=true and LLAMAFACTORY_API_URL to enable.',
+        503,
+        'LLAMAFACTORY_DISABLED'
+      );
+    }
   }
 
   private assertProvider(provider: string): ProviderId {
     if (!VALID_PROVIDERS.has(provider as ProviderId)) {
       throw new ModelGatewayError(
-        `Unsupported provider "${provider}". Supported: openai, anthropic, gemini, openai_compatible, ollama.`,
+        `Unsupported provider "${provider}". Supported: openai, anthropic, gemini, openai_compatible, ollama, litellm, llamafactory.`,
         400,
         'UNSUPPORTED_PROVIDER'
       );
@@ -153,13 +184,21 @@ export class ModelsService {
     ipAddress?: string | null;
   }): Promise<ModelConfigRecord> {
     const provider = this.assertProvider(input.provider);
+    this.assertProviderEnabled(provider);
     const descriptor = PROVIDER_CATALOG.find((p) => p.id === provider)!;
     const modelName = String(input.modelName ?? '').trim();
     if (!modelName) {
       throw new ModelGatewayError('Model name is required.', 400, 'INVALID_MODEL_NAME');
     }
 
-    const endpointUrl = input.endpointUrl?.trim() || descriptor.defaultEndpointUrl || null;
+    const envDefaultEndpoint =
+      provider === 'litellm'
+        ? process.env.LITELLM_PROXY_URL?.trim() || null
+        : provider === 'llamafactory'
+          ? process.env.LLAMAFACTORY_API_URL?.trim() || null
+          : null;
+    const endpointUrl =
+      input.endpointUrl?.trim() || envDefaultEndpoint || descriptor.defaultEndpointUrl || null;
     if (descriptor.requiresEndpointUrl && !endpointUrl) {
       throw new ModelGatewayError(
         `Provider ${descriptor.displayName} requires an endpointUrl.`,
@@ -422,6 +461,7 @@ export class ModelsService {
     if (!model.isEnabled) {
       throw new ModelGatewayError('Selected model is currently disabled.', 400, 'MODEL_DISABLED');
     }
+    this.assertProviderEnabled(model.provider);
 
     let apiKey: string | null = null;
     if (model.credentialId) {
@@ -530,7 +570,16 @@ export class ModelsService {
         maxResponseBytes: model.limits.maxResponseBytes,
         signal: input.signal,
       });
-      const estimatedCostUsd = calculateEstimatedCostUsd(response.usage, model.pricing);
+      const modeledCostUsd = calculateEstimatedCostUsd(response.usage, model.pricing);
+      const hasActualCost =
+        typeof response.actualCostUsd === 'number' && Number.isFinite(response.actualCostUsd);
+      const resolvedCostSource: 'litellm' | 'customer_configured' | 'unknown' = hasActualCost
+        ? (response.costSource ?? 'litellm')
+        : model.pricing.source === 'customer_configured'
+          ? 'customer_configured'
+          : 'unknown';
+      const estimatedCostUsd = hasActualCost ? response.actualCostUsd! : modeledCostUsd;
+
       void emitObservedTrace({
         tenantId: input.tenantId,
         operationType: 'byom_inference',
@@ -541,12 +590,13 @@ export class ModelsService {
         inputTokens: response.usage.inputTokens ?? 0,
         outputTokens: response.usage.outputTokens ?? 0,
         estimatedCostUsd,
-        costSource: model.pricing.source === 'customer_configured' ? 'customer_configured' : 'unknown',
+        costSource: resolvedCostSource,
         durationMs: performance.now() - t0,
         startedAt: startedAtIso,
         completedAt: new Date().toISOString(),
         metadata: {
           finishReason: response.finishReason,
+          ...(hasActualCost ? {actualCostUsd: response.actualCostUsd} : {}),
         },
       });
       return {
@@ -554,6 +604,8 @@ export class ModelsService {
         response: {
           ...response,
           estimatedCostUsd,
+          actualCostUsd: hasActualCost ? response.actualCostUsd : null,
+          costSource: resolvedCostSource,
         },
       };
     } catch (err) {

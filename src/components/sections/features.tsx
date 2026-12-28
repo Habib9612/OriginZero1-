@@ -18,77 +18,77 @@ const LAYERS: LayerStory[] = [
   {
     id: 'ghost',
     index: '01',
-    title: 'Ghost retrieval',
-    subtitle: 'Conditional cache & ETag revalidation',
+    title: 'Instant cache',
+    subtitle: 'Already seen it? Answer in ~1ms',
     input: 'GET https://docs.example.org/api/overview',
     decision: 'ETag matched → HTTP 304 Not Modified',
     outputLabel: 'Cached Markdown returned',
     outputBody: [
-      'Reuses verified snapshot stored in memory LRU (or optional Valkey/Redis).',
-      'Zero HTML re-parsing when the origin confirms content is unchanged.',
+      "If we've read this page recently and it hasn't changed, we return the saved copy instantly.",
+      'Costs almost nothing — no re-downloading, no re-processing.',
     ],
     detail:
-      'Every request checks GHOST before touching external bandwidth or extraction pipelines.',
+      'Every request checks our cache first before downloading anything new.',
   },
   {
     id: 'lite',
     index: '02',
-    title: 'Lite extraction',
-    subtitle: 'Direct HTTP with DNS-pinned sockets',
+    title: 'Fast direct read',
+    subtitle: 'Plain pages read in milliseconds',
     input: 'GET https://en.wikipedia.org/wiki/Web_crawler',
-    decision: 'Server-rendered HTML → Readability extraction',
-    outputLabel: 'Structured article Markdown',
+    decision: 'Plain HTML page → direct text extraction',
+    outputLabel: 'Clean article Markdown',
     outputBody: [
-      'Fetches raw HTML directly from Node.js after validating resolved public IPs.',
-      'Strips navigation chrome, scripts, and boilerplate before serializing clean text.',
+      'Most of the web is simple pages. We fetch them directly and strip out ads, menus, and clutter.',
+      'You get clean text and Markdown — no browser needed.',
     ],
     detail:
-      'Handles documentation sites, articles, and static pages without launching Chromium.',
+      'Handles docs, articles, and static pages without launching a real browser.',
   },
   {
     id: 'edge',
     index: '03',
-    title: 'Edge intelligence',
-    subtitle: 'Quality evaluation & offline rescue',
+    title: 'Quality check & rescue',
+    subtitle: 'We verify the content is real',
     input: 'GET https://journal.example.org/notes/retrieval',
-    decision: 'Readability density low → offline Python rescue',
-    outputLabel: 'Higher-fidelity HTML extraction',
+    decision: 'First read looks thin → second extraction pass',
+    outputLabel: 'Higher-quality page extraction',
     outputBody: [
-      'Detects thin extractions, client-side shells, and challenge markers automatically.',
-      'Dispatches raw HTML to Trafilatura or Scrapling with outbound network disabled.',
+      'We score every page 0–100: is this real content, an empty app shell, or a bot-check page?',
+      'If the first read is thin, a second extraction engine takes another pass before we spend money on a browser.',
     ],
     detail:
-      'Offline extractors run in memory only — all network egress stays inside Node.js SSRF guards.',
+      'Backup extractors run in memory only — outbound traffic stays protected by private-address blocking.',
   },
   {
     id: 'feeds',
     index: '04',
-    title: 'Feed-of-Feeds',
-    subtitle: 'Native RSS, Atom & XML sitemap discovery',
+    title: 'Feed detection',
+    subtitle: 'Many sites publish clean feeds',
     input: 'GET https://news.ycombinator.com/rss',
-    decision: 'Detected application/rss+xml syndication',
-    outputLabel: 'Normalized feed entries',
+    decision: 'Detected RSS feed',
+    outputLabel: 'Clean feed entries',
     outputBody: [
-      'Parses native RSS, Atom, and sitemap XML feeds or advertised alternate feed links.',
-      'Emits structured titles, canonical URLs, and timestamps as Markdown + metadata.',
+      'News sites and blogs often publish RSS feeds — cleaner than any scraping.',
+      'We find and read the feed automatically when one exists.',
     ],
     detail:
-      'When a site publishes structured syndication, reading the feed beats scraping rendered HTML.',
+      'Reading a published feed is faster, cleaner, and cheaper than parsing a full web page.',
   },
   {
     id: 'live',
     index: '05',
-    title: 'Live browser execution',
-    subtitle: 'Optional sandboxed Playwright context',
+    title: 'Real browser (last resort)',
+    subtitle: 'Only when a page truly needs it',
     input: 'GET https://app.example.org/changelog',
-    decision: 'Unhydrated JS shell → isolated Chromium',
-    outputLabel: 'Hydrated DOM extraction',
+    decision: 'Empty JavaScript app shell → isolated browser',
+    outputLabel: 'Rendered page extraction',
     outputBody: [
-      'Allocated only when static HTML lacks content and LIVE mode is enabled on the host.',
-      'Blocks images, fonts, and media while enforcing subrequest SSRF checks.',
+      'Some pages are empty without JavaScript. For those, we open a real browser — isolated and secure.',
+      "This costs more, so it only runs when the quality check proves it's needed.",
     ],
     detail:
-      'Available on deployments with Playwright binaries and sufficient RAM; cleanly disabled otherwise.',
+      'Blocks heavy images and video and blocks private and internal addresses on every subrequest.',
   },
 ];
 
@@ -107,7 +107,8 @@ export function Features() {
             Give it a URL. Follow the work.
           </h2>
           <p className="mt-3.5 text-[1rem] leading-[1.6] text-[#56585D] sm:mt-4 sm:text-[1.125rem]">
-            Select each stage of the OriginZero pipeline to see how a request moves from URL validation to clean, structured output.
+            Every page is different. OriginZero checks each one and picks the cheapest way to read
+            it — you only pay for a real browser when the page truly needs it.
           </p>
         </div>
 

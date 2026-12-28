@@ -1134,7 +1134,7 @@ export function TemporalIntelligenceSection({
                           {s.retrievalStrategy}
                         </span>
                         <span className="font-mono text-[10px] text-muted-foreground">
-                          Q{s.qualityScore}
+                          Quality: {s.qualityScore}/100
                         </span>
                         {s.deduplicated && (
                           <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-800">

@@ -7,7 +7,9 @@ export type ProviderId =
   | 'anthropic'
   | 'gemini'
   | 'openai_compatible'
-  | 'ollama';
+  | 'ollama'
+  | 'litellm'
+  | 'llamafactory';
 
 export interface ProviderDescriptor {
   id: ProviderId;
@@ -77,6 +79,8 @@ export interface ModelCompletionResponse {
   usage: TokenUsage;
   latencyMs: number;
   estimatedCostUsd: number | null;
+  actualCostUsd?: number | null;
+  costSource?: 'litellm' | 'customer_configured' | 'unknown';
 }
 
 export interface ModelStreamChunk {
@@ -170,6 +174,8 @@ export interface ModelUsageRecord {
   totalLatencyMs: number;
   retrievalResultCount: number;
   estimatedCostUsd: number | null;
+  actualCostUsd?: number | null;
+  costSource?: string | null;
   errorCode: string | null;
   createdAt: string;
 }

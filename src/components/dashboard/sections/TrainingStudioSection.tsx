@@ -4,19 +4,69 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Download,
   FileCode,
+  GitCompare,
   GraduationCap,
+  Lock,
   Play,
   Plus,
   RefreshCw,
   Sparkles,
   Square,
-  Trash2,
+  Wand2,
 } from 'lucide-react';
 import { apiRequest } from '@/src/lib/apiClient';
+import { DEFAULT_STUDIO_CAPABILITIES, fetchStudioCapabilities, type StudioCapabilities } from '@/src/lib/studioCapabilities';
 import { cn } from '@/src/lib/utils';
+
+type ExportFormat = 'jsonl' | 'instruction' | 'chat' | 'qa' | 'evaluation' | 'manifest';
+type DatasetSplit = 'train' | 'val' | 'all';
+type FinetuneProviderId = 'openai' | 'openai_compatible' | 'litellm' | 'llamafactory';
+type SyntheticMode = 'instruction_augmentation' | 'hard_negative_mining' | 'claim_backed_qa';
+
+const EXPORT_FORMAT_OPTIONS: Array<{ id: ExportFormat; label: string }> = [
+  { id: 'jsonl', label: 'JSONL' },
+  { id: 'instruction', label: 'Instruction' },
+  { id: 'chat', label: 'Chat' },
+  { id: 'qa', label: 'Q&A' },
+  { id: 'evaluation', label: 'Evaluation' },
+  { id: 'manifest', label: 'Manifest' },
+];
+
+const FINETUNE_PROVIDERS: Array<{
+  id: FinetuneProviderId;
+  label: string;
+  enableHint: string;
+  defaultBaseModel: string;
+}> = [
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    enableHint: 'Enable ORIGINZERO_FINETUNING_ENABLED to use OpenAI fine-tuning',
+    defaultBaseModel: 'gpt-4o-mini-2024-07-18',
+  },
+  {
+    id: 'openai_compatible',
+    label: 'OpenAI Compatible',
+    enableHint: 'Enable ORIGINZERO_FINETUNING_ENABLED to use OpenAI-compatible fine-tuning',
+    defaultBaseModel: 'custom-base-model',
+  },
+  {
+    id: 'litellm',
+    label: 'LiteLLM',
+    enableHint: 'Enable LITELLM_ENABLED to route fine-tuning through LiteLLM',
+    defaultBaseModel: 'gpt-4o-mini',
+  },
+  {
+    id: 'llamafactory',
+    label: 'LLaMA-Factory',
+    enableHint: 'Enable LLAMAFACTORY_ENABLED to use local training',
+    defaultBaseModel: 'meta-llama/Llama-3.1-8B-Instruct',
+  },
+];
 
 interface DatasetRecord {
   datasetId: string;
@@ -26,6 +76,7 @@ interface DatasetRecord {
   status: string;
   latestVersionNumber?: number;
   recordCount?: number;
+  approvedCount?: number;
   createdAt: string;
 }
 
@@ -52,6 +103,7 @@ interface DatasetItemRecord {
     explanation: string[];
   };
   validationStatus: 'approved' | 'rejected' | 'pending_review' | 'flagged';
+  generationSource?: 'space' | 'synthetic';
 }
 
 interface KnowledgeSpace {
@@ -70,6 +122,12 @@ interface EvaluationRun {
   name: string;
   modelName: string;
   status: string;
+  runType?: 'single' | 'compare';
+  regressionDetected?: boolean;
+  comparisonReport?: {
+    overallStatus: 'improved' | 'unchanged' | 'regressed';
+    metrics: Array<{ label: string; delta: number; regressed: boolean }>;
+  } | null;
   metricsSummary: {
     passRatePct: number;
     avgAnswerCorrectness: number;
@@ -95,12 +153,40 @@ interface CompatibleFinetuneModel {
   displayName: string;
 }
 
+interface FinetunePreflightResult {
+  canSubmit: boolean;
+  datasetId: string;
+  versionId: string;
+  provider: FinetuneProviderId;
+  baseModel: string;
+  totalRecordCount: number;
+  approvedRecordCount: number;
+  trainCount: number;
+  valCount: number;
+  valSplitRatio: number;
+  qualityDistribution: {
+    high: number;
+    medium: number;
+    low: number;
+    avgScore: number;
+  };
+  estimatedCostUsd: number;
+  costSource: 'litellm' | 'modeled';
+  costNote: string;
+  warnings: string[];
+  blockingIssues: string[];
+}
+
 interface FinetuneJob {
   jobId: string;
   datasetId: string;
   versionId: string;
   provider: string;
   baseModel: string;
+  adapterName?: string | null;
+  valSplitRatio?: number | null;
+  comparisonEvalRunId?: string | null;
+  errorHint?: string | null;
   providerJobId: string | null;
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
   fineTunedModel: string | null;
@@ -108,12 +194,32 @@ interface FinetuneJob {
   metrics: {
     trainedTokens?: number | null;
     approvedRecords?: number | null;
+    trainRecords?: number | null;
+    valRecords?: number | null;
+    progressPct?: number | null;
     trainingLoss?: number | null;
+    costSource?: string | null;
   };
   cost: number | null;
   error: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+function getProviderEnabled(provider: FinetuneProviderId, caps: StudioCapabilities): boolean {
+  if (provider === 'litellm') return caps.litellm;
+  if (provider === 'llamafactory') return caps.llamafactory;
+  return caps.finetuning;
+}
+
+function getJobProgressPct(job: FinetuneJob): number {
+  if (typeof job.metrics?.progressPct === 'number') {
+    return Math.max(0, Math.min(100, job.metrics.progressPct));
+  }
+  if (job.status === 'succeeded') return 100;
+  if (job.status === 'running') return 55;
+  if (job.status === 'queued') return 15;
+  return 0;
 }
 
 export function TrainingStudioSection() {
@@ -122,6 +228,7 @@ export function TrainingStudioSection() {
   const [models, setModels] = useState<ModelConfig[]>([]);
   const [evalRuns, setEvalRuns] = useState<EvaluationRun[]>([]);
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
+  const [capabilities, setCapabilities] = useState<StudioCapabilities>(DEFAULT_STUDIO_CAPABILITIES);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -141,42 +248,77 @@ export function TrainingStudioSection() {
   const [selectedSpaceIds, setSelectedSpaceIds] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
 
+  // Export split state
+  const [exportSplit, setExportSplit] = useState<DatasetSplit>('all');
+  const [splitRatioPct, setSplitRatioPct] = useState<number>(90);
+
+  // Synthetic data modal state
+  const [syntheticModalOpen, setSyntheticModalOpen] = useState(false);
+  const [syntheticMode, setSyntheticMode] = useState<SyntheticMode>('instruction_augmentation');
+  const [syntheticCount, setSyntheticCount] = useState('10');
+  const [synthesizing, setSynthesizing] = useState(false);
+
+  // Eval modal state
   const [evalModalOpen, setEvalModalOpen] = useState(false);
   const [evalModelId, setEvalModelId] = useState('');
   const [evalRunName, setEvalRunName] = useState('Model Benchmark Run');
   const [evaluating, setEvaluating] = useState(false);
 
+  // Fine-tune modal state
   const [finetuneEnabled, setFinetuneEnabled] = useState(false);
   const [finetuneJobs, setFinetuneJobs] = useState<FinetuneJob[]>([]);
   const [compatibleFinetuneModels, setCompatibleFinetuneModels] = useState<CompatibleFinetuneModel[]>([]);
   const [finetuneModalOpen, setFinetuneModalOpen] = useState(false);
+  const [finetuneProvider, setFinetuneProvider] = useState<FinetuneProviderId>('openai');
   const [finetuneModelId, setFinetuneModelId] = useState('');
   const [finetuneBaseModel, setFinetuneBaseModel] = useState('');
   const [finetuneSuffix, setFinetuneSuffix] = useState('');
+  const [finetuneAdapterName, setFinetuneAdapterName] = useState('');
+  const [finetuneDatasetFormat, setFinetuneDatasetFormat] = useState<'alpaca' | 'sharegpt'>('alpaca');
   const [finetuneEpochs, setFinetuneEpochs] = useState('');
   const [finetuning, setFinetuning] = useState(false);
   const [cancellingJobId, setCancellingJobId] = useState<string | null>(null);
+  const [preflight, setPreflight] = useState<FinetunePreflightResult | null>(null);
+  const [preflightLoading, setPreflightLoading] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [dsRes, spaceRes, modRes, runRes, recRes, ftRes] = await Promise.all([
+      const [dsRes, spaceRes, modRes, runRes, recRes, ftRes, studioCaps] = await Promise.all([
         apiRequest<{ datasets: DatasetRecord[] }>('/api/model-intelligence/datasets'),
         apiRequest<{ spaces: KnowledgeSpace[] }>('/api/model-intelligence/spaces').catch(() => ({ spaces: [] })),
         apiRequest<{ models: ModelConfig[] }>('/api/model-intelligence/models').catch(() => ({ models: [] })),
         apiRequest<{ runs: EvaluationRun[] }>('/api/model-intelligence/evaluation/runs').catch(() => ({ runs: [] })),
         apiRequest<{ recommendations: Recommendation[] }>('/api/model-intelligence/evaluation/recommendations').catch(() => ({ recommendations: [] })),
-        apiRequest<{ enabled: boolean; jobs: FinetuneJob[]; compatibleModels: CompatibleFinetuneModel[] }>(
-          '/api/model-intelligence/finetuning/jobs'
-        ).catch(() => ({ enabled: false, jobs: [], compatibleModels: [] })),
+        apiRequest<{
+          enabled: boolean;
+          capabilities?: Partial<StudioCapabilities>;
+          jobs: FinetuneJob[];
+          compatibleModels: CompatibleFinetuneModel[];
+        }>('/api/model-intelligence/finetuning/jobs').catch(() => ({
+          enabled: false,
+          capabilities: undefined,
+          jobs: [],
+          compatibleModels: [],
+        })),
+        fetchStudioCapabilities(),
       ]);
+
+      const mergedCaps: StudioCapabilities = {
+        ...studioCaps,
+        finetuning: studioCaps.finetuning || Boolean(ftRes.capabilities?.finetuning ?? ftRes.enabled),
+        litellm: studioCaps.litellm || Boolean(ftRes.capabilities?.litellm),
+        llamafactory: studioCaps.llamafactory || Boolean(ftRes.capabilities?.llamafactory),
+      };
+
+      setCapabilities(mergedCaps);
       setDatasets(dsRes.datasets ?? []);
       setSpaces(spaceRes.spaces ?? []);
       setModels(modRes.models ?? []);
       setEvalRuns(runRes.runs ?? []);
       setRecommendations(recRes.recommendations ?? []);
-      setFinetuneEnabled(Boolean(ftRes.enabled));
+      setFinetuneEnabled(mergedCaps.finetuning || mergedCaps.litellm || mergedCaps.llamafactory);
       setFinetuneJobs(ftRes.jobs ?? []);
       const compat = ftRes.compatibleModels ?? [];
       setCompatibleFinetuneModels(compat);
@@ -199,7 +341,7 @@ export function TrainingStudioSection() {
   // Poll active fine-tuning jobs while any job is queued or running
   useEffect(() => {
     const activeJobs = finetuneJobs.filter((j) => j.status === 'queued' || j.status === 'running');
-    if (activeJobs.length === 0 || !finetuneEnabled) return;
+    if (activeJobs.length === 0) return;
 
     let cancelled = false;
     const timer = window.setInterval(() => {
@@ -227,12 +369,12 @@ export function TrainingStudioSection() {
         );
         if (anySucceeded) {
           setNotice('Fine-tuning completed! The new model is now registered in Connected AI Models.');
-          const modRes = await apiRequest<{ models: ModelConfig[] }>('/api/model-intelligence/models').catch(
-            () => null
-          );
-          if (!cancelled && modRes?.models) {
-            setModels(modRes.models);
-          }
+          const [modRes, runRes] = await Promise.all([
+            apiRequest<{ models: ModelConfig[] }>('/api/model-intelligence/models').catch(() => null),
+            apiRequest<{ runs: EvaluationRun[] }>('/api/model-intelligence/evaluation/runs').catch(() => null),
+          ]);
+          if (!cancelled && modRes?.models) setModels(modRes.models);
+          if (!cancelled && runRes?.runs) setEvalRuns(runRes.runs);
         }
       })();
     }, 5000);
@@ -241,7 +383,7 @@ export function TrainingStudioSection() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [finetuneJobs, finetuneEnabled]);
+  }, [finetuneJobs]);
 
   const loadDatasetDetail = useCallback(async (datasetId: string) => {
     try {
@@ -270,6 +412,53 @@ export function TrainingStudioSection() {
       void loadDatasetDetail(activeDatasetId);
     }
   }, [activeDatasetId, loadDatasetDetail]);
+
+  // Load pre-flight check whenever modal opens or provider/ratio/epochs change
+  useEffect(() => {
+    if (!finetuneModalOpen || !activeDatasetId || !activeVersionId) return;
+    let cancelled = false;
+    setPreflightLoading(true);
+    const epochsNum = finetuneEpochs.trim() ? Number(finetuneEpochs.trim()) : NaN;
+    const hyperparameters =
+      Number.isInteger(epochsNum) && epochsNum >= 1 && epochsNum <= 50
+        ? { nEpochs: epochsNum }
+        : undefined;
+
+    apiRequest<{ preflight: FinetunePreflightResult }>('/api/model-intelligence/finetuning/preflight', {
+      method: 'POST',
+      body: JSON.stringify({
+        datasetId: activeDatasetId,
+        versionId: activeVersionId,
+        provider: finetuneProvider,
+        modelId: finetuneModelId || undefined,
+        baseModel: finetuneBaseModel.trim() || undefined,
+        valSplitRatio: splitRatioPct / 100,
+        hyperparameters,
+      }),
+    })
+      .then((res) => {
+        if (!cancelled) setPreflight(res.preflight);
+      })
+      .catch(() => {
+        if (!cancelled) setPreflight(null);
+      })
+      .finally(() => {
+        if (!cancelled) setPreflightLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    finetuneModalOpen,
+    activeDatasetId,
+    activeVersionId,
+    finetuneProvider,
+    finetuneModelId,
+    finetuneBaseModel,
+    finetuneEpochs,
+    splitRatioPct,
+  ]);
 
   const handleCreateDataset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -319,6 +508,37 @@ export function TrainingStudioSection() {
     }
   };
 
+  const handleGenerateSynthetic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeDatasetId) return;
+    setSynthesizing(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await apiRequest<{ count: number; syntheticEngine: string }>(
+        `/api/model-intelligence/datasets/${activeDatasetId}/synthesize`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            mode: syntheticMode,
+            count: Math.max(1, Math.min(200, Number(syntheticCount) || 10)),
+            spaceIds: selectedSpaceIds.length > 0 ? selectedSpaceIds : undefined,
+          }),
+        }
+      );
+      setSyntheticModalOpen(false);
+      setNotice(
+        `Generated ${res.count} synthetic record(s) via ${res.syntheticEngine}. All synthetic records require human review before training export.`
+      );
+      await loadDatasetDetail(activeDatasetId);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Synthetic generation failed.');
+    } finally {
+      setSynthesizing(false);
+    }
+  };
+
   const handleUpdateRecordStatus = async (recordId: string, status: DatasetItemRecord['validationStatus']) => {
     if (!activeDatasetId) return;
     try {
@@ -327,14 +547,18 @@ export function TrainingStudioSection() {
         body: JSON.stringify({ validationStatus: status }),
       });
       setRecords((prev) => prev.map((r) => (r.recordId === recordId ? { ...r, validationStatus: status } : r)));
+      await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update record status.');
     }
   };
 
-  const handleExport = (format: string) => {
+  const handleExport = (format: ExportFormat) => {
     if (!activeDatasetId) return;
-    const url = `/api/model-intelligence/datasets/${activeDatasetId}/export?format=${format}${activeVersionId ? `&versionId=${activeVersionId}` : ''}`;
+    const ratio = (splitRatioPct / 100).toFixed(2);
+    const url = `/api/model-intelligence/datasets/${activeDatasetId}/export?format=${format}&split=${exportSplit}&splitRatio=${ratio}${
+      activeVersionId ? `&versionId=${activeVersionId}` : ''
+    }`;
     window.open(url, '_blank');
   };
 
@@ -364,33 +588,49 @@ export function TrainingStudioSection() {
   };
 
   const approvedRecordCount = records.filter((r) => r.validationStatus === 'approved').length;
+  const anyFinetuneProviderEnabled =
+    capabilities.finetuning || capabilities.litellm || capabilities.llamafactory;
   const canLaunchFinetune =
-    finetuneEnabled &&
-    Boolean(activeDatasetId) &&
-    Boolean(activeVersionId) &&
-    approvedRecordCount > 0 &&
-    compatibleFinetuneModels.length > 0;
-  const finetuneDisabledReason = !finetuneEnabled
-    ? 'Fine-tuning is disabled (set ORIGINZERO_FINETUNING_ENABLED=true).'
-    : compatibleFinetuneModels.length === 0
-      ? 'Add an active OpenAI or OpenAI-compatible BYOM key in Connected AI Models.'
-      : approvedRecordCount === 0
-        ? 'Approve at least one dataset record before launching fine-tuning.'
-        : undefined;
+    anyFinetuneProviderEnabled && Boolean(activeDatasetId) && Boolean(activeVersionId);
+  const finetuneDisabledReason = !anyFinetuneProviderEnabled
+    ? 'Fine-tuning is disabled (enable ORIGINZERO_FINETUNING_ENABLED, LITELLM_ENABLED, or LLAMAFACTORY_ENABLED).'
+    : !activeDatasetId || !activeVersionId
+      ? 'Select a dataset with at least one version before launching fine-tuning.'
+      : undefined;
 
   const handleOpenFinetuneModal = () => {
-    if (compatibleFinetuneModels.length > 0) {
-      const selected =
-        compatibleFinetuneModels.find((m) => m.modelId === finetuneModelId) ?? compatibleFinetuneModels[0];
-      setFinetuneModelId(selected.modelId);
-      setFinetuneBaseModel(selected.modelName);
+    const firstEnabled = FINETUNE_PROVIDERS.find((p) => getProviderEnabled(p.id, capabilities));
+    const initialProvider = firstEnabled?.id ?? 'openai';
+    setFinetuneProvider(initialProvider);
+    const matchingModel = compatibleFinetuneModels.find((m) => m.provider === initialProvider);
+    if (matchingModel) {
+      setFinetuneModelId(matchingModel.modelId);
+      setFinetuneBaseModel(matchingModel.modelName);
+    } else {
+      setFinetuneModelId('');
+      setFinetuneBaseModel(firstEnabled?.defaultBaseModel ?? 'gpt-4o-mini');
     }
     setFinetuneModalOpen(true);
   };
 
+  const handleSelectFinetuneProvider = (next: FinetuneProviderId) => {
+    if (!getProviderEnabled(next, capabilities)) return;
+    setFinetuneProvider(next);
+    const match = compatibleFinetuneModels.find((m) => m.provider === next);
+    const meta = FINETUNE_PROVIDERS.find((p) => p.id === next);
+    if (match) {
+      setFinetuneModelId(match.modelId);
+      setFinetuneBaseModel(match.modelName);
+    } else {
+      setFinetuneModelId('');
+      setFinetuneBaseModel(meta?.defaultBaseModel ?? '');
+    }
+  };
+
   const handleStartFinetune = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeDatasetId || !activeVersionId || !finetuneModelId) return;
+    if (!activeDatasetId || !activeVersionId) return;
+    if (preflight && !preflight.canSubmit) return;
     setFinetuning(true);
     setError(null);
     setNotice(null);
@@ -406,14 +646,21 @@ export function TrainingStudioSection() {
         body: JSON.stringify({
           datasetId: activeDatasetId,
           versionId: activeVersionId,
-          modelId: finetuneModelId,
+          provider: finetuneProvider,
+          modelId: finetuneModelId || undefined,
           baseModel: finetuneBaseModel.trim() || undefined,
           suffix: finetuneSuffix.trim() || undefined,
+          adapterName:
+            finetuneProvider === 'llamafactory' ? finetuneAdapterName.trim() || undefined : undefined,
+          datasetFormat:
+            finetuneProvider === 'llamafactory' ? finetuneDatasetFormat : undefined,
+          valSplitRatio: splitRatioPct / 100,
           hyperparameters,
         }),
       });
       setFinetuneModalOpen(false);
       setFinetuneSuffix('');
+      setFinetuneAdapterName('');
       setFinetuneEpochs('');
       setFinetuneJobs((prev) => [res.job, ...prev]);
       setNotice('Fine-tuning job submitted to provider.');
@@ -458,13 +705,17 @@ export function TrainingStudioSection() {
     }
   };
 
+  const matchingModelsForProvider = compatibleFinetuneModels.filter(
+    (m) => m.provider === finetuneProvider
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground">Training Studio & Evaluation</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Generate governed datasets from your private knowledge, inspect source lineage, validate quality, and evaluate BYOM models.
+            Generate governed datasets from your private knowledge, inspect source lineage, validate quality, export splits, and fine-tune models.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -579,7 +830,7 @@ export function TrainingStudioSection() {
           <h2 className="text-sm font-semibold text-foreground">Datasets ({datasets.length})</h2>
           {datasets.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border bg-[#F8FAFC] p-6 text-center text-xs text-muted-foreground">
-              No datasets created yet.
+              No datasets yet. Connect a data source or generate a dataset from a Knowledge Space to start training.
             </div>
           ) : (
             <div className="space-y-2">
@@ -590,7 +841,9 @@ export function TrainingStudioSection() {
                   onClick={() => setActiveDatasetId(d.datasetId)}
                   className={cn(
                     'w-full text-left rounded-xl border p-4 transition-all',
-                    activeDatasetId === d.datasetId ? 'border-indigo-400 bg-indigo-50/40 shadow-subtle' : 'border-border bg-white hover:bg-slate-50'
+                    activeDatasetId === d.datasetId
+                      ? 'border-indigo-400 bg-indigo-50/40 shadow-subtle'
+                      : 'border-border bg-white hover:bg-slate-50'
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -599,9 +852,14 @@ export function TrainingStudioSection() {
                       {d.datasetType}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground line-clamp-1">{d.description || 'No description'}</p>
+                  <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
+                    {d.description || 'No description'}
+                  </p>
                   <div className="mt-3 flex items-center justify-between font-mono text-[10px] text-muted-foreground">
                     <span>Records: {d.recordCount ?? 0}</span>
+                    <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 font-semibold">
+                      Approved: {d.approvedCount ?? 0}
+                    </span>
                     <span>v{d.latestVersionNumber ?? 1}</span>
                   </div>
                 </button>
@@ -614,16 +872,41 @@ export function TrainingStudioSection() {
         <div className="rounded-xl border border-border bg-white p-5 space-y-4 lg:col-span-2">
           {!activeDatasetId ? (
             <div className="flex h-64 items-center justify-center text-xs text-muted-foreground">
-              Select a dataset to generate records, inspect lineage, and run model evaluations.
+              Select a dataset to generate records, inspect lineage, export splits, and run model evaluations.
             </div>
           ) : (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
                 <div>
                   <h2 className="text-base font-semibold text-foreground">Dataset Workspace</h2>
-                  <p className="text-xs text-muted-foreground">Manage versions, review quality scores, and export for fine-tuning.</p>
+                  <p className="text-xs text-muted-foreground">
+                    Manage versions, review quality scores, approve synthetic drafts, and export train/val splits.
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSyntheticModalOpen(true)}
+                    disabled={!capabilities.syntheticData}
+                    title={
+                      !capabilities.syntheticData
+                        ? 'Enable SYNTHETIC_DATA_ENABLED=true to generate synthetic records'
+                        : 'Generate synthetic training candidates for human review'
+                    }
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-medium',
+                      capabilities.syntheticData
+                        ? 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                        : 'border-border bg-slate-100 text-muted-foreground/70 cursor-not-allowed'
+                    )}
+                  >
+                    {capabilities.syntheticData ? (
+                      <Wand2 className="h-3.5 w-3.5" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5" />
+                    )}
+                    Generate synthetic records
+                  </button>
                   <button
                     type="button"
                     onClick={() => setEvalModalOpen(true)}
@@ -634,20 +917,6 @@ export function TrainingStudioSection() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleExport('jsonl')}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-50"
-                  >
-                    <Download className="h-3.5 w-3.5" /> Export JSONL
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExport('instruction')}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-50"
-                  >
-                    <FileCode className="h-3.5 w-3.5" /> Instruction
-                  </button>
-                  <button
-                    type="button"
                     onClick={handleOpenFinetuneModal}
                     disabled={!canLaunchFinetune}
                     title={finetuneDisabledReason}
@@ -655,6 +924,61 @@ export function TrainingStudioSection() {
                   >
                     <GraduationCap className="h-3.5 w-3.5" /> Fine-tune
                   </button>
+                </div>
+              </div>
+
+              {/* Export Controls: 6 formats + split selector + ratio slider */}
+              <div className="rounded-xl border border-border bg-[#F8FAFC] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-xs font-semibold text-foreground">Export Dataset ({approvedRecordCount} approved)</h3>
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <label className="inline-flex items-center gap-1.5">
+                      <span className="text-muted-foreground">Split:</span>
+                      <select
+                        value={exportSplit}
+                        onChange={(e) => setExportSplit(e.target.value as DatasetSplit)}
+                        aria-label="Export split"
+                        className="rounded border border-border bg-white px-2 py-1 text-xs"
+                      >
+                        <option value="all">all</option>
+                        <option value="train">train</option>
+                        <option value="val">val</option>
+                      </select>
+                    </label>
+                    <label className="inline-flex items-center gap-2">
+                      <span className="text-muted-foreground">Ratio:</span>
+                      <input
+                        type="range"
+                        min={50}
+                        max={95}
+                        step={5}
+                        value={splitRatioPct}
+                        onChange={(e) => setSplitRatioPct(Number(e.target.value))}
+                        aria-label="Train validation split ratio"
+                        className="w-20 accent-indigo-600"
+                      />
+                      <span className="font-mono text-[11px] tabular-nums text-foreground">
+                        {splitRatioPct}/{100 - splitRatioPct}
+                      </span>
+                    </label>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {EXPORT_FORMAT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleExport(opt.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50"
+                    >
+                      {opt.id === 'jsonl' ? (
+                        <Download className="h-3.5 w-3.5" />
+                      ) : (
+                        <FileCode className="h-3.5 w-3.5" />
+                      )}
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -720,7 +1044,14 @@ export function TrainingStudioSection() {
                     {records.map((r) => (
                       <div key={r.recordId} className="rounded-xl border border-border bg-[#F8FAFC] p-3 text-xs space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[10px] text-muted-foreground">{r.externalId}</span>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="truncate font-mono text-[10px] text-muted-foreground">{r.externalId}</span>
+                            {r.generationSource === 'synthetic' && (
+                              <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-indigo-700">
+                                synthetic
+                              </span>
+                            )}
+                          </div>
                           <div className="flex items-center gap-2">
                             <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] text-brand-accent">
                               Quality: {r.qualityScores.overallScore}/100
@@ -766,10 +1097,17 @@ export function TrainingStudioSection() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {evalRuns.map((run) => (
               <div key={run.runId} className="rounded-xl border border-border bg-white p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-foreground">{run.name}</span>
-                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-700 uppercase">
-                    {run.status}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-semibold text-foreground">{run.name}</span>
+                  <span
+                    className={cn(
+                      'shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] uppercase',
+                      run.regressionDetected
+                        ? 'bg-rose-100 text-rose-700'
+                        : 'bg-emerald-50 text-emerald-700'
+                    )}
+                  >
+                    {run.regressionDetected ? 'regressed' : run.status}
                   </span>
                 </div>
                 <div className="text-xs text-muted-foreground">Model: {run.modelName}</div>
@@ -793,20 +1131,22 @@ export function TrainingStudioSection() {
           </h2>
           {!finetuneEnabled && (
             <span className="font-mono text-[10px] text-muted-foreground">
-              Disabled — set ORIGINZERO_FINETUNING_ENABLED=true
+              Disabled — enable ORIGINZERO_FINETUNING_ENABLED, LITELLM_ENABLED, or LLAMAFACTORY_ENABLED
             </span>
           )}
         </div>
         {finetuneJobs.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-[#F8FAFC] p-6 text-center text-xs text-muted-foreground">
-            {finetuneEnabled
-              ? 'No fine-tuning jobs submitted yet. Approve dataset records and click Fine-tune to start training.'
-              : 'Fine-tuning is currently disabled for this deployment. Export datasets as JSONL or enable ORIGINZERO_FINETUNING_ENABLED=true.'}
+            No fine-tune jobs yet — generate a dataset to get started
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {finetuneJobs.map((job) => {
               const isActive = job.status === 'queued' || job.status === 'running';
+              const progressPct = getJobProgressPct(job);
+              const linkedEval = job.comparisonEvalRunId
+                ? evalRuns.find((r) => r.runId === job.comparisonEvalRunId)
+                : null;
               const statusClass =
                 job.status === 'succeeded'
                   ? 'bg-emerald-50 text-emerald-700'
@@ -820,12 +1160,41 @@ export function TrainingStudioSection() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold text-foreground">{job.baseModel}</div>
-                      <div className="font-mono text-[10px] text-muted-foreground">{job.provider}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span className="rounded border border-border bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-700">
+                          {job.provider}
+                        </span>
+                        {job.adapterName && (
+                          <span className="truncate font-mono text-[10px] text-muted-foreground">
+                            adapter: {job.adapterName}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <span className={cn('shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] uppercase', statusClass)}>
                       {job.status}
                     </span>
                   </div>
+
+                  {/* Progress indicator */}
+                  {(isActive || job.status === 'succeeded') && (
+                    <div className="space-y-1">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className={cn(
+                            'h-full rounded-full transition-all',
+                            job.status === 'succeeded' ? 'bg-emerald-500' : 'bg-indigo-500'
+                          )}
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                      <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
+                        <span>{isActive ? 'Polling status...' : 'Completed'}</span>
+                        <span>{progressPct}%</span>
+                      </div>
+                    </div>
+                  )}
+
                   {job.providerJobId && (
                     <div className="truncate font-mono text-[10px] text-muted-foreground">
                       Provider ID: {job.providerJobId}
@@ -841,14 +1210,39 @@ export function TrainingStudioSection() {
                       )}
                     </div>
                   )}
+                  {job.comparisonEvalRunId && (
+                    <div
+                      className={cn(
+                        'flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-medium',
+                        linkedEval?.regressionDetected
+                          ? 'border-rose-200 bg-rose-50 text-rose-800'
+                          : 'border-blue-200 bg-blue-50 text-blue-800'
+                      )}
+                    >
+                      <GitCompare className="h-3 w-3 shrink-0" />
+                      <span>
+                        {linkedEval?.comparisonReport
+                          ? `Comparison eval: ${linkedEval.comparisonReport.overallStatus}`
+                          : `Eval run: ${job.comparisonEvalRunId}`}
+                      </span>
+                    </div>
+                  )}
                   {job.error && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] text-red-700">
-                      {job.error}
+                    <div className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] text-red-700 space-y-1">
+                      <div>{job.error}</div>
+                      {job.errorHint && (
+                        <div className="text-[10px] text-red-800/90 font-medium">Hint: {job.errorHint}</div>
+                      )}
                     </div>
                   )}
                   <div className="grid grid-cols-2 gap-2 border-t border-border pt-2 font-mono text-[10px] text-muted-foreground">
-                    <div>Records: <span className="text-foreground">{job.metrics?.approvedRecords ?? '—'}</span></div>
-                    <div>Cost: <span className="text-foreground">{job.cost !== null ? `$${job.cost.toFixed(4)}` : '—'}</span></div>
+                    <div>Records: <span className="text-foreground">{job.metrics?.trainRecords ?? job.metrics?.approvedRecords ?? '—'}</span></div>
+                    <div>
+                      Cost:{' '}
+                      <span className="text-foreground">
+                        {job.cost !== null ? `$${job.cost.toFixed(4)}` : '—'}
+                      </span>
+                    </div>
                   </div>
                   {isActive && (
                     <div className="flex items-center justify-end gap-2 pt-1">
@@ -876,33 +1270,120 @@ export function TrainingStudioSection() {
         )}
       </div>
 
+      {/* Synthetic Data Modal */}
+      {syntheticModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form onSubmit={handleGenerateSynthetic} className="w-full max-w-md rounded-2xl bg-white p-6 space-y-4 shadow-xl">
+            <h2 className="text-base font-semibold text-foreground">Generate Synthetic Records</h2>
+            <p className="text-xs text-muted-foreground">
+              Generated candidates enter the review queue as <span className="font-mono font-semibold">pending_review</span> with a{' '}
+              <span className="font-mono font-semibold">synthetic</span> badge and are never auto-approved.
+            </p>
+            <label className="block space-y-1 text-xs">
+              <span className="font-medium text-foreground">Synthesis Mode</span>
+              <select
+                value={syntheticMode}
+                onChange={(e) => setSyntheticMode(e.target.value as SyntheticMode)}
+                className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+              >
+                <option value="instruction_augmentation">Instruction Augmentation</option>
+                <option value="hard_negative_mining">Hard Negative Mining</option>
+                <option value="claim_backed_qa">Claim-Backed Q&amp;A</option>
+              </select>
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-medium text-foreground">Record Count (1–200)</span>
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={syntheticCount}
+                onChange={(e) => setSyntheticCount(e.target.value)}
+                className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setSyntheticModalOpen(false)}
+                className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={synthesizing}
+                className="rounded-lg bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
+              >
+                {synthesizing ? 'Synthesizing...' : 'Generate Drafts'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Fine-tune Modal */}
       {finetuneModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleStartFinetune} className="w-full max-w-md rounded-2xl bg-white p-6 space-y-4 shadow-xl">
+          <form onSubmit={handleStartFinetune} className="w-full max-w-lg rounded-2xl bg-white p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h2 className="text-base font-semibold text-foreground">Launch Fine-tuning Job</h2>
             <p className="text-xs text-muted-foreground">
-              Export {approvedRecordCount} approved record{approvedRecordCount === 1 ? '' : 's'} as JSONL and train using your encrypted BYOM provider key.
+              Choose a training provider, review pre-flight dataset checks, and submit using your configured provider credentials.
             </p>
-            <label className="block space-y-1 text-xs">
-              <span className="font-medium text-foreground">BYOM Provider Connection</span>
-              <select
-                value={finetuneModelId}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setFinetuneModelId(nextId);
-                  const match = compatibleFinetuneModels.find((m) => m.modelId === nextId);
-                  if (match) setFinetuneBaseModel(match.modelName);
-                }}
-                className="w-full rounded-lg border border-border px-3 py-2 text-xs"
-              >
-                {compatibleFinetuneModels.map((m) => (
-                  <option key={m.modelId} value={m.modelId}>
-                    {m.displayName} ({m.provider})
-                  </option>
-                ))}
-              </select>
-            </label>
+
+            {/* Provider Picker */}
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-foreground">Training Provider</span>
+              <div className="grid grid-cols-2 gap-2">
+                {FINETUNE_PROVIDERS.map((p) => {
+                  const enabled = getProviderEnabled(p.id, capabilities);
+                  const selected = finetuneProvider === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      disabled={!enabled}
+                      title={!enabled ? p.enableHint : p.label}
+                      onClick={() => handleSelectFinetuneProvider(p.id)}
+                      className={cn(
+                        'flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-colors',
+                        !enabled
+                          ? 'border-border bg-slate-100 text-muted-foreground/60 cursor-not-allowed'
+                          : selected
+                            ? 'border-indigo-500 bg-indigo-50 text-indigo-900'
+                            : 'border-border bg-white text-foreground hover:bg-slate-50'
+                      )}
+                    >
+                      <span>{p.label}</span>
+                      {!enabled && <Lock className="h-3 w-3 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {matchingModelsForProvider.length > 0 && (
+              <label className="block space-y-1 text-xs">
+                <span className="font-medium text-foreground">Provider Connection</span>
+                <select
+                  value={finetuneModelId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setFinetuneModelId(nextId);
+                    const match = matchingModelsForProvider.find((m) => m.modelId === nextId);
+                    if (match) setFinetuneBaseModel(match.modelName);
+                  }}
+                  className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                >
+                  {matchingModelsForProvider.map((m) => (
+                    <option key={m.modelId} value={m.modelId}>
+                      {m.displayName} ({m.provider})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
             <label className="block space-y-1 text-xs">
               <span className="font-medium text-foreground">Base Model</span>
               <input
@@ -914,18 +1395,46 @@ export function TrainingStudioSection() {
                 className="w-full rounded-lg border border-border px-3 py-2 text-xs font-mono"
               />
             </label>
+
             <div className="grid grid-cols-2 gap-3">
-              <label className="block space-y-1 text-xs">
-                <span className="font-medium text-foreground">Suffix (optional)</span>
-                <input
-                  type="text"
-                  maxLength={40}
-                  value={finetuneSuffix}
-                  onChange={(e) => setFinetuneSuffix(e.target.value)}
-                  placeholder="oz-support-v1"
-                  className="w-full rounded-lg border border-border px-3 py-2 text-xs"
-                />
-              </label>
+              {finetuneProvider === 'llamafactory' ? (
+                <>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-medium text-foreground">Adapter Name</span>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={finetuneAdapterName}
+                      onChange={(e) => setFinetuneAdapterName(e.target.value)}
+                      placeholder="oz-lora-v1"
+                      className="w-full rounded-lg border border-border px-3 py-2 text-xs font-mono"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-medium text-foreground">Dataset Format</span>
+                    <select
+                      value={finetuneDatasetFormat}
+                      onChange={(e) => setFinetuneDatasetFormat(e.target.value as 'alpaca' | 'sharegpt')}
+                      className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                    >
+                      <option value="alpaca">Alpaca JSON</option>
+                      <option value="sharegpt">ShareGPT JSON</option>
+                    </select>
+                  </label>
+                </>
+              ) : (
+                <label className="block space-y-1 text-xs">
+                  <span className="font-medium text-foreground">Suffix (optional)</span>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={finetuneSuffix}
+                    onChange={(e) => setFinetuneSuffix(e.target.value)}
+                    placeholder="oz-support-v1"
+                    className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                  />
+                </label>
+              )}
               <label className="block space-y-1 text-xs">
                 <span className="font-medium text-foreground">Epochs (optional)</span>
                 <input
@@ -939,6 +1448,68 @@ export function TrainingStudioSection() {
                 />
               </label>
             </div>
+
+            {/* Pre-flight Check Panel */}
+            <div className="rounded-xl border border-border bg-[#F8FAFC] p-3.5 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-foreground">Pre-flight Check</span>
+                {preflightLoading && (
+                  <span className="font-mono text-[10px] text-muted-foreground">Checking...</span>
+                )}
+              </div>
+              {preflight ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
+                    <div>
+                      Approved:{' '}
+                      <span className="font-semibold text-foreground">{preflight.approvedRecordCount}</span>
+                      <span className="text-muted-foreground"> / {preflight.totalRecordCount}</span>
+                    </div>
+                    <div>
+                      Split ({Math.round(preflight.valSplitRatio * 100)}/{Math.round((1 - preflight.valSplitRatio) * 100)}):{' '}
+                      <span className="font-semibold text-foreground">{preflight.trainCount}</span> train ·{' '}
+                      <span className="font-semibold text-foreground">{preflight.valCount}</span> val
+                    </div>
+                    <div className="col-span-2">
+                      Quality avg: <span className="font-semibold text-foreground">{preflight.qualityDistribution.avgScore}</span>{' '}
+                      (high {preflight.qualityDistribution.high} · med {preflight.qualityDistribution.medium} · low {preflight.qualityDistribution.low})
+                    </div>
+                    <div className="col-span-2">
+                      Est. cost:{' '}
+                      <span className="font-semibold text-foreground">
+                        ${preflight.estimatedCostUsd.toFixed(4)}
+                      </span>{' '}
+                      <span className="rounded bg-slate-200/70 px-1 py-0.5 text-[10px] uppercase text-slate-700">
+                        {preflight.costSource === 'litellm' ? 'LiteLLM' : 'modeled'}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">{preflight.costNote}</p>
+                  {preflight.blockingIssues.length > 0 && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-[11px] text-red-800 space-y-1">
+                      {preflight.blockingIssues.map((issue, idx) => (
+                        <div key={idx} className="flex items-start gap-1.5">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          <span>{issue}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {preflight.warnings.length > 0 && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-800 space-y-0.5">
+                      {preflight.warnings.map((w, idx) => (
+                        <div key={idx}>• {w}</div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                !preflightLoading && (
+                  <p className="text-[11px] text-muted-foreground">Pre-flight summary unavailable for this selection.</p>
+                )
+              )}
+            </div>
+
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -949,7 +1520,11 @@ export function TrainingStudioSection() {
               </button>
               <button
                 type="submit"
-                disabled={finetuning || !finetuneModelId || !finetuneBaseModel.trim()}
+                disabled={
+                  finetuning ||
+                  !finetuneBaseModel.trim() ||
+                  Boolean(preflight && !preflight.canSubmit)
+                }
                 className="rounded-lg bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
               >
                 {finetuning ? 'Submitting Job...' : 'Start Fine-tuning'}

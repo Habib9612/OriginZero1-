@@ -1598,6 +1598,28 @@ test('Registration productIntent persists on organization, stays backward compat
     assert.equal(defaultRegBody.organization?.productIntent, null);
     const defaultOrg = persistentDb.getOrganization(defaultRegBody.organization.orgId);
     assert.equal(defaultOrg?.productIntent, null);
+
+    // 4. SQLite write path normalizes invalid productIntent values to NULL
+    const normUserId = `usr_norm_${suffix}`;
+    const normOrgId = `org_norm_${suffix}`;
+    persistentDb.createUser({
+      id: normUserId,
+      email: `norm-${suffix}@originzero.test`,
+      name: 'Norm Tester',
+      passwordHash: 'scrypt$00$00',
+      role: 'customer',
+      emailVerified: true,
+      defaultOrgId: normOrgId,
+    });
+    persistentDb.createOrganizationWithOwner({
+      orgId: normOrgId,
+      name: `Norm Org ${suffix}`,
+      slug: `norm-org-${suffix}`,
+      ownerUserId: normUserId,
+      productIntent: 'invalid_value' as unknown as 'agents',
+    });
+    const normOrg = persistentDb.getOrganization(normOrgId);
+    assert.equal(normOrg?.productIntent, null);
   } finally {
     await Promise.allSettled([engine.close(), customerAuth.close(), tenantRateLimiter.close()]);
     server.closeAllConnections?.();

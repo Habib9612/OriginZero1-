@@ -103,7 +103,7 @@ export function ComputeSavingsCalculator() {
             Model your monthly browser savings
           </h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Adjust monthly retrieval volume and workload mix to estimate headless Chromium compute avoided.
+            Adjust monthly retrieval volume and workload mix to estimate real browser compute avoided.
           </p>
 
           <div className="mt-7 rounded-lg bg-secondary/80 p-4">
@@ -173,7 +173,7 @@ export function ComputeSavingsCalculator() {
                 <div className="mt-2 flex items-baseline gap-2.5 font-mono text-3xl font-semibold tabular-nums text-foreground sm:text-4xl">
                   <span>{formatCurrency(monthlySavings)}</span>
                   <span className="text-sm font-semibold text-emerald-600">
-                    {savingsPct}% lower
+                    Saved {savingsPct}% vs. always using a browser
                   </span>
                 </div>
               </div>
@@ -190,7 +190,7 @@ export function ComputeSavingsCalculator() {
             <div className="mt-6 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
               <div className="p-4">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-muted-foreground">Browser-Only Fleet (100% Chromium)</span>
+                  <span className="font-medium text-muted-foreground">Browser-Only Fleet (100% real browser)</span>
                   <span className="font-mono font-semibold tabular-nums text-foreground">
                     {formatCurrency(browserOnlyCost)} / mo · ~1,650 ms
                   </span>
@@ -239,7 +239,7 @@ export function ComputeSavingsCalculator() {
                 </div>
                 <div className="flex items-center justify-between py-2.5">
                   <span className="text-muted-foreground">
-                    Tier 3 · LIVE Chromium ({Math.round(profile.browserShare * 100)}%)
+                    Tier 3 · LIVE browser ({Math.round(profile.browserShare * 100)}%)
                   </span>
                   <span className="font-mono tabular-nums text-foreground">
                     {formatNumber(browserReqs)} req · {formatCurrency((browserReqs / 1000) * TIER_3_RATE_PER_1K)}

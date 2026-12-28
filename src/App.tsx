@@ -4,9 +4,11 @@ import { CustomerAuthProvider, useCustomerAuth } from '@/src/contexts/CustomerAu
 import { CustomerAuthView } from '@/src/components/auth/CustomerAuthView';
 import { ConsoleShell } from '@/src/components/dashboard/ConsoleShell';
 import { StudioShell } from '@/src/components/studio/StudioShell';
+import { resolvePostAuthPath } from '@/src/components/shared/productRouting';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { Hero } from '@/src/components/sections/hero';
+import { TwoTrackSection } from '@/src/components/sections/two-track';
 import { LogoCloud } from '@/src/components/sections/logo-cloud';
 import { IntelligencePillars } from '@/src/components/sections/intelligence-pillars';
 import { Features } from '@/src/components/sections/features';
@@ -42,6 +44,7 @@ function LandingPage() {
       <SiteHeader />
       <main id="main-content" tabIndex={-1} className="outline-none">
         <Hero />
+        <TwoTrackSection />
         <LogoCloud />
         <IntelligencePillars />
         <Features />
@@ -58,17 +61,22 @@ function LandingPage() {
   );
 }
 
-function getTargetDashboardPath(activeOrgIntent?: 'agents' | 'models' | null): string {
-  if (typeof window !== 'undefined') {
-    const param = new URLSearchParams(window.location.search).get('product')?.toLowerCase();
-    if (param === 'models') return '/studio';
-    if (param === 'agents') return '/console';
-  }
-  return activeOrgIntent === 'models' ? '/studio' : '/console';
+function getTargetDashboardPath(ctx: {
+  user?: { defaultOrgId: string | null } | null;
+  activeOrg?: { orgId: string; productIntent?: 'agents' | 'models' | null } | null;
+  organizations?: Array<{ orgId: string; productIntent?: 'agents' | 'models' | null }>;
+}): '/studio' | '/console' {
+  // Priority: URL ?product -> user.defaultOrgId org intent -> organizations[0] intent -> /console
+  return resolvePostAuthPath({
+    user: ctx.user,
+    activeOrg: ctx.activeOrg,
+    organizations: ctx.organizations,
+  });
 }
 
 export function OriginZeroRouter() {
-  const { ready, authenticated, activeOrg, routePath, navigate } = useCustomerAuth();
+  const { ready, authenticated, user, activeOrg, organizations, routePath, navigate } =
+    useCustomerAuth();
 
   useEffect(() => {
     if (
@@ -76,9 +84,9 @@ export function OriginZeroRouter() {
       authenticated &&
       (routePath === '/login' || routePath === '/register' || routePath === '/signup')
     ) {
-      navigate(getTargetDashboardPath(activeOrg?.productIntent));
+      navigate(getTargetDashboardPath({ user, activeOrg, organizations }));
     }
-  }, [ready, authenticated, activeOrg?.productIntent, routePath, navigate]);
+  }, [ready, authenticated, user, activeOrg, organizations, routePath, navigate]);
 
   // Public marketing & capability routes
   if (routePath === '/product/model-intelligence') {
@@ -170,7 +178,7 @@ export function OriginZeroRouter() {
       );
     }
     if (authenticated) {
-      const target = getTargetDashboardPath(activeOrg?.productIntent);
+      const target = getTargetDashboardPath({ user, activeOrg, organizations });
       return target === '/studio' ? <StudioShell /> : <ConsoleShell />;
     }
     const isSignup = routePath === '/register' || routePath === '/signup';
