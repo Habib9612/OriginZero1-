@@ -156,6 +156,12 @@ export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
       sql: loadMigrationFile(path.join('migrations', '018_pgvector.up.sql')),
       downSql: loadMigrationFile(path.join('migrations', '018_pgvector.down.sql')),
     },
+    {
+      version: 19,
+      name: '019_finetune_jobs',
+      sql: loadMigrationFile(path.join('migrations', '019_finetune_jobs.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '019_finetune_jobs.down.sql')),
+    },
   ];
 }
 

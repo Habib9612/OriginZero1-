@@ -72,11 +72,18 @@ export async function apiRequest<T = any>(
     headers['X-CSRF-Token'] = activeCsrfToken;
   }
 
+  const serializedBody =
+    options.body === undefined
+      ? undefined
+      : typeof options.body === 'string'
+        ? options.body
+        : JSON.stringify(options.body);
+
   const res = await fetch(path, {
     method,
     headers,
     credentials: 'include',
-    ...(options.body !== undefined ? {body: JSON.stringify(options.body)} : {}),
+    ...(serializedBody !== undefined ? {body: serializedBody} : {}),
   });
 
   const data = await res.json().catch(() => null);

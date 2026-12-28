@@ -446,6 +446,7 @@ const DEFAULT_METERS_SEED: Array<Omit<UsageMeterRecord, 'createdAt'>> = [
   {meterCode: 'dataset_generation', displayName: 'Dataset Generation', usageCategory: 'dataset_generation', unit: 'records', aggregationType: 'sum', defaultUnitPriceCents: 0.05, description: 'Training & evaluation dataset records synthesized.', isActive: true},
   {meterCode: 'model_evaluation', displayName: 'Model Evaluation Runs', usageCategory: 'model_evaluation', unit: 'runs', aggregationType: 'count', defaultUnitPriceCents: 5.0, description: 'Model evaluation suite executions.', isActive: true},
   {meterCode: 'monitoring_operation', displayName: 'Monitoring Operations', usageCategory: 'monitoring_operation', unit: 'checks', aggregationType: 'count', defaultUnitPriceCents: 1.0, description: 'Continuous ModelOps monitoring rules and drift checks.', isActive: true},
+  {meterCode: 'fine_tuning', displayName: 'Fine-Tuning Jobs', usageCategory: 'fine_tuning', unit: 'jobs', aggregationType: 'count', defaultUnitPriceCents: 10.0, description: 'Provider fine-tuning jobs launched from approved Training Studio datasets.', isActive: true},
 ];
 
 const initializedSqliteDbs = new WeakSet<DatabaseSync>();

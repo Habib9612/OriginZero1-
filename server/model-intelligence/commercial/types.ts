@@ -26,7 +26,8 @@ export type UsageCategory =
   | 'storage_bytes'
   | 'dataset_generation'
   | 'model_evaluation'
-  | 'monitoring_operation';
+  | 'monitoring_operation'
+  | 'fine_tuning';
 
 export type InvoiceStatus =
   | 'draft'

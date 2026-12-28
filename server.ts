@@ -100,6 +100,9 @@ import {createDatasetsRouter} from './server/model-intelligence/datasets/routes.
 import {EvaluationStore} from './server/model-intelligence/evaluation/evaluationStore.ts';
 import {EvaluationService} from './server/model-intelligence/evaluation/evaluationService.ts';
 import {createEvaluationRouter} from './server/model-intelligence/evaluation/routes.ts';
+import {FinetuningStore} from './server/model-intelligence/finetuning/finetuningStore.ts';
+import {FinetuningService} from './server/model-intelligence/finetuning/finetuningService.ts';
+import {createFinetuningRouter} from './server/model-intelligence/finetuning/routes.ts';
 
 import {ConnectorStore} from './server/model-intelligence/connectors/connectorStore.ts';
 import {ConnectorRegistry} from './server/model-intelligence/connectors/connectorRegistry.ts';
@@ -1630,6 +1633,31 @@ export async function createOriginZeroApp(options: {
     '/api/model-intelligence/evaluation',
     requireTenantAuth,
     createEvaluationRouter(modelEvaluationService, {
+      beforeRead: [(req, res, next) => enforceTenantRateLimit(req, res, next)],
+      beforeMutate: [
+        (req, res, next) =>
+          verifiedEmailGuard(req, res, (err?: unknown) => {
+            if (err) return next(err);
+            return enforceTenantRateLimit(req, res, next);
+          }),
+      ],
+    })
+  );
+
+  const finetuningService = new FinetuningService({
+    store: new FinetuningStore(),
+    datasetService,
+    modelsService,
+    vault: credentialVault,
+    quotaEngine,
+    meteringService,
+    guardOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+  });
+
+  app.use(
+    '/api/model-intelligence/finetuning',
+    requireTenantAuth,
+    createFinetuningRouter(finetuningService, {
       beforeRead: [(req, res, next) => enforceTenantRateLimit(req, res, next)],
       beforeMutate: [
         (req, res, next) =>

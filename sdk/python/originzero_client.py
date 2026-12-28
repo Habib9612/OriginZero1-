@@ -760,3 +760,95 @@ class OriginZeroClient:
             "/api/v1/gie/verification/reasoning/derivations",
             query={"limit": limit},
         )
+
+    # ── Fine-Tuning & Evaluation Recommendations ──────────────────────────────
+
+    def list_finetune_jobs(self, dataset_id: Optional[str] = None) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/model-intelligence/finetuning/jobs",
+            query={"datasetId": dataset_id},
+        )
+
+    def create_finetune_job(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            "/api/model-intelligence/finetuning/jobs",
+            body=payload,
+        )
+
+    def get_finetune_job(self, job_id: str, sync: bool = True) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            f"/api/model-intelligence/finetuning/jobs/{urllib.parse.quote(job_id, safe='')}",
+            query={"sync": "true" if sync else "false"},
+        )
+
+    def cancel_finetune_job(self, job_id: str) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/api/model-intelligence/finetuning/jobs/{urllib.parse.quote(job_id, safe='')}/cancel",
+        )
+
+    def list_evaluation_recommendations(self) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/model-intelligence/evaluation/recommendations",
+        )
+
+    # ── ModelOps Monitoring, Alerts & Diagnostics ─────────────────────────────
+
+    def list_monitoring_rules(self) -> Dict[str, Any]:
+        return self._request("GET", "/api/model-intelligence/monitoring/rules")
+
+    def run_monitoring_rule(self, rule_id: str) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/api/model-intelligence/monitoring/rules/{urllib.parse.quote(rule_id, safe='')}/run",
+        )
+
+    def list_alerts(self, status: Optional[str] = None) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/model-intelligence/alerts",
+            query={"status": status},
+        )
+
+    def acknowledge_alert(self, alert_id: str) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/api/model-intelligence/alerts/{urllib.parse.quote(alert_id, safe='')}/acknowledge",
+        )
+
+    def resolve_alert(self, alert_id: str) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/api/model-intelligence/alerts/{urllib.parse.quote(alert_id, safe='')}/resolve",
+        )
+
+    def list_diagnostics(self, limit: Optional[int] = None) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/model-intelligence/diagnostics",
+            query={"limit": limit},
+        )
+
+    def analyze_diagnostics(
+        self,
+        project_id: Optional[str] = None,
+        alert_id: Optional[str] = None,
+        lookback_hours: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {}
+        if project_id is not None:
+            body["projectId"] = project_id
+        if alert_id is not None:
+            body["alertId"] = alert_id
+        if lookback_hours is not None:
+            body["lookbackHours"] = lookback_hours
+        return self._request(
+            "POST",
+            "/api/model-intelligence/diagnostics/analyze",
+            body=body,
+        )
+

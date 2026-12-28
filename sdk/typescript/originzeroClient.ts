@@ -693,4 +693,103 @@ export class OriginZeroClient {
       {query: {limit}}
     );
   }
+
+  // ── Fine-Tuning & Evaluation Recommendations ────────────────────────────────
+
+  listFinetuneJobs(datasetId?: string) {
+    return this.request<{enabled: boolean; jobs: any[]; compatibleModels: any[]}>(
+      'GET',
+      '/api/model-intelligence/finetuning/jobs',
+      {query: {datasetId}}
+    );
+  }
+
+  createFinetuneJob(params: {
+    datasetId: string;
+    versionId?: string;
+    modelId?: string;
+    provider?: string;
+    baseModel?: string;
+    suffix?: string;
+    hyperparameters?: {
+      nEpochs?: number | 'auto';
+      batchSize?: number | 'auto';
+      learningRateMultiplier?: number | 'auto';
+    };
+  }) {
+    return this.request<{job: any}>('POST', '/api/model-intelligence/finetuning/jobs', {
+      body: params,
+    });
+  }
+
+  getFinetuneJob(jobId: string, sync = true) {
+    return this.request<{job: any}>(
+      'GET',
+      `/api/model-intelligence/finetuning/jobs/${encodeURIComponent(jobId)}`,
+      {query: {sync: sync ? 'true' : 'false'}}
+    );
+  }
+
+  cancelFinetuneJob(jobId: string) {
+    return this.request<{job: any}>(
+      'POST',
+      `/api/model-intelligence/finetuning/jobs/${encodeURIComponent(jobId)}/cancel`
+    );
+  }
+
+  listEvaluationRecommendations() {
+    return this.request<{recommendations: any[]}>(
+      'GET',
+      '/api/model-intelligence/evaluation/recommendations'
+    );
+  }
+
+  // ── ModelOps Monitoring, Alerts & Diagnostics ───────────────────────────────
+
+  listMonitoringRules() {
+    return this.request<{rules: any[]}>('GET', '/api/model-intelligence/monitoring/rules');
+  }
+
+  runMonitoringRule(ruleId: string) {
+    return this.request<{run: any}>(
+      'POST',
+      `/api/model-intelligence/monitoring/rules/${encodeURIComponent(ruleId)}/run`
+    );
+  }
+
+  listAlerts(status?: string) {
+    return this.request<{alerts: any[]}>('GET', '/api/model-intelligence/alerts', {
+      query: {status},
+    });
+  }
+
+  acknowledgeAlert(alertId: string) {
+    return this.request<any>(
+      'POST',
+      `/api/model-intelligence/alerts/${encodeURIComponent(alertId)}/acknowledge`
+    );
+  }
+
+  resolveAlert(alertId: string) {
+    return this.request<any>(
+      'POST',
+      `/api/model-intelligence/alerts/${encodeURIComponent(alertId)}/resolve`
+    );
+  }
+
+  listDiagnostics(limit?: number) {
+    return this.request<{reports: any[]}>('GET', '/api/model-intelligence/diagnostics', {
+      query: {limit},
+    });
+  }
+
+  analyzeDiagnostics(params: {
+    projectId?: string | null;
+    alertId?: string | null;
+    lookbackHours?: number;
+  } = {}) {
+    return this.request<{report: any}>('POST', '/api/model-intelligence/diagnostics/analyze', {
+      body: params,
+    });
+  }
 }
