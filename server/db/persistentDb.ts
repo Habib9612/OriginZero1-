@@ -270,6 +270,7 @@ export class PersistentDatabase implements IDatabase {
         name TEXT NOT NULL,
         slug TEXT UNIQUE NOT NULL,
         owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+        product_intent TEXT,
         created_at TEXT NOT NULL
       );
 
@@ -548,6 +549,11 @@ export class PersistentDatabase implements IDatabase {
       }
     }
 
+    const orgCols = this.getTableColumns('organizations');
+    if (!orgCols.has('product_intent')) {
+      this.db.exec(`ALTER TABLE organizations ADD COLUMN product_intent TEXT`);
+    }
+
     this.ensureCustomerSaasIndexes();
   }
 
@@ -611,10 +617,11 @@ export class PersistentDatabase implements IDatabase {
               name TEXT NOT NULL,
               slug TEXT NOT NULL,
               owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+              product_intent TEXT,
               created_at TEXT NOT NULL
             );
-            INSERT INTO organizations_fk (org_id, name, slug, owner_user_id, created_at)
-            SELECT org_id, name, slug, owner_user_id, created_at
+            INSERT INTO organizations_fk (org_id, name, slug, owner_user_id, product_intent, created_at)
+            SELECT org_id, name, slug, owner_user_id, NULL, created_at
             FROM organizations
             WHERE owner_user_id IN (SELECT id FROM users);
             DROP TABLE organizations;
@@ -2242,14 +2249,22 @@ export class PersistentDatabase implements IDatabase {
     name: string;
     slug: string;
     ownerUserId: string;
+    productIntent?: 'agents' | 'models' | null;
     createdAt?: string;
   }): void {
     const now = record.createdAt ?? new Date().toISOString();
     this.db
       .prepare(
-        'INSERT INTO organizations (org_id, name, slug, owner_user_id, created_at) VALUES (?, ?, ?, ?, ?)'
+        'INSERT INTO organizations (org_id, name, slug, owner_user_id, product_intent, created_at) VALUES (?, ?, ?, ?, ?, ?)'
       )
-      .run(record.orgId, record.name.trim(), record.slug, record.ownerUserId, now);
+      .run(
+        record.orgId,
+        record.name.trim(),
+        record.slug,
+        record.ownerUserId,
+        record.productIntent ?? null,
+        now
+      );
     this.db
       .prepare(
         'INSERT INTO organization_members (org_id, user_id, role, created_at) VALUES (?, ?, ?, ?)'
@@ -2262,6 +2277,7 @@ export class PersistentDatabase implements IDatabase {
     name: string;
     slug: string;
     ownerUserId: string;
+    productIntent: 'agents' | 'models' | null;
     createdAt: string;
   } | null {
     const row = this.db
@@ -2273,6 +2289,7 @@ export class PersistentDatabase implements IDatabase {
       name: row.name,
       slug: row.slug,
       ownerUserId: row.owner_user_id,
+      productIntent: row.product_intent === 'agents' || row.product_intent === 'models' ? row.product_intent : null,
       createdAt: row.created_at,
     };
   }
@@ -2282,11 +2299,12 @@ export class PersistentDatabase implements IDatabase {
     name: string;
     slug: string;
     role: string;
+    productIntent: 'agents' | 'models' | null;
     createdAt: string;
   }> {
     const rows = this.db
       .prepare(
-        `SELECT o.org_id, o.name, o.slug, m.role, o.created_at
+        `SELECT o.org_id, o.name, o.slug, m.role, o.product_intent, o.created_at
          FROM organizations o
          JOIN organization_members m ON m.org_id = o.org_id
          WHERE m.user_id = ?
@@ -2298,6 +2316,7 @@ export class PersistentDatabase implements IDatabase {
       name: r.name,
       slug: r.slug,
       role: r.role,
+      productIntent: r.product_intent === 'agents' || r.product_intent === 'models' ? r.product_intent : null,
       createdAt: r.created_at,
     }));
   }

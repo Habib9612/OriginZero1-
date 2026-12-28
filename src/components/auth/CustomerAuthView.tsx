@@ -11,12 +11,24 @@ import {
 } from 'lucide-react';
 import { Logo } from '@/src/components/shared/logo';
 import { Button } from '@/src/components/ui/button';
-import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
+import { useCustomerAuth, type ProductIntent } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
 
 export type AuthScreenMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify';
 
-export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode }) {
+function parseProductParam(search: string): ProductIntent | null {
+  const val = new URLSearchParams(search).get('product')?.trim().toLowerCase();
+  if (val === 'agents' || val === 'models') return val;
+  return null;
+}
+
+export function CustomerAuthView({
+  initialMode,
+  defaultProduct,
+}: {
+  initialMode: AuthScreenMode;
+  defaultProduct?: ProductIntent;
+}) {
   const { authenticated, user, login, register, navigate, refreshAuth } = useCustomerAuth();
   const [mode, setMode] = useState<AuthScreenMode>(initialMode);
   const [name, setName] = useState('');
@@ -28,6 +40,13 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
     if (typeof window === 'undefined') return '';
     return new URLSearchParams(window.location.search).get('token') || '';
   });
+  const [productIntent, setProductIntent] = useState<ProductIntent | null>(() => {
+    if (typeof window !== 'undefined') {
+      const fromUrl = parseProductParam(window.location.search);
+      if (fromUrl) return fromUrl;
+    }
+    return defaultProduct ?? null;
+  });
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +57,11 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
     setError(null);
     setNotice(null);
     setShowPassword(false);
-  }, [initialMode]);
+    if (typeof window !== 'undefined') {
+      const fromUrl = parseProductParam(window.location.search);
+      setProductIntent(fromUrl ?? defaultProduct ?? null);
+    }
+  }, [initialMode, defaultProduct]);
 
   useEffect(() => {
     if (mode === 'verify' && token) {
@@ -94,19 +117,27 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
 
     try {
       if (mode === 'login') {
-        await login(email.trim(), password);
-        navigate('/console');
+        const res = await login(email.trim(), password);
+        const orgIntent = res?.organizations?.[0]?.productIntent ?? null;
+        const resolvedIntent = productIntent ?? orgIntent;
+        navigate(resolvedIntent === 'models' ? '/studio' : '/console');
       } else if (mode === 'register') {
         const res = await register({
           name,
           email,
           password,
           organizationName: orgName.trim() || undefined,
+          productIntent: productIntent ?? undefined,
         });
         if (!res.verificationEmailSent) {
-          setNotice('Workspace created. Entering setup console.');
+          setNotice(
+            productIntent === 'models'
+              ? 'Workspace created. Entering Model Studio.'
+              : 'Workspace created. Entering setup console.'
+          );
         }
-        navigate('/console');
+        const resolvedIntent = res.productIntent ?? productIntent;
+        navigate(resolvedIntent === 'models' ? '/studio' : '/console');
       } else if (mode === 'forgot') {
         const res = await apiRequest<{ message?: string }>('/api/auth/forgot-password', {
           method: 'POST',
@@ -171,23 +202,49 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
       <main id="main-content" tabIndex={-1} className="flex flex-1 items-center justify-center px-4 py-10 sm:py-12 outline-none">
         <div className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-white text-foreground shadow-card">
           <div className="flex items-center justify-between border-b border-border bg-[#F8FAFC] px-6 py-3 sm:px-8">
-            <p className="font-mono text-[11px] font-semibold tracking-[0.14em] text-brand-accent uppercase">
-              OriginZero Control Plane
+            <p
+              className={`font-mono text-[11px] font-semibold tracking-[0.14em] uppercase ${
+                productIntent === 'models' ? 'text-[#0F766E]' : 'text-brand-accent'
+              }`}
+            >
+              {productIntent === 'models'
+                ? 'OriginZero Model Studio'
+                : productIntent === 'agents'
+                  ? 'OriginZero Agents'
+                  : 'OriginZero Control Plane'}
             </p>
           </div>
           <div className="p-6 sm:p-8">
             <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
-              {mode === 'login' && 'Sign in to your workspace'}
-              {mode === 'register' && 'Create your OriginZero account'}
+              {mode === 'login' &&
+                (productIntent === 'models'
+                  ? 'Start building with OriginZero Model Studio'
+                  : productIntent === 'agents'
+                    ? 'Start retrieving with OriginZero Agents'
+                    : 'Sign in to your workspace')}
+              {mode === 'register' &&
+                (productIntent === 'models'
+                  ? 'Start building with OriginZero Model Studio'
+                  : productIntent === 'agents'
+                    ? 'Start retrieving with OriginZero Agents'
+                    : 'Create your OriginZero account')}
               {mode === 'forgot' && 'Reset your password'}
               {mode === 'reset' && 'Set a new password'}
               {mode === 'verify' && 'Verify your email address'}
             </h1>
             <p className="mt-1.5 text-sm text-muted-foreground">
               {mode === 'login' &&
-                'Inspect live retrieval traces, manage API keys, and monitor SIR intelligence.'}
+                (productIntent === 'models'
+                  ? 'Sign in with your OriginZero account to manage datasets, fine-tuning, evaluation, and ModelOps.'
+                  : productIntent === 'agents'
+                    ? 'Sign in with your OriginZero account to inspect live retrieval traces and manage API keys.'
+                    : 'Inspect live retrieval traces, manage API keys, and monitor SIR intelligence.')}
               {mode === 'register' &&
-                'Provision an isolated organization workspace with 10,000 monthly starter requests.'}
+                (productIntent === 'models'
+                  ? 'One OriginZero account for connectors, knowledge spaces, Training Studio, and evaluation.'
+                  : productIntent === 'agents'
+                    ? 'Provision an isolated organization workspace with 10,000 monthly starter requests.'
+                    : 'Provision an isolated organization workspace with 10,000 monthly starter requests.')}
               {mode === 'forgot' &&
                 'Enter your workspace email to request a time-limited reset link.'}
               {mode === 'reset' &&
@@ -382,7 +439,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                     type="button"
                     onClick={() => {
                       setMode('register');
-                      navigate('/register');
+                      navigate(productIntent ? `/register?product=${productIntent}` : '/register');
                     }}
                     className="font-medium text-brand-accent hover:underline cursor-pointer py-1"
                   >
@@ -396,7 +453,7 @@ export function CustomerAuthView({ initialMode }: { initialMode: AuthScreenMode 
                     type="button"
                     onClick={() => {
                       setMode('login');
-                      navigate('/login');
+                      navigate(productIntent ? `/login?product=${productIntent}` : '/login');
                     }}
                     className="font-medium text-brand-accent hover:underline cursor-pointer py-1"
                   >

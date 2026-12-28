@@ -12,9 +12,22 @@ vi.mock('@/src/components/dashboard/ConsoleShell', () => ({
   ConsoleShell: () => <div data-testid="console-shell">Mock Console Shell</div>,
 }));
 
+vi.mock('@/src/components/studio/StudioShell', () => ({
+  StudioShell: () => <div data-testid="studio-shell">Mock Studio Shell</div>,
+}));
+
 vi.mock('@/src/components/auth/CustomerAuthView', () => ({
-  CustomerAuthView: ({ initialMode }: { initialMode: string }) => (
-    <div data-testid="auth-view">Auth mode: {initialMode}</div>
+  CustomerAuthView: ({
+    initialMode,
+    defaultProduct,
+  }: {
+    initialMode: string;
+    defaultProduct?: string;
+  }) => (
+    <div data-testid="auth-view">
+      Auth mode: {initialMode}
+      {defaultProduct ? ` product: ${defaultProduct}` : ''}
+    </div>
   ),
 }));
 
@@ -33,8 +46,8 @@ function makeAuth(overrides: Record<string, unknown> = {}) {
     routePath: '/',
     navigate: vi.fn(),
     refreshAuth: vi.fn(async () => {}),
-    login: vi.fn(async () => {}),
-    register: vi.fn(async () => ({ verificationEmailSent: false })),
+    login: vi.fn(async () => ({ organizations: [] })),
+    register: vi.fn(async () => ({ verificationEmailSent: false, productIntent: null })),
     logout: vi.fn(async () => {}),
     getDashboardHeaders: vi.fn(() => ({})),
     ...overrides,
@@ -66,9 +79,19 @@ describe('OriginZeroRouter smoke tests', () => {
     expect(screen.getByTestId('auth-view')).toHaveTextContent('Auth mode: login');
   });
 
-  it('renders ConsoleShell for authenticated /console/gie-ontology routes', () => {
+  it('redirects unauthenticated /studio requests to models-themed login view', () => {
+    mockUseCustomerAuth.mockReturnValue(makeAuth({ routePath: '/studio', authenticated: false }));
+    render(
+      <ThemeProvider>
+        <OriginZeroRouter />
+      </ThemeProvider>
+    );
+    expect(screen.getByTestId('auth-view')).toHaveTextContent('Auth mode: login product: models');
+  });
+
+  it('renders ConsoleShell for authenticated /console/overview routes', () => {
     mockUseCustomerAuth.mockReturnValue(
-      makeAuth({ routePath: '/console/gie-ontology', authenticated: true })
+      makeAuth({ routePath: '/console/overview', authenticated: true })
     );
     render(
       <ThemeProvider>
@@ -76,6 +99,30 @@ describe('OriginZeroRouter smoke tests', () => {
       </ThemeProvider>
     );
     expect(screen.getByTestId('console-shell')).toBeInTheDocument();
+  });
+
+  it('renders StudioShell for authenticated /studio/training routes', () => {
+    mockUseCustomerAuth.mockReturnValue(
+      makeAuth({ routePath: '/studio/training', authenticated: true })
+    );
+    render(
+      <ThemeProvider>
+        <OriginZeroRouter />
+      </ThemeProvider>
+    );
+    expect(screen.getByTestId('studio-shell')).toBeInTheDocument();
+  });
+
+  it('renders register auth view on /signup?product=models', () => {
+    window.history.pushState({}, '', '/signup?product=models');
+    mockUseCustomerAuth.mockReturnValue(makeAuth({ routePath: '/signup', authenticated: false }));
+    render(
+      <ThemeProvider>
+        <OriginZeroRouter />
+      </ThemeProvider>
+    );
+    expect(screen.getByTestId('auth-view')).toHaveTextContent('Auth mode: register');
+    window.history.pushState({}, '', '/');
   });
 
   it('renders loading state while auth session initializes on /console', () => {

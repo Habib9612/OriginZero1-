@@ -1828,13 +1828,21 @@ export class PostgresDatabaseAdapter implements IDatabase {
     name: string;
     slug: string;
     ownerUserId: string;
+    productIntent?: 'agents' | 'models' | null;
     createdAt?: string;
   }): Promise<void> {
     const now = record.createdAt ?? new Date().toISOString();
     await this.runInTransaction(async () => {
       await this.query(
-        `INSERT INTO organizations (org_id, name, slug, owner_user_id, created_at) VALUES ($1, $2, $3, $4, $5)`,
-        [record.orgId, record.name.trim(), record.slug, record.ownerUserId, now]
+        `INSERT INTO organizations (org_id, name, slug, owner_user_id, product_intent, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          record.orgId,
+          record.name.trim(),
+          record.slug,
+          record.ownerUserId,
+          record.productIntent ?? null,
+          now,
+        ]
       );
       await this.query(
         `INSERT INTO organization_members (org_id, user_id, role, created_at) VALUES ($1, $2, 'owner', $3)`,
@@ -1852,13 +1860,14 @@ export class PostgresDatabaseAdapter implements IDatabase {
       name: r.name,
       slug: r.slug,
       ownerUserId: r.owner_user_id,
+      productIntent: r.product_intent === 'agents' || r.product_intent === 'models' ? r.product_intent : null,
       createdAt: r.created_at,
     };
   }
 
   async listOrganizationsForUser(userId: string): Promise<OrganizationMemberWithOrg[]> {
     const res = await this.query(
-      `SELECT o.org_id, o.name, o.slug, m.role, o.created_at
+      `SELECT o.org_id, o.name, o.slug, m.role, o.product_intent, o.created_at
        FROM organizations o
        JOIN organization_members m ON m.org_id = o.org_id
        WHERE m.user_id = $1
@@ -1870,6 +1879,7 @@ export class PostgresDatabaseAdapter implements IDatabase {
       name: r.name,
       slug: r.slug,
       role: r.role,
+      productIntent: r.product_intent === 'agents' || r.product_intent === 'models' ? r.product_intent : null,
       createdAt: r.created_at,
     }));
   }

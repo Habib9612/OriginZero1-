@@ -162,6 +162,12 @@ export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
       sql: loadMigrationFile(path.join('migrations', '019_finetune_jobs.up.sql')),
       downSql: loadMigrationFile(path.join('migrations', '019_finetune_jobs.down.sql')),
     },
+    {
+      version: 20,
+      name: '020_organization_product_intent',
+      sql: loadMigrationFile(path.join('migrations', '020_organization_product_intent.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '020_organization_product_intent.down.sql')),
+    },
   ];
 }
 

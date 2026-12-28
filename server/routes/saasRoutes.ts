@@ -37,6 +37,7 @@ const RegisterSchema = z.object({
     .min(8, 'Password must be at least 8 characters.')
     .max(128),
   organizationName: z.string().trim().min(2).max(80).optional(),
+  productIntent: z.enum(['agents', 'models']).optional(),
 });
 
 const LoginSchema = z.object({
@@ -162,6 +163,7 @@ export function createSaasRouter(deps: {
       email: parsed.data.email,
       password: parsed.data.password,
       organizationName: parsed.data.organizationName,
+      productIntent: parsed.data.productIntent,
       req,
     });
 

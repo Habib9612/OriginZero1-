@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockApiRequest = vi.fn();
+const mockNavigate = vi.fn();
 
 vi.mock('@/src/lib/apiClient', () => ({
   ApiError: class ApiError extends Error {
@@ -39,8 +40,8 @@ vi.mock('@/src/contexts/CustomerAuthContext', () => ({
       hasSuccessfulRequest: true,
       completed: true,
     },
-    routePath: '/console/gie-ontology',
-    navigate: vi.fn(),
+    routePath: '/console/overview',
+    navigate: mockNavigate,
     logout: vi.fn(async () => {}),
     refreshAuth: vi.fn(async () => {}),
   }),
@@ -48,28 +49,47 @@ vi.mock('@/src/contexts/CustomerAuthContext', () => ({
 
 import { ConsoleShell } from '@/src/components/dashboard/ConsoleShell';
 
-describe('ConsoleShell navigation smoke test', () => {
+describe('ConsoleShell Agent Console split test', () => {
   beforeEach(() => {
     mockApiRequest.mockReset();
+    mockNavigate.mockReset();
     mockApiRequest.mockImplementation(async (url: string) => {
       if (url.includes('/api/projects')) return { projects: [] };
-      if (url.includes('/api/v1/gie/status')) return { enabled: false };
+      if (url.includes('/api/commercial/subscription')) {
+        return {
+          subscription: { planCode: 'FREE' },
+          plan: { planCode: 'FREE', displayName: 'Free' },
+          effectiveLimits: { maxProjects: 3, maxApiKeys: 10 },
+          usage: {},
+        };
+      }
       return {};
     });
-    window.history.pushState({}, '', '/console/gie-ontology');
+    window.history.pushState({}, '', '/console/overview');
   });
 
-  it('renders Global Intelligence navigation group with all four sections', async () => {
+  it('renders only Agent Console navigation groups and excludes Model Studio groups', async () => {
     render(<ConsoleShell />);
 
-    expect(screen.getByText('Global Intelligence')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Ontology/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Entity Resolution/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Knowledge Graph/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Verification/i })).toBeInTheDocument();
+    expect(screen.getByText('Overview & Projects')).toBeInTheDocument();
+    expect(screen.getByText('Web Intelligence')).toBeInTheDocument();
+    expect(screen.getByText('Developers & Protocol')).toBeInTheDocument();
+    expect(screen.getByText('Operations & Billing')).toBeInTheDocument();
+
+    expect(screen.queryByText('AI Model Intelligence')).not.toBeInTheDocument();
+    expect(screen.queryByText('Temporal Intelligence')).not.toBeInTheDocument();
+    expect(screen.queryByText('Global Intelligence')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Training Studio/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ontology/i })).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenCalled();
     });
+  });
+
+  it('switches to /studio when clicking Models in the product switcher', async () => {
+    render(<ConsoleShell />);
+    fireEvent.click(screen.getByRole('button', { name: /^Models$/i }));
+    expect(mockNavigate).toHaveBeenCalledWith('/studio');
   });
 });

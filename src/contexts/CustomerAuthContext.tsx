@@ -17,11 +17,14 @@ export interface CustomerUser {
   createdAt: string;
 }
 
+export type ProductIntent = 'agents' | 'models';
+
 export interface CustomerOrg {
   orgId: string;
   name: string;
   slug: string;
   role?: string;
+  productIntent?: ProductIntent | null;
   createdAt?: string;
 }
 
@@ -43,13 +46,14 @@ interface CustomerAuthContextValue {
   routePath: string;
   navigate: (to: string) => void;
   refreshAuth: () => Promise<void>;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<{ organizations: CustomerOrg[] }>;
   register: (input: {
     name: string;
     email: string;
     password: string;
     organizationName?: string;
-  }) => Promise<{verificationEmailSent: boolean}>;
+    productIntent?: ProductIntent;
+  }) => Promise<{ verificationEmailSent: boolean; productIntent: ProductIntent | null }>;
   logout: () => Promise<void>;
   getDashboardHeaders: () => Record<string, string>;
 }
@@ -181,6 +185,9 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
         setCsrfToken(res.csrfToken);
       }
       await establishSession(res?.sessionToken);
+      return {
+        organizations: Array.isArray(res?.organizations) ? (res.organizations as CustomerOrg[]) : [],
+      };
     },
     [establishSession]
   );
@@ -191,6 +198,7 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
       email: string;
       password: string;
       organizationName?: string;
+      productIntent?: ProductIntent;
     }) => {
       const res = await apiRequest<any>('/api/auth/register', {
         method: 'POST',
@@ -201,7 +209,11 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
         setCsrfToken(res.csrfToken);
       }
       await establishSession(res?.sessionToken);
-      return {verificationEmailSent: Boolean(res?.verificationEmailSent)};
+      const intent = res?.organization?.productIntent;
+      return {
+        verificationEmailSent: Boolean(res?.verificationEmailSent),
+        productIntent: intent === 'agents' || intent === 'models' ? intent : null,
+      };
     },
     [establishSession]
   );

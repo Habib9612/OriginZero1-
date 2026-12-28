@@ -1500,3 +1500,108 @@ test('Phase B.1 Security Remediation: Foreign keys, Verified-Email Gate, Logout 
     await new Promise<void>((resolve) => targetServer.close(() => resolve()));
   }
 });
+
+test('Registration productIntent persists on organization, stays backward compatible, and rejects invalid values', async () => {
+  const cfg = loadOriginZeroConfig(
+    {
+      NODE_ENV: 'test',
+      ORIGINZERO_ADMIN_KEY: 'intent-test-admin-key-0123456789abcdef',
+      ORIGINZERO_SESSION_SECRET: 'intent-test-session-secret-0123456789abcdef',
+      ORIGINZERO_API_SECRET: 'intent-test-api-secret-0123456789abcdef',
+      ORIGINZERO_APP_PUBLIC_URL: 'https://originzero.test',
+    },
+    ['node', 'server.ts']
+  );
+
+  const {app, engine, customerAuth, tenantRateLimiter} = await createOriginZeroApp({
+    config: cfg,
+    skipVite: true,
+    enableRegistryScheduler: false,
+    allowLoopbackForTests: true,
+  });
+
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const modelsEmail = `models-${suffix}@originzero.test`;
+  const defaultEmail = `default-${suffix}@originzero.test`;
+  const invalidEmail = `invalid-${suffix}@originzero.test`;
+  const password = 'StrongPass!2026Intent';
+
+  try {
+    // 1. Invalid productIntent must be rejected with 400
+    const badRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        name: 'Bad Intent',
+        email: invalidEmail,
+        password,
+        productIntent: 'unknown_product',
+      }),
+    });
+    assert.equal(badRes.status, 400);
+    const badBody = (await badRes.json()) as {code?: string};
+    assert.equal(badBody.code, 'VALIDATION_ERROR');
+
+    // 2. Register with productIntent: 'models' persists intent on organization
+    const modelsRegRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        name: 'Studio Builder',
+        email: modelsEmail,
+        password,
+        organizationName: `Studio Org ${suffix}`,
+        productIntent: 'models',
+      }),
+    });
+    assert.equal(modelsRegRes.status, 201);
+    const modelsRegBody = (await modelsRegRes.json()) as any;
+    assert.equal(modelsRegBody.organization?.productIntent, 'models');
+    const modelsCookie = extractCookieValue(modelsRegRes.headers.get('set-cookie'), 'oz_customer_sess');
+    assert.ok(modelsCookie);
+
+    const persistedOrg = persistentDb.getOrganization(modelsRegBody.organization.orgId);
+    assert.equal(persistedOrg?.productIntent, 'models');
+
+    const meRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: {Cookie: modelsCookie},
+    });
+    assert.equal(meRes.status, 200);
+    const meBody = (await meRes.json()) as any;
+    assert.equal(meBody.activeOrg?.productIntent, 'models');
+
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: modelsEmail, password}),
+    });
+    assert.equal(loginRes.status, 200);
+    const loginBody = (await loginRes.json()) as any;
+    assert.equal(loginBody.organizations?.[0]?.productIntent, 'models');
+
+    // 3. Register without productIntent remains backward compatible (null)
+    const defaultRegRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        name: 'Legacy User',
+        email: defaultEmail,
+        password,
+      }),
+    });
+    assert.equal(defaultRegRes.status, 201);
+    const defaultRegBody = (await defaultRegRes.json()) as any;
+    assert.equal(defaultRegBody.organization?.productIntent, null);
+    const defaultOrg = persistentDb.getOrganization(defaultRegBody.organization.orgId);
+    assert.equal(defaultOrg?.productIntent, null);
+  } finally {
+    await Promise.allSettled([engine.close(), customerAuth.close(), tenantRateLimiter.close()]);
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+

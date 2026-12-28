@@ -97,11 +97,14 @@ export interface CustomerSessionSummary {
   createdAt: string;
 }
 
+export type ProductIntent = 'agents' | 'models';
+
 export interface OrganizationRecord {
   orgId: string;
   name: string;
   slug: string;
   ownerUserId: string;
+  productIntent?: ProductIntent | null;
   createdAt: string;
 }
 
@@ -110,6 +113,7 @@ export interface OrganizationMemberWithOrg {
   name: string;
   slug: string;
   role: string;
+  productIntent?: ProductIntent | null;
   createdAt: string;
 }
 
@@ -575,6 +579,7 @@ export interface IDatabase {
     name: string;
     slug: string;
     ownerUserId: string;
+    productIntent?: ProductIntent | null;
     createdAt?: string;
   }): Promise<void> | void;
   getOrganization(orgId: string): Promise<OrganizationRecord | null> | OrganizationRecord | null;

@@ -177,12 +177,18 @@ export class CustomerAuthService {
     password: string;
     name: string;
     organizationName?: string;
+    productIntent?: 'agents' | 'models' | null;
     req?: Request;
   }): Promise<
     | {
         ok: true;
         user: CustomerPublicUser;
-        organization: {orgId: string; name: string; slug: string};
+        organization: {
+          orgId: string;
+          name: string;
+          slug: string;
+          productIntent: 'agents' | 'models' | null;
+        };
         sessionToken: string;
         sessionId: string;
         csrfToken: string;
@@ -219,11 +225,14 @@ export class CustomerAuthService {
         defaultOrgId: orgId,
       });
 
+      const productIntent = input.productIntent ?? null;
+
       await db.createOrganizationWithOwner({
         orgId,
         name: orgName,
         slug: orgSlug,
         ownerUserId: userId,
+        productIntent,
       });
 
       const periodStart = new Date();
@@ -248,7 +257,7 @@ export class CustomerAuthService {
         action: 'customer.registered',
         resourceType: 'user',
         resourceId: userId,
-        metadata: {orgId},
+        metadata: {orgId, productIntent},
         ipAddress: input.req?.ip ?? null,
       });
     });
@@ -271,7 +280,12 @@ export class CustomerAuthService {
     return {
       ok: true,
       user: toPublicUser(createdUser),
-      organization: {orgId, name: orgName, slug: orgSlug},
+      organization: {
+        orgId,
+        name: orgName,
+        slug: orgSlug,
+        productIntent: input.productIntent ?? null,
+      },
       sessionToken: sess.rawToken,
       sessionId: sess.sessionId,
       csrfToken: sess.csrfToken,

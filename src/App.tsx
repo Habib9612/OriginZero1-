@@ -3,6 +3,7 @@ import { ThemeProvider } from '@/src/components/providers/theme-provider';
 import { CustomerAuthProvider, useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { CustomerAuthView } from '@/src/components/auth/CustomerAuthView';
 import { ConsoleShell } from '@/src/components/dashboard/ConsoleShell';
+import { StudioShell } from '@/src/components/studio/StudioShell';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { Hero } from '@/src/components/sections/hero';
@@ -57,14 +58,27 @@ function LandingPage() {
   );
 }
 
+function getTargetDashboardPath(activeOrgIntent?: 'agents' | 'models' | null): string {
+  if (typeof window !== 'undefined') {
+    const param = new URLSearchParams(window.location.search).get('product')?.toLowerCase();
+    if (param === 'models') return '/studio';
+    if (param === 'agents') return '/console';
+  }
+  return activeOrgIntent === 'models' ? '/studio' : '/console';
+}
+
 export function OriginZeroRouter() {
-  const { ready, authenticated, routePath, navigate } = useCustomerAuth();
+  const { ready, authenticated, activeOrg, routePath, navigate } = useCustomerAuth();
 
   useEffect(() => {
-    if (ready && authenticated && (routePath === '/login' || routePath === '/register')) {
-      navigate('/console');
+    if (
+      ready &&
+      authenticated &&
+      (routePath === '/login' || routePath === '/register' || routePath === '/signup')
+    ) {
+      navigate(getTargetDashboardPath(activeOrg?.productIntent));
     }
-  }, [ready, authenticated, routePath, navigate]);
+  }, [ready, authenticated, activeOrg?.productIntent, routePath, navigate]);
 
   // Public marketing & capability routes
   if (routePath === '/product/model-intelligence') {
@@ -146,7 +160,7 @@ export function OriginZeroRouter() {
     return <CustomerAuthView initialMode="reset" />;
   }
 
-  if (routePath === '/login' || routePath === '/register') {
+  if (routePath === '/login' || routePath === '/register' || routePath === '/signup') {
     if (!ready) {
       return (
         <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background font-mono text-xs text-muted-foreground">
@@ -156,9 +170,27 @@ export function OriginZeroRouter() {
       );
     }
     if (authenticated) {
-      return <ConsoleShell />;
+      const target = getTargetDashboardPath(activeOrg?.productIntent);
+      return target === '/studio' ? <StudioShell /> : <ConsoleShell />;
     }
-    return <CustomerAuthView initialMode={routePath === '/register' ? 'register' : 'login'} />;
+    const isSignup = routePath === '/register' || routePath === '/signup';
+    return <CustomerAuthView initialMode={isSignup ? 'register' : 'login'} />;
+  }
+
+  if (routePath === '/studio' || routePath.startsWith('/studio/')) {
+    if (!ready) {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background font-mono text-xs text-muted-foreground">
+          <div className="size-5 animate-spin rounded-full border-2 border-border border-t-[#0F766E]" aria-hidden="true" />
+          <span>Loading OriginZero Model Studio...</span>
+        </div>
+      );
+    }
+    return authenticated ? (
+      <StudioShell />
+    ) : (
+      <CustomerAuthView initialMode="login" defaultProduct="models" />
+    );
   }
 
   if (routePath === '/console' || routePath.startsWith('/console/')) {

@@ -1,39 +1,28 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   Activity,
-  Archive,
-  BarChart2,
+  ArrowUpRight,
   BarChart3,
   Bot,
-  CheckCircle2,
   Compass,
   CreditCard,
   Cpu,
   FolderKanban,
-  FolderLock,
-  Gauge,
-  GitBranch,
   Globe,
-  GraduationCap,
-  History,
   Key,
   LayoutDashboard,
   LogOut,
   Mail,
   Menu,
-  MessageSquare,
-  Network,
   Play,
-  Plug,
   RefreshCw,
-  Search,
   Settings,
   ShieldCheck,
-  Sparkles,
-  Users,
   X,
 } from 'lucide-react';
 import { Logo } from '@/src/components/shared/logo';
+import { ProductSwitcher } from '@/src/components/shared/ProductSwitcher';
+import { getNavQuotaGate, useTenantPlan } from '@/src/components/shared/planGating';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
@@ -41,33 +30,18 @@ import { OnboardingFlow } from '@/src/components/onboarding/OnboardingFlow';
 import type { ConsoleSectionId, ProjectSummary } from '@/src/components/dashboard/types';
 
 const OverviewSection = lazy(() => import('@/src/components/dashboard/sections/OverviewSection').then(m => ({ default: m.OverviewSection })));
-const ModelIntelligenceOverviewSection = lazy(() => import('@/src/components/dashboard/sections/ModelIntelligenceOverviewSection').then(m => ({ default: m.ModelIntelligenceOverviewSection })));
 const ProjectsSection = lazy(() => import('@/src/components/dashboard/sections/ProjectsSection').then(m => ({ default: m.ProjectsSection })));
 const ApiKeysSection = lazy(() => import('@/src/components/dashboard/sections/ApiKeysSection').then(m => ({ default: m.ApiKeysSection })));
 const PlaygroundSection = lazy(() => import('@/src/components/dashboard/sections/PlaygroundSection').then(m => ({ default: m.PlaygroundSection })));
 const McpSection = lazy(() => import('@/src/components/dashboard/sections/McpSection').then(m => ({ default: m.McpSection })));
 const RequestsSection = lazy(() => import('@/src/components/dashboard/sections/RequestsSection').then(m => ({ default: m.RequestsSection })));
 const IntelligenceSection = lazy(() => import('@/src/components/dashboard/sections/IntelligenceSection').then(m => ({ default: m.IntelligenceSection })));
-const TemporalIntelligenceSection = lazy(() => import('@/src/components/dashboard/sections/TemporalIntelligenceSection').then(m => ({ default: m.TemporalIntelligenceSection })));
-const RawVaultSection = lazy(() => import('@/src/components/dashboard/sections/RawVaultSection').then(m => ({ default: m.RawVaultSection })));
-const KnowledgeSpacesSection = lazy(() => import('@/src/components/dashboard/sections/KnowledgeSpacesSection').then(m => ({ default: m.KnowledgeSpacesSection })));
-const RetrievalLabSection = lazy(() => import('@/src/components/dashboard/sections/RetrievalLabSection').then(m => ({ default: m.RetrievalLabSection })));
-const ModelsSection = lazy(() => import('@/src/components/dashboard/sections/ModelsSection').then(m => ({ default: m.ModelsSection })));
-const AiWorkspaceSection = lazy(() => import('@/src/components/dashboard/sections/AiWorkspaceSection').then(m => ({ default: m.AiWorkspaceSection })));
-const ConnectorsSection = lazy(() => import('@/src/components/dashboard/sections/ConnectorsSection').then(m => ({ default: m.ConnectorsSection })));
-const TrainingStudioSection = lazy(() => import('@/src/components/dashboard/sections/TrainingStudioSection').then(m => ({ default: m.TrainingStudioSection })));
-const ModelEvaluationSection = lazy(() => import('@/src/components/dashboard/sections/ModelEvaluationSection').then(m => ({ default: m.ModelEvaluationSection })));
-const ModelOpsSection = lazy(() => import('@/src/components/dashboard/sections/ModelOpsSection').then(m => ({ default: m.ModelOpsSection })));
 const BenchmarksSection = lazy(() => import('@/src/components/dashboard/sections/BenchmarksSection').then(m => ({ default: m.BenchmarksSection })));
 const BillingSection = lazy(() => import('@/src/components/dashboard/sections/BillingSection').then(m => ({ default: m.BillingSection })));
 const CommercialAdminSection = lazy(() => import('@/src/components/dashboard/sections/CommercialAdminSection').then(m => ({ default: m.CommercialAdminSection })));
 const SettingsSection = lazy(() => import('@/src/components/dashboard/sections/SettingsSection').then(m => ({ default: m.SettingsSection })));
 const IntegrationCommandCenterSection = lazy(() => import('@/src/components/dashboard/sections/IntegrationCommandCenterSection').then(m => ({ default: m.IntegrationCommandCenterSection })));
 const AiDiscoverySection = lazy(() => import('@/src/components/dashboard/sections/AiDiscoverySection').then(m => ({ default: m.AiDiscoverySection })));
-const GieOntologySection = lazy(() => import('@/src/components/dashboard/sections/GieOntologySection').then(m => ({ default: m.GieOntologySection })));
-const GieEntitiesSection = lazy(() => import('@/src/components/dashboard/sections/GieEntitiesSection').then(m => ({ default: m.GieEntitiesSection })));
-const GieGraphSection = lazy(() => import('@/src/components/dashboard/sections/GieGraphSection').then(m => ({ default: m.GieGraphSection })));
-const GieVerificationSection = lazy(() => import('@/src/components/dashboard/sections/GieVerificationSection').then(m => ({ default: m.GieVerificationSection })));
 
 interface NavGroupDef {
   category: string;
@@ -89,42 +63,12 @@ const NAV_GROUPS: NavGroupDef[] = [
     ],
   },
   {
-    category: 'AI Model Intelligence',
-    items: [
-      { id: 'model-intelligence', label: 'Model Intelligence Hub', icon: Sparkles, badge: 'Core' },
-      { id: 'connectors', label: 'Universal Connectors', icon: Plug },
-      { id: 'vault', label: 'Raw Vault Storage', icon: Archive },
-      { id: 'spaces', label: 'Knowledge Spaces', icon: FolderLock },
-      { id: 'retrieval', label: 'Hybrid Retrieval Lab', icon: Search },
-      { id: 'models', label: 'Connected AI Models', icon: Cpu },
-      { id: 'workspace', label: 'Grounded AI Workspace', icon: MessageSquare },
-      { id: 'training', label: 'Training Studio', icon: GraduationCap },
-      { id: 'evaluation', label: 'Model Evaluation Suite', icon: BarChart2 },
-      { id: 'modelops', label: 'Continuous ModelOps', icon: Gauge },
-    ],
-  },
-  {
     category: 'Web Intelligence',
     items: [
       { id: 'playground', label: 'Playground', icon: Play },
       { id: 'requests', label: 'Traced Requests', icon: Activity },
       { id: 'intelligence', label: 'Host Profiles', icon: Compass },
       { id: 'benchmarks', label: 'Layer Benchmarks', icon: BarChart3 },
-    ],
-  },
-  {
-    category: 'Temporal Intelligence',
-    items: [
-      { id: 'temporal', label: 'Snapshots & Diffs', icon: History },
-    ],
-  },
-  {
-    category: 'Global Intelligence',
-    items: [
-      { id: 'gie-ontology', label: 'Ontology', icon: Network, badge: 'Beta' },
-      { id: 'gie-entities', label: 'Entity Resolution', icon: Users, badge: 'Beta' },
-      { id: 'gie-graph', label: 'Knowledge Graph', icon: GitBranch, badge: 'Beta' },
-      { id: 'gie-verification', label: 'Verification', icon: CheckCircle2, badge: 'Beta' },
     ],
   },
   {
@@ -208,6 +152,17 @@ export function ConsoleShell() {
   const [inspectedRequestId, setInspectedRequestId] = useState<string | null>(null);
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
+  const tenantPlan = useTenantPlan();
+  const activeGate = getNavQuotaGate(section, tenantPlan);
+
+  const handleSwitchProduct = (mode: 'agents' | 'models') => {
+    setMobileOpen(false);
+    if (mode === 'models') {
+      navigate('/studio');
+    } else {
+      navigate('/console');
+    }
+  };
 
   const handleResendVerification = async () => {
     setVerifyBusy(true);
@@ -297,7 +252,7 @@ export function ConsoleShell() {
         <div className="border-b border-border px-4 py-3">
           <div className="rounded-lg border border-border bg-white px-3 py-2.5 shadow-subtle">
             <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-              <span>Workspace</span>
+              <span>Agent Console</span>
               {activeOrg?.role && (
                 <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-accent">
                   {activeOrg.role}
@@ -307,6 +262,11 @@ export function ConsoleShell() {
             <div className="mt-1 truncate text-xs font-semibold text-foreground">
               {activeOrg?.name || 'OriginZero Workspace'}
             </div>
+            {tenantPlan.planCode && (
+              <div className="mt-1 font-mono text-[10px] text-muted-foreground">
+                Plan: <span className="font-semibold text-foreground">{tenantPlan.planCode}</span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -326,43 +286,58 @@ export function ConsoleShell() {
                   {filteredItems.map((item) => {
                     const Icon = item.icon;
                     const active = !showOnboarding && section === item.id;
+                    const gate = getNavQuotaGate(item.id, tenantPlan);
                     return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        aria-current={active ? 'page' : undefined}
-                        onClick={() => {
-                          setOnboardingDismissed(true);
-                          handleSelectSection(item.id);
-                        }}
-                        className={cn(
-                          'flex w-full min-h-[36px] items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
-                          active
-                            ? 'bg-primary text-primary-foreground shadow-subtle'
-                            : 'text-muted-foreground hover:bg-white hover:text-foreground'
-                        )}
-                      >
-                        <div className="flex items-center gap-2.5 truncate">
-                          <Icon
-                            className={cn(
-                              'size-3.5 shrink-0',
-                              active ? 'text-white' : 'text-muted-foreground'
-                            )}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </div>
-                        {item.badge && (
-                          <span
-                            className={cn(
-                              'font-mono text-[9px] font-bold px-1 rounded',
-                              active ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-600'
-                            )}
+                      <div key={item.id} className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => {
+                            setOnboardingDismissed(true);
+                            handleSelectSection(item.id);
+                          }}
+                          className={cn(
+                            'flex flex-1 min-w-0 min-h-[36px] items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                            active
+                              ? 'bg-primary text-primary-foreground shadow-subtle'
+                              : 'text-muted-foreground hover:bg-white hover:text-foreground'
+                          )}
+                        >
+                          <div className="flex items-center gap-2.5 truncate">
+                            <Icon
+                              className={cn(
+                                'size-3.5 shrink-0',
+                                active ? 'text-white' : 'text-muted-foreground'
+                              )}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </div>
+                          {item.badge && (
+                            <span
+                              className={cn(
+                                'font-mono text-[9px] font-bold px-1 rounded shrink-0',
+                                active ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-600'
+                              )}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                        {gate && (
+                          <button
+                            type="button"
+                            title={gate.reason}
+                            onClick={() => {
+                              setOnboardingDismissed(true);
+                              handleSelectSection('billing');
+                            }}
+                            className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
                           >
-                            {item.badge}
-                          </span>
+                            {gate.badge}
+                          </button>
                         )}
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -416,6 +391,9 @@ export function ConsoleShell() {
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
+            <div className="border-b border-border bg-white px-4 py-2.5">
+              <ProductSwitcher active="agents" onSelect={handleSwitchProduct} className="w-full justify-between [&>button]:flex-1 [&>button]:justify-center" />
+            </div>
             <nav aria-label="Mobile Console Navigation" className="flex-1 p-3 overflow-y-auto space-y-4">
               {NAV_GROUPS.map((group) => {
                 const filteredItems = group.items.filter(
@@ -432,38 +410,53 @@ export function ConsoleShell() {
                       {filteredItems.map((item) => {
                         const Icon = item.icon;
                         const active = !showOnboarding && section === item.id;
+                        const gate = getNavQuotaGate(item.id, tenantPlan);
                         return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            aria-current={active ? 'page' : undefined}
-                            onClick={() => {
-                              setOnboardingDismissed(true);
-                              handleSelectSection(item.id);
-                            }}
-                            className={cn(
-                              'flex w-full min-h-[40px] items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer',
-                              active
-                                ? 'bg-primary text-primary-foreground shadow-subtle'
-                                : 'text-muted-foreground hover:bg-white hover:text-foreground'
+                          <div key={item.id} className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-current={active ? 'page' : undefined}
+                              onClick={() => {
+                                setOnboardingDismissed(true);
+                                handleSelectSection(item.id);
+                              }}
+                              className={cn(
+                                'flex flex-1 min-w-0 min-h-[40px] items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer',
+                                active
+                                  ? 'bg-primary text-primary-foreground shadow-subtle'
+                                  : 'text-muted-foreground hover:bg-white hover:text-foreground'
+                              )}
+                            >
+                              <div className="flex items-center gap-2.5 truncate">
+                                <Icon
+                                  className={cn(
+                                    'size-4 shrink-0',
+                                    active ? 'text-white' : 'text-muted-foreground'
+                                  )}
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">{item.label}</span>
+                              </div>
+                              {item.badge && (
+                                <span className="font-mono text-[9px] font-bold px-1 rounded bg-blue-50 text-blue-600 shrink-0">
+                                  {item.badge}
+                                </span>
+                              )}
+                            </button>
+                            {gate && (
+                              <button
+                                type="button"
+                                title={gate.reason}
+                                onClick={() => {
+                                  setOnboardingDismissed(true);
+                                  handleSelectSection('billing');
+                                }}
+                                className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                              >
+                                {gate.badge}
+                              </button>
                             )}
-                          >
-                            <div className="flex items-center gap-2.5 truncate">
-                              <Icon
-                                className={cn(
-                                  'size-4 shrink-0',
-                                  active ? 'text-white' : 'text-muted-foreground'
-                                )}
-                                aria-hidden="true"
-                              />
-                              <span className="truncate">{item.label}</span>
-                            </div>
-                            {item.badge && (
-                              <span className="font-mono text-[9px] font-bold px-1 rounded bg-blue-50 text-blue-600">
-                                {item.badge}
-                              </span>
-                            )}
-                          </button>
+                          </div>
                         );
                       })}
                     </div>
@@ -510,6 +503,11 @@ export function ConsoleShell() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <ProductSwitcher
+              active="agents"
+              onSelect={handleSwitchProduct}
+              className="hidden sm:inline-flex"
+            />
             <select
               aria-label="Project Scope Filter"
               value={selectedProjectId}
@@ -584,7 +582,23 @@ export function ConsoleShell() {
               }}
             />
           ) : (
-            <div className="mx-auto max-w-6xl">
+            <div className="mx-auto max-w-6xl space-y-5">
+              {activeGate && (
+                <div
+                  role="note"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/75 px-4 py-3 text-xs text-amber-950"
+                >
+                  <span>{activeGate.reason}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSection('billing')}
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1 font-semibold text-amber-900 hover:bg-amber-100 transition-colors cursor-pointer"
+                  >
+                    <span>Upgrade plan</span>
+                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
               <Suspense
                 fallback={
                   <div className="flex flex-col items-center justify-center gap-3 py-20">
@@ -599,11 +613,6 @@ export function ConsoleShell() {
                     onNavigateSection={handleSelectSection}
                     onSelectRequest={(reqId) => handleInspectRequest(reqId)}
                     onResumeOnboarding={() => setOnboardingDismissed(false)}
-                  />
-                )}
-                {section === 'model-intelligence' && (
-                  <ModelIntelligenceOverviewSection
-                    onNavigateSection={handleSelectSection}
                   />
                 )}
                 {section === 'projects' && (
@@ -644,24 +653,6 @@ export function ConsoleShell() {
                   />
                 )}
                 {section === 'intelligence' && <IntelligenceSection />}
-                {section === 'temporal' && (
-                  <TemporalIntelligenceSection selectedProjectId={selectedProjectId} />
-                )}
-                {section === 'vault' && (
-                  <RawVaultSection selectedProjectId={selectedProjectId} />
-                )}
-                {section === 'spaces' && (
-                  <KnowledgeSpacesSection selectedProjectId={selectedProjectId} />
-                )}
-                {section === 'retrieval' && (
-                  <RetrievalLabSection selectedProjectId={selectedProjectId} />
-                )}
-                {section === 'models' && <ModelsSection />}
-                {section === 'workspace' && <AiWorkspaceSection />}
-                {section === 'connectors' && <ConnectorsSection />}
-                {section === 'training' && <TrainingStudioSection />}
-                {section === 'evaluation' && <ModelEvaluationSection />}
-                {section === 'modelops' && <ModelOpsSection selectedProjectId={selectedProjectId} />}
                 {section === 'benchmarks' && <BenchmarksSection />}
                 {section === 'billing' && <BillingSection />}
                 {section === 'commercial-admin' && (
@@ -675,10 +666,6 @@ export function ConsoleShell() {
                 )}
                 {section === 'integrations' && <IntegrationCommandCenterSection />}
                 {section === 'discovery' && <AiDiscoverySection />}
-                {section === 'gie-ontology' && <GieOntologySection />}
-                {section === 'gie-entities' && <GieEntitiesSection />}
-                {section === 'gie-graph' && <GieGraphSection />}
-                {section === 'gie-verification' && <GieVerificationSection />}
                 {section === 'settings' && <SettingsSection />}
               </Suspense>
             </div>

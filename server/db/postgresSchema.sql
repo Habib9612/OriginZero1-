@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS organizations (
   name TEXT NOT NULL,
   slug TEXT UNIQUE NOT NULL,
   owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  product_intent TEXT CHECK (product_intent IS NULL OR product_intent IN ('agents', 'models')),
   created_at TEXT NOT NULL
 );
 
