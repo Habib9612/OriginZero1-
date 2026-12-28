@@ -136,19 +136,23 @@ function PricingCard({
             Included Limits
           </p>
           <dl className="mt-2 space-y-1.5 text-xs text-muted-foreground">
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
+              <dt>Retrievals:</dt>
+              <dd className="font-medium text-foreground tabular-nums">{tier.specs.monthlyRequests}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
               <dt>Tokens:</dt>
               <dd className="font-medium text-foreground tabular-nums">{tier.specs.monthlyTokens}</dd>
             </div>
-            <div className="flex justify-between">
-              <dt>Vault:</dt>
+            <div className="flex justify-between gap-2">
+              <dt>Storage:</dt>
               <dd className="font-medium text-foreground">{tier.specs.vaultStorage}</dd>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <dt>Spaces:</dt>
               <dd className="font-medium text-foreground">{tier.specs.spaces}</dd>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <dt>Connectors:</dt>
               <dd className="font-medium text-foreground">{tier.specs.connectors}</dd>
             </div>

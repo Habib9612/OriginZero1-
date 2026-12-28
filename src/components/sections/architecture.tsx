@@ -56,7 +56,7 @@ const TIERS: TierDetail[] = [
   {
     id: 'edge',
     name: 'EDGE',
-    role: 'Quality gate · ~100ms',
+    role: 'Quality check · ~100ms',
     headline: 'Automatic quality check before spending more',
     mechanism:
       "We grade what we got: enough real text? Or an empty shell or a bot-check wall? Thin results get a second extraction attempt; pages that say 'no' (404, 403, rate limits) are respected, not fought.",
@@ -74,7 +74,7 @@ const TIERS: TierDetail[] = [
   {
     id: 'live',
     name: 'LIVE',
-    role: 'Real browser · ~1s',
+    role: 'Browser · ~1s',
     headline: 'A real browser, only when nothing else works',
     mechanism:
       'A fresh, isolated browser opens the page, reads the result, and closes. Reserved for JavaScript-heavy apps — about 15% of real traffic.',
@@ -192,7 +192,7 @@ export function ArchitectureSection() {
                         : 'border-border border-t-border bg-secondary/50 hover:bg-white hover:border-slate-300'
                     )}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                       <span className={cn('font-mono text-xs font-bold tracking-tight', isSelected ? colors.text : 'text-foreground')}>
                         {tier.name}
                       </span>

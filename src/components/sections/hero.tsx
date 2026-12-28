@@ -15,9 +15,8 @@ export function Hero() {
           </h1>
 
           <p className="mt-5 max-w-[60ch] text-[1rem] leading-[1.6] text-[#56585D] sm:mt-6 sm:text-[1.125rem] md:text-[1.2rem]">
-            Give your AI a URL — get back clean, ready-to-use data. OriginZero reads any page at
-            the lowest possible cost, and turns your company&apos;s knowledge into datasets and
-            fine-tuned models. One platform, two products.
+            One platform, two products: give your AI agents live web access at the lowest cost, and
+            turn your company&apos;s knowledge into datasets and fine-tuned models.
           </p>
 
           <div className="mt-7 flex w-full flex-col items-stretch justify-center gap-3 sm:mt-8 sm:w-auto sm:flex-row sm:items-center">
@@ -49,7 +48,7 @@ export function Hero() {
               }}
               className="transition-colors hover:text-[#101116]"
             >
-              Building AI agents? → Start with Web Retrieval
+              For AI agents →
             </a>
             <a
               href="/signup?product=models"
@@ -59,7 +58,7 @@ export function Hero() {
               }}
               className="transition-colors hover:text-[#101116]"
             >
-              Training AI models? → Start with Model Studio
+              For AI teams →
             </a>
           </div>
         </div>

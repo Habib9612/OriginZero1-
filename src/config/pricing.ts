@@ -10,6 +10,7 @@ export interface PricingTier {
   ctaLabel: string;
   features: string[];
   specs: {
+    monthlyRequests: string;
     monthlyTokens: string;
     vaultStorage: string;
     spaces: string;
@@ -30,7 +31,7 @@ export const pricingTiers: PricingTier[] = [
     ctaLabel: 'Start Free Pilot',
     features: [
       '10,000 web retrievals / mo',
-      '10,000 monthly AI usage (tokens)',
+      '250,000 monthly AI usage (tokens)',
       '50 MB tamper-proof file storage',
       '1 governed Knowledge Space',
       '1 data connector',
@@ -38,7 +39,8 @@ export const pricingTiers: PricingTier[] = [
       'Community documentation & Discord',
     ],
     specs: {
-      monthlyTokens: '10,000',
+      monthlyRequests: '10,000',
+      monthlyTokens: '250,000',
       vaultStorage: '50 MB',
       spaces: '1 space',
       connectors: '1 connector',
@@ -56,7 +58,7 @@ export const pricingTiers: PricingTier[] = [
     ctaLabel: 'Start Developer Plan',
     features: [
       '75,000 web retrievals / mo',
-      '1,000,000 monthly AI usage (tokens)',
+      '2,000,000 monthly AI usage (tokens)',
       '2 GB file storage with tamper-proof hashing',
       '5 governed Knowledge Spaces with access controls',
       '3 data connectors (Notion, GitHub, Drive)',
@@ -64,7 +66,8 @@ export const pricingTiers: PricingTier[] = [
       'Python & TypeScript SDK with streaming',
     ],
     specs: {
-      monthlyTokens: '1,000,000',
+      monthlyRequests: '75,000',
+      monthlyTokens: '2,000,000',
       vaultStorage: '2 GB',
       spaces: '5 spaces',
       connectors: '3 connectors',
@@ -83,7 +86,7 @@ export const pricingTiers: PricingTier[] = [
     ctaLabel: 'Upgrade to Pro',
     features: [
       '250,000 web retrievals / mo',
-      '5,000,000 monthly AI usage (tokens)',
+      '10,000,000 monthly AI usage (tokens)',
       '10 GB file storage with OCR extraction',
       '20 governed Knowledge Spaces with PII redaction',
       '10 data connectors including Postgres & Slack',
@@ -92,7 +95,8 @@ export const pricingTiers: PricingTier[] = [
       'Continuous monitoring & drift alerts',
     ],
     specs: {
-      monthlyTokens: '5,000,000',
+      monthlyRequests: '250,000',
+      monthlyTokens: '10,000,000',
       vaultStorage: '10 GB',
       spaces: '20 spaces',
       connectors: '10 connectors',
@@ -110,7 +114,7 @@ export const pricingTiers: PricingTier[] = [
     ctaLabel: 'Choose Business',
     features: [
       '1,500,000 web retrievals / mo',
-      '25,000,000 monthly AI usage (tokens)',
+      '50,000,000 monthly AI usage (tokens)',
       '50 GB file storage with high-throughput extraction',
       'Unlimited governed Knowledge Spaces & source lineage',
       'Unlimited data connectors & real-time sync schedules',
@@ -119,7 +123,8 @@ export const pricingTiers: PricingTier[] = [
       'Usage metering with configurable spending caps',
     ],
     specs: {
-      monthlyTokens: '25,000,000',
+      monthlyRequests: '1,500,000',
+      monthlyTokens: '50,000,000',
       vaultStorage: '50 GB',
       spaces: 'Unlimited',
       connectors: 'Unlimited',
@@ -130,21 +135,22 @@ export const pricingTiers: PricingTier[] = [
     id: 'enterprise',
     name: 'Enterprise',
     planCode: 'ENTERPRISE',
-    tagline: 'Private cloud or fully offline deployments with custom compliance SLAs.',
+    tagline: 'Run everything in your private cloud or fully offline, with custom compliance SLAs.',
     monthlyPrice: 'Custom',
     annualPrice: 'Custom',
     cadence: 'custom annual contracts',
-    ctaLabel: 'Contact Engineering',
+    ctaLabel: 'Contact Enterprise Sales',
     features: [
-      '25,000,000+ web retrievals / mo & custom AI usage quotas',
+      '25,000,000+ web retrievals / mo & 500,000,000+ tokens',
       'Dedicated storage protected with your own encryption keys',
-      'Private cloud or fully offline deployment',
+      'Private cloud or fully offline deployment bundle',
       'Custom schema extractors, webhooks & bespoke connectors',
       'Dedicated engineering Slack channel & 99.99% enterprise SLA',
       'SOC2 Type II, HIPAA, and GDPR audit readiness packages',
     ],
     specs: {
-      monthlyTokens: 'Custom / Uncapped',
+      monthlyRequests: '25,000,000+',
+      monthlyTokens: '500,000,000+',
       vaultStorage: 'Custom TB+',
       spaces: 'Unlimited',
       connectors: 'Unlimited',

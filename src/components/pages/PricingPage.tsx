@@ -42,27 +42,27 @@ export function PricingPage() {
               <h2 className="font-display text-lg font-semibold text-foreground">Usage Metering &amp; On-Demand Overage Rates</h2>
             </div>
             <div className="grid divide-y divide-border sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
-              <div className="p-6">
+              <div className="min-w-0 p-6">
                 <div className="font-mono text-xs font-semibold text-brand-accent">AI model usage</div>
                 <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-foreground">$2.50 / 1M</div>
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Charged per million tokens across your connected models and assistants.</p>
               </div>
-              <div className="p-6">
+              <div className="min-w-0 p-6">
                 <div className="font-mono text-xs font-semibold text-brand-accent">Web retrievals</div>
                 <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-foreground">from $0.12 / 1k</div>
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Cached reads are nearly free; real-browser reads cost more and run only when needed.</p>
               </div>
-              <div className="p-6">
+              <div className="min-w-0 p-6">
                 <div className="font-mono text-xs font-semibold text-brand-accent">File storage</div>
                 <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-foreground">$0.10 / GB</div>
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Tamper-proof storage for your documents and extracted content.</p>
               </div>
-              <div className="p-6">
+              <div className="min-w-0 p-6">
                 <div className="font-mono text-xs font-semibold text-brand-accent">Knowledge spaces</div>
                 <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-foreground">$5.00 / space</div>
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Private, access-controlled collections your AI can search.</p>
               </div>
-              <div className="p-6">
+              <div className="min-w-0 p-6 sm:col-span-2 lg:col-span-1">
                 <div className="font-mono text-xs font-semibold text-brand-accent">Data connectors</div>
                 <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-foreground">$10.00 / conn</div>
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Keep Notion, Slack, Drive, and Postgres in sync automatically.</p>
@@ -74,20 +74,20 @@ export function PricingPage() {
         <Faq />
 
         <section className="container-page pb-20 sm:pb-24">
-          <div className="relative mx-auto max-w-4xl overflow-hidden rounded-2xl border border-border bg-[#F8FAFC] p-10 text-center text-foreground shadow-subtle">
+          <div className="relative mx-auto max-w-4xl overflow-hidden rounded-2xl border border-border bg-[#F8FAFC] p-6 text-left text-foreground shadow-subtle sm:p-10 sm:text-center">
             <div className="relative">
               <h2 className="font-display text-2xl font-semibold text-foreground">Run OriginZero inside your own infrastructure</h2>
-              <p className="mt-3 text-sm text-muted-foreground max-w-xl mx-auto leading-relaxed">
-                Deploy the agent retrieval layer and the model training pipeline in your private
-                cloud or fully offline. Your encryption keys, your data, custom extraction rules,
-                and a 99.99% uptime SLA.
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:mx-auto">
+                Run the agent retrieval layer and the model training pipeline inside your private
+                cloud or fully offline deployment. Control your encryption keys, custom extraction
+                rules, and a 99.99% SLA.
               </p>
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-5">
+              <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-center sm:gap-5">
                 <a
                   href="mailto:engineering@originzero.dev"
-                  className="inline-flex h-11 items-center rounded-lg bg-brand-accent px-6 text-xs font-semibold text-white transition-opacity hover:opacity-90 shadow-subtle"
+                  className="inline-flex h-11 w-full max-w-xs items-center justify-center rounded-lg bg-brand-accent px-6 text-xs font-semibold text-white transition-opacity hover:opacity-90 shadow-subtle sm:w-auto"
                 >
-                  Talk to our team
+                  Contact Enterprise Sales
                   <ArrowRight className="ml-1.5 size-4" />
                 </a>
                 <button
@@ -95,7 +95,7 @@ export function PricingPage() {
                   onClick={() => navigate('/register')}
                   className="inline-flex items-center text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline cursor-pointer"
                 >
-                  Start free
+                  Get Started Free
                 </button>
               </div>
             </div>
