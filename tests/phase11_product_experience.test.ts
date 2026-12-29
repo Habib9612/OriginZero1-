@@ -54,26 +54,36 @@ test('Phase 11: Navigation and Marketing Configuration Integrity', async (t) => 
 
     const freeTier = pricingTiers.find((t) => t.planCode === 'FREE')!;
     assert.strictEqual(freeTier.monthlyPrice, '$0');
-    assert.strictEqual(freeTier.specs.monthlyTokens, '10,000');
-    assert.strictEqual(freeTier.specs.vaultStorage, '50 MB');
+    assert.strictEqual(freeTier.specs.monthlyTokens, '250,000');
+    assert.strictEqual(freeTier.specs.vaultStorage, '512 MB');
+    assert.strictEqual(freeTier.specs.spaces, '3 spaces');
+    assert.strictEqual(freeTier.specs.connectors, '2 connectors');
 
     const devTier = pricingTiers.find((t) => t.planCode === 'DEVELOPER')!;
     assert.strictEqual(devTier.monthlyPrice, '$29');
-    assert.strictEqual(devTier.specs.monthlyTokens, '1,000,000');
-    assert.strictEqual(devTier.specs.vaultStorage, '2 GB');
+    assert.strictEqual(devTier.specs.monthlyTokens, '2,000,000');
+    assert.strictEqual(devTier.specs.vaultStorage, '5 GB');
+    assert.strictEqual(devTier.specs.spaces, '10 spaces');
+    assert.strictEqual(devTier.specs.connectors, '5 connectors');
 
     const proTier = pricingTiers.find((t) => t.planCode === 'PRO')!;
     assert.strictEqual(proTier.monthlyPrice, '$79');
-    assert.strictEqual(proTier.specs.monthlyTokens, '5,000,000');
-    assert.strictEqual(proTier.specs.vaultStorage, '10 GB');
+    assert.strictEqual(proTier.specs.monthlyTokens, '10,000,000');
+    assert.strictEqual(proTier.specs.vaultStorage, '25 GB');
+    assert.strictEqual(proTier.specs.spaces, '30 spaces');
+    assert.strictEqual(proTier.specs.connectors, '15 connectors');
 
     const bizTier = pricingTiers.find((t) => t.planCode === 'BUSINESS')!;
     assert.strictEqual(bizTier.monthlyPrice, '$249');
-    assert.strictEqual(bizTier.specs.monthlyTokens, '25,000,000');
-    assert.strictEqual(bizTier.specs.vaultStorage, '50 GB');
+    assert.strictEqual(bizTier.specs.monthlyTokens, '50,000,000');
+    assert.strictEqual(bizTier.specs.vaultStorage, '150 GB');
+    assert.strictEqual(bizTier.specs.spaces, '100 spaces');
+    assert.strictEqual(bizTier.specs.connectors, '50 connectors');
 
     const entTier = pricingTiers.find((t) => t.planCode === 'ENTERPRISE')!;
     assert.strictEqual(entTier.monthlyPrice, 'Custom');
+    assert.strictEqual(entTier.specs.monthlyTokens, '500,000,000+');
+    assert.strictEqual(entTier.specs.vaultStorage, '2 TB+');
   });
 
   await t.test('siteConfig tagline defines core infrastructure value proposition', () => {

@@ -12,11 +12,20 @@ test('deep-link redirects across /console and /studio and handles unknown consol
   await page.getByRole('button', { name: 'Create Account' }).click();
   await expect(page).toHaveURL(/\/console(\/|$)/);
 
-  await page.goto('/console/training');
-  await expect(page).toHaveURL(/\/studio\/training$/);
+  await page.goto('/console/training?tab=jobs');
+  await expect(page).toHaveURL(/\/studio\/training\?tab=jobs$/);
 
-  await page.goto('/studio/playground');
-  await expect(page).toHaveURL(/\/console\/playground$/);
+  await page.goto('/studio/playground?mode=fast');
+  await expect(page).toHaveURL(/\/console\/playground\?mode=fast$/);
+
+  await page.goto('/studio/nonexistent');
+  await expect(page).toHaveURL(/\/studio\/nonexistent$/);
+  const studioNav = page.getByRole('navigation', { name: 'Model Studio Navigation' });
+  await expect(studioNav.getByRole('button', { name: /^Overview Core$/i })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  await expect(page.locator('#studio-main-content')).not.toBeEmpty();
 
   await page.goto('/console/nonexistent');
   await expect(page).toHaveURL(/\/console\/nonexistent$/);

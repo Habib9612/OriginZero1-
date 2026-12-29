@@ -11,14 +11,14 @@
 | --- | --- | --- | --- |
 | `npm run lint` (`tsc --noEmit`) | 0 errors | 0 errors | PASS (equal) |
 | `npm run build` (`vite build` + `esbuild`) | PASS | PASS (`dist/` + `dist-server/server.mjs`) | PASS (equal) |
-| `npm test` (`node --test tests/*.test.ts`) | 295 tests: 289 pass, 2 fail, 4 skipped | 295 tests: 289 pass, 2 fail, 4 skipped | PASS (equal, zero regressions) |
-| `npm run test:ui` (Vitest) | 6/6 files, 26/26 tests pass | 6/6 files, 26/26 tests pass | PASS (equal) |
+| `npm test` (`node --test tests/*.test.ts`) | 295 tests: 289 pass, 2 fail, 4 skipped | 295 tests: **291 pass, 0 fail**, 4 skipped (resolved in Phase 2; see `PHASE2_REPORT.md`) | **PASS (fixed in Phase 2)** |
+| `npm run test:ui` (Vitest) | 6/6 files, 26/26 tests pass | 6/6 files, **27/27 tests pass** | **PASS (improved)** |
 | `npm run smoke:deploy` | Not in `package.json` | 6/6 checks pass (incl. `databaseDriver` & boolean capabilities) | PASS (improved) |
-| `npx playwright test` | 6/6 pass | 6/6 pass (updated for `Training` nav label) | PASS (equal) |
+| `npx playwright test` | 6/6 pass | 6/6 pass (extended deep-link query-param & fallback coverage) | PASS (improved) |
 | `npm run lint:eslint` | Blocked by TS 7.0.2 | Blocked by TS 7.0.2 (`typescript-eslint@8.77.0`) | Deferred (see below) |
 | Jargon sweep (`src/`, excl. `__tests__`) | 2 hits (`tenant-scoped`) | **0 hits** | PASS (improved) |
 
-*Note on the 2 pre-existing `npm test` failures:* Both baseline and final runs fail identically in `Phase 11: Navigation and Marketing Configuration Integrity` (`pricingTiers reflects 5 database commercial plans with exact tokens and storage specs`, parent suite + subtest). Left untouched per the "no drive-by refactors" rule; flagged under **Needs Human Review**.
+*Note on the 2 previously pre-existing `npm test` failures:* Resolved in Phase 2 by aligning `src/config/pricing.ts` and `tests/phase11_product_experience.test.ts` to enforced quotas in `commercialStore.ts` (`npm test` now reports 291 pass, **0 fail**, 4 skipped). See `PHASE2_REPORT.md` for full Phase 2 verification, `BENCHMARK_RESULTS.md` for local-fixture benchmark metrics, and `docs/PRODUCTION_DEPLOY.md` + `.env.production.example` for production deployment instructions.
 
 ---
 
@@ -89,7 +89,7 @@
 ## Deferred Items & Needs Human Review
 
 1. **No `.git` directory in sandbox:** `/app/applet` has no `.git` folder (`fatal: not a git repository`), so checkpoint commits could not be created in-container. Commit/push from your Git workspace before triggering CI.
-2. **Pre-existing `npm test` failure (2 of 295):** `Phase 11: Navigation and Marketing Configuration Integrity` → `pricingTiers reflects 5 database commercial plans with exact tokens and storage specs` failed identically at baseline and final run. Needs human review to reconcile the test assertion or pricing config copy.
+2. **Resolved in Phase 2 — Pre-existing `npm test` failures (0 of 295 fail):** `pricingTiers reflects 5 database commercial plans with exact tokens and storage specs` now passes after syncing `src/config/pricing.ts` and `tests/phase11_product_experience.test.ts` to `commercialStore.ts`. See `PHASE2_REPORT.md`.
 3. **ESLint / `typescript@7.0.2` incompatibility:** `npm run lint:eslint` cannot run until `typescript-eslint` adds TS 7.0 support (or TS 6.x API is installed side-by-side).
 4. **Native CI/container CLIs unavailable locally:** Run `actionlint`, `hadolint`, `docker compose config`, `trivy`, and `osv-scanner` in CI or a local Docker environment.
 5. **`distilabel` in `python-engine/requirements.txt`:** Left out because Docker isn't available here to verify the image build; deterministic template fallback works cleanly in `python-engine/synthesizer.py`.

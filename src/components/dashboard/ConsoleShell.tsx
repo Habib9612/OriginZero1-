@@ -148,7 +148,8 @@ export function ConsoleShell() {
   useEffect(() => {
     const resolved = resolveSectionFromPath(routePath);
     if (resolved.redirectTo) {
-      navigate(resolved.redirectTo);
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      navigate(`${resolved.redirectTo}${search}`);
       return;
     }
     setSection(resolved.section);

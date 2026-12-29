@@ -253,7 +253,8 @@ export function StudioShell() {
   useEffect(() => {
     const resolved = resolveStudioSectionFromPath(routePath);
     if (resolved.redirectTo) {
-      navigate(resolved.redirectTo);
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      navigate(`${resolved.redirectTo}${search}`);
       return;
     }
     setSection(resolved.section);

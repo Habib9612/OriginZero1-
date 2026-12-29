@@ -139,4 +139,40 @@ describe('CustomerAuthView product-aware flows', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/studio');
     });
   });
+
+  it('falls back to organizations[0].productIntent when user.defaultOrgId is absent, and /console when empty', async () => {
+    window.history.pushState({}, '', '/login');
+    mockLogin.mockResolvedValueOnce({
+      user: { defaultOrgId: null },
+      organizations: [
+        { orgId: 'org_first', name: 'First Models', slug: 'first', productIntent: 'models' },
+      ],
+    });
+
+    const { unmount } = render(<CustomerAuthView initialMode="login" />);
+
+    fireEvent.change(screen.getByLabelText(/Work Email/i), { target: { value: 'fallback@studio.test' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass!2026' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('/studio');
+    });
+
+    unmount();
+    mockNavigate.mockReset();
+    mockLogin.mockResolvedValueOnce({
+      user: { defaultOrgId: null },
+      organizations: [],
+    });
+
+    render(<CustomerAuthView initialMode="login" />);
+    fireEvent.change(screen.getByLabelText(/Work Email/i), { target: { value: 'empty@console.test' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass!2026' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('/console');
+    });
+  });
 });
