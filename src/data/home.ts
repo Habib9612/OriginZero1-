@@ -165,7 +165,7 @@ export const faqData: {
     {
       question: 'How are Knowledge Spaces isolated and governed with RBAC?',
       answer:
-        'Documents are partitioned into tenant-scoped Knowledge Spaces with explicit role-based access rules evaluated on every query. Optional PII redaction and training-consent policies control what content can be retrieved or exported for fine-tuning.',
+        'Documents are partitioned into Knowledge Spaces private to your workspace, with explicit role-based access rules evaluated on every query. Optional PII redaction and training-consent policies control what content can be retrieved or exported for fine-tuning.',
     },
     {
       question: 'Which embedding providers are supported and how are token quotas enforced?',

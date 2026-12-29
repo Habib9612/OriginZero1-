@@ -28,7 +28,7 @@ const DOCUMENTS: Record<LegalDocumentKind, LegalDocument> = {
         body: [
           'When you create an OriginZero account, we store your email address, organization membership, project metadata, and password hash.',
           'API keys are hashed using HMAC-SHA256 before storage. Raw API keys are shown once at creation and cannot be recovered by OriginZero.',
-          'When you submit URLs to the retrieval API or MCP server, we log operational telemetry (request ID, hostname, selected layer, cache status, latency, and quality score) inside your tenant-scoped usage ledger and request history.',
+          'When you submit URLs to the retrieval API or MCP server, we log operational telemetry (request ID, hostname, selected layer, cache status, latency, and quality score) inside the usage ledger and request history private to your workspace.',
         ],
       },
       {

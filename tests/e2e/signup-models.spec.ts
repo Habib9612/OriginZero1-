@@ -12,6 +12,6 @@ test('signup with ?product=models lands in /studio with Model Studio nav only', 
 
   await expect(page).toHaveURL(/\/studio(\/|$)/);
   const nav = page.getByRole('navigation', { name: 'Model Studio Navigation' });
-  await expect(nav.getByRole('button', { name: /Training Studio/i })).toBeVisible();
+  await expect(nav.getByRole('button', { name: /^Training$/i })).toBeVisible();
   await expect(nav.getByRole('button', { name: /^Playground$/i })).toHaveCount(0);
 });

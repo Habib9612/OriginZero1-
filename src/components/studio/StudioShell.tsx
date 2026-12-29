@@ -154,16 +154,16 @@ export const STUDIO_NAV_GROUPS: StudioNavGroupDef[] = [
       { id: 'model-intelligence', label: 'Overview', icon: Sparkles, badge: 'Core' },
       { id: 'connectors', label: 'Data Sources', icon: Plug },
       { id: 'vault', label: 'File Storage', icon: Archive },
-      { id: 'spaces', label: 'Knowledge Spaces', icon: FolderLock },
-      { id: 'retrieval', label: 'Search Lab', icon: Search },
+      { id: 'spaces', label: 'Knowledge Bases', icon: FolderLock },
+      { id: 'retrieval', label: 'Search & Retrieval', icon: Search },
     ],
   },
   {
     category: 'Model Lifecycle',
     items: [
-      { id: 'models', label: 'Your Models', icon: Cpu },
+      { id: 'models', label: 'AI Models', icon: Cpu },
       { id: 'workspace', label: 'AI Workspace', icon: MessageSquare },
-      { id: 'training', label: 'Training Studio', icon: GraduationCap },
+      { id: 'training', label: 'Training', icon: GraduationCap },
       { id: 'evaluation', label: 'Evaluations', icon: BarChart2 },
       { id: 'modelops', label: 'Monitoring', icon: Gauge },
     ],
@@ -171,9 +171,9 @@ export const STUDIO_NAV_GROUPS: StudioNavGroupDef[] = [
   {
     category: 'Intelligence Layers',
     items: [
-      { id: 'temporal', label: 'Change History', icon: History },
-      { id: 'gie-ontology', label: 'Knowledge Schema', icon: Network, badge: 'Beta' },
-      { id: 'gie-entities', label: 'Entities', icon: Users, badge: 'Beta' },
+      { id: 'temporal', label: 'Version History', icon: History },
+      { id: 'gie-ontology', label: 'Data Model', icon: Network, badge: 'Beta' },
+      { id: 'gie-entities', label: 'Entity Matching', icon: Users, badge: 'Beta' },
       { id: 'gie-graph', label: 'Knowledge Graph', icon: GitBranch, badge: 'Beta' },
       { id: 'gie-verification', label: 'Fact Checking', icon: CheckCircle2, badge: 'Beta' },
     ],

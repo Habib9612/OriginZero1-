@@ -296,7 +296,7 @@ export class DatasetService {
       const detail = await response.text().catch(() => '');
       throw new DatasetError(
         `Synthetic sidecar failed (${response.status}): ${detail.slice(0, 200) || 'unknown error'}`,
-        response.status === 401 || response.status === 403 ? 502 : 502,
+        502,
         'SYNTHETIC_SIDECAR_ERROR'
       );
     }

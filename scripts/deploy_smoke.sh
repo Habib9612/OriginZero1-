@@ -88,8 +88,9 @@ else
     if (h.environment !== "production") process.exit(1);
     if (h.auth?.requireApiKey !== true) process.exit(1);
     if (h.auth?.adminConfigured !== true) process.exit(1);
+    if (typeof h.databaseDriver !== "string" || !h.databaseDriver) process.exit(1);
   ' "${HEALTH_JSON}"; then
-    pass "Health posture: environment=production, requireApiKey=true, adminConfigured=true"
+    pass "Health posture: environment=production, requireApiKey=true, adminConfigured=true, databaseDriver present"
   else
     fail "Health posture unexpected: ${HEALTH_JSON}"
   fi
@@ -98,9 +99,10 @@ else
   if node -e '
     const c = JSON.parse(process.argv[1] || "{}");
     const keys = ["litellm", "llamafactory", "syntheticData", "comparisonEval"];
-    if (!keys.every((k) => c[k] === false)) process.exit(1);
+    if (!keys.every((k) => typeof c[k] === "boolean" && c[k] === false)) process.exit(1);
+    if (typeof c.finetuning !== "boolean") process.exit(1);
   ' "${CAPS_JSON}"; then
-    pass "GET /api/studio/capabilities: litellm/llamafactory/syntheticData/comparisonEval all false by default"
+    pass "GET /api/studio/capabilities: boolean flags present; litellm/llamafactory/syntheticData/comparisonEval all false by default"
   else
     fail "GET /api/studio/capabilities unexpected: ${CAPS_JSON}"
   fi

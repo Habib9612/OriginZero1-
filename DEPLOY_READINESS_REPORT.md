@@ -1,123 +1,96 @@
-# OriginZero Deploy Readiness Report
+# OriginZero Phase 1 Deploy Readiness Report
 
 **Generated:** 2026-12-28
-**Scope:** Phases 0–6 deploy-readiness pass (additive tooling, container hardening, CI gates, E2E suite, smoke test, checklist mapping).
-**Production Build:** `vite build` + `esbuild` (`dist-server/server.mjs`) — **PASS**
+**Scope:** Phase 1 deploy-readiness verification and gap-closure across Tasks 1–6 (copy rewrite completion, surgical bug fixes, `smoke:deploy`, ESLint, CI/container validation, and full baseline-vs-final verification).
 
 ---
 
-## Executive Summary
+## Baseline vs Final Metrics
 
-| Phase / Tool | Status | Result |
-| --- | --- | --- |
-| Phase 0 — Dev tooling & binaries | Complete (sandbox limits noted) | Installed `eslint-plugin-react-refresh`, `knip`, `dependency-cruiser`, `@playwright/test`. Native binaries (`actionlint`, `hadolint`, `trivy`, `osv-scanner`, `docker`, `act`) unavailable in sandbox. |
-| Phase 1 — ESLint | Config updated / blocked by TS 7.0 | Updated `eslint.config.mjs` with `react-refresh` (warn) and ignores. `typescript-eslint@8.77.0` does not support `typescript@7.0.2`. |
-| Phase 1 — Knip | Complete (report only) | 10 unused files reported (0 deleted), 193 unused exports, 67 unused types, 1 unused dep (`motion`), 1 devDep (`@playwright/test`, now used). |
-| Phase 1 — dependency-cruiser | Config updated / TS 7.0 fallback | `.dependency-cruiser.cjs` configured (`no-ui-to-server` error, `no-circular` warn). `dependency-cruiser@18.9.1` emitted `missing-tsc-transpiler` on TS 7.0; fallback Node import-graph scan across **340** files found **0** `no-ui-to-server` violations and **0** runtime circular dependencies. |
-| Phase 2 — Workflows & Containers | Complete (manual audit + hardened) | Hardened `python-engine/Dockerfile` (removed `curl`, added non-root `ozpython` 1001, stdlib `HEALTHCHECK`). Verified `docker-compose.yml` isolation. `actionlint`/`hadolint`/PyYAML unavailable in sandbox; `.github/workflows/ci.yml` (250 lines) and `gitleaks.yml` (23 lines) verified 0 tabs, 0 `continue-on-error`. |
-| Phase 3 — Security Scanning | Configured / sandbox scan deferred to CI | Added blocking `trivy-fs-scan` job (`CRITICAL,HIGH`, `exit-code: '1'`, no `continue-on-error`) to `.github/workflows/ci.yml`. `npm audit` returned `ENOLOCK` (repo uses `bun.lock`). Documented in `SECURITY_NOTES.md`. |
-| Phase 4 — Playwright E2E | **PASS (6/6)** | `playwright.config.ts` + 6 specs in `tests/e2e/` passing against production build on port `3911`. Added blocking `e2e` job (`needs: production-startup`) to `ci.yml`. |
-| Phase 5 — Deploy Smoke Test | **PASS (6/6)** | `scripts/deploy_smoke.sh` passed all fail-closed guard and live posture checks. Wired into `production-startup` job in `ci.yml` and documented in `DEPLOY_CHECKLIST.md` Section 9. |
-| Git status | Not applicable in sandbox | `/app/applet` has no `.git` directory (`fatal: not a git repository`); changes could not be committed in-container. |
+| Check | Baseline | Final | Status |
+| --- | --- | --- | --- |
+| `npm run lint` (`tsc --noEmit`) | 0 errors | 0 errors | PASS (equal) |
+| `npm run build` (`vite build` + `esbuild`) | PASS | PASS (`dist/` + `dist-server/server.mjs`) | PASS (equal) |
+| `npm test` (`node --test tests/*.test.ts`) | 295 tests: 289 pass, 2 fail, 4 skipped | 295 tests: 289 pass, 2 fail, 4 skipped | PASS (equal, zero regressions) |
+| `npm run test:ui` (Vitest) | 6/6 files, 26/26 tests pass | 6/6 files, 26/26 tests pass | PASS (equal) |
+| `npm run smoke:deploy` | Not in `package.json` | 6/6 checks pass (incl. `databaseDriver` & boolean capabilities) | PASS (improved) |
+| `npx playwright test` | 6/6 pass | 6/6 pass (updated for `Training` nav label) | PASS (equal) |
+| `npm run lint:eslint` | Blocked by TS 7.0.2 | Blocked by TS 7.0.2 (`typescript-eslint@8.77.0`) | Deferred (see below) |
+| Jargon sweep (`src/`, excl. `__tests__`) | 2 hits (`tenant-scoped`) | **0 hits** | PASS (improved) |
 
----
-
-## Phase 1 — Static Analysis Details
-
-### ESLint (`eslint.config.mjs`)
-- Added `eslint-plugin-react-refresh` (warn, `{ allowConstantExport: true }`) and ignored `dist-server/`, `node_modules/`, `python-engine/`, and `*.config.{js,cjs,mjs}`.
-- **Execution limitation:** `npx eslint src/ server/ scripts/ tests/` exited with `Error: typescript-eslint does not support TS 7.0` because this repository ships `typescript@7.0.2`. `typescript` was intentionally **not** downgraded to avoid breaking the project toolchain or `tsc --noEmit`.
-- Re-run ESLint automatically in CI once `typescript-eslint` adds TS 7.0 support (or if the repo pins TS 6.x).
-
-### Knip (`knip.json`)
-- Entry points configured: `src/main.tsx`, `server.ts`, `scripts/*.{ts,sh}`, `tests/*.test.ts`, `tests/e2e/*.spec.ts`, `src/__tests__/*.test.tsx`, `server/config/provisionSecrets.ts`, `sdk/typescript/**/*.ts`.
-- **Reported (none deleted):**
-  - **10 unused files:** `server/integrations/index.ts`, `server/integrations/integrationDoctor.ts`, `server/model-intelligence/extraction/chunkPreparation.ts`, `src/components/DeveloperPortal.tsx`, `src/components/SdkQuickstart.tsx`, `src/components/sections/portal-section.tsx`, `src/components/sections/pricing-preview.tsx`, `src/components/shared/reveal.tsx`, `src/components/shared/spotlight.tsx`, `tests/benchmark_retrieval.ts`.
-  - **193 unused exports**, **67 unused types**.
-  - **1 unused dependency:** `motion`.
-  - **1 unused devDependency at scan time:** `@playwright/test` (now actively used by `playwright.config.ts` and `tests/e2e/*.spec.ts`).
-
-### Dependency Graph (`.dependency-cruiser.cjs`)
-- Rules configured: `no-ui-to-server` (`error`), `no-circular` (`warn`), `no-orphans` (`info`).
-- `npx depcruise src server --config .dependency-cruiser.cjs` emitted `missing-tsc-transpiler` on `typescript@7.0.2` (`0 modules, 0 dependencies cruised`).
-- Fallback direct Node import-graph scan across **340** TS/TSX/JS files (`src/`, `server/`, `server.ts`):
-  - **`no-ui-to-server` violations:** **0**
-  - **Runtime circular dependencies:** **0**
+*Note on the 2 pre-existing `npm test` failures:* Both baseline and final runs fail identically in `Phase 11: Navigation and Marketing Configuration Integrity` (`pricingTiers reflects 5 database commercial plans with exact tokens and storage specs`, parent suite + subtest). Left untouched per the "no drive-by refactors" rule; flagged under **Needs Human Review**.
 
 ---
 
-## Phase 2 — Workflows & Container Audit
+## Summary by Task & Files Changed
 
-- **Native binaries in sandbox:** `actionlint: NO`, `hadolint: NO`, `trivy: NO`, `osv-scanner: NO`, `docker: NO`, `act: NO`. Unofficial npm placeholder packages (`osv-scanner@0.0.1`, `actionlint@2.0.6`, `hadolint@0.4.2`) were intentionally **not** installed. PyYAML is also unavailable locally.
-- **Workflow sanity checks:**
-  - `.github/workflows/ci.yml`: 250 lines, 0 tabs, 0 `continue-on-error`. Contains `trivy-fs-scan`, `production-startup` (invoking `scripts/deploy_smoke.sh`), and `e2e` (`needs: production-startup`).
-  - `.github/workflows/gitleaks.yml`: 23 lines, 0 tabs, 0 `continue-on-error`.
-- **`Dockerfile` (app):** Already uses `node:22-slim`, non-root `USER originzero`, `rm -rf /var/lib/apt/lists/*`, and `HEALTHCHECK`.
-- **`python-engine/Dockerfile` (hardened):** Removed unused `curl`, added non-root user `ozpython` (UID/GID 1001), `COPY --chown=ozpython:ozpython`, `USER ozpython`, and Python stdlib `urllib.request` `HEALTHCHECK` against `http://127.0.0.1:8000/health`.
-- **`docker-compose.yml` isolation:**
-  - `python-engine`: `expose: ["8000"]`, no host `ports:`, `originzero_internal` only (zero-egress).
-  - `llamafactory`: `expose: ["8001"]`, no host `ports:`, `originzero_internal` only, NVIDIA GPU reservation declared (`deploy.resources.reservations.devices`).
-  - `litellm`: `expose: ["4000"]`, no host `ports:`, attached to `originzero_egress` + `originzero_internal` for optional upstream provider API calls when enabled via `--profile litellm`.
+### Task 1 — Complete the Copy Rewrite
+- **Already present & verified:**
+  - `src/components/sections/hero.tsx`: h1 is `"The web data layer for AI agents and models."`
+  - `src/components/sections/two-track.tsx`: side-by-side responsive cards (`grid gap-5 md:grid-cols-2`), mounted directly in `src/App.tsx` line 47.
+  - `src/components/shared/tier-badge.tsx`: `TierBadge` component already in place and used across `OverviewSection`, `RequestsSection`, `PlaygroundSection`, `McpSection`, `ProjectsSection`, `OnboardingFlow`, `BenchmarkDashboard`, `DeveloperPortal`, and `SourceIntelligencePanel`.
+  - `src/components/dashboard/ConsoleShell.tsx`: all 9 nav renames verified (`Request History`, `Site Intelligence`, `Benchmarks`, `Agent Connection (MCP)`, `Integrations`, `Agent Discovery`, `Billing`, `Plan Admin`, `Settings`).
+  - Empty states verified in `TrainingStudioSection.tsx` line 833, `ModelEvaluationSection.tsx` line 594, `RequestsSection.tsx` line 331.
+- **Files updated in this pass:**
+  - `src/components/studio/StudioShell.tsx`: aligned 7 labels to exact spec (`Knowledge Bases`, `Search & Retrieval`, `AI Models`, `Training`, `Version History`, `Data Model`, `Entity Matching`); ids/icons/badges unchanged.
+  - `tests/e2e/signup-models.spec.ts`: updated button selector `/Training Studio/i` → `/^Training$/i`.
+  - `src/components/pages/LegalPage.tsx`: replaced `tenant-scoped` with `private to your workspace`.
+  - `src/data/home.ts`: replaced `tenant-scoped` with `private to your workspace`.
+- **Task 6b jargon sweep result (`air-gapped|BYOK|Bring-Your-Own-Key|anti-bot|tenant-scoped` in `src/`, excluding `__tests__`):** **0 hits**.
 
----
+### Task 2 — Surgical Bug Fixes
+- **File updated in this pass:**
+  - `server/model-intelligence/datasets/datasetService.ts` line 299: removed dead ternary `response.status === 401 || response.status === 403 ? 502 : 502` → `502`.
+- **Already present & verified:**
+  - `src/components/shared/productRouting.ts` + `src/components/auth/CustomerAuthView.tsx`: strict post-auth routing priority documented and implemented (`?product=agents|models` → `fallbackIntent` → `user.defaultOrgId` org → `organizations[0].productIntent` → `/console`).
+  - `ConsoleShell.tsx` & `StudioShell.tsx`: fallback to default section on unknown ids and cross-product deep-link redirects using client-side `navigate()`.
+  - `python-engine/synthesizer.py` & `python-engine/requirements.txt`: `distilabel` is **not** installed in `requirements.txt`; `synthesizer.py` detects it optionally via `importlib.util.find_spec("distilabel")` and falls back cleanly to `distilabel-local-deterministic`. Because `docker` is unavailable in this sandbox to test building the `python-engine` image with `distilabel`, it was left out per task instructions and reported here.
 
-## Phase 3 — Security Scanning
+### Task 3 — Deploy Smoke Script
+- **Files updated in this pass:**
+  - `package.json`: added `"smoke:deploy": "bash scripts/deploy_smoke.sh"`.
+  - `scripts/deploy_smoke.sh`: added explicit `typeof h.databaseDriver === "string" && h.databaseDriver` assertion on `/api/health` and explicit `typeof === "boolean"` checks on `/api/studio/capabilities` (while keeping the default-off `=== false` assertions).
+- **Note on Check 4 (fail-closed without `ORIGINZERO_SESSION_SECRET`):** `scripts/deploy_smoke.sh` runs with `ORIGINZERO_REQUIRE_SESSION_SECRET=true` because `server/config/productionGuard.ts` only refuses startup without a secret when that flag is set (otherwise booting with an in-memory CSPRNG secret + warning, matching `DEPLOY_CHECKLIST.md` Section 1). Startup guards were **not** modified.
+- **Verified output (`npm run smoke:deploy`):** **6 passed, 0 failed**.
 
-- `SECURITY_NOTES.md` documents sandbox binary unavailability, `bun.lock` vs `package-lock.json` (`npm audit` returned `ENOLOCK`), container hardening, compose network isolation, and TS 7.0 tooling compatibility.
-- Blocking CI job `trivy-fs-scan` added to `.github/workflows/ci.yml`: `aquasecurity/trivy-action@master`, `scan-type: 'fs'`, `severity: 'CRITICAL,HIGH'`, `exit-code: '1'`, `ignore-unfixed: true`, no `continue-on-error`.
-- Recommend running `trivy`, `osv-scanner`, `actionlint`, and `hadolint` on the first GitHub Actions run (or locally with Docker) to clear any CVEs or YAML lint warnings before tagging a release.
+### Task 4 — ESLint (additive, non-blocking)
+- Existing `eslint.config.mjs` (flat config) includes `typescript-eslint`, `eslint-plugin-react-hooks` (`rules-of-hooks: error`, `exhaustive-deps: warn`), `eslint-plugin-react-refresh` (`warn`), `@typescript-eslint/no-unused-vars: warn`, and `no-console` off.
+- `package.json` keeps `"lint": "tsc --noEmit"` unchanged and provides `"lint:eslint": "eslint ."`.
+- **Sandbox limitation:** Running `npm run lint:eslint` fails at parser load with `Error: typescript-eslint does not support TS 7.0` because this repository uses `typescript@7.0.2`. Per task constraints, `typescript` was **not** downgraded.
 
----
-
-## Phase 4 — Playwright E2E Suite (`npx playwright test`)
-
-Booted the production build (`dist/` + `dist-server/server.mjs`) via `playwright.config.ts` on `http://127.0.0.1:3911` using headless Chromium (`/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell`):
-
-- **PASS (6/6 in 14.4s):**
-  1. `tests/e2e/auth-guard.spec.ts` — unauthenticated `/studio` and `/console` render the login view (779ms)
-  2. `tests/e2e/deeplinks.spec.ts` — `/console/training` → `/studio/training`, `/studio/playground` → `/console/playground`, `/console/nonexistent` fallback renders safely without crash and clicking `Overview` activates `aria-current="page"` at `/console/overview` (1.7s)
-  3. `tests/e2e/pricing.spec.ts` — renders all 5 tier cards at `375x667` mobile without horizontal overflow (611ms)
-  4. `tests/e2e/signup-agents.spec.ts` — signup with `?product=agents` lands in `/console` with Agent Console nav only (737ms)
-  5. `tests/e2e/signup-models.spec.ts` — signup with `?product=models` lands in `/studio` with Model Studio nav only (790ms)
-  6. `tests/e2e/switcher.spec.ts` — product switcher toggles cleanly between `/console` and `/studio` (1.1s)
-
-*(Note: Initial run was 5/6 because freshly signed-up users on `/console/nonexistent` have incomplete onboarding, so `ConsoleShell` intentionally renders `OnboardingFlow` instead of highlighting `Overview`. Updated `deeplinks.spec.ts` to assert the safe fallback and then click `Overview` to confirm active nav state.)*
-
----
-
-## Phase 5 — Deploy Smoke Test (`scripts/deploy_smoke.sh`)
-
-Executed `npm run build && ./scripts/deploy_smoke.sh` — **Summary: 6 passed, 0 failed**:
-
-- `PASS` Guard: production startup refused without `ORIGINZERO_SESSION_SECRET` (`ORIGINZERO_REQUIRE_SESSION_SECRET=true`)
-- `PASS` Guard: postgres startup refused without DB configuration
-- `PASS` `GET /api/health` became ready
-- `PASS` Health posture: `environment=production`, `requireApiKey=true`, `adminConfigured=true`
-- `PASS` `GET /api/studio/capabilities`: `litellm`/`llamafactory`/`syntheticData`/`comparisonEval` all `false` by default
-- `PASS` `GET /api/keys` without auth rejected (`401`)
+### Task 5 — CI Workflow & Container Validation
+- **Sandbox binary availability:** `actionlint`, `hadolint`, `trivy`, `osv-scanner`, `docker`, and `act` are not installed in this environment, so native CLI runs (`actionlint`, `hadolint`, `docker compose config`) could not execute locally.
+- **Verified manually:**
+  - `.github/workflows/ci.yml` (250 lines): 0 tabs, 0 `continue-on-error`; includes `trivy-fs-scan`, `production-startup` (invoking `scripts/deploy_smoke.sh`), and `e2e` (`needs: production-startup`).
+  - `.github/workflows/gitleaks.yml` (23 lines): 0 tabs, 0 `continue-on-error`.
+  - `python-engine/Dockerfile`: hardened with non-root `ozpython` (UID/GID 1001), `curl` removed, Python stdlib `HEALTHCHECK` against `http://127.0.0.1:8000/health`.
+  - `Dockerfile` (app): already uses `node:22-slim`, non-root `USER originzero`, and `HEALTHCHECK`.
+  - `docker-compose.yml`: `python-engine` (`originzero_internal` only, no host `ports:`) and `llamafactory` (`originzero_internal` only, no host `ports:`, NVIDIA GPU reservation declared); `litellm` has no host `ports:` and attaches to `originzero_egress` + `originzero_internal` (optional `--profile litellm` upstream API access).
 
 ---
 
 ## `DEPLOY_CHECKLIST.md` Mapping
 
-| Checklist Section | Status | Evidence / Owner Action |
+| Checklist Section | Status | Evidence / Next Step |
 | --- | --- | --- |
-| 1. Runtime Secrets | Verified (guard) / Env pending | Fail-closed session-secret guard verified by `deploy_smoke.sh` (`ORIGINZERO_REQUIRE_SESSION_SECRET=true`). Inject real secrets (`ORIGINZERO_SESSION_SECRET`, `ORIGINZERO_API_SECRET`, `ORIGINZERO_ADMIN_KEY`, `ORIGINZERO_APP_PUBLIC_URL`, etc.) in host secret store at deploy time. |
-| 2. Transactional Email (Resend) | Pending host config | Set `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and verify sending domain in Resend before enabling self-serve signups. |
-| 3. Database & Cache Posture | Verified (guard) / Env pending | Fail-closed Postgres-without-DB guard verified by `deploy_smoke.sh`. Choose single-instance SQLite (`max-instances=1` + persistent volume) or Postgres + Valkey for horizontal scale. |
-| 4. LIVE Browser Layer | Pending host check | Deploy repo `Dockerfile` (includes Chromium) or configure `BROWSER_SERVICE_URL`; verify `/api/health.layers.live` and `liveDisabledReason`. |
-| 5. First Admin / Customer Key | Pending post-deploy | Set `ORIGINZERO_ADMIN_KEY` in secret store; bootstrap via verified `/register` flow or admin key endpoint. |
-| 6. Backup / Restore | Pending ops setup | Configure off-container SQLite backup copy or Cloud SQL automated backups / PITR. |
-| 7. Graceful Shutdown | Implemented | SIGTERM/SIGINT graceful shutdown with 5 s hard timeout already implemented in server entrypoint. |
-| 7a. Optional Research Layer | Verified off by default | Remains disabled unless `ORIGINZERO_RESEARCH_ENABLED=true` + `GEMINI_API_KEY` are explicitly configured. |
-| 8. Optional Hosted Infisical | Optional / Env pending | Configure `INFISICAL_*` vars if using Infisical Universal Auth instead of platform-native secrets. |
-| 9. Pre- & Post-Deploy Verification | **Pre-deploy PASS** / Post-deploy pending | `npm run build && ./scripts/deploy_smoke.sh` (6/6 PASS) and `npx playwright test` (6/6 PASS) verified locally. Run `BASE_URL=https://... scripts/smoke-production.sh` after live deployment. |
+| 1. Runtime Secrets | VERIFIED (guard) / PENDING (host env) | Fail-closed guard verified via `npm run smoke:deploy` (`ORIGINZERO_REQUIRE_SESSION_SECRET=true`). Inject real secrets in host secret store at deploy time. |
+| 2. Transactional Email (Resend) | PENDING | Configure `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and verify sending domain in Resend. |
+| 3. Database & Cache Posture | VERIFIED (guard) / PENDING (host choice) | Postgres-without-DB fail-closed guard verified via `npm run smoke:deploy`. Configure single-instance SQLite + persistent volume or Postgres + Valkey. |
+| 4. LIVE Browser Layer | PENDING | Deploy repo `Dockerfile` (includes Chromium) or set `BROWSER_SERVICE_URL`; check `/api/health.layers.live`. |
+| 5. First Admin / Customer Key | PENDING | Set `ORIGINZERO_ADMIN_KEY` in secret store; bootstrap via verified `/register` or admin key endpoint. |
+| 6. Backup / Restore | PENDING | Schedule off-container SQLite snapshots or Cloud SQL automated backups / PITR. |
+| 7. Graceful Shutdown | VERIFIED (implemented) | SIGTERM/SIGINT handler with 5 s hard timeout already implemented. |
+| 7a. Optional Research Layer | VERIFIED (off by default) | Disabled unless `ORIGINZERO_RESEARCH_ENABLED=true` and `GEMINI_API_KEY` are set. |
+| 8. Optional Hosted Infisical | NOT-APPLICABLE (optional) | Only needed if using Infisical Universal Auth instead of platform-native secrets. |
+| 9. Pre- & Post-Deploy Verification | **Pre-deploy VERIFIED** / Post-deploy PENDING | `npm run build && npm run smoke:deploy` (6/6 PASS) and `npx playwright test` (6/6 PASS) verified. Run `BASE_URL=https://... scripts/smoke-production.sh` post-deploy. |
 
 ---
 
-## Remaining Actions Before Live Production Release
+## Deferred Items & Needs Human Review
 
-1. Push/export these workspace changes into your Git repository (no `.git` directory exists in this sandbox) and run the GitHub Actions workflow so `trivy-fs-scan`, `production-startup`, and `e2e` execute in CI.
-2. Run `actionlint`, `hadolint`, `trivy`, and `osv-scanner` locally or in CI against the repo and address any `CRITICAL`/`HIGH` findings or YAML lint issues.
-3. Configure production environment secrets, Resend email credentials, and persistent storage / Postgres before running `scripts/smoke-production.sh` against the live URL.
-4. Optionally review the 10 unused files and unused `motion` dependency flagged by Knip before pruning, and upgrade/enable ESLint & dependency-cruiser checks once `typescript-eslint` / `dependency-cruiser` support TS 7.0.
+1. **No `.git` directory in sandbox:** `/app/applet` has no `.git` folder (`fatal: not a git repository`), so checkpoint commits could not be created in-container. Commit/push from your Git workspace before triggering CI.
+2. **Pre-existing `npm test` failure (2 of 295):** `Phase 11: Navigation and Marketing Configuration Integrity` → `pricingTiers reflects 5 database commercial plans with exact tokens and storage specs` failed identically at baseline and final run. Needs human review to reconcile the test assertion or pricing config copy.
+3. **ESLint / `typescript@7.0.2` incompatibility:** `npm run lint:eslint` cannot run until `typescript-eslint` adds TS 7.0 support (or TS 6.x API is installed side-by-side).
+4. **Native CI/container CLIs unavailable locally:** Run `actionlint`, `hadolint`, `docker compose config`, `trivy`, and `osv-scanner` in CI or a local Docker environment.
+5. **`distilabel` in `python-engine/requirements.txt`:** Left out because Docker isn't available here to verify the image build; deterministic template fallback works cleanly in `python-engine/synthesizer.py`.
+6. **Non-blocking note on `litellm` egress:** `litellm` attaches to `originzero_egress` (optional `--profile litellm`) because an upstream model proxy requires outbound API access; `python-engine` and `llamafactory` remain strictly internal-only.
