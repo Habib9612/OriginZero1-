@@ -48,6 +48,26 @@ export const MCP_TOOL_CATALOG = [
     },
   },
   {
+    name: 'browse_url',
+    description:
+      'Execute bounded interactive browser actions (click, type, scroll, wait_for_selector, screenshot) on the isolated LIVE tier. Disabled by default unless ORIGINZERO_BROWSER_ACTIONS_ENABLED=true.',
+    inputSchema: {
+      type: 'object',
+      required: ['url', 'actions'],
+      properties: {
+        url: {type: 'string', description: 'Target URL to open (http:// or https://).', maxLength: 2048},
+        actions: {
+          type: 'array',
+          description: 'Ordered list of 1-10 bounded browser actions (timeout capped at 5000ms).',
+        },
+        include_metadata: {
+          type: 'boolean',
+          description: 'Include routing decisions and trace steps.',
+        },
+      },
+    },
+  },
+  {
     name: 'extract_content',
     description: 'Extract readable website content, title, and clean markdown from a URL.',
     inputSchema: {
@@ -212,6 +232,7 @@ export const DISCOVERY_ENDPOINTS = [
   '/sitemap.xml',
   '/robots.txt',
   '/agents.json',
+  '/.well-known/agents.json',
   '/agent-discovery.json',
   '/.well-known/agent-card.json',
   '/.well-known/mcp.json',
@@ -254,7 +275,7 @@ This file provides a concise, factual index for automated tools, search systems,
 
 - [Full Technical Reference](${b}/llms-full.txt): Complete architecture, API examples, MCP tool reference, security model, limitations, and implemented vs. planned feature status.
 - [OpenAPI 3.1 Specification](${b}/openapi.json): Machine-readable REST API specification for all active endpoints.
-- [Agent Discovery Manifest](${b}/agents.json): Structured JSON description of capabilities, MCP server details, tool schemas, and authentication.
+- [Agent Discovery Manifest](${b}/.well-known/agents.json): Structured JSON description of capabilities, MCP server details, tool schemas, and authentication (also served at \`${b}/agents.json\`).
 - [MCP Server Descriptor](${b}/.well-known/mcp.json): Streamable HTTP transport metadata and tool definitions for MCP clients.
 - [Agent Card](${b}/.well-known/agent-card.json): Standardized agent-card summary for OriginZero.
 - [XML Sitemap](${b}/sitemap.xml): Publicly crawlable documentation and product pages.
@@ -278,8 +299,9 @@ This file provides a concise, factual index for automated tools, search systems,
 
 - \`GET ${b}/api/health\`: Unauthenticated runtime status (active database driver, cache backend, layer availability, research flag).
 - \`POST ${b}/api/retrieve\`: Primary URL retrieval endpoint (requires API key or verified customer session).
+- \`POST ${b}/api/retrieve/actions\`: Interactive LIVE-tier browser actions (feature-flagged OFF by default via \`ORIGINZERO_BROWSER_ACTIONS_ENABLED\`).
 - \`POST ${b}/api/research\`: Cited multi-source synthesis using Gemini (status on this host: \`${ctx.researchEnabled ? 'enabled' : 'disabled'}\`).
-- \`POST ${b}/mcp\`: Streamable HTTP Model Context Protocol server exposing 11 tools with header-only authentication.
+- \`POST ${b}/mcp\`: Streamable HTTP Model Context Protocol server with header-only authentication.
 
 ## Important Boundaries
 
@@ -689,6 +711,30 @@ export function buildOpenApiSpec(ctx: DiscoveryContext) {
             '401': {description: 'Missing or invalid API key', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
             '402': {description: 'Quota or spending limit exceeded', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
             '403': {description: 'Email not verified or project scope denied', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
+            '429': {description: 'Rate limit exceeded', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
+          },
+        },
+      },
+      '/api/retrieve/actions': {
+        post: {
+          tags: ['Retrieval'],
+          summary: 'Execute bounded interactive browser actions on the LIVE tier (flag-gated OFF by default)',
+          description:
+            'Requires ORIGINZERO_BROWSER_ACTIONS_ENABLED=true. Enforces max 10 actions, max 5000ms timeout/wait cap, same-domain navigation, sensitive-selector blocking, ephemeral browser context, and secret redaction.',
+          security: [{BearerAuth: []}, {ApiKeyHeader: []}],
+          responses: {
+            '200': {
+              description: 'Retrieved document, trace, and optional screenshots',
+              content: {
+                'application/json': {
+                  schema: {$ref: '#/components/schemas/RetrievalResult'},
+                },
+              },
+            },
+            '400': {description: 'Browser actions disabled or validation error', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
+            '401': {description: 'Missing or invalid API key', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
+            '402': {description: 'Quota or spending limit exceeded', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
+            '403': {description: 'Sensitive selector or cross-domain action blocked', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
             '429': {description: 'Rate limit exceeded', content: {'application/json': {schema: {$ref: '#/components/schemas/ErrorResponse'}}}},
           },
         },

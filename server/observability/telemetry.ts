@@ -58,6 +58,20 @@ class TelemetryStore {
   };
   private readonly recentEvents: RecordedRetrievalMetric[] = [];
   private readonly latenciesMs: number[] = [];
+  private factStreamDeltasTotal = 0;
+  private factStream304ShortcircuitsTotal = 0;
+  private factStreamCostUnitsSavedTotal = 0;
+  private reflexHitsTotal = 0;
+  private reflexLookupsTotal = 0;
+  private readonly httpStatusEvents: Array<{ts: number; status: number}> = [];
+  private readonly guardTriggerEvents: Array<{ts: number; guard: string}> = [];
+  private readonly factStreamChecksByMethod: Record<string, number> = {
+    feed_rss: 0,
+    conditional_304: 0,
+    lite_http: 0,
+    live_browser: 0,
+    retrieval_piggyback: 0,
+  };
 
   private applyInMemoryMetrics(event: RecordedRetrievalMetric): {costUnits: number; estimatedCostPer1k: string} {
     this.requestsTotal += 1;
@@ -135,6 +149,107 @@ class TelemetryStore {
     this.extractionFailuresTotal += 1;
   }
 
+  recordShadowCheck(input: {verifiedCheaper: boolean; latencyMs: number}): void {
+    void input;
+  }
+
+  recordReflexLookup(hit: boolean): void {
+    this.reflexLookupsTotal += 1;
+    if (hit) this.reflexHitsTotal += 1;
+  }
+
+  recordHttpResponse(status: number, ts = Date.now()): void {
+    this.httpStatusEvents.push({ts, status});
+    const cutoff = ts - 24 * 60 * 60 * 1000;
+    while (this.httpStatusEvents.length > 0 && this.httpStatusEvents[0].ts < cutoff) {
+      this.httpStatusEvents.shift();
+    }
+    if (this.httpStatusEvents.length > 25_000) {
+      this.httpStatusEvents.splice(0, this.httpStatusEvents.length - 25_000);
+    }
+  }
+
+  recordGuardTrigger(guard: string, ts = Date.now()): void {
+    this.guardTriggerEvents.push({ts, guard: guard.slice(0, 64)});
+    const cutoff = ts - 24 * 60 * 60 * 1000;
+    while (this.guardTriggerEvents.length > 0 && this.guardTriggerEvents[0].ts < cutoff) {
+      this.guardTriggerEvents.shift();
+    }
+    if (this.guardTriggerEvents.length > 10_000) {
+      this.guardTriggerEvents.splice(0, this.guardTriggerEvents.length - 10_000);
+    }
+  }
+
+  getErrorBudgetSnapshot(nowMs = Date.now()) {
+    const buildWindow = (windowMs: number) => {
+      const since = nowMs - windowMs;
+      let totalRequests = 0;
+      let status5xx = 0;
+      let status4xx = 0;
+      for (const e of this.httpStatusEvents) {
+        if (e.ts < since) continue;
+        totalRequests += 1;
+        if (e.status >= 500) status5xx += 1;
+        else if (e.status >= 400) status4xx += 1;
+      }
+      const guardTriggers: Record<string, number> = {};
+      let totalGuardTriggers = 0;
+      for (const g of this.guardTriggerEvents) {
+        if (g.ts < since) continue;
+        guardTriggers[g.guard] = (guardTriggers[g.guard] ?? 0) + 1;
+        totalGuardTriggers += 1;
+      }
+      return {
+        totalRequests,
+        status5xx,
+        status4xx,
+        error5xxRatePct:
+          totalRequests > 0 ? Math.round((status5xx / totalRequests) * 10_000) / 100 : 0,
+        totalGuardTriggers,
+        guardTriggers,
+      };
+    };
+
+    const topErrorsMap = new Map<string, number>();
+    for (const ev of this.recentEvents) {
+      if (!ev.failed) continue;
+      const key = ev.errorCode || 'UNKNOWN_ERROR';
+      topErrorsMap.set(key, (topErrorsMap.get(key) ?? 0) + 1);
+    }
+    const topErrors = [...topErrorsMap.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([code, count]) => ({code, count}));
+
+    return {
+      generatedAt: new Date(nowMs).toISOString(),
+      windows: {
+        '1h': buildWindow(60 * 60 * 1000),
+        '24h': buildWindow(24 * 60 * 60 * 1000),
+      },
+      topErrors,
+    };
+  }
+
+  recordFactStreamCheck(input: {
+    method: string;
+    deltasEmitted?: number;
+    costUnitsSaved?: number;
+  }): void {
+    const safeMethod = input.method || 'lite_http';
+    this.factStreamChecksByMethod[safeMethod] = (this.factStreamChecksByMethod[safeMethod] ?? 0) + 1;
+    if (safeMethod === 'conditional_304') {
+      this.factStream304ShortcircuitsTotal += 1;
+    }
+    if (input.deltasEmitted && input.deltasEmitted > 0) {
+      this.factStreamDeltasTotal += input.deltasEmitted;
+    }
+    if (input.costUnitsSaved && input.costUnitsSaved > 0) {
+      this.factStreamCostUnitsSavedTotal =
+        Math.round((this.factStreamCostUnitsSavedTotal + input.costUnitsSaved) * 100) / 100;
+    }
+  }
+
   getSummary(tenantId?: string) {
     const sorted = [...this.latenciesMs].sort((a, b) => a - b);
     const p50 = sorted.length ? sorted[Math.floor(sorted.length * 0.5)] : 0;
@@ -154,6 +269,20 @@ class TelemetryStore {
       p50LatencyMs: p50,
       p95LatencyMs: p95,
       layerSelections: {...this.layerCounts},
+      reflex: {
+        lookupsTotal: this.reflexLookupsTotal,
+        hitsTotal: this.reflexHitsTotal,
+        hitRatePct:
+          this.reflexLookupsTotal > 0
+            ? Math.round((this.reflexHitsTotal / this.reflexLookupsTotal) * 1000) / 10
+            : 0,
+      },
+      factStream: {
+        checksByMethod: {...this.factStreamChecksByMethod},
+        deltasTotal: this.factStreamDeltasTotal,
+        shortcircuits304Total: this.factStream304ShortcircuitsTotal,
+        costUnitsSavedTotal: this.factStreamCostUnitsSavedTotal,
+      },
       memoryRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
       recentRetrievals: recent.map((e) => ({
         requestId: e.requestId,
@@ -316,6 +445,26 @@ export function formatPrometheusMetrics(): string {
       lines.push(`oz_ingestion_queue_jobs{state="${state}"} ${value}`);
     }
   }
+
+  lines.push(
+    '# HELP originzero_fact_stream_checks_total Total Fact-Delta Stream watch checks by method.',
+    '# TYPE originzero_fact_stream_checks_total counter'
+  );
+  for (const [method, count] of Object.entries(s.factStream.checksByMethod)) {
+    const safeMethod = method.replace(/[^a-z0-9_]/gi, '_');
+    lines.push(`originzero_fact_stream_checks_total{method="${safeMethod}"} ${count}`);
+  }
+  lines.push(
+    '# HELP originzero_fact_stream_deltas_total Total Fact-Delta emissions.',
+    '# TYPE originzero_fact_stream_deltas_total counter',
+    `originzero_fact_stream_deltas_total ${s.factStream.deltasTotal}`,
+    '# HELP originzero_fact_stream_304_shortcircuits_total Total watch checks short-circuited by HTTP 304.',
+    '# TYPE originzero_fact_stream_304_shortcircuits_total counter',
+    `originzero_fact_stream_304_shortcircuits_total ${s.factStream.shortcircuits304Total}`,
+    '# HELP originzero_fact_stream_cost_units_saved_total Cumulative cost units saved by cheap watch tiers.',
+    '# TYPE originzero_fact_stream_cost_units_saved_total counter',
+    `originzero_fact_stream_cost_units_saved_total ${s.factStream.costUnitsSavedTotal}`
+  );
 
   return `${lines.join('\n')}\n`;
 }

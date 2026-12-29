@@ -309,10 +309,13 @@ test('MCP Server: Protocol, Authentication, Session Binding, Project Isolation, 
       };
     };
     const tools = listJson.result.tools;
-    assert.equal(tools.length, 17);
+    assert.equal(tools.length, 20);
 
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
     assert.ok(byName.has('retrieve_url'));
+    assert.ok(byName.has('browse_url'));
+    assert.ok(byName.has('invoke_model'));
+    assert.ok(byName.has('create_distillation_job'));
     assert.ok(byName.has('extract_content'));
     assert.ok(byName.has('extract_structured_data'));
     assert.ok(byName.has('check_freshness'));
@@ -324,6 +327,19 @@ test('MCP Server: Protocol, Authentication, Session Binding, Project Isolation, 
     assert.ok(byName.has('mi_list_workspaces'));
     assert.ok(byName.has('mi_get_workspace'));
     assert.ok(byName.has('mi_ask'));
+
+    // Phase 11 extended tools must be absent when ORIGINZERO_MCP_EXTENDED_TOOLS is unset/false
+    for (const extTool of [
+      'watch_topic',
+      'get_fact_deltas',
+      'query_knowledge_space',
+      'generate_dataset',
+      'run_evaluation',
+      'submit_finetune',
+      'get_platform_status',
+    ]) {
+      assert.equal(byName.has(extTool), false, `Extended tool ${extTool} must be hidden when flag is OFF`);
+    }
 
     assert.deepEqual(byName.get('retrieve_url')?.inputSchema.properties?.mode?.enum, ['auto', 'lite', 'live']);
     assert.deepEqual(byName.get('retrieve_url')?.inputSchema.properties?.freshness?.enum, ['1h', '1d', '7d', 'auto']);
@@ -974,3 +990,182 @@ test('MCP Extraction: Links, JSON-LD, Metadata Formats & Freshness End-to-End', 
   assert.equal(statusClosed.activeSessions, 0);
 });
 
+test('MCP invoke_model: custom_http happy path, untested/unknown errors, tenant isolation & /discover flag-OFF', async (t) => {
+  const http = await import('node:http');
+  const prevLocal = process.env.ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS;
+  process.env.ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS = 'false';
+
+  const mockModelServer = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk.toString();
+    });
+    req.on('end', () => {
+      const body = raw ? JSON.parse(raw) : {};
+      res.writeHead(200, {'content-type': 'application/json'});
+      res.end(JSON.stringify({output: {text: `model-reply:${body.input ?? ''}`}}));
+    });
+  });
+  await new Promise<void>((resolve) => mockModelServer.listen(0, '127.0.0.1', resolve));
+  const modelPort = (mockModelServer.address() as {port: number}).port;
+  const modelUrl = `http://127.0.0.1:${modelPort}/generate`;
+
+  const {app, authRegistry} = await createOriginZeroApp({
+    allowLoopbackForTests: true,
+    skipVite: true,
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const port = (server.address() as {port: number}).port;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  t.after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise<void>((resolve) => mockModelServer.close(() => resolve()));
+    if (prevLocal === undefined) delete process.env.ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS;
+    else process.env.ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS = prevLocal;
+  });
+
+  const keyA = authRegistry.issueTenantApiKey('Invoke Tenant A');
+  const keyB = authRegistry.issueTenantApiKey('Invoke Tenant B');
+
+  const callMcpInvoke = async (apiKey: string, args: Record<string, unknown>) => {
+    const res = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'inv-1',
+        method: 'tools/call',
+        params: {name: 'invoke_model', arguments: args},
+      }),
+    });
+    assert.equal(res.status, 200);
+    return (await res.json()) as {
+      result?: {isError?: boolean; content?: Array<{text?: string}>};
+    };
+  };
+
+  // 1. Discovery short-circuits when ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS=false
+  const discOffRes = await fetch(`${baseUrl}/api/model-intelligence/models/discover`, {
+    headers: {authorization: `Bearer ${keyA.apiKey}`},
+  });
+  assert.equal(discOffRes.status, 200);
+  const discOff = (await discOffRes.json()) as {servers: unknown[]; discoveryEnabled: boolean};
+  assert.equal(discOff.discoveryEnabled, false);
+  assert.deepEqual(discOff.servers, []);
+
+  // 2. Register a custom_http model for Tenant A
+  const createRes = await fetch(`${baseUrl}/api/model-intelligence/models`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${keyA.apiKey}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      provider: 'custom_http',
+      modelName: 'local-custom-1',
+      displayName: 'Local Custom Model',
+      endpointUrl: modelUrl,
+      customHttp: {
+        requestTemplate: '{"input": "{{prompt}}"}',
+        responsePath: 'output.text',
+        method: 'POST',
+      },
+    }),
+  });
+  assert.equal(createRes.status, 201);
+  const created = (await createRes.json()) as {model: {modelId: string}};
+  const modelId = created.model.modelId;
+
+  // 3. Before passing test-connection, invoke_model rejects
+  const untested = await callMcpInvoke(keyA.apiKey, {modelId, prompt: 'hello'});
+  assert.equal(untested.result?.isError, true);
+  assert.match(untested.result?.content?.[0]?.text ?? '', /test-connection|passed/i);
+
+  // 4. Pass test-connection
+  const testRes = await fetch(`${baseUrl}/api/model-intelligence/models/${modelId}/test`, {
+    method: 'POST',
+    headers: {authorization: `Bearer ${keyA.apiKey}`},
+  });
+  assert.equal(testRes.status, 200);
+  const testBody = (await testRes.json()) as {ok: boolean; latencyMs: number; preview?: string};
+  assert.equal(testBody.ok, true);
+  assert.equal(testBody.preview, 'model-reply:ping');
+
+  // 5. Happy path: Tenant A invokes model via MCP
+  const happy = await callMcpInvoke(keyA.apiKey, {modelId, prompt: 'hello world'});
+  assert.notEqual(happy.result?.isError, true);
+  const happyPayload = JSON.parse(happy.result?.content?.[0]?.text ?? '{}') as {
+    text: string;
+    modelId: string;
+    latencyMs: number;
+    provider: string;
+  };
+  assert.equal(happyPayload.text, 'model-reply:hello world');
+  assert.equal(happyPayload.modelId, modelId);
+  assert.equal(happyPayload.provider, 'custom_http');
+  assert.ok(typeof happyPayload.latencyMs === 'number');
+
+  // 6. Unknown modelId returns error
+  const unknown = await callMcpInvoke(keyA.apiKey, {modelId: 'mdl_does_not_exist', prompt: 'hi'});
+  assert.equal(unknown.result?.isError, true);
+  assert.match(unknown.result?.content?.[0]?.text ?? '', /not found|access denied/i);
+
+  // 7. Tenant isolation: Tenant B cannot invoke or read Tenant A's modelId
+  const crossTenant = await callMcpInvoke(keyB.apiKey, {modelId, prompt: 'steal'});
+  assert.equal(crossTenant.result?.isError, true);
+  assert.match(crossTenant.result?.content?.[0]?.text ?? '', /not found|access denied/i);
+});
+
+test('MCP Server: Extended tools flag ON registers 27 tools including all 7 Phase 11 tools', async (t) => {
+  const prev = process.env.ORIGINZERO_MCP_EXTENDED_TOOLS;
+  process.env.ORIGINZERO_MCP_EXTENDED_TOOLS = 'true';
+  const {app, authRegistry} = await createOriginZeroApp({
+    allowLoopbackForTests: false,
+    skipVite: true,
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const port = (server.address() as {port: number}).port;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  t.after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (prev === undefined) delete process.env.ORIGINZERO_MCP_EXTENDED_TOOLS;
+    else process.env.ORIGINZERO_MCP_EXTENDED_TOOLS = prev;
+  });
+
+  const key = authRegistry.issueTenantApiKey('MCP Extended List Key');
+  const resList = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${key.apiKey}`,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({jsonrpc: '2.0', id: 'list-ext', method: 'tools/list'}),
+  });
+  assert.equal(resList.status, 200);
+  const listJson = (await resList.json()) as {
+    result: {tools: Array<{name: string}>};
+  };
+  const names = new Set(listJson.result.tools.map((tool) => tool.name));
+  assert.equal(names.size, 27);
+  for (const toolName of [
+    'watch_topic',
+    'get_fact_deltas',
+    'query_knowledge_space',
+    'generate_dataset',
+    'run_evaluation',
+    'invoke_model',
+    'submit_finetune',
+    'get_platform_status',
+  ]) {
+    assert.ok(names.has(toolName), `Expected ${toolName} to be registered when ORIGINZERO_MCP_EXTENDED_TOOLS=true`);
+  }
+});

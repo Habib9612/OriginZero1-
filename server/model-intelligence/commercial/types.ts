@@ -27,7 +27,9 @@ export type UsageCategory =
   | 'dataset_generation'
   | 'model_evaluation'
   | 'monitoring_operation'
-  | 'fine_tuning';
+  | 'fine_tuning'
+  | 'watch_check'
+  | 'delta_delivery';
 
 export type InvoiceStatus =
   | 'draft'
@@ -66,6 +68,9 @@ export interface CommercialPlanRecord {
   maxSpaces: number;
   maxEvalRuns: number;
   maxMonitoringRules: number;
+  maxWatches?: number;
+  maxWatchChecksPerDay?: number;
+  maxLiveChecksPerDay?: number;
   maxConcurrency: number;
   rateLimitPerMin: number;
   defaultSpendingLimitCents: number | null;
@@ -303,7 +308,7 @@ export interface QuotaCheckRequest {
   projectedStorageBytes?: number;
   projectedSpendCents?: number;
   currentConcurrency?: number;
-  resourceCountType?: 'projects' | 'api_keys' | 'connectors' | 'spaces' | 'eval_runs' | 'monitoring_rules';
+  resourceCountType?: 'projects' | 'api_keys' | 'connectors' | 'spaces' | 'eval_runs' | 'monitoring_rules' | 'watches';
   currentResourceCount?: number;
 }
 
@@ -324,6 +329,9 @@ export interface QuotaCheckResult {
     maxSpaces: number;
     maxEvalRuns: number;
     maxMonitoringRules: number;
+    maxWatches: number;
+    maxWatchChecksPerDay: number;
+    maxLiveChecksPerDay: number;
     maxConcurrency: number;
     monthlySpendingLimitCents: number | null;
     allowOverage: boolean;

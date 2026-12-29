@@ -9,29 +9,56 @@ export interface RateLimitDecision {
   backend: 'valkey' | 'memory';
 }
 
+export interface RateLimitRedisClient {
+  multi: () => {
+    zremrangebyscore: (key: string, min: number, max: number) => unknown;
+    zcard: (key: string) => unknown;
+    zadd: (key: string, score: number, member: string) => unknown;
+    pexpire: (key: string, ms: number) => unknown;
+    exec: () => Promise<Array<[Error | null, unknown]> | null>;
+  };
+  zrange: (key: string, start: number, stop: number, withScores: 'WITHSCORES') => Promise<string[]>;
+  quit: () => Promise<unknown>;
+  on?: (event: string, listener: (...args: unknown[]) => void) => unknown;
+  connect?: () => Promise<void>;
+}
+
 /**
  * Sliding-window rate limiter supporting distributed Valkey/Redis sorted sets
- * when VALKEY_URL / REDIS_URL is configured, with automatic in-memory fallback.
+ * when VALKEY_URL / REDIS_URL is configured and ORIGINZERO_VALKEY_RATE_LIMIT != false,
+ * with automatic fail-OPEN in-memory fallback (never fails closed on Valkey errors).
  */
 export class TenantRateLimiter {
   private readonly hits = new Map<string, number[]>();
   private readonly limitPerMin: number;
   private readonly windowMs: number;
   private readonly keyPrefix: string;
-  private redisClient: Redis | null = null;
+  private redisClient: RateLimitRedisClient | null = null;
   private redisHealthy = false;
   private fallbackWarned = false;
 
   constructor(
     limitPerMin: number,
     windowMs = 60_000,
-    options: {valkeyUrl?: string | null; keyPrefix?: string} = {}
+    options: {
+      valkeyUrl?: string | null;
+      valkeyEnabled?: boolean;
+      keyPrefix?: string;
+      redisClient?: RateLimitRedisClient | null;
+    } = {}
   ) {
     this.limitPerMin = limitPerMin;
     this.windowMs = windowMs;
     this.keyPrefix = options.keyPrefix ?? 'oz:ratelimit:';
+    const valkeyEnabled = options.valkeyEnabled !== false;
 
-    if (options.valkeyUrl) {
+    if (valkeyEnabled && options.redisClient) {
+      this.redisClient = options.redisClient;
+      this.redisHealthy = true;
+      return;
+    }
+
+    if (valkeyEnabled && options.valkeyUrl) {
       try {
         const client = new Redis(options.valkeyUrl, {
           lazyConnect: true,
@@ -56,7 +83,7 @@ export class TenantRateLimiter {
         client.on('end', () => {
           this.redisHealthy = false;
         });
-        this.redisClient = client;
+        this.redisClient = client as unknown as RateLimitRedisClient;
         void client.connect().catch((err) => {
           this.redisHealthy = false;
           if (!this.fallbackWarned) {

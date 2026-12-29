@@ -13,6 +13,11 @@ import {
 import { Button } from '@/src/components/ui/button';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
+import {
+  DEFAULT_STUDIO_CAPABILITIES,
+  fetchStudioCapabilities,
+  type StudioCapabilities,
+} from '@/src/lib/studioCapabilities';
 
 interface SettingsResponse {
   user: {
@@ -57,6 +62,7 @@ interface SettingsResponse {
 export function SettingsSection() {
   const { refreshAuth, logout } = useCustomerAuth();
   const [data, setData] = useState<SettingsResponse | null>(null);
+  const [capabilities, setCapabilities] = useState<StudioCapabilities>(DEFAULT_STUDIO_CAPABILITIES);
   const [name, setName] = useState('');
   const [orgName, setOrgName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -91,6 +97,7 @@ export function SettingsSection() {
 
   useEffect(() => {
     void loadSettings();
+    void fetchStudioCapabilities().then(setCapabilities);
   }, [loadSettings]);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -274,6 +281,19 @@ export function SettingsSection() {
           {data?.organization && (
             <div className="font-mono text-[11px] text-muted-foreground">
               Tenant / Org ID: {data.organization.orgId}
+            </div>
+          )}
+          {capabilities.noProviderMode && (
+            <div
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+              title={
+                capabilities.degradedFeatures.length > 0
+                  ? `Degraded features: ${capabilities.degradedFeatures.join('; ')}`
+                  : 'Running without external frontier providers.'
+              }
+            >
+              <Shield className="size-3.5" />
+              <span>Sovereign Mode — Running with zero external providers</span>
             </div>
           )}
           <Button type="submit" disabled={saving} className="min-h-[40px] rounded-lg cursor-pointer">

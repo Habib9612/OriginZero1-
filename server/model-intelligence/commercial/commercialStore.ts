@@ -58,6 +58,9 @@ CREATE TABLE IF NOT EXISTS mi_subscription_plans (
   max_spaces INTEGER NOT NULL DEFAULT 3,
   max_eval_runs INTEGER NOT NULL DEFAULT 20,
   max_monitoring_rules INTEGER NOT NULL DEFAULT 5,
+  max_watches INTEGER NOT NULL DEFAULT 5,
+  max_watch_checks_per_day INTEGER NOT NULL DEFAULT 100,
+  max_live_checks_per_day INTEGER NOT NULL DEFAULT 5,
   max_concurrency INTEGER NOT NULL DEFAULT 12,
   rate_limit_per_min INTEGER NOT NULL DEFAULT 120,
   default_spending_limit_cents INTEGER,
@@ -288,6 +291,9 @@ const DEFAULT_PLANS_SEED: Array<Omit<CommercialPlanRecord, 'createdAt' | 'update
     maxSpaces: 3,
     maxEvalRuns: 20,
     maxMonitoringRules: 5,
+    maxWatches: 5,
+    maxWatchChecksPerDay: 100,
+    maxLiveChecksPerDay: 5,
     maxConcurrency: 12,
     rateLimitPerMin: 120,
     defaultSpendingLimitCents: null,
@@ -320,6 +326,9 @@ const DEFAULT_PLANS_SEED: Array<Omit<CommercialPlanRecord, 'createdAt' | 'update
     maxSpaces: 10,
     maxEvalRuns: 100,
     maxMonitoringRules: 15,
+    maxWatches: 25,
+    maxWatchChecksPerDay: 1000,
+    maxLiveChecksPerDay: 50,
     maxConcurrency: 20,
     rateLimitPerMin: 360,
     defaultSpendingLimitCents: 10000,
@@ -352,6 +361,9 @@ const DEFAULT_PLANS_SEED: Array<Omit<CommercialPlanRecord, 'createdAt' | 'update
     maxSpaces: 30,
     maxEvalRuns: 500,
     maxMonitoringRules: 50,
+    maxWatches: 100,
+    maxWatchChecksPerDay: 5000,
+    maxLiveChecksPerDay: 250,
     maxConcurrency: 32,
     rateLimitPerMin: 900,
     defaultSpendingLimitCents: 50000,
@@ -384,6 +396,9 @@ const DEFAULT_PLANS_SEED: Array<Omit<CommercialPlanRecord, 'createdAt' | 'update
     maxSpaces: 100,
     maxEvalRuns: 2500,
     maxMonitoringRules: 200,
+    maxWatches: 500,
+    maxWatchChecksPerDay: 25000,
+    maxLiveChecksPerDay: 1500,
     maxConcurrency: 64,
     rateLimitPerMin: 2400,
     defaultSpendingLimitCents: 200000,
@@ -416,6 +431,9 @@ const DEFAULT_PLANS_SEED: Array<Omit<CommercialPlanRecord, 'createdAt' | 'update
     maxSpaces: 1000,
     maxEvalRuns: 50000,
     maxMonitoringRules: 2000,
+    maxWatches: 5000,
+    maxWatchChecksPerDay: 250000,
+    maxLiveChecksPerDay: 25000,
     maxConcurrency: 128,
     rateLimitPerMin: 10000,
     defaultSpendingLimitCents: null,
@@ -447,6 +465,8 @@ const DEFAULT_METERS_SEED: Array<Omit<UsageMeterRecord, 'createdAt'>> = [
   {meterCode: 'model_evaluation', displayName: 'Model Evaluation Runs', usageCategory: 'model_evaluation', unit: 'runs', aggregationType: 'count', defaultUnitPriceCents: 5.0, description: 'Model evaluation suite executions.', isActive: true},
   {meterCode: 'monitoring_operation', displayName: 'Monitoring Operations', usageCategory: 'monitoring_operation', unit: 'checks', aggregationType: 'count', defaultUnitPriceCents: 1.0, description: 'Continuous ModelOps monitoring rules and drift checks.', isActive: true},
   {meterCode: 'fine_tuning', displayName: 'Fine-Tuning Jobs', usageCategory: 'fine_tuning', unit: 'jobs', aggregationType: 'count', defaultUnitPriceCents: 10.0, description: 'Provider fine-tuning jobs launched from approved Training Studio datasets.', isActive: true},
+  {meterCode: 'watch_check', displayName: 'Fact Watch Checks', usageCategory: 'watch_check', unit: 'checks', aggregationType: 'count', defaultUnitPriceCents: 0.02, description: 'Scheduled or piggybacked source freshness checks across conditional HTTP/hash/LIVE tiers.', isActive: true},
+  {meterCode: 'delta_delivery', displayName: 'Fact-Delta Deliveries', usageCategory: 'delta_delivery', unit: 'deltas', aggregationType: 'count', defaultUnitPriceCents: 0.05, description: 'Signed semantic or content Fact-Delta updates pushed to subscriber streams.', isActive: true},
 ];
 
 const initializedSqliteDbs = new WeakSet<DatabaseSync>();
@@ -454,6 +474,22 @@ const initializedSqliteDbs = new WeakSet<DatabaseSync>();
 export function applySqliteCommercialSchema(db: DatabaseSync): void {
   if (initializedSqliteDbs.has(db)) return;
   db.exec(SQLITE_COMMERCIAL_UP_SQL);
+  try {
+    const cols = new Set(
+      (db.prepare('PRAGMA table_info(mi_subscription_plans)').all() as Array<{name?: string}>).map((r) => String(r.name))
+    );
+    if (!cols.has('max_watches')) {
+      db.exec('ALTER TABLE mi_subscription_plans ADD COLUMN max_watches INTEGER NOT NULL DEFAULT 5');
+    }
+    if (!cols.has('max_watch_checks_per_day')) {
+      db.exec('ALTER TABLE mi_subscription_plans ADD COLUMN max_watch_checks_per_day INTEGER NOT NULL DEFAULT 100');
+    }
+    if (!cols.has('max_live_checks_per_day')) {
+      db.exec('ALTER TABLE mi_subscription_plans ADD COLUMN max_live_checks_per_day INTEGER NOT NULL DEFAULT 5');
+    }
+  } catch {
+    // Table creation above guarantees columns on fresh DBs
+  }
   initializedSqliteDbs.add(db);
 }
 
@@ -536,11 +572,13 @@ export class CommercialStore {
           monthly_price_cents, annual_price_cents,
           included_requests, included_tokens, included_storage_bytes,
           max_projects, max_api_keys, max_connectors, max_spaces,
-          max_eval_runs, max_monitoring_rules, max_concurrency, rate_limit_per_min,
+          max_eval_runs, max_monitoring_rules,
+          max_watches, max_watch_checks_per_day, max_live_checks_per_day,
+          max_concurrency, rate_limit_per_min,
           default_spending_limit_cents, retention_days,
           overage_json, features_json, sort_order, is_custom, is_active,
           updated_by_user_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(plan_code) DO NOTHING`,
         [
           p.planCode,
@@ -558,6 +596,9 @@ export class CommercialStore {
           p.maxSpaces,
           p.maxEvalRuns,
           p.maxMonitoringRules,
+          p.maxWatches ?? 5,
+          p.maxWatchChecksPerDay ?? 100,
+          p.maxLiveChecksPerDay ?? 5,
           p.maxConcurrency,
           p.rateLimitPerMin,
           p.defaultSpendingLimitCents,
@@ -684,6 +725,9 @@ export class CommercialStore {
       maxSpaces: Number(row.max_spaces ?? 0),
       maxEvalRuns: Number(row.max_eval_runs ?? 0),
       maxMonitoringRules: Number(row.max_monitoring_rules ?? 0),
+      maxWatches: row.max_watches !== undefined && row.max_watches !== null ? Number(row.max_watches) : 5,
+      maxWatchChecksPerDay: row.max_watch_checks_per_day !== undefined && row.max_watch_checks_per_day !== null ? Number(row.max_watch_checks_per_day) : 100,
+      maxLiveChecksPerDay: row.max_live_checks_per_day !== undefined && row.max_live_checks_per_day !== null ? Number(row.max_live_checks_per_day) : 5,
       maxConcurrency: Number(row.max_concurrency ?? 12),
       rateLimitPerMin: Number(row.rate_limit_per_min ?? 120),
       defaultSpendingLimitCents:
@@ -743,6 +787,9 @@ export class CommercialStore {
       maxSpaces: input.maxSpaces ?? existing?.maxSpaces ?? 3,
       maxEvalRuns: input.maxEvalRuns ?? existing?.maxEvalRuns ?? 20,
       maxMonitoringRules: input.maxMonitoringRules ?? existing?.maxMonitoringRules ?? 5,
+      maxWatches: input.maxWatches ?? existing?.maxWatches ?? 5,
+      maxWatchChecksPerDay: input.maxWatchChecksPerDay ?? existing?.maxWatchChecksPerDay ?? 100,
+      maxLiveChecksPerDay: input.maxLiveChecksPerDay ?? existing?.maxLiveChecksPerDay ?? 5,
       maxConcurrency: input.maxConcurrency ?? existing?.maxConcurrency ?? 12,
       rateLimitPerMin: input.rateLimitPerMin ?? existing?.rateLimitPerMin ?? 120,
       defaultSpendingLimitCents:
@@ -767,11 +814,13 @@ export class CommercialStore {
         monthly_price_cents, annual_price_cents,
         included_requests, included_tokens, included_storage_bytes,
         max_projects, max_api_keys, max_connectors, max_spaces,
-        max_eval_runs, max_monitoring_rules, max_concurrency, rate_limit_per_min,
+        max_eval_runs, max_monitoring_rules,
+        max_watches, max_watch_checks_per_day, max_live_checks_per_day,
+        max_concurrency, rate_limit_per_min,
         default_spending_limit_cents, retention_days,
         overage_json, features_json, sort_order, is_custom, is_active,
         updated_by_user_id, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(plan_code) DO UPDATE SET
         display_name = excluded.display_name,
         description = excluded.description,
@@ -787,6 +836,9 @@ export class CommercialStore {
         max_spaces = excluded.max_spaces,
         max_eval_runs = excluded.max_eval_runs,
         max_monitoring_rules = excluded.max_monitoring_rules,
+        max_watches = excluded.max_watches,
+        max_watch_checks_per_day = excluded.max_watch_checks_per_day,
+        max_live_checks_per_day = excluded.max_live_checks_per_day,
         max_concurrency = excluded.max_concurrency,
         rate_limit_per_min = excluded.rate_limit_per_min,
         default_spending_limit_cents = excluded.default_spending_limit_cents,
@@ -814,6 +866,9 @@ export class CommercialStore {
         merged.maxSpaces,
         merged.maxEvalRuns,
         merged.maxMonitoringRules,
+        merged.maxWatches ?? 5,
+        merged.maxWatchChecksPerDay ?? 100,
+        merged.maxLiveChecksPerDay ?? 5,
         merged.maxConcurrency,
         merged.rateLimitPerMin,
         merged.defaultSpendingLimitCents,
@@ -1721,6 +1776,7 @@ export class CommercialStore {
     spacesCount: number;
     evalRunsCount: number;
     monitoringRulesCount: number;
+    watchesCount: number;
     vaultFilesCount: number;
     vaultStorageBytes: number;
     modelsCount: number;
@@ -1745,6 +1801,7 @@ export class CommercialStore {
       spacesCount,
       evalRunsCount,
       monitoringRulesCount,
+      watchesCount,
       vaultFilesCount,
       vaultStorageBytes,
       modelsCount,
@@ -1761,6 +1818,7 @@ export class CommercialStore {
       this.safeScalarQuery(`SELECT COUNT(*) FROM mi_knowledge_spaces WHERE tenant_id = ?`, [tenantId]),
       this.safeScalarQuery(`SELECT COUNT(*) FROM mi_evaluation_runs WHERE tenant_id = ? AND created_at >= ?`, [tenantId, periodStartIso]),
       this.safeScalarQuery(`SELECT COUNT(*) FROM mi_monitoring_rules WHERE tenant_id = ?`, [tenantId]),
+      this.safeScalarQuery(`SELECT COUNT(*) FROM fact_watches WHERE tenant_id = ?`, [tenantId]),
       this.safeScalarQuery(`SELECT COUNT(*) FROM mi_raw_artifacts WHERE tenant_id = ? AND status != 'deleted'`, [tenantId]),
       this.safeScalarQuery(`SELECT COALESCE(SUM(byte_size), 0) FROM mi_raw_artifacts WHERE tenant_id = ? AND status != 'deleted'`, [tenantId]),
       this.safeScalarQuery(`SELECT COUNT(*) FROM mi_model_configs WHERE tenant_id = ? AND is_enabled = 1`, [tenantId]),
@@ -1799,6 +1857,7 @@ export class CommercialStore {
       spacesCount,
       evalRunsCount,
       monitoringRulesCount,
+      watchesCount,
       vaultFilesCount,
       vaultStorageBytes: Math.max(vaultStorageBytes, meteredStorageBytes),
       modelsCount,

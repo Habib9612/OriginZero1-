@@ -53,6 +53,9 @@ export class QuotaEngine {
         maxSpaces: override?.maxSpaces ?? plan.maxSpaces,
         maxEvalRuns: override?.maxEvalRuns ?? plan.maxEvalRuns,
         maxMonitoringRules: override?.maxMonitoringRules ?? plan.maxMonitoringRules,
+        maxWatches: plan.maxWatches ?? 5,
+        maxWatchChecksPerDay: plan.maxWatchChecksPerDay ?? 100,
+        maxLiveChecksPerDay: plan.maxLiveChecksPerDay ?? 5,
         maxConcurrency: override?.maxConcurrentRequests ?? plan.maxConcurrency,
         monthlySpendingLimitCents:
           override?.monthlySpendingLimitCents !== undefined && override?.monthlySpendingLimitCents !== null
@@ -127,6 +130,7 @@ export class QuotaEngine {
         spaces: {used: req.currentResourceCount ?? live.spacesCount, limit: limits.maxSpaces, label: 'Knowledge Spaces'},
         eval_runs: {used: req.currentResourceCount ?? live.evalRunsCount, limit: limits.maxEvalRuns, label: 'monthly model evaluation runs'},
         monitoring_rules: {used: req.currentResourceCount ?? live.monitoringRulesCount, limit: limits.maxMonitoringRules, label: 'monitoring rules'},
+        watches: {used: req.currentResourceCount ?? live.watchesCount, limit: limits.maxWatches, label: 'source watches'},
       };
       const entry = counts[req.resourceCountType];
       if (entry.used >= entry.limit) {

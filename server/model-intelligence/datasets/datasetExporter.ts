@@ -106,6 +106,12 @@ export class DatasetExporter {
 
     if (format === 'manifest') {
       const manifestPartition = splitRecords(records, splitMode, ratio);
+      const verificationBlock =
+        manifestMeta.verification && typeof manifestMeta.verification === 'object'
+          ? manifestMeta.verification
+          : undefined;
+      const metaWithoutVerification = {...manifestMeta};
+      delete metaWithoutVerification.verification;
       const manifest = {
         generatedAt: new Date().toISOString(),
         totalRecords: records.length,
@@ -114,13 +120,15 @@ export class DatasetExporter {
         splitRatio: ratio,
         trainCount: partitioned.train.length,
         valCount: partitioned.val.length,
-        meta: manifestMeta,
+        meta: metaWithoutVerification,
+        ...(verificationBlock ? {verification: verificationBlock} : {}),
         records: manifestPartition.selected.map((r) => ({
           recordId: r.recordId,
           externalId: r.externalId,
           validationStatus: r.validationStatus,
           generationSource: r.generationSource ?? 'space',
           qualityScore: r.qualityScores.overallScore,
+          ...(r.sourceLicense ? {sourceLicense: r.sourceLicense, licenseSource: r.licenseSource ?? 'unknown'} : {}),
           sourceLineage: r.sourceMetadata,
         })),
       };

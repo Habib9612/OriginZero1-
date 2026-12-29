@@ -9,14 +9,15 @@
  *    customer-configured pricing and provider-reported token counts
  */
 import {CredentialVault, sanitizeSecretFromMessage} from './credentialVault.ts';
-import type {EndpointGuardOptions} from './endpointGuard.ts';
+import {validateModelEndpointUrl, type EndpointGuardOptions} from './endpointGuard.ts';
 import {ModelsStore} from './modelsStore.ts';
-import {createProviderRegistry, PROVIDER_CATALOG} from './providers.ts';
+import {createProviderRegistry, PROVIDER_CATALOG, validateCustomHttpConfig} from './providers.ts';
 import {emitObservedTrace, notifyMonitoringEvent} from '../observability/telemetryHook.ts';
 import {
   ModelGatewayError,
   type ChatMessage,
   type CredentialMetadataRecord,
+  type CustomHttpConfig,
   type ModelCapabilities,
   type ModelCompletionResponse,
   type ModelConfigRecord,
@@ -37,6 +38,7 @@ const VALID_PROVIDERS = new Set<ProviderId>([
   'ollama',
   'litellm',
   'llamafactory',
+  'custom_http',
 ]);
 
 export function isLiteLlmEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -66,6 +68,7 @@ function calculateEstimatedCostUsd(usage: TokenUsage, pricing: ModelPricing): nu
 export class ModelsService {
   readonly store: ModelsStore;
   readonly vault: CredentialVault;
+  readonly guardOptions: EndpointGuardOptions;
   private readonly providers: Map<ProviderId, ModelProvider>;
   private readonly inFlightByTenant = new Map<string, number>();
   private readonly maxConcurrencyPerTenant: number;
@@ -80,6 +83,7 @@ export class ModelsService {
   ) {
     this.store = options.store ?? new ModelsStore();
     this.vault = options.vault ?? new CredentialVault();
+    this.guardOptions = options.guardOptions ?? {};
     this.providers = createProviderRegistry(options.guardOptions);
     const envMax = Number(process.env.ORIGINZERO_WORKSPACE_MAX_CONCURRENCY ?? 8);
     this.maxConcurrencyPerTenant = Math.max(
@@ -124,7 +128,7 @@ export class ModelsService {
   private assertProvider(provider: string): ProviderId {
     if (!VALID_PROVIDERS.has(provider as ProviderId)) {
       throw new ModelGatewayError(
-        `Unsupported provider "${provider}". Supported: openai, anthropic, gemini, openai_compatible, ollama, litellm, llamafactory.`,
+        `Unsupported provider "${provider}". Supported: openai, anthropic, gemini, openai_compatible, ollama, litellm, llamafactory, custom_http.`,
         400,
         'UNSUPPORTED_PROVIDER'
       );
@@ -179,6 +183,7 @@ export class ModelsService {
     capabilities?: Partial<ModelCapabilities>;
     pricing?: Partial<ModelPricing>;
     limits?: Partial<ModelLimits>;
+    customHttp?: CustomHttpConfig | null;
     actorType?: 'user' | 'api_key' | 'system';
     actorId?: string;
     ipAddress?: string | null;
@@ -205,6 +210,28 @@ export class ModelsService {
         400,
         'MISSING_ENDPOINT_URL'
       );
+    }
+
+    let normalizedCustomHttp: CustomHttpConfig | null = null;
+    if (provider === 'custom_http') {
+      const validation = validateCustomHttpConfig(input.customHttp);
+      if (!validation.valid) {
+        throw new ModelGatewayError(
+          validation.error || 'Invalid custom HTTP configuration.',
+          400,
+          'INVALID_CUSTOM_HTTP_CONFIG'
+        );
+      }
+      const checked = await validateModelEndpointUrl('custom_http', endpointUrl!, this.guardOptions);
+      if (checked.dispatcher && typeof (checked.dispatcher as any).close === 'function') {
+        void (checked.dispatcher as any).close().catch(() => {});
+      }
+      normalizedCustomHttp = {
+        requestTemplate: input.customHttp!.requestTemplate.trim(),
+        responsePath: input.customHttp!.responsePath.trim(),
+        headers: input.customHttp!.headers,
+        method: 'POST',
+      };
     }
 
     const rawApiKey = typeof input.apiKey === 'string' ? input.apiKey.trim() : '';
@@ -251,6 +278,7 @@ export class ModelsService {
       capabilities: input.capabilities,
       pricing: input.pricing,
       limits: input.limits,
+      customHttp: normalizedCustomHttp,
       createdByUserId: input.actorId ?? null,
     });
 
@@ -301,9 +329,28 @@ export class ModelsService {
       capabilities?: Partial<ModelCapabilities>;
       pricing?: Partial<ModelPricing>;
       limits?: Partial<ModelLimits>;
+      customHttp?: CustomHttpConfig | null;
     },
     actor: {actorType?: 'user' | 'api_key' | 'system'; actorId?: string; ipAddress?: string | null} = {}
   ): Promise<ModelConfigRecord | null> {
+    if (patch.customHttp !== undefined && patch.customHttp !== null) {
+      const validation = validateCustomHttpConfig(patch.customHttp);
+      if (!validation.valid) {
+        throw new ModelGatewayError(
+          validation.error || 'Invalid custom HTTP configuration.',
+          400,
+          'INVALID_CUSTOM_HTTP_CONFIG'
+        );
+      }
+    }
+    const existing = await this.store.getModelConfigById(tenantId, modelId);
+    if (!existing) return null;
+    if (existing.provider === 'custom_http' && patch.endpointUrl !== undefined && patch.endpointUrl) {
+      const checked = await validateModelEndpointUrl('custom_http', patch.endpointUrl, this.guardOptions);
+      if (checked.dispatcher && typeof (checked.dispatcher as any).close === 'function') {
+        void (checked.dispatcher as any).close().catch(() => {});
+      }
+    }
     const updated = await this.store.updateModelConfig(tenantId, modelId, patch);
     if (!updated) return null;
 
@@ -499,17 +546,18 @@ export class ModelsService {
     tenantId: string,
     modelId: string,
     actor: {actorType?: 'user' | 'api_key' | 'system'; actorId?: string; ipAddress?: string | null} = {}
-  ): Promise<{ok: boolean; latencyMs: number; error?: string; model: ModelConfigRecord}> {
+  ): Promise<{ok: boolean; latencyMs: number; error?: string; preview?: string; model: ModelConfigRecord}> {
     const {model, apiKey, adapter} = await this.resolveModelAndSecret(tenantId, modelId);
 
     this.acquireSlot(tenantId);
-    let result: {ok: boolean; latencyMs: number; error?: string};
+    let result: {ok: boolean; latencyMs: number; error?: string; preview?: string};
     try {
       result = await adapter.testConnection({
         modelName: model.modelName,
         endpointUrl: model.endpointUrl,
         apiKey,
         timeoutMs: Math.min(15_000, model.limits.timeoutMs),
+        customHttp: model.customHttp,
       });
     } finally {
       this.releaseSlot(tenantId);
@@ -538,6 +586,7 @@ export class ModelsService {
     return {
       ok: result.ok,
       latencyMs: result.latencyMs,
+      ...(result.preview !== undefined ? {preview: result.preview} : {}),
       ...(safeErr ? {error: safeErr} : {}),
       model: updated,
     };
@@ -569,6 +618,7 @@ export class ModelsService {
         timeoutMs: model.limits.timeoutMs,
         maxResponseBytes: model.limits.maxResponseBytes,
         signal: input.signal,
+        customHttp: model.customHttp,
       });
       const modeledCostUsd = calculateEstimatedCostUsd(response.usage, model.pricing);
       const hasActualCost =
@@ -681,6 +731,7 @@ export class ModelsService {
         timeoutMs: model.limits.timeoutMs,
         maxResponseBytes: model.limits.maxResponseBytes,
         signal: input.signal,
+        customHttp: model.customHttp,
       })) {
         if (chunk.type === 'delta' && chunk.text) {
           if (firstTokenLatencyMs === null) {

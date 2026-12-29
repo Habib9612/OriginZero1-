@@ -120,14 +120,57 @@ Expected HTTP checks:
 
 ---
 
-## 6. Horizontal Scale-Out (PostgreSQL + Valkey)
+## 6. Horizontal Scale-Out (Multi-Node PostgreSQL + Valkey)
 
-Do **not** run more than one container against SQLite + in-memory cache (`max-instances=1` only). To scale horizontally:
+Do **not** run more than one container against SQLite + in-memory cache (`max-instances=1` only). Use `docker-compose.prod.yml` for multi-node deployments:
 
-1. Provision PostgreSQL (e.g. Cloud SQL) and Valkey/Redis.
-2. Set:
-   - `ORIGINZERO_DATABASE_DRIVER=postgres`
-   - `DATABASE_URL=postgres://...?sslmode=verify-full` (or `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`)
-   - `PGSSLMODE=verify-full`
-   - `VALKEY_URL=redis://...`
-3. Deploy multiple app instances behind your load balancer; startup migrations run idempotently, and Valkey shares GHOST cache and rate-limit state across instances.
+```
+                      Internet (HTTPS)
+                             │
+                       ┌─────┴─────┐
+                       │ Caddy LB  │  (ops/Caddyfile, /api/health checks)
+                       └─────┬─────┘
+                   ┌─────────┴─────────┐
+             ┌─────┴─────┐       ┌─────┴─────┐
+             │  app-1    │       │  app-2    │  (stateless Node.js replicas)
+             │  :3000    │       │  :3000    │
+             └─────┬─────┘       └─────┬─────┘
+                   └─────────┬─────────┘
+        ┌────────────────────┼────────────────────┐
+  ┌─────┴──────┐      ┌──────┴─────┐      ┌──────┴─────────┐
+  │ PostgreSQL │      │   Valkey   │      │ python-engine  │
+  │ (pgvector) │      │ (cache, RL,│      │ (internal-only │
+  │            │      │  leader)   │      │  zero egress)  │
+  └────────────┘      └────────────┘      └────────────────┘
+```
+
+### State-Locality Inventory
+
+| Component | Current Storage | Multi-Node Classification | Strategy |
+| --- | --- | --- | --- |
+| Customer sessions & API keys | SQLite / PostgreSQL | Shared durable DB | Already shared via PostgreSQL (`ORIGINZERO_DATABASE_DRIVER=postgres`) |
+| Organizations, billing, watches, funnel events | SQLite / PostgreSQL | Shared durable DB | Already shared via PostgreSQL |
+| GHOST cache | Valkey / Memory LRU | Needs shared state | Shared via `VALKEY_URL` with automatic LRU fallback |
+| Tenant / waitlist rate limiters | `TenantRateLimiter` | Needs shared state | Valkey sorted sets when `VALKEY_URL` set & `ORIGINZERO_VALKEY_RATE_LIMIT=true`; fails OPEN to in-memory on Valkey error |
+| Watch scheduler | `WatchScheduler` | Leader-elected singleton | Valkey `SET oz:watch:leader <nodeId> NX PX 30000` with Lua compare-renew/release (`server/fact-stream/leaderElection.ts`) |
+| Ingestion queue | BullMQ on Valkey | Shared durable queue | Shared via `VALKEY_URL` + `ORIGINZERO_ASYNC_INGEST=true` |
+| Reflex cache (per-node hint) | Process memory / DB mirror | Per-node-safe | Kept per-node intentionally — misses are safe, durable rows live in `reflex_strategies`, and caches converge naturally |
+| Shadow retrieval counters / circuit breakers | Process memory | Per-node-safe | Best-effort per-node telemetry/origin protection; no cross-node correctness dependency |
+| LIVE browser semaphores & workload lanes | Process memory | Per-node-safe | Bounds CPU/RAM of the local container (interactive/agent/background lane budgets) |
+| MCP stateful sessions | Process memory (`activeSessions`) | Sticky-session / per-node | Configure load balancer stickiness or stateless JSON-RPC calls for multi-node MCP |
+
+### Launch Multi-Node Stack
+
+```bash
+docker compose -f docker-compose.prod.yml config
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Key env vars:
+- `ORIGINZERO_DATABASE_DRIVER=postgres` + `DATABASE_URL=postgres://...?sslmode=verify-full`
+- `VALKEY_URL=redis://valkey:6379`
+- `ORIGINZERO_VALKEY_RATE_LIMIT=true`
+- `ORIGINZERO_WATCH_SCHEDULER_ENABLED=true` (only the lock-holding replica runs ticks)
+
+> **Limitation:** Docker and Valkey are not installed in the sandbox environment; `docker-compose.prod.yml` was statically validated and Valkey rate-limiting / leader election paths were unit-tested with mock clients. Run live two-node failover verification on a Docker host before customer GA.
+

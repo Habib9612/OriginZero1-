@@ -81,6 +81,54 @@ export class HtmlParser implements DocumentParser {
       });
     }
 
-    return {blocks, documentMetadata: {title: document.querySelector('title')?.textContent || ''}};
+    const title = document.querySelector('title')?.textContent || '';
+    const declaredLicenses: string[] = [];
+
+    const linkEls = document.querySelectorAll('link[rel~="license"], a[rel~="license"]');
+    for (const el of Array.from(linkEls) as Element[]) {
+      const href = el.getAttribute('href')?.trim();
+      if (href) declaredLicenses.push(href);
+    }
+
+    const metaEls = document.querySelectorAll('meta[name="license"], meta[name="dcterms.license"], meta[property="license"]');
+    for (const el of Array.from(metaEls) as Element[]) {
+      const content = el.getAttribute('content')?.trim();
+      if (content) declaredLicenses.push(content);
+    }
+
+    const jsonLdEls = document.querySelectorAll('script[type="application/ld+json"]');
+    for (const el of Array.from(jsonLdEls) as Element[]) {
+      const rawJson = el.textContent?.trim();
+      if (!rawJson) continue;
+      try {
+        const parsed = JSON.parse(rawJson) as Record<string, unknown> | Array<Record<string, unknown>>;
+        const items = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray((parsed as Record<string, unknown>)['@graph'])
+            ? ((parsed as Record<string, unknown>)['@graph'] as Array<Record<string, unknown>>)
+            : [parsed];
+        for (const item of items) {
+          const lic = item?.license;
+          if (typeof lic === 'string' && lic.trim()) {
+            declaredLicenses.push(lic.trim());
+          } else if (lic && typeof lic === 'object') {
+            const licObj = lic as Record<string, unknown>;
+            if (typeof licObj.url === 'string' && licObj.url.trim()) declaredLicenses.push(licObj.url.trim());
+            if (typeof licObj.name === 'string' && licObj.name.trim()) declaredLicenses.push(licObj.name.trim());
+          }
+        }
+      } catch {
+        // Ignore invalid JSON-LD blocks
+      }
+    }
+
+    return {
+      blocks,
+      documentMetadata: {
+        title,
+        ...(declaredLicenses[0] ? {license: declaredLicenses[0]} : {}),
+        ...(declaredLicenses.length > 0 ? {declaredLicenses} : {}),
+      },
+    };
   }
 }

@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { FirebaseProvider } from './components/FirebaseProvider.tsx';
 import './index.css';
 
 interface ErrorBoundaryState {
@@ -41,6 +42,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
 
 createRoot(document.getElementById('root')!).render(
   <AppErrorBoundary>
-    <App />
+    <FirebaseProvider>
+      <App />
+    </FirebaseProvider>
   </AppErrorBoundary>
 );

@@ -2,19 +2,42 @@
  * OriginZero Model Intelligence — Phase 7 Dataset Intelligence Service.
  */
 import crypto from 'node:crypto';
+import type {IntelligenceEngine} from '../../intelligence/routerEngine.ts';
+import {normalizeAndValidateUrlSyntax, SsrfBlockedError} from '../../security/ssrf.ts';
+import type {AlertingService} from '../observability/alertingService.ts';
+import type {MonitoringScheduler} from '../observability/monitoringScheduler.ts';
 import type {SpacesService} from '../spaces/spacesService.ts';
 import type {RetrievalStore} from '../retrieval/retrievalStore.ts';
+import {sha256Hex} from '../../temporal/normalizer.ts';
 import {DatasetStore} from './datasetStore.ts';
 import {DatasetGenerator} from './datasetGenerator.ts';
 import {DatasetQualityEngine} from './datasetQualityEngine.ts';
 import {DatasetExporter, normalizeSplitRatio, type ExportFormat} from './datasetExporter.ts';
 import {emitObservedTrace} from '../observability/telemetryHook.ts';
 import {
+  computeDatasetFreshness,
+  evaluateDatasetFreshness,
+  isDatasetFreshnessEnabled,
+} from './freshness.ts';
+import {
+  isLicenseTrackingEnabled,
+  summarizeDatasetLicenses,
+  validateSpdxLicense,
+} from './license.ts';
+import {
+  computeVerifiedStatus,
+  isVerifiedDatasetsEnabled,
+} from './verification.ts';
+import {
   DatasetError,
+  type DatasetFreshnessSummary,
+  type DatasetLicenseSummary,
   type DatasetRecord,
   type DatasetRecordRecord,
   type DatasetSplit,
+  type DatasetStalenessSummary,
   type DatasetType,
+  type DatasetVerificationStatus,
   type DatasetVersionRecord,
   type GenerationSource,
   type SyntheticMode,
@@ -76,12 +99,79 @@ export class DatasetService {
     });
   }
 
+  private sanitizeDatasetForFlags(dataset: DatasetRecord): DatasetRecord {
+    const out: DatasetRecord = {...dataset};
+    if (!isDatasetFreshnessEnabled()) {
+      delete out.freshnessScore;
+      delete out.freshnessComputedAt;
+      delete out.freshness;
+    }
+    if (!isVerifiedDatasetsEnabled()) {
+      delete out.verifiedAt;
+      delete out.verification;
+    }
+    if (!isLicenseTrackingEnabled()) {
+      delete out.licenseSummary;
+    }
+    return out;
+  }
+
   async listDatasets(tenantId: string, projectId?: string | null): Promise<DatasetRecord[]> {
-    return this.store.listDatasets(tenantId, projectId);
+    const items = await this.store.listDatasets(tenantId, projectId);
+    const freshnessOn = isDatasetFreshnessEnabled();
+    const verifiedOn = isVerifiedDatasetsEnabled();
+    if (!freshnessOn && !verifiedOn) {
+      return items.map((d) => this.sanitizeDatasetForFlags(d));
+    }
+
+    const enriched: DatasetRecord[] = [];
+    for (const d of items) {
+      const copy: DatasetRecord = {...d};
+      if (freshnessOn) {
+        const freshness = await computeDatasetFreshness(this.store, tenantId, d.datasetId);
+        copy.freshness = freshness;
+        copy.freshnessScore = freshness.score;
+        copy.freshnessComputedAt = freshness.lastComputedAt;
+      }
+      if (verifiedOn) {
+        const verification = await computeVerifiedStatus(this.store, tenantId, d.datasetId, {
+          forceFreshness: false,
+        });
+        copy.verification = verification;
+        copy.verifiedAt = verification.verifiedAt;
+      }
+      enriched.push(this.sanitizeDatasetForFlags(copy));
+    }
+    return enriched;
   }
 
   async getDataset(tenantId: string, datasetId: string): Promise<DatasetRecord | null> {
-    return this.store.getDatasetById(tenantId, datasetId);
+    const dataset = await this.store.getDatasetById(tenantId, datasetId);
+    if (!dataset) return null;
+
+    const copy: DatasetRecord = {...dataset};
+    if (isDatasetFreshnessEnabled()) {
+      const freshness = await computeDatasetFreshness(this.store, tenantId, datasetId);
+      copy.freshness = freshness;
+      copy.freshnessScore = freshness.score;
+      copy.freshnessComputedAt = freshness.lastComputedAt;
+    }
+    if (isLicenseTrackingEnabled()) {
+      const versions = await this.store.listVersions(tenantId, datasetId);
+      const latestVer = versions[0];
+      const records = latestVer
+        ? await this.store.listRecords(tenantId, datasetId, latestVer.versionId, {limit: 5000})
+        : [];
+      copy.licenseSummary = summarizeDatasetLicenses(records);
+    }
+    if (isVerifiedDatasetsEnabled()) {
+      const verification = await computeVerifiedStatus(this.store, tenantId, datasetId, {
+        forceFreshness: false,
+      });
+      copy.verification = verification;
+      copy.verifiedAt = verification.verifiedAt;
+    }
+    return this.sanitizeDatasetForFlags(copy);
   }
 
   async generateDatasetVersion(input: {
@@ -109,6 +199,7 @@ export class DatasetService {
         spaceId,
         datasetType: type,
         maxRecords: input.maxRecords ?? 50,
+        resolveDomainLicense: (hostname) => this.store.getDomainDefaultLicense(input.tenantId, hostname),
       });
       drafts.push(...spaceDrafts);
     }
@@ -142,6 +233,12 @@ export class DatasetService {
         prompt: d.prompt,
         completion: d.completion,
         context: d.context,
+        sourceUrl: d.sourceUrl ?? null,
+        sourceFactId: d.sourceFactId ?? null,
+        sourceLicense: d.sourceLicense ?? null,
+        licenseSource: d.licenseSource ?? 'unknown',
+        retrievedAt: d.retrievedAt ?? null,
+        contentHash: d.contentHash ?? null,
         sourceMetadata: d.sourceMetadata as unknown as Record<string, unknown>,
         qualityScores: d.qualityScores,
         validationStatus: d.qualityScores.overallScore >= 70 ? 'approved' : 'pending_review',
@@ -149,6 +246,12 @@ export class DatasetService {
     }
 
     await this.store.updateDatasetStatus(input.tenantId, input.datasetId, 'ready');
+    if (isDatasetFreshnessEnabled() || isVerifiedDatasetsEnabled()) {
+      await evaluateDatasetFreshness(this.store, input.tenantId, input.datasetId, {force: true});
+    }
+    if (isVerifiedDatasetsEnabled()) {
+      await computeVerifiedStatus(this.store, input.tenantId, input.datasetId, {forceFreshness: false});
+    }
     void emitObservedTrace({
       tenantId: input.tenantId,
       projectId: dataset.projectId ?? null,
@@ -174,7 +277,12 @@ export class DatasetService {
     tenantId: string,
     datasetId: string,
     versionId?: string,
-    options?: {status?: ValidationStatus; generationSource?: GenerationSource; limit?: number}
+    options?: {
+      status?: ValidationStatus;
+      generationSource?: GenerationSource;
+      license?: string;
+      limit?: number;
+    }
   ): Promise<DatasetRecordRecord[]> {
     return this.store.listRecords(tenantId, datasetId, versionId, options);
   }
@@ -185,7 +293,14 @@ export class DatasetService {
     status: ValidationStatus,
     notes?: string | null
   ): Promise<DatasetRecordRecord | null> {
-    return this.store.updateRecordStatus(tenantId, recordId, status, notes);
+    const updated = await this.store.updateRecordStatus(tenantId, recordId, status, notes);
+    if (updated && (isDatasetFreshnessEnabled() || isVerifiedDatasetsEnabled())) {
+      await this.store.invalidateDatasetFreshness(tenantId, updated.datasetId);
+      if (isVerifiedDatasetsEnabled()) {
+        await computeVerifiedStatus(this.store, tenantId, updated.datasetId, {forceFreshness: true});
+      }
+    }
+    return updated;
   }
 
   async updateRecordContent(
@@ -193,7 +308,83 @@ export class DatasetService {
     recordId: string,
     patch: {prompt?: string; completion?: string; context?: string | null}
   ): Promise<DatasetRecordRecord | null> {
-    return this.store.updateRecordContent(tenantId, recordId, patch);
+    const updated = await this.store.updateRecordContent(tenantId, recordId, patch);
+    if (updated && (isDatasetFreshnessEnabled() || isVerifiedDatasetsEnabled())) {
+      await this.store.invalidateDatasetFreshness(tenantId, updated.datasetId);
+      if (isVerifiedDatasetsEnabled()) {
+        await computeVerifiedStatus(this.store, tenantId, updated.datasetId, {forceFreshness: true});
+      }
+    }
+    return updated;
+  }
+
+  async updateRecordLicense(
+    tenantId: string,
+    datasetId: string,
+    recordId: string,
+    sourceLicense: string | null
+  ): Promise<DatasetRecordRecord | null> {
+    const validSpdx = validateSpdxLicense(sourceLicense);
+    const existing = await this.store.getRecordById(tenantId, recordId);
+    if (!existing || existing.datasetId !== datasetId) {
+      return null;
+    }
+    const updated = await this.store.updateRecordLicense(
+      tenantId,
+      recordId,
+      validSpdx,
+      validSpdx ? 'manual' : 'unknown'
+    );
+    if (updated && isVerifiedDatasetsEnabled()) {
+      await computeVerifiedStatus(this.store, tenantId, datasetId, {forceFreshness: true});
+    }
+    return updated;
+  }
+
+  async bulkSetRecordLicense(
+    tenantId: string,
+    datasetId: string,
+    input: {recordIds?: string[]; sourceLicense: string | null}
+  ): Promise<{updatedCount: number; licenseSummary: DatasetLicenseSummary}> {
+    const dataset = await this.store.getDatasetById(tenantId, datasetId);
+    if (!dataset) {
+      throw new DatasetError('Dataset not found.', 404, 'DATASET_NOT_FOUND');
+    }
+    const validSpdx = validateSpdxLicense(input.sourceLicense);
+    const updatedCount = await this.store.bulkUpdateRecordLicenses(
+      tenantId,
+      datasetId,
+      validSpdx,
+      validSpdx ? 'manual' : 'unknown',
+      input.recordIds
+    );
+    if (isVerifiedDatasetsEnabled()) {
+      await computeVerifiedStatus(this.store, tenantId, datasetId, {forceFreshness: true});
+    }
+    const versions = await this.store.listVersions(tenantId, datasetId);
+    const latestVer = versions[0];
+    const records = latestVer
+      ? await this.store.listRecords(tenantId, datasetId, latestVer.versionId, {limit: 5000})
+      : [];
+    return {
+      updatedCount,
+      licenseSummary: summarizeDatasetLicenses(records),
+    };
+  }
+
+  async getDatasetFreshness(
+    tenantId: string,
+    datasetId: string,
+    options?: {force?: boolean}
+  ): Promise<DatasetFreshnessSummary> {
+    return computeDatasetFreshness(this.store, tenantId, datasetId, options);
+  }
+
+  async getDatasetVerification(
+    tenantId: string,
+    datasetId: string
+  ): Promise<DatasetVerificationStatus> {
+    return computeVerifiedStatus(this.store, tenantId, datasetId, {forceFreshness: true});
   }
 
   async generateSyntheticRecords(input: {
@@ -425,13 +616,22 @@ export class DatasetService {
     );
     const split: DatasetSplit = options?.split ?? 'all';
     const splitRatio = normalizeSplitRatio(options?.splitRatio);
+    const manifestMeta: Record<string, unknown> = {
+      datasetId,
+      versionNumber: targetVersion.versionNumber,
+    };
+    if (format === 'manifest' && isVerifiedDatasetsEnabled()) {
+      const verification = await computeVerifiedStatus(this.store, tenantId, datasetId, {
+        forceFreshness: true,
+      });
+      if (verification.verified) {
+        manifestMeta.verification = verification;
+      }
+    }
     const exported = this.exporter.exportDataset(
       validRecords,
       format,
-      {
-        datasetId,
-        versionNumber: targetVersion.versionNumber,
-      },
+      manifestMeta,
       {split, splitRatio}
     );
     void emitObservedTrace({
@@ -456,5 +656,293 @@ export class DatasetService {
 
   async deleteDataset(tenantId: string, datasetId: string): Promise<boolean> {
     return this.store.deleteDataset(tenantId, datasetId);
+  }
+
+  // ── Phase 5: Lineage, Staleness, Re-retrieval & Drift Triggers ─────────────
+
+  async getStalenessSummary(
+    tenantId: string,
+    datasetId: string,
+    versionId?: string
+  ): Promise<DatasetStalenessSummary | null> {
+    return this.store.getDatasetStalenessSummary(tenantId, datasetId, versionId);
+  }
+
+  async updateDriftThreshold(
+    tenantId: string,
+    datasetId: string,
+    driftThresholdPct: number | null
+  ): Promise<DatasetRecord | null> {
+    if (
+      driftThresholdPct !== null &&
+      (!Number.isFinite(driftThresholdPct) || driftThresholdPct < 1 || driftThresholdPct > 100)
+    ) {
+      throw new DatasetError(
+        'driftThresholdPct must be between 1 and 100, or null to disable.',
+        400,
+        'INVALID_DRIFT_THRESHOLD'
+      );
+    }
+    const clean = driftThresholdPct === null ? null : Math.trunc(driftThresholdPct);
+    return this.store.updateDatasetDriftThreshold(tenantId, datasetId, clean);
+  }
+
+  async propagateFactDelta(input: {
+    tenantId?: string | null;
+    sourceUrl: string;
+    deltaId: string;
+    detectedAt?: string;
+    lineageEnabled?: boolean;
+    driftTriggersEnabled?: boolean;
+    alertingService?: AlertingService | null;
+    monitoringScheduler?: MonitoringScheduler | null;
+  }): Promise<{
+    updatedRecords: number;
+    affectedDatasets: DatasetStalenessSummary[];
+    alertsTriggered: number;
+  }> {
+    const lineageEnabled =
+      input.lineageEnabled ??
+      process.env.ORIGINZERO_DATASET_LINEAGE_ENABLED?.trim().toLowerCase() === 'true';
+    const freshnessEnabled = isDatasetFreshnessEnabled();
+    const verifiedEnabled = isVerifiedDatasetsEnabled();
+    if (!lineageEnabled && !freshnessEnabled && !verifiedEnabled) {
+      return {updatedRecords: 0, affectedDatasets: [], alertsTriggered: 0};
+    }
+
+    const driftEnabled =
+      input.driftTriggersEnabled ??
+      process.env.ORIGINZERO_DRIFT_TRIGGERS_ENABLED?.trim().toLowerCase() === 'true';
+
+    const marked = await this.store.markRecordsStaleBySourceUrl({
+      tenantId: input.tenantId,
+      sourceUrl: input.sourceUrl,
+      staleDeltaId: input.deltaId,
+      staleAt: input.detectedAt,
+    });
+
+    const summaries: DatasetStalenessSummary[] = [];
+    let alertsTriggered = 0;
+
+    for (const ref of marked.affectedDatasets) {
+      const summary = await this.store.getDatasetStalenessSummary(ref.tenantId, ref.datasetId);
+      if (!summary) continue;
+      summaries.push(summary);
+
+      if (freshnessEnabled || verifiedEnabled) {
+        await evaluateDatasetFreshness(this.store, ref.tenantId, ref.datasetId, {force: true});
+      }
+      if (verifiedEnabled) {
+        await computeVerifiedStatus(this.store, ref.tenantId, ref.datasetId, {forceFreshness: false});
+      }
+
+      if (driftEnabled && summary.breached && input.alertingService) {
+        await input.alertingService.triggerAlert({
+          tenantId: ref.tenantId,
+          sourceComponent: 'dataset_drift',
+          severity: summary.stalePct >= 50 ? 'critical' : 'warning',
+          title: `Dataset drift threshold exceeded (${summary.stalePct}% stale)`,
+          description: `${summary.staleRecords} of ${summary.totalRecords} records in dataset ${ref.datasetId} became stale after source change delta ${input.deltaId} (${input.sourceUrl}). Threshold: ${summary.driftThresholdPct}%.`,
+          metricName: 'dataset_stale_pct',
+          thresholdValue: summary.driftThresholdPct,
+          actualValue: summary.stalePct,
+          affectedResourceType: 'dataset',
+          affectedResourceId: ref.datasetId,
+          channels: ['dashboard'],
+        });
+        alertsTriggered += 1;
+
+        if (input.monitoringScheduler) {
+          await input.monitoringScheduler
+            .handleEventTrigger({
+              tenantId: ref.tenantId,
+              eventType: 'on_source_update',
+              resourceId: ref.datasetId,
+            })
+            .catch(() => {});
+        }
+      }
+    }
+
+    return {
+      updatedRecords: marked.updatedCount,
+      affectedDatasets: summaries,
+      alertsTriggered,
+    };
+  }
+
+  async reRetrieveStaleSources(input: {
+    tenantId: string;
+    datasetId: string;
+    engine: IntelligenceEngine;
+    userId?: string | null;
+    allowLoopbackForTests?: boolean;
+  }): Promise<{
+    version: DatasetVersionRecord;
+    refreshedCount: number;
+    refreshedUrls: string[];
+    totalRecords: number;
+  }> {
+    const dataset = await this.store.getDatasetById(input.tenantId, input.datasetId);
+    if (!dataset) {
+      throw new DatasetError('Dataset not found.', 404, 'DATASET_NOT_FOUND');
+    }
+
+    const versions = await this.store.listVersions(input.tenantId, input.datasetId);
+    if (versions.length === 0) {
+      throw new DatasetError('Dataset has no versions to refresh.', 404, 'VERSION_NOT_FOUND');
+    }
+    const latestVersion = versions[0];
+    const existingRecords = await this.store.listRecords(
+      input.tenantId,
+      input.datasetId,
+      latestVersion.versionId,
+      {limit: 5000}
+    );
+
+    const freshnessEval =
+      isDatasetFreshnessEnabled() || isVerifiedDatasetsEnabled()
+        ? await evaluateDatasetFreshness(this.store, input.tenantId, input.datasetId, {
+            versionId: latestVersion.versionId,
+            force: true,
+          })
+        : null;
+
+    const isRecordStale = (rec: DatasetRecordRecord): boolean =>
+      Boolean(rec.staleAt) || Boolean(freshnessEval?.staleRecordIds.has(rec.recordId));
+
+    const staleUrls = Array.from(
+      new Set(
+        existingRecords
+          .filter((r) => isRecordStale(r) && Boolean(r.sourceUrl || r.sourceMetadata?.sourceUrl))
+          .map((r) => String(r.sourceUrl || r.sourceMetadata?.sourceUrl))
+      )
+    );
+
+    if (staleUrls.length === 0) {
+      throw new DatasetError('No stale source URLs found in the latest dataset version.', 400, 'NO_STALE_SOURCES');
+    }
+
+    const freshContentByUrl = new Map<string, string>();
+    const ssrfOptions = input.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined;
+
+    for (const url of staleUrls) {
+      try {
+        normalizeAndValidateUrlSyntax(url, ssrfOptions);
+      } catch (err) {
+        if (err instanceof SsrfBlockedError) {
+          throw new DatasetError(`Blocked URL during re-retrieval: ${err.message}`, 400, 'SSRF_BLOCKED');
+        }
+        throw err;
+      }
+      const res = await input.engine.retrieve({
+        tenantId: input.tenantId,
+        projectId: dataset.projectId ?? null,
+        url,
+        policy: 'max_freshness',
+        bypassCache: true,
+        ssrfOptions,
+      });
+      if (res.decision?.resultStatus === 'success' && res.markdown.trim()) {
+        freshContentByUrl.set(url, res.markdown.trim());
+      }
+    }
+
+    const nextVersionNumber = latestVersion.versionNumber + 1;
+    const retrievedNow = new Date().toISOString();
+    const newVersion = await this.store.createVersion({
+      datasetId: input.datasetId,
+      tenantId: input.tenantId,
+      versionNumber: nextVersionNumber,
+      recordCount: existingRecords.length,
+      manifest: {
+        generator: 'OriginZero Fact-Delta Refresh v1.0',
+        parentVersionId: latestVersion.versionId,
+        parentVersionNumber: latestVersion.versionNumber,
+        refreshedUrls: Array.from(freshContentByUrl.keys()),
+        generatedAt: retrievedNow,
+      },
+    });
+
+    let refreshedCount = 0;
+    for (const rec of existingRecords) {
+      const url = rec.sourceUrl || rec.sourceMetadata?.sourceUrl || null;
+      const freshMarkdown = url ? freshContentByUrl.get(url) : undefined;
+      if (isRecordStale(rec) && freshMarkdown) {
+        refreshedCount += 1;
+        const newHash = sha256Hex(freshMarkdown);
+        const updatedMeta = {
+          ...(rec.sourceMetadata as unknown as Record<string, unknown>),
+          retrievedAt: retrievedNow,
+          contentHash: newHash,
+        };
+        const qualityScores = this.qualityEngine.evaluateRecord({
+          prompt: rec.prompt,
+          completion: freshMarkdown.slice(0, 4000),
+          context: rec.context ? freshMarkdown.slice(0, 4000) : null,
+          sourceMetadata: updatedMeta,
+        });
+        await this.store.saveRecord({
+          datasetId: input.datasetId,
+          versionId: newVersion.versionId,
+          tenantId: input.tenantId,
+          externalId: `${rec.externalId}_v${nextVersionNumber}`,
+          prompt: rec.prompt,
+          completion: freshMarkdown.slice(0, 4000),
+          context: rec.context ? freshMarkdown.slice(0, 4000) : null,
+          sourceMetadata: updatedMeta,
+          qualityScores,
+          // Refreshed records always require human review before training export
+          validationStatus: 'pending_review',
+          generationSource: rec.generationSource,
+          sourceUrl: url,
+          sourceFactId: rec.sourceFactId ?? null,
+          staleAt: null,
+          staleDeltaId: null,
+          sourceLicense: rec.sourceLicense ?? null,
+          licenseSource: rec.licenseSource ?? 'unknown',
+          retrievedAt: retrievedNow,
+          contentHash: newHash,
+          reviewNotes: `Re-retrieved from ${url} in v${nextVersionNumber}`,
+        });
+      } else {
+        await this.store.saveRecord({
+          datasetId: input.datasetId,
+          versionId: newVersion.versionId,
+          tenantId: input.tenantId,
+          externalId: rec.externalId,
+          prompt: rec.prompt,
+          completion: rec.completion,
+          context: rec.context,
+          sourceMetadata: rec.sourceMetadata as unknown as Record<string, unknown>,
+          qualityScores: rec.qualityScores,
+          validationStatus: rec.validationStatus,
+          generationSource: rec.generationSource,
+          sourceUrl: rec.sourceUrl ?? null,
+          sourceFactId: rec.sourceFactId ?? null,
+          staleAt: rec.staleAt ?? null,
+          staleDeltaId: rec.staleDeltaId ?? null,
+          sourceLicense: rec.sourceLicense ?? null,
+          licenseSource: rec.licenseSource ?? 'unknown',
+          retrievedAt: rec.retrievedAt ?? null,
+          contentHash: rec.contentHash ?? null,
+          reviewNotes: rec.reviewNotes,
+        });
+      }
+    }
+
+    if (isDatasetFreshnessEnabled() || isVerifiedDatasetsEnabled()) {
+      await evaluateDatasetFreshness(this.store, input.tenantId, input.datasetId, {force: true});
+    }
+    if (isVerifiedDatasetsEnabled()) {
+      await computeVerifiedStatus(this.store, input.tenantId, input.datasetId, {forceFreshness: false});
+    }
+
+    return {
+      version: newVersion,
+      refreshedCount,
+      refreshedUrls: Array.from(freshContentByUrl.keys()),
+      totalRecords: existingRecords.length,
+    };
   }
 }

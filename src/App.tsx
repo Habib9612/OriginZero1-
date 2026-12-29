@@ -35,6 +35,7 @@ import { PythonSdkPage } from '@/src/components/pages/PythonSdkPage';
 import { ApiExplorerPage } from '@/src/components/pages/ApiExplorerPage';
 import { UseCasesPage } from '@/src/components/pages/UseCasesPage';
 import { SecurityPage } from '@/src/components/pages/SecurityPage';
+import { TrustPage } from '@/src/pages/TrustPage';
 
 function LandingPage() {
   const [volume, setVolume] = useState('100k – 1M requests / mo');
@@ -133,6 +134,9 @@ export function OriginZeroRouter() {
   }
   if (routePath === '/resources/security') {
     return <SecurityPage />;
+  }
+  if (routePath === '/trust') {
+    return <TrustPage />;
   }
 
   // Standard routes

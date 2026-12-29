@@ -2,8 +2,12 @@
  * OriginZero Model Intelligence — Phase 7 Dataset Intelligence Express Routes.
  */
 import {type NextFunction, type Request, type Response, type RequestHandler, Router} from 'express';
+import type {IntelligenceEngine} from '../../intelligence/routerEngine.ts';
+import {isDatasetFreshnessEnabled} from './freshness.ts';
+import {isLicenseTrackingEnabled} from './license.ts';
 import {DatasetError} from './types.ts';
 import type {DatasetService} from './datasetService.ts';
+import {isVerifiedDatasetsEnabled} from './verification.ts';
 
 function getTenant(req: Request): {tenantId: string; projectId: string | null; userId: string | null} {
   const t = (req as any).tenant;
@@ -31,11 +35,24 @@ function handle(fn: (req: Request, res: Response) => Promise<void>) {
 
 export function createDatasetsRouter(
   service: DatasetService,
-  options?: {beforeRead?: RequestHandler[]; beforeMutate?: RequestHandler[]}
+  options?: {
+    beforeRead?: RequestHandler[];
+    beforeMutate?: RequestHandler[];
+    isLineageEnabled?: () => boolean;
+    isDriftTriggersEnabled?: () => boolean;
+    engine?: IntelligenceEngine;
+    allowLoopbackForTests?: boolean;
+  }
 ): Router {
   const router = Router();
   const readGuards = options?.beforeRead ?? [];
   const mutateGuards = options?.beforeMutate ?? [];
+  const isLineageEnabled =
+    options?.isLineageEnabled ??
+    (() => process.env.ORIGINZERO_DATASET_LINEAGE_ENABLED?.trim().toLowerCase() === 'true');
+  const isDriftTriggersEnabled =
+    options?.isDriftTriggersEnabled ??
+    (() => process.env.ORIGINZERO_DRIFT_TRIGGERS_ENABLED?.trim().toLowerCase() === 'true');
 
   router.get(
     '/',
@@ -76,7 +93,13 @@ export function createDatasetsRouter(
         return;
       }
       const versions = await service.store.listVersions(tenantId, dataset.datasetId);
-      res.json({dataset, versions});
+      res.json({
+        dataset,
+        versions,
+        ...(isDatasetFreshnessEnabled() && dataset.freshness ? {freshness: dataset.freshness} : {}),
+        ...(isLicenseTrackingEnabled() && dataset.licenseSummary ? {licenseSummary: dataset.licenseSummary} : {}),
+        ...(isVerifiedDatasetsEnabled() && dataset.verification ? {verification: dataset.verification} : {}),
+      });
     })
   );
 
@@ -142,11 +165,42 @@ export function createDatasetsRouter(
         req.query.generationSource === 'synthetic' || req.query.generationSource === 'space'
           ? req.query.generationSource
           : undefined;
+      const license =
+        isLicenseTrackingEnabled() && typeof req.query.license === 'string' && req.query.license.trim()
+          ? req.query.license.trim()
+          : undefined;
       const records = await service.listRecords(tenantId, String(req.params.datasetId), versionId, {
         status,
         generationSource,
+        license,
       });
       res.json({records});
+    })
+  );
+
+  router.post(
+    '/:datasetId/records/set-license',
+    ...mutateGuards,
+    handle(async (req, res) => {
+      if (!isLicenseTrackingEnabled()) {
+        res.status(404).json({
+          error: 'License tracking is disabled (set ORIGINZERO_LICENSE_TRACKING=true).',
+          code: 'LICENSE_TRACKING_DISABLED',
+        });
+        return;
+      }
+      const {tenantId} = getTenant(req);
+      const body = req.body ?? {};
+      const recordIds = Array.isArray(body.recordIds) ? body.recordIds.map(String) : undefined;
+      const sourceLicense =
+        body.sourceLicense === null || body.sourceLicense === undefined
+          ? null
+          : String(body.sourceLicense);
+      const result = await service.bulkSetRecordLicense(tenantId, String(req.params.datasetId), {
+        recordIds,
+        sourceLicense,
+      });
+      res.json(result);
     })
   );
 
@@ -155,22 +209,50 @@ export function createDatasetsRouter(
     ...mutateGuards,
     handle(async (req, res) => {
       const {tenantId} = getTenant(req);
+      const datasetId = String(req.params.datasetId);
+      const recordId = String(req.params.recordId);
       const body = req.body ?? {};
       let updated = null;
+
+      if (body.sourceLicense !== undefined && isLicenseTrackingEnabled()) {
+        updated = await service.updateRecordLicense(
+          tenantId,
+          datasetId,
+          recordId,
+          body.sourceLicense === null ? null : String(body.sourceLicense)
+        );
+        if (!updated) {
+          res.status(404).json({error: 'Dataset record not found.', code: 'RECORD_NOT_FOUND'});
+          return;
+        }
+      }
+
       if (body.validationStatus !== undefined) {
         updated = await service.updateRecordStatus(
           tenantId,
-          String(req.params.recordId),
+          recordId,
           body.validationStatus,
           body.reviewNotes
         );
-      } else {
-        updated = await service.updateRecordContent(tenantId, String(req.params.recordId), {
+      } else if (body.prompt !== undefined || body.completion !== undefined || body.context !== undefined) {
+        updated = await service.updateRecordContent(tenantId, recordId, {
           prompt: body.prompt,
           completion: body.completion,
           context: body.context,
         });
       }
+
+      if (!updated) {
+        if (body.sourceLicense !== undefined && !isLicenseTrackingEnabled()) {
+          res.status(404).json({
+            error: 'License tracking is disabled (set ORIGINZERO_LICENSE_TRACKING=true).',
+            code: 'LICENSE_TRACKING_DISABLED',
+          });
+          return;
+        }
+        updated = await service.updateRecordContent(tenantId, recordId, {});
+      }
+
       if (!updated) {
         res.status(404).json({error: 'Dataset record not found.', code: 'RECORD_NOT_FOUND'});
         return;
@@ -208,6 +290,112 @@ export function createDatasetsRouter(
       res.setHeader('X-Dataset-Split-Ratio', String(result.splitRatio));
       res.setHeader('X-Dataset-Record-Count', String(result.recordCount));
       res.send(result.body);
+    })
+  );
+
+  router.get(
+    '/:datasetId/staleness',
+    ...readGuards,
+    handle(async (req, res) => {
+      if (!isLineageEnabled()) {
+        res.status(404).json({
+          error: 'Dataset lineage is disabled (set ORIGINZERO_DATASET_LINEAGE_ENABLED=true).',
+          code: 'DATASET_LINEAGE_DISABLED',
+        });
+        return;
+      }
+      const {tenantId} = getTenant(req);
+      const versionId = typeof req.query.versionId === 'string' ? req.query.versionId : undefined;
+      const summary = await service.getStalenessSummary(
+        tenantId,
+        String(req.params.datasetId),
+        versionId
+      );
+      if (!summary) {
+        res.status(404).json({error: 'Dataset not found.', code: 'DATASET_NOT_FOUND'});
+        return;
+      }
+      res.json(summary);
+    })
+  );
+
+  router.get(
+    '/:datasetId/verification',
+    ...readGuards,
+    handle(async (req, res) => {
+      if (!isVerifiedDatasetsEnabled()) {
+        res.status(404).json({
+          error: 'Verified datasets check is disabled (set ORIGINZERO_VERIFIED_DATASETS=true).',
+          code: 'VERIFIED_DATASETS_DISABLED',
+        });
+        return;
+      }
+      const {tenantId} = getTenant(req);
+      const verification = await service.getDatasetVerification(
+        tenantId,
+        String(req.params.datasetId)
+      );
+      res.json(verification);
+    })
+  );
+
+  router.post(
+    '/:datasetId/re-retrieve',
+    ...mutateGuards,
+    handle(async (req, res) => {
+      if (!isLineageEnabled() && !isDatasetFreshnessEnabled() && !isVerifiedDatasetsEnabled()) {
+        res.status(404).json({
+          error: 'Dataset lineage/freshness is disabled (set ORIGINZERO_DATASET_LINEAGE_ENABLED=true or ORIGINZERO_DATASET_FRESHNESS=true).',
+          code: 'DATASET_LINEAGE_DISABLED',
+        });
+        return;
+      }
+      if (!options?.engine) {
+        res.status(503).json({
+          error: 'Web retrieval engine unavailable for re-retrieval.',
+          code: 'ENGINE_UNAVAILABLE',
+        });
+        return;
+      }
+      const {tenantId, userId} = getTenant(req);
+      const result = await service.reRetrieveStaleSources({
+        tenantId,
+        datasetId: String(req.params.datasetId),
+        engine: options.engine,
+        userId,
+        allowLoopbackForTests: options.allowLoopbackForTests,
+      });
+      res.status(201).json(result);
+    })
+  );
+
+  router.patch(
+    '/:datasetId/drift-threshold',
+    ...mutateGuards,
+    handle(async (req, res) => {
+      if (!isDriftTriggersEnabled()) {
+        res.status(404).json({
+          error: 'Drift triggers are disabled (set ORIGINZERO_DRIFT_TRIGGERS_ENABLED=true).',
+          code: 'DRIFT_TRIGGERS_DISABLED',
+        });
+        return;
+      }
+      const {tenantId} = getTenant(req);
+      const rawThreshold = req.body?.driftThresholdPct;
+      const threshold =
+        rawThreshold === null || rawThreshold === undefined || rawThreshold === ''
+          ? null
+          : Number(rawThreshold);
+      const dataset = await service.updateDriftThreshold(
+        tenantId,
+        String(req.params.datasetId),
+        threshold
+      );
+      if (!dataset) {
+        res.status(404).json({error: 'Dataset not found.', code: 'DATASET_NOT_FOUND'});
+        return;
+      }
+      res.json({dataset});
     })
   );
 

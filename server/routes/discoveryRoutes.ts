@@ -57,7 +57,7 @@ export function createDiscoveryRouter(options: DiscoveryRouterOptions): express.
   });
 
   // 3. Agent Discovery manifests
-  router.get(['/agents.json', '/agent-discovery.json'], (req, res) => {
+  router.get(['/agents.json', '/.well-known/agents.json', '/agent-discovery.json'], (req, res) => {
     setPublicAssetHeaders(res, 'application/json; charset=utf-8');
     return res.json(buildAgentsJson(buildCtx(req)));
   });

@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private developer account profile isolated to its owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "starter", "pro", "scale", "enterprise"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "plan", "createdAt", "updatedAt"]
+    },
+    "ApiKey": {
+      "title": "API Key Metadata",
+      "description": "Non-secret API key metadata owned by a specific developer.",
+      "type": "object",
+      "properties": {
+        "keyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "prefix": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "revoked"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["keyId", "userId", "label", "prefix", "status", "createdAt", "updatedAt"]
+    },
+    "RetrievalRecord": {
+      "title": "Retrieval Record",
+      "description": "Developer retrieval audit record stored under the owning user.",
+      "type": "object",
+      "properties": {
+        "retrievalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "minLength": 8,
+          "maxLength": 2048
+        },
+        "layer": {
+          "type": "string",
+          "enum": ["ghost", "lite_http", "edge", "live_browser"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ok", "error", "blocked"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["retrievalId", "userId", "url", "layer", "status", "createdAt"]
+    },
+    "WaitlistEntry": {
+      "title": "Waitlist Entry",
+      "description": "Public lead submission restricted to create-only for non-admin clients.",
+      "type": "object",
+      "properties": {
+        "waitlistId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "workload": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "minLength": 0,
+          "maxLength": 2048
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["waitlistId", "email", "workload", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents readable and writable only by the owning user or verified admin."
+    },
+    "/users/{userId}/api_keys/{keyId}": {
+      "schema": { "$ref": "#/entities/ApiKey" },
+      "description": "Per-user non-secret API key metadata guarded by parent user ownership."
+    },
+    "/users/{userId}/retrievals/{retrievalId}": {
+      "schema": { "$ref": "#/entities/RetrievalRecord" },
+      "description": "Per-user retrieval audit logs guarded by parent user ownership."
+    },
+    "/waitlist/{waitlistId}": {
+      "schema": { "$ref": "#/entities/WaitlistEntry" },
+      "description": "Public create-only waitlist submissions; reads/lists/updates/deletes restricted to verified admins."
+    }
+  }
+}

@@ -14,6 +14,7 @@ import type {PersistentDatabase} from '../../db/persistentDb.ts';
 import type {PostgresDatabaseAdapter} from '../../db/postgresAdapter.ts';
 import type {
   CredentialMetadataRecord,
+  CustomHttpConfig,
   EncryptedCredentialRow,
   ModelCapabilities,
   ModelConfigRecord,
@@ -257,7 +258,13 @@ function mapModelConfig(row: Record<string, any>): ModelConfigRecord {
       ? 'active'
       : 'revoked';
 
-  const capabilitiesRaw = safeJsonParse<Partial<ModelCapabilities>>(row.capabilities_json, {});
+  const capabilitiesParsed = safeJsonParse<Record<string, unknown>>(row.capabilities_json, {});
+  const rawCustomHttp = capabilitiesParsed.__customHttp;
+  const customHttp: CustomHttpConfig | null =
+    rawCustomHttp && typeof rawCustomHttp === 'object' && !Array.isArray(rawCustomHttp)
+      ? (rawCustomHttp as CustomHttpConfig)
+      : null;
+  const {__customHttp: _ignoredCustomHttp, ...capabilitiesRaw} = capabilitiesParsed;
   const pricingRaw = safeJsonParse<Partial<ModelPricing>>(row.pricing_json, {});
   const limitsRaw = safeJsonParse<Partial<ModelLimits>>(row.limits_json, {});
 
@@ -295,13 +302,14 @@ function mapModelConfig(row: Record<string, any>): ModelConfigRecord {
     isEnabled,
     capabilities: {
       ...DEFAULT_CAPABILITIES,
-      ...capabilitiesRaw,
+      ...(capabilitiesRaw as Partial<ModelCapabilities>),
     },
     pricing,
     limits: {
       ...DEFAULT_LIMITS,
       ...limitsRaw,
     },
+    customHttp,
     lastTestedAt: row.last_tested_at ? String(row.last_tested_at) : null,
     lastTestStatus:
       row.last_test_status === 'ok' || row.last_test_status === 'error'
@@ -581,6 +589,7 @@ export class ModelsStore {
     capabilities?: Partial<ModelCapabilities>;
     pricing?: Partial<ModelPricing>;
     limits?: Partial<ModelLimits>;
+    customHttp?: CustomHttpConfig | null;
     createdByUserId?: string | null;
   }): Promise<ModelConfigRecord> {
     const now = new Date().toISOString();
@@ -593,7 +602,11 @@ export class ModelsStore {
       );
     }
 
-    const capabilities: ModelCapabilities = {...DEFAULT_CAPABILITIES, ...(input.capabilities ?? {})};
+    const capabilities: ModelCapabilities & {__customHttp?: CustomHttpConfig} = {
+      ...DEFAULT_CAPABILITIES,
+      ...(input.capabilities ?? {}),
+      ...(input.customHttp ? {__customHttp: input.customHttp} : {}),
+    };
     const pricing: ModelPricing = {
       inputCostPer1MTokensUsd:
         typeof input.pricing?.inputCostPer1MTokensUsd === 'number'
@@ -710,6 +723,7 @@ export class ModelsStore {
       capabilities?: Partial<ModelCapabilities>;
       pricing?: Partial<ModelPricing>;
       limits?: Partial<ModelLimits>;
+      customHttp?: CustomHttpConfig | null;
       lastTestedAt?: string | null;
       lastTestStatus?: 'ok' | 'error' | null;
       lastTestError?: string | null;
@@ -732,9 +746,11 @@ export class ModelsStore {
     const nextCredentialId = patch.credentialId !== undefined ? patch.credentialId : existing.credentialId;
     const nextIsDefault = patch.isDefault !== undefined ? patch.isDefault : existing.isDefault;
     const nextIsEnabled = patch.isEnabled !== undefined ? patch.isEnabled : existing.isEnabled;
-    const nextCaps = patch.capabilities
-      ? {...existing.capabilities, ...patch.capabilities}
-      : existing.capabilities;
+    const nextCustomHttp = patch.customHttp !== undefined ? patch.customHttp : existing.customHttp ?? null;
+    const nextCaps: ModelCapabilities & {__customHttp?: CustomHttpConfig} = {
+      ...(patch.capabilities ? {...existing.capabilities, ...patch.capabilities} : existing.capabilities),
+      ...(nextCustomHttp ? {__customHttp: nextCustomHttp} : {}),
+    };
     const nextPricing: ModelPricing = patch.pricing
       ? {
           inputCostPer1MTokensUsd:

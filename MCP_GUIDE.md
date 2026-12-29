@@ -270,6 +270,129 @@ Retrieve step-by-step pipeline execution traces and latency breakdowns for an Or
 
 ---
 
+### 3.7 `invoke_model`
+Invoke any connected model registered in **Model Studio → Models** (including auto-discovered local Ollama/LM Studio/vLLM/llama.cpp servers and `custom_http` endpoints). Strictly tenant-scoped, rate-limited, and requires the model to have passed a connection test first.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `modelId` | `string` | **Yes** | — | Registered model ID (e.g. `mdl_...`) |
+| `prompt` | `string` | **Yes** | — | Prompt text to send to the model (max 16,000 chars) |
+| `maxTokens` | `number` | No | model limit | Optional max output tokens (`1`–`8192`) |
+
+**Output**: JSON payload containing `{ text, modelId, latencyMs, provider }`.
+
+*Sovereign Mode (`ORIGINZERO_NO_PROVIDER_MODE=true`)*: Calling `invoke_model` against a frontier provider (`openai`, `anthropic`, `gemini`, `litellm`) returns `{ error: "NO_PROVIDER_MODE", code: "NO_PROVIDER_MODE", message }` with `isError: true`. Local and self-hosted providers (`ollama`, `llamafactory`, `openai_compatible`, `custom_http`) continue to execute normally.
+
+#### Claude Desktop Example (Local Model via `invoke_model`)
+```json
+{
+  "mcpServers": {
+    "originzero": {
+      "url": "https://<your-originzero-host>/mcp",
+      "headers": {
+        "Authorization": "Bearer oz_live_your_actual_api_key"
+      }
+    }
+  }
+}
+```
+Once connected, ask Claude Desktop:
+> *"Use OriginZero's `invoke_model` tool with `modelId: \"mdl_your_model_id\"` to summarize this document."*
+
+---
+
+### 3.8 `create_distillation_job`
+Create a Distillation Bridge job to generate a grounded, governance-pending training dataset from a verified Knowledge Space or governed dataset using any connected teacher model. Requires `ORIGINZERO_DISTILLATION_ENABLED=true`.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `teacherModelId` | `string` | **Yes** | — | Connected teacher model ID (`mdl_...`) |
+| `sourceSpaceId` | `string` | Conditional | — | Source Knowledge Space ID (`spc_...`; provide either this or `sourceDatasetId`) |
+| `sourceDatasetId` | `string` | Conditional | — | Source governed dataset ID (`ds_...`; provide either this or `sourceSpaceId`) |
+| `taskType` | `'instruction' \| 'chat' \| 'qa'` | **Yes** | — | Grounded task template type |
+| `targetRecordCount` | `number` | **Yes** | — | Number of records to generate (`1`–`10000`) |
+| `studentName` | `string` | No | auto-generated | Name for the distilled dataset / student model |
+| `autoTrain` | `boolean` | No | `false` | Submit LLaMA-Factory LoRA job when enabled and records are approved |
+| `autoEval` | `boolean` | No | `false` | Run student vs teacher evaluation after training |
+
+**Output**: JSON payload containing `{ jobId, status, statusUrl }`.
+
+---
+
+### 3.9 Extended Full-Platform Tools (`ORIGINZERO_MCP_EXTENDED_TOOLS=true`)
+
+By default the MCP server exposes **20 tools**. Setting `ORIGINZERO_MCP_EXTENDED_TOOLS=true` registers **7 additional tools** (27 total) so local or external agents can drive the full OriginZero loop over MCP. All tools resolve tenant scope from the API key, enforce rate limits and quotas, reuse existing platform services, and return structured `{ error, code, message }` JSON payloads with `isError: true` on failure.
+
+#### `watch_topic`
+Subscribe to a fact-delta watch for a topic and source URLs via `WatchService` (enforces `maxWatches` plan quota).
+- **Input**: `{ topic: string, sources?: string[], cadence?: 'hourly' | 'daily' | 'weekly' }` *(at least one HTTP(S) URL in `sources` is required)*
+- **Output**: `{ watchId, status, nextCheckAt }`
+
+#### `get_fact_deltas`
+Retrieve recent signed fact-delta records with HMAC provenance verification status.
+- **Input**: `{ watchId?: string, since?: string, limit?: number }` *(ISO-8601 `since`, `limit` 1–200, default 25)*
+- **Output**: `{ deltas: [{ ..., provenanceCertificate: { hmac, verified } }] }`
+
+#### `query_knowledge_space`
+Run governed hybrid retrieval over a specific Knowledge Space and return ranked chunks with citations.
+- **Input**: `{ spaceId: string, query: string, topK?: number }` *(`topK` 1–25, default 8)*
+- **Output**: `{ retrievalId, spaceId, total, results: [{ chunkId, document, score, text, evidence, isTrainingBlocked }] }`
+
+#### `generate_dataset`
+Generate a new governed dataset from a Knowledge Space. **Governance guarantee:** every generated record enters with `validationStatus: "pending_review"` and is never auto-approved; training-blocked chunks are filtered out.
+- **Input**: `{ spaceId: string, format?: 'instruction' | 'chat' | 'qa', maxRecords?: number }` *(`maxRecords` 1–500, default 25)*
+- **Output**: `{ datasetId, versionId, recordCount, validationStatus: "pending_review" }`
+
+#### `run_evaluation`
+Run the Model Studio evaluation suite against a connected model and governed dataset version.
+- **Input**: `{ modelId: string, suiteId?: string }` *(if `suiteId` is omitted, uses the tenant's most recent dataset)*
+- **Output**: `{ evalRunId, status }`
+
+#### `submit_finetune`
+Submit a fine-tuning job for a connected base model and approved dataset via `FinetuningService`. Respects `ORIGINZERO_NO_PROVIDER_MODE=true` (rejects frontier providers with `NO_PROVIDER_MODE`).
+- **Input**: `{ modelId: string, datasetId: string, method?: 'lora' | 'qlora' | 'full' }`
+- **Output**: `{ jobId, status }`
+
+#### `get_platform_status`
+Return a self-describing snapshot of the calling tenant's plan quotas, active watches, datasets (including stale counts), connected/local models, and active feature flags.
+- **Input**: `{}`
+- **Output**:
+```json
+{
+  "planCode": "FREE",
+  "quotas": { "maxWatches": 5, "monthlyRequestLimit": 10000 },
+  "watches": { "active": 0, "max": 5 },
+  "datasets": { "count": 2, "staleCount": 0 },
+  "models": { "connected": 1, "local": 1 },
+  "features": {
+    "watches": true,
+    "distillation": false,
+    "browserActions": false,
+    "mcpExtendedTools": true,
+    "noProviderMode": true
+  }
+}
+```
+
+#### Example: Calling `get_platform_status` via cURL
+```bash
+curl -X POST "https://<your-originzero-host>/mcp" \
+  -H "Authorization: Bearer oz_live_your_api_key" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "get_platform_status",
+      "arguments": {}
+    }
+  }'
+```
+
+---
+
 ## 4. MCP Resources & Prompts
 
 ### Resources
@@ -277,7 +400,8 @@ Retrieve step-by-step pipeline execution traces and latency breakdowns for an Or
 - `originzero://documentation`: Developer manual on parameters, policies, cache headers, and error codes.
 
 ### Prompts
-- `research_url`: Automated multi-step research template that orchestrates `inspect_source`, `retrieve_url`, and `extract_structured_data` to generate an evidence-grounded research dossier.
+- `research_url`: Automated multi-step research template that orchestrates `inspect_source`, `retrieve_url`, and `extract_structured_data` (and optionally `watch_topic` / `query_knowledge_space` when extended tools are enabled) to generate an evidence-grounded research dossier.
+- `train_local_model`: End-to-end local model training loop template orchestrating `query_knowledge_space` → `generate_dataset` → `submit_finetune` → `run_evaluation`. Accepts `spaceId`, `modelId`, and optional `topic`.
 
 ---
 

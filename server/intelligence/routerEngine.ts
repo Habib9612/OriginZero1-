@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {LRUCache} from 'lru-cache';
+import {z} from 'zod';
 import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
 import {getDatabase} from '../db/index.ts';
 import type {PersistentDatabase} from '../db/persistentDb.ts';
@@ -32,20 +33,39 @@ import {
   SsrfBlockedError,
   type SsrfValidationOptions,
 } from '../security/ssrf.ts';
-import type {
-  CacheStatus,
-  DecisionRecord,
-  OriginProfile,
-  PolicyMode,
-  QualityReport,
-  RetrievalLayer,
-  RetrievalResult,
-  TraceStep,
+import {
+  BrowserActionsSchema,
+  type CacheStatus,
+  type DecisionRecord,
+  type OriginProfile,
+  type PolicyMode,
+  type QualityReport,
+  type RetrievalLayer,
+  type RetrievalResult,
+  type TraceStep,
 } from '../types.ts';
+
+export class BrowserActionsDisabledError extends Error {
+  readonly code = 'BROWSER_ACTIONS_DISABLED';
+  readonly statusCode = 403;
+  constructor(message = 'Agent browser actions are disabled by platform configuration (ORIGINZERO_BROWSER_ACTIONS_ENABLED=false).') {
+    super(message);
+    this.name = 'BrowserActionsDisabledError';
+  }
+}
+
+export class BrowserActionsSecurityError extends Error {
+  readonly code = 'BROWSER_ACTIONS_SECURITY_BLOCKED';
+  readonly statusCode = 403;
+  constructor(message: string) {
+    super(message);
+    this.name = 'BrowserActionsSecurityError';
+  }
+}
 
 export interface RetrieveExecutionInput {
   tenantId: string;
-  tenantConcurrencyLimit: number;
+  tenantConcurrencyLimit?: number;
   projectId?: string | null;
   apiKeyId?: string | null;
   url: string;
@@ -55,6 +75,7 @@ export interface RetrieveExecutionInput {
   maxAgeSeconds?: number;
   signal?: AbortSignal;
   ssrfOptions?: SsrfValidationOptions;
+  actions?: z.infer<typeof BrowserActionsSchema>;
 }
 
 const BROWSER_BASELINE_COST = '$2.85';
@@ -226,6 +247,12 @@ export class IntelligenceEngine {
   }
 
   async retrieve(input: RetrieveExecutionInput): Promise<RetrievalResult> {
+    if (input.actions && input.actions.length > 0) {
+      if (!this.config.browserService.browserActionsEnabled) {
+        throw new BrowserActionsDisabledError();
+      }
+    }
+
     const requestId = `oz_${crypto.randomUUID().slice(0, 12)}`;
     const startedAt = performance.now();
 
@@ -236,7 +263,7 @@ export class IntelligenceEngine {
     if (!this.globalSemaphore.tryAcquire()) {
       throw new ConcurrencyLimitError('Server retrieval concurrency limit reached.');
     }
-    const tenantSem = this.getTenantSemaphore(input.tenantId, input.tenantConcurrencyLimit);
+    const tenantSem = this.getTenantSemaphore(input.tenantId, input.tenantConcurrencyLimit ?? 12);
     if (!tenantSem.tryAcquire()) {
       this.globalSemaphore.release();
       throw new ConcurrencyLimitError('Tenant concurrency quota exceeded; retry shortly.');
@@ -256,6 +283,115 @@ export class IntelligenceEngine {
         let retryCount = 0;
 
         try {
+          if (input.actions && input.actions.length > 0) {
+            const liveRes = await this.browserRenderer.render(validatedUrl.toString(), {
+              timeoutMs: this.config.browserService.timeoutMs,
+              signal: input.signal,
+              ssrfOptions: input.ssrfOptions,
+              actions: input.actions,
+            });
+
+            if (!liveRes.executed || !liveRes.extraction) {
+              throw new Error(liveRes.error || 'LIVE browser action execution failed.');
+            }
+
+            const liveQuality = evaluateContentQuality(liveRes.extraction, liveRes.httpStatus);
+            steps.push({
+              stage: `LIVE Isolated Browser (${this.browserRenderer.mode})`,
+              outcome: 'hit',
+              durationMs: liveRes.durationMs,
+              qualityScore: liveQuality.score,
+              detail: `Executed ${input.actions.length} browser actions in isolated Chromium context.`,
+            });
+
+            if (liveRes.actionTrace) {
+              for (const at of liveRes.actionTrace) {
+                steps.push({
+                  stage: `Browser Action (${at.type})`,
+                  outcome: at.outcome === 'ok' ? 'hit' : 'error',
+                  durationMs: at.durationMs,
+                  detail: at.detail,
+                });
+              }
+            }
+
+            const totalMs = Math.max(1, Math.round(performance.now() - startedAt));
+            const contentHash = computeContentHash(liveRes.extraction.markdown);
+            const decision: DecisionRecord = {
+              selectedLayer: 'live_browser',
+              reason: 'Interactive browser actions executed in LIVE layer.',
+              previousAttempts: steps,
+              fallbackUsed: false,
+              resultStatus: 'success',
+              latencyMs: totalMs,
+              qualityScore: liveQuality.score,
+              resourceCostPer1k: COST_BY_TIER.tier_3_browser.cost,
+            };
+
+            await telemetryStore.recordRetrievalAsync({
+              requestId,
+              traceId,
+              tenantId: input.tenantId,
+              projectId: input.projectId ?? null,
+              apiKeyId: input.apiKeyId ?? null,
+              hostname,
+              url: redactUrl(liveRes.finalUrl),
+              policy: input.policy,
+              httpStatus: liveRes.httpStatus,
+              resultStatus: 'success',
+              layer: 'live_browser',
+              cacheStatus: 'BYPASS',
+              latencyMs: totalMs,
+              qualityScore: liveQuality.score,
+              retryCount: 0,
+              browserExecuted: true,
+              failed: false,
+              timestamp: new Date().toISOString(),
+              stepsJson: JSON.stringify(steps),
+              decisionJson: JSON.stringify(decision),
+              markdownPreview: liveRes.extraction.markdown.slice(0, 4000),
+              contentType: 'text/html',
+            });
+
+            return {
+              live: true,
+              requestId,
+              traceId,
+              url: liveRes.finalUrl,
+              policy: input.policy,
+              httpStatus: liveRes.httpStatus,
+              selectedTier: 'Tier 3 (LIVE Interactive Browser)',
+              selectedLayer: 'live_browser',
+              tierCode: 'tier_3_browser',
+              cacheStatus: 'BYPASS',
+              reason: 'Interactive browser actions executed in LIVE tier.',
+              latencyMs: totalMs,
+              estimatedCostPer1k: COST_BY_TIER.tier_3_browser.cost,
+              browserBaselineCostPer1k: BROWSER_BASELINE_COST,
+              savingsPct: COST_BY_TIER.tier_3_browser.savingsPct,
+              qualityScore: liveQuality.score,
+              fallbackUsed: false,
+              retryCount: 0,
+              contentHash,
+              contentType: 'text/html',
+              cacheControl: 'no-cache',
+              screenshots: liveRes.screenshots,
+              steps,
+              decision,
+              markdown: liveRes.extraction.markdown,
+              structuredJson: {
+                ...liveRes.extraction.structuredJson,
+                selectedMethod: 'live_browser',
+                policy: input.policy,
+                requiresBrowser: true,
+                qualityScore: liveQuality.score,
+                cacheStatus: 'BYPASS',
+                contentHash,
+                requestId,
+              },
+            };
+          }
+
           const originProfile = this.originProfiles.get(hostname);
 
           // STAGE 1: GHOST Cache Lookup
@@ -1073,6 +1209,12 @@ export function mapRetrievalErrorToHttp(err: unknown): {
   error: string;
   retryable: boolean;
 } {
+  if (err instanceof BrowserActionsDisabledError) {
+    return {status: 400, code: err.code, error: err.message, retryable: false};
+  }
+  if (err instanceof BrowserActionsSecurityError) {
+    return {status: 403, code: err.code, error: err.message, retryable: false};
+  }
   if (err instanceof SsrfBlockedError) {
     return {status: 400, code: err.code, error: err.message, retryable: false};
   }

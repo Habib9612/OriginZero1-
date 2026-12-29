@@ -21,6 +21,7 @@ import {
 import {
   ModelGatewayError,
   type ChatMessage,
+  type CustomHttpConfig,
   type ModelCompletionRequest,
   type ModelCompletionResponse,
   type ModelProvider,
@@ -121,6 +122,19 @@ export const PROVIDER_CATALOG: ProviderDescriptor[] = [
     supportsToolCalling: 'unknown',
     suggestedModels: [],
     notes: 'Serves local LoRA/QLoRA adapters via llamafactory-cli api (OpenAI-compatible). Requires LLAMAFACTORY_ENABLED=true and a GPU host.',
+  },
+  {
+    id: 'custom_http',
+    displayName: 'Custom HTTP Endpoint',
+    implemented: true,
+    requiresApiKey: false,
+    requiresEndpointUrl: true,
+    defaultEndpointUrl: null,
+    authHeaderType: 'optional_bearer',
+    supportsStreaming: false,
+    supportsToolCalling: 'unknown',
+    suggestedModels: [],
+    notes: "Any model behind an HTTP endpoint. Configure request/response templates to map your model's API to OriginZero.",
   },
 ];
 
@@ -1048,6 +1062,292 @@ export class LlamaFactoryModelProvider extends OpenAiCompatibleProvider {
   }
 }
 
+// ── 5. Universal Custom HTTP Endpoint Adapter (POST-only, template-driven) ────
+
+const FORBIDDEN_PATH_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const FORBIDDEN_HEADER_NAMES = new Set(['host', 'content-length', 'transfer-encoding', 'connection']);
+
+export function validateCustomHttpConfig(config: CustomHttpConfig | null | undefined): {
+  valid: boolean;
+  error?: string;
+} {
+  if (!config || typeof config !== 'object') {
+    return {valid: false, error: 'Custom HTTP configuration (requestTemplate and responsePath) is required.'};
+  }
+  if (config.method !== undefined && config.method !== 'POST') {
+    return {valid: false, error: 'Custom HTTP provider supports POST method only.'};
+  }
+  const template = typeof config.requestTemplate === 'string' ? config.requestTemplate.trim() : '';
+  if (!template) {
+    return {valid: false, error: 'requestTemplate is required for custom_http.'};
+  }
+  if (!template.includes('{{prompt}}')) {
+    return {valid: false, error: 'requestTemplate must contain the {{prompt}} placeholder.'};
+  }
+  try {
+    renderCustomHttpTemplate(template, 'test');
+  } catch (err) {
+    return {
+      valid: false,
+      error: err instanceof Error ? err.message : 'requestTemplate must produce valid JSON.',
+    };
+  }
+  const responsePath = typeof config.responsePath === 'string' ? config.responsePath.trim() : '';
+  if (!responsePath) {
+    return {valid: false, error: 'responsePath is required for custom_http.'};
+  }
+  const segments = responsePath.split('.');
+  if (segments.some((seg) => !seg.trim() || FORBIDDEN_PATH_KEYS.has(seg.trim()))) {
+    return {valid: false, error: 'responsePath contains an invalid or disallowed segment.'};
+  }
+  if (config.headers !== undefined) {
+    if (!config.headers || typeof config.headers !== 'object' || Array.isArray(config.headers)) {
+      return {valid: false, error: 'headers must be a key/value object of strings.'};
+    }
+    for (const [k, v] of Object.entries(config.headers)) {
+      if (!k.trim() || typeof v !== 'string') {
+        return {valid: false, error: 'All custom HTTP header names and values must be strings.'};
+      }
+      if (FORBIDDEN_HEADER_NAMES.has(k.trim().toLowerCase())) {
+        return {valid: false, error: `Header "${k}" is not allowed in custom HTTP configuration.`};
+      }
+    }
+  }
+  return {valid: true};
+}
+
+/**
+ * Safely renders a JSON request template containing `{{prompt}}` by JSON-escaping
+ * the prompt string so quotes, backslashes, or newlines cannot break JSON syntax
+ * or inject extra fields.
+ */
+export function renderCustomHttpTemplate(template: string, prompt: string): string {
+  const escapedInner = JSON.stringify(prompt).slice(1, -1);
+  const rendered = template.replace(/\{\{prompt\}\}/g, () => escapedInner);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rendered);
+  } catch {
+    throw new ModelGatewayError(
+      'requestTemplate did not render to valid JSON. Wrap {{prompt}} in double quotes (e.g. {"prompt": "{{prompt}}"}).',
+      400,
+      'INVALID_REQUEST_TEMPLATE'
+    );
+  }
+  return JSON.stringify(parsed);
+}
+
+export function extractByDotPath(data: unknown, dotPath: string): string {
+  const parts = dotPath
+    .split('.')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length === 0) {
+    throw new ModelGatewayError('responsePath must not be empty.', 400, 'INVALID_RESPONSE_PATH');
+  }
+  let current: unknown = data;
+  for (const part of parts) {
+    if (FORBIDDEN_PATH_KEYS.has(part)) {
+      throw new ModelGatewayError(
+        `Disallowed segment "${part}" in responsePath.`,
+        400,
+        'INVALID_RESPONSE_PATH'
+      );
+    }
+    if (current === null || current === undefined) {
+      throw new ModelGatewayError(
+        `Response path "${dotPath}" not found in provider response (missing "${part}").`,
+        502,
+        'RESPONSE_PATH_NOT_FOUND'
+      );
+    }
+    if (Array.isArray(current)) {
+      const idx = Number(part);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= current.length) {
+        throw new ModelGatewayError(
+          `Response path "${dotPath}" not found in provider response (array index "${part}" out of bounds).`,
+          502,
+          'RESPONSE_PATH_NOT_FOUND'
+        );
+      }
+      current = current[idx];
+    } else if (typeof current === 'object') {
+      if (!Object.prototype.hasOwnProperty.call(current, part)) {
+        throw new ModelGatewayError(
+          `Response path "${dotPath}" not found in provider response (missing key "${part}").`,
+          502,
+          'RESPONSE_PATH_NOT_FOUND'
+        );
+      }
+      current = (current as Record<string, unknown>)[part];
+    } else {
+      throw new ModelGatewayError(
+        `Response path "${dotPath}" could not traverse scalar value at "${part}".`,
+        502,
+        'RESPONSE_PATH_NOT_FOUND'
+      );
+    }
+  }
+  if (current === null || current === undefined) {
+    throw new ModelGatewayError(
+      `Response path "${dotPath}" resolved to null or undefined.`,
+      502,
+      'RESPONSE_PATH_NOT_FOUND'
+    );
+  }
+  if (typeof current === 'string') return current;
+  if (typeof current === 'number' || typeof current === 'boolean') return String(current);
+  throw new ModelGatewayError(
+    `Response path "${dotPath}" must resolve to text, number, or boolean.`,
+    502,
+    'RESPONSE_PATH_NOT_TEXT'
+  );
+}
+
+function messagesToPrompt(messages: ChatMessage[]): string {
+  if (messages.length === 1 && messages[0]?.role === 'user') {
+    return messages[0].content;
+  }
+  return messages.map((m) => (m.role === 'user' ? m.content : `${m.role}: ${m.content}`)).join('\n\n');
+}
+
+export class CustomHttpProvider implements ModelProvider {
+  readonly id: ProviderId = 'custom_http';
+  readonly displayName = 'Custom HTTP Endpoint';
+  private readonly guardOptions: EndpointGuardOptions;
+
+  constructor(guardOptions: EndpointGuardOptions = {}) {
+    this.guardOptions = guardOptions;
+  }
+
+  validateConfig(config: {
+    modelName: string;
+    endpointUrl?: string | null;
+    apiKey?: string | null;
+    customHttp?: CustomHttpConfig | null;
+  }) {
+    if (!config.modelName?.trim()) return {valid: false, error: 'Model name is required.'};
+    if (!config.endpointUrl?.trim()) return {valid: false, error: 'Endpoint URL is required.'};
+    return validateCustomHttpConfig(config.customHttp);
+  }
+
+  async testConnection(request: {
+    modelName: string;
+    endpointUrl?: string | null;
+    apiKey?: string | null;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    customHttp?: CustomHttpConfig | null;
+  }) {
+    const start = performance.now();
+    try {
+      const res = await this.complete({
+        modelName: request.modelName,
+        endpointUrl: request.endpointUrl,
+        apiKey: request.apiKey,
+        messages: [{role: 'user', content: 'ping'}],
+        timeoutMs: request.timeoutMs ?? 12_000,
+        signal: request.signal,
+        customHttp: request.customHttp,
+      });
+      return {
+        ok: true,
+        latencyMs: Math.round(performance.now() - start),
+        preview: res.content.slice(0, 160),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        latencyMs: Math.round(performance.now() - start),
+        error: sanitizeSecretFromMessage(err instanceof Error ? err.message : 'Connection failed.', [
+          request.apiKey,
+        ]),
+      };
+    }
+  }
+
+  async complete(request: ModelCompletionRequest): Promise<ModelCompletionResponse> {
+    const start = performance.now();
+    const validation = validateCustomHttpConfig(request.customHttp);
+    if (!validation.valid) {
+      throw new ModelGatewayError(validation.error || 'Invalid custom HTTP config.', 400, 'INVALID_CUSTOM_HTTP_CONFIG');
+    }
+    const cfg = request.customHttp!;
+    const endpointUrl = (request.endpointUrl || '').trim();
+    if (!endpointUrl) {
+      throw new ModelGatewayError('Endpoint URL is required for custom_http.', 400, 'MISSING_ENDPOINT_URL');
+    }
+
+    const prompt = messagesToPrompt(request.messages);
+    const body = renderCustomHttpTemplate(cfg.requestTemplate, prompt);
+
+    const headers: Record<string, string> = {};
+    if (cfg.headers) {
+      for (const [k, v] of Object.entries(cfg.headers)) {
+        const lower = k.trim().toLowerCase();
+        if (lower && !FORBIDDEN_HEADER_NAMES.has(lower)) {
+          headers[lower] = v;
+        }
+      }
+    }
+    headers['content-type'] = 'application/json';
+    if (request.apiKey?.trim()) {
+      headers.authorization = `Bearer ${request.apiKey.trim()}`;
+    }
+
+    const {response, cleanup} = await safeProviderFetch({
+      provider: 'custom_http',
+      url: endpointUrl,
+      method: 'POST',
+      headers,
+      body,
+      timeoutMs: request.timeoutMs ?? DEFAULT_PROVIDER_TIMEOUT_MS,
+      signal: request.signal,
+      guardOptions: this.guardOptions,
+    });
+
+    try {
+      const text = await readBoundedText(
+        response.body as ReadableStream<Uint8Array> | null,
+        request.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES
+      );
+      if (!response.ok) {
+        throw toSafeProviderHttpError(response.status, text, request.apiKey);
+      }
+      let data: unknown;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new ModelGatewayError(
+          'Custom HTTP endpoint did not return valid JSON.',
+          502,
+          'INVALID_PROVIDER_JSON'
+        );
+      }
+      const content = extractByDotPath(data, cfg.responsePath.trim());
+      return {
+        provider: 'custom_http',
+        modelName: request.modelName,
+        content,
+        finishReason: 'stop',
+        usage: {inputTokens: null, outputTokens: null},
+        latencyMs: Math.round(performance.now() - start),
+        estimatedCostUsd: null,
+      };
+    } finally {
+      cleanup();
+    }
+  }
+
+  async *stream(request: ModelCompletionRequest): AsyncGenerator<ModelStreamChunk, void, unknown> {
+    const res = await this.complete(request);
+    if (res.content) {
+      yield {type: 'delta', text: res.content};
+    }
+    yield {type: 'done', finishReason: res.finishReason ?? 'stop'};
+  }
+}
+
 export function createProviderRegistry(
   guardOptions: EndpointGuardOptions = {}
 ): Map<ProviderId, ModelProvider> {
@@ -1065,5 +1365,6 @@ export function createProviderRegistry(
   map.set('ollama', new OllamaProvider(guardOptions));
   map.set('litellm', new LiteLlmProvider(guardOptions));
   map.set('llamafactory', new LlamaFactoryModelProvider(guardOptions));
+  map.set('custom_http', new CustomHttpProvider(guardOptions));
   return map;
 }

@@ -7,6 +7,7 @@
 import express, {type NextFunction, type Request, type Response} from 'express';
 import type {TenantContext} from '../../types.ts';
 import type {ModelsService} from './modelsService.ts';
+import {discoverLocalModelServers} from './discovery.ts';
 import {ModelGatewayError, type ProviderId} from './types.ts';
 
 interface RequestWithTenant extends Request {
@@ -57,6 +58,19 @@ export function createModelsRouter(
       return res.json(service.getProviderCatalog());
     } catch (err) {
       return sendSafeError(res, err, 'PROVIDERS_ERROR', 'Unable to load provider catalog.');
+    }
+  });
+
+  // GET /api/model-intelligence/models/discover (read-only, fixed allowlist, SSRF-guarded)
+  router.get('/discover', readGuard, async (req: RequestWithTenant, res: Response) => {
+    try {
+      resolveTenant(req);
+      const result = await discoverLocalModelServers({
+        guardOptions: service.guardOptions,
+      });
+      return res.json(result);
+    } catch (err) {
+      return sendSafeError(res, err, 'DISCOVERY_ERROR', 'Unable to discover local model servers.');
     }
   });
 
@@ -126,6 +140,10 @@ export function createModelsRouter(
           body.capabilities && typeof body.capabilities === 'object' ? body.capabilities : undefined,
         pricing: body.pricing && typeof body.pricing === 'object' ? body.pricing : undefined,
         limits: body.limits && typeof body.limits === 'object' ? body.limits : undefined,
+        customHttp:
+          body.customHttp && typeof body.customHttp === 'object' && !Array.isArray(body.customHttp)
+            ? body.customHttp
+            : undefined,
         ...actor,
       });
 
@@ -174,6 +192,12 @@ export function createModelsRouter(
             body.capabilities && typeof body.capabilities === 'object' ? body.capabilities : undefined,
           pricing: body.pricing && typeof body.pricing === 'object' ? body.pricing : undefined,
           limits: body.limits && typeof body.limits === 'object' ? body.limits : undefined,
+          customHttp:
+            body.customHttp === null
+              ? null
+              : body.customHttp && typeof body.customHttp === 'object' && !Array.isArray(body.customHttp)
+                ? body.customHttp
+                : undefined,
         },
         actor
       );

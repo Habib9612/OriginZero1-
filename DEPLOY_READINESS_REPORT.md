@@ -94,3 +94,16 @@
 4. **Native CI/container CLIs unavailable locally:** Run `actionlint`, `hadolint`, `docker compose config`, `trivy`, and `osv-scanner` in CI or a local Docker environment.
 5. **`distilabel` in `python-engine/requirements.txt`:** Left out because Docker isn't available here to verify the image build; deterministic template fallback works cleanly in `python-engine/synthesizer.py`.
 6. **Non-blocking note on `litellm` egress:** `litellm` attaches to `originzero_egress` (optional `--profile litellm`) because an upstream model proxy requires outbound API access; `python-engine` and `llamafactory` remain strictly internal-only.
+
+---
+
+## Phase 8 Completion Status (`v0.2.0`, 2026-12-29)
+
+**Status:** **Complete & Verified** (see [`PHASE8_REPORT.md`](./PHASE8_REPORT.md), [`LAUNCH_CHECKLIST.md`](./LAUNCH_CHECKLIST.md), and [`CHANGELOG.md`](./CHANGELOG.md)).
+
+- **Multi-node topology:** Added `docker-compose.prod.yml`, `ops/Caddyfile`, Valkey-backed rate limiter (`ORIGINZERO_VALKEY_RATE_LIMIT`, fail-OPEN to memory), and Valkey watch leader election (`oz:watch:leader`).
+- **Workload isolation:** Added `interactive`, `agent` (per-tenant fairness), and queued `background` lanes with 70/30 default LIVE slot split and counts-only `/api/health.lanes`.
+- **Trust Center & compliance:** Added code-verified `docs/SECURITY.md`, `docs/DATA_HANDLING.md`, `docs/COMPLIANCE_ROADMAP.md`, and public `/trust` page with honest compliance status.
+- **Launch instrumentation & ops:** Added privacy-safe `activation_events` funnel (`025_activation_funnel_events`), admin-only `/api/console/funnel`, `/api/studio/funnel`, and `/api/admin/error-budget`, compact UI panel in `CommercialAdminSection.tsx`, and flag-gated weekly ops digest.
+- **Final verification (`v0.2.0`):** `npm run lint` 0 errors | `npm run build` PASS | `npm test` **308 pass, 0 fail, 4 skipped** | `npm run test:ui` **27/27** | `npm run smoke:deploy` **6/6** | `npx playwright test` **6/6**.
+

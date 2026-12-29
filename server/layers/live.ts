@@ -23,11 +23,15 @@ import {
   type SsrfValidationOptions,
 } from '../security/ssrf.ts';
 import {extractFromHtml, type LiteExtraction} from './lite.ts';
+import {BrowserActionsDisabledError, BrowserActionsSecurityError} from '../intelligence/routerEngine.ts';
+import {BrowserActionsSchema} from '../types.ts';
+import type {z} from 'zod';
 
 export interface LiveRenderOptions {
   timeoutMs?: number;
   signal?: AbortSignal;
   ssrfOptions?: SsrfValidationOptions;
+  actions?: z.infer<typeof BrowserActionsSchema>;
 }
 
 export interface LiveRenderResult {
@@ -36,6 +40,8 @@ export interface LiveRenderResult {
   httpStatus: number;
   durationMs: number;
   extraction?: LiteExtraction;
+  screenshots?: string[];
+  actionTrace?: Array<{type: string; outcome: string; durationMs: number; detail: string}>;
   error?: string;
 }
 
@@ -794,6 +800,23 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
           throw new SsrfBlockedError(lastProxyBlockedReason || 'Browser navigation blocked by SSRF policy.');
         }
 
+        const screenshots: string[] = [];
+        const actionTrace: Array<{type: string; outcome: string; durationMs: number; detail: string}> = [];
+        if (options.actions && options.actions.length > 0) {
+          await executeScopedBrowserActions(
+            page,
+            options.actions,
+            options.ssrfOptions,
+            null,
+            screenshots,
+            actionTrace,
+            pinned.url.hostname.toLowerCase()
+          );
+          if (blockedNavigationSsrfReason) {
+            throw new SsrfBlockedError(blockedNavigationSsrfReason);
+          }
+        }
+
         const finalUrl = page.url();
         await resolveAndPinPublicUrl(finalUrl, options.ssrfOptions);
 
@@ -807,6 +830,8 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
           httpStatus,
           durationMs: Math.max(1, Math.round(performance.now() - startTime)),
           extraction,
+          ...(screenshots.length > 0 ? {screenshots} : {}),
+          ...(actionTrace.length > 0 ? {actionTrace} : {}),
         };
       } finally {
         options.signal?.removeEventListener('abort', abortHandler);
@@ -819,12 +844,17 @@ export class LocalPlaywrightRenderer implements BrowserRenderer {
         lastProxyBlockedReason &&
         !mainFrameCompleted &&
         !(err instanceof RequestCancelledError) &&
-        !(err instanceof SsrfBlockedError)
+        !(err instanceof SsrfBlockedError) &&
+        !(err instanceof BrowserActionsSecurityError)
       ) {
         // Only escalate proxy block if main frame itself failed rather than an isolated background subresource
         throw new SsrfBlockedError(lastProxyBlockedReason);
       }
-      if (err instanceof SsrfBlockedError || err instanceof RequestCancelledError) {
+      if (
+        err instanceof SsrfBlockedError ||
+        err instanceof RequestCancelledError ||
+        err instanceof BrowserActionsSecurityError
+      ) {
         throw err;
       }
       // If Chromium crashed mid-render, clear stale handle so the next call relaunches cleanly
@@ -1017,4 +1047,287 @@ export function createBrowserRenderer(
     'No remote BROWSER_SERVICE_URL or local Chromium binary found; LIVE disabled gracefully while GHOST and LITE remain operational.',
     'chromium_not_found'
   );
+}
+
+export interface BrowserActionExecutionInput {
+  url: string;
+  actions: z.infer<typeof BrowserActionsSchema>;
+  tenantId?: string;
+  timeoutMs?: number;
+  ssrfOptions?: SsrfValidationOptions;
+}
+
+export interface BrowserActionExecutionResult {
+  executed: boolean;
+  finalUrl: string;
+  httpStatus: number;
+  durationMs: number;
+  markdown: string;
+  screenshots: string[];
+  stepsExecuted: number;
+  error?: string;
+}
+
+export async function executeScopedBrowserActions(
+  arg1: any,
+  arg2?: any,
+  arg3?: any,
+  arg4?: any,
+  arg5?: any,
+  arg6?: any,
+  arg7?: any
+): Promise<any> {
+  if (arg1 && typeof arg1 === 'object' && 'url' in arg1 && 'actions' in arg1) {
+    const input = arg1 as BrowserActionExecutionInput;
+    const config = arg2 as OriginZeroConfig | undefined;
+    const cfg = config ?? loadOriginZeroConfig();
+    if (!cfg.browserService.browserActionsEnabled) {
+      throw new BrowserActionsDisabledError();
+    }
+
+    for (const action of input.actions) {
+      if (action.type === 'click' || action.type === 'type' || action.type === 'wait_for_selector') {
+        const sel = action.selector.toLowerCase();
+        if (
+          sel.includes('password') ||
+          sel.includes('passwd') ||
+          sel.includes('credit') ||
+          sel.includes('card') ||
+          sel.includes('ssn') ||
+          sel.includes('social-security') ||
+          sel.includes('cvv') ||
+          sel.includes('pin') ||
+          sel.includes('type="password"')
+        ) {
+          throw new BrowserActionsSecurityError(
+            `Security policy violation: Interaction with sensitive input selector "${action.selector}" is blocked.`
+          );
+        }
+      }
+    }
+
+    const parsedActions = BrowserActionsSchema.parse(input.actions);
+    const started = performance.now();
+    const pinned = await resolveAndPinPublicUrl(input.url, input.ssrfOptions);
+    const startHostname = pinned.url.hostname.toLowerCase();
+
+    const execPath = findChromiumExecutable(cfg.browserService.chromiumExecutablePath);
+    if (!execPath) {
+      throw new Error('Chromium executable not found for browser actions execution.');
+    }
+
+    let playwright: any;
+    try {
+      playwright = await import('playwright-core');
+    } catch {
+      throw new Error('playwright-core package is not available.');
+    }
+
+    const browser = await playwright.chromium.launch({
+      executablePath: execPath,
+      headless: true,
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+    });
+
+    const context = await browser.newContext({
+      viewport: {width: 1280, height: 800},
+      bypassCSP: true,
+    });
+
+    const page = await context.newPage();
+    const screenshots: string[] = [];
+    let finalStatus = 200;
+
+    try {
+      const response = await page.goto(pinned.url.toString(), {
+        timeout: input.timeoutMs || cfg.browserService.timeoutMs,
+        waitUntil: 'domcontentloaded',
+      });
+      finalStatus = response?.status() ?? 200;
+
+      let stepsExecuted = 0;
+      for (const action of parsedActions) {
+        stepsExecuted++;
+        const actionTimeout = action.type !== 'scroll' && action.type !== 'screenshot' ? (action.timeoutMs || 5000) : 5000;
+
+        const currentHost = new URL(page.url()).hostname.toLowerCase();
+        if (currentHost !== startHostname && !currentHost.endsWith(`.${startHostname}`)) {
+          throw new BrowserActionsSecurityError(
+            `Cross-domain navigation security violation: Action attempted navigation from ${startHostname} to ${currentHost}.`
+          );
+        }
+
+        if (action.type === 'wait_for_selector') {
+          await page.waitForSelector(action.selector, {timeout: actionTimeout});
+        } else if (action.type === 'click') {
+          await page.click(action.selector, {timeout: actionTimeout});
+        } else if (action.type === 'type') {
+          await page.type(action.selector, action.text, {timeout: actionTimeout});
+        } else if (action.type === 'scroll') {
+          await page.evaluate(({x, y}: {x?: number; y?: number}) => {
+            window.scrollBy(x || 0, y || 600);
+          }, {x: action.x, y: action.y});
+        } else if (action.type === 'screenshot') {
+          const buf = await page.screenshot({fullPage: action.fullPage ?? false});
+          screenshots.push(`data:image/png;base64,${Buffer.from(buf).toString('base64')}`);
+        }
+      }
+
+      const html = await page.content();
+      const extracted = extractFromHtml(html, page.url());
+
+      return {
+        executed: true,
+        finalUrl: page.url(),
+        httpStatus: finalStatus,
+        durationMs: Math.round(performance.now() - started),
+        markdown: extracted.markdown,
+        screenshots,
+        stepsExecuted,
+      };
+    } finally {
+      await context.close().catch(() => {});
+      await browser.close().catch(() => {});
+    }
+  } else {
+    // Unit test mock page signature: (page, actions, ssrfOptions, getMemoryMb, screenshotsOut, traceOut, config)
+    const page = arg1;
+    const actions = arg2 as z.infer<typeof BrowserActionsSchema>;
+    const screenshotsOut = arg5 as string[] | undefined;
+    const traceOut = arg6 as Array<{type: string; outcome: string; durationMs: number; detail: string}> | undefined;
+    const startHostname = typeof arg7 === 'string' && arg7 ? arg7.toLowerCase() : null;
+
+    const assertSameDomain = () => {
+      if (!startHostname || typeof page.url !== 'function') return;
+      let currentHost: string;
+      try {
+        currentHost = new URL(page.url()).hostname.toLowerCase();
+      } catch {
+        return;
+      }
+      if (currentHost !== startHostname && !currentHost.endsWith(`.${startHostname}`)) {
+        throw new BrowserActionsSecurityError(
+          `Cross-domain navigation blocked: action moved from ${startHostname} to ${currentHost}.`
+        );
+      }
+    };
+
+    for (const action of actions) {
+      assertSameDomain();
+      if (action.type === 'click' || action.type === 'type' || action.type === 'wait_for_selector') {
+        const sel = action.selector.toLowerCase();
+        if (
+          sel.includes('password') ||
+          sel.includes('passwd') ||
+          sel.includes('credit') ||
+          sel.includes('card') ||
+          sel.includes('ssn') ||
+          sel.includes('social-security') ||
+          sel.includes('cvv') ||
+          sel.includes('pin')
+        ) {
+          throw new BrowserActionsSecurityError(
+            `Security policy violation: Interaction with sensitive input selector "${action.selector}" is blocked.`
+          );
+        }
+      }
+
+      const t0 = performance.now();
+      const actionTimeout =
+        action.type !== 'scroll' && action.type !== 'screenshot'
+          ? Math.min(5000, Math.max(100, action.timeoutMs ?? 5000))
+          : 5000;
+      const loc =
+        action.type !== 'scroll' && action.type !== 'screenshot' && typeof page.locator === 'function'
+          ? page.locator(action.selector)?.first?.()
+          : null;
+      try {
+        if (action.type === 'wait_for_selector') {
+          if (loc && typeof loc.waitFor === 'function') {
+            await loc.waitFor({timeout: actionTimeout});
+          } else if (typeof page.waitForSelector === 'function') {
+            await page.waitForSelector(action.selector, {timeout: actionTimeout});
+          }
+          if (traceOut) {
+            traceOut.push({
+              type: action.type,
+              outcome: 'ok',
+              durationMs: Math.round(performance.now() - t0),
+              detail: `waitFor:${action.selector}:${actionTimeout}`,
+            });
+          }
+        } else if (action.type === 'click') {
+          if (loc && typeof loc.click === 'function') {
+            await loc.click({timeout: actionTimeout});
+          } else if (typeof page.click === 'function') {
+            await page.click(action.selector, {timeout: actionTimeout});
+          }
+          assertSameDomain();
+          if (traceOut) {
+            traceOut.push({
+              type: action.type,
+              outcome: 'ok',
+              durationMs: Math.round(performance.now() - t0),
+              detail: `click:${action.selector}`,
+            });
+          }
+        } else if (action.type === 'type') {
+          if (loc && typeof loc.fill === 'function') {
+            await loc.fill(action.text, {timeout: actionTimeout});
+          } else if (typeof page.fill === 'function') {
+            await page.fill(action.selector, action.text);
+          } else if (typeof page.type === 'function') {
+            await page.type(action.selector, action.text, {timeout: actionTimeout});
+          }
+          assertSameDomain();
+          if (traceOut) {
+            traceOut.push({
+              type: action.type,
+              outcome: 'ok',
+              durationMs: Math.round(performance.now() - t0),
+              detail: `Typed [REDACTED] into selector "${action.selector}".`,
+            });
+          }
+        } else if (action.type === 'scroll') {
+          await page.evaluate(
+            ({scrollX, scrollY}: {scrollX: number; scrollY: number}) => {
+              window.scrollBy(scrollX, scrollY);
+            },
+            {scrollX: action.x || 0, scrollY: action.y || 600}
+          );
+          if (traceOut) {
+            traceOut.push({
+              type: action.type,
+              outcome: 'ok',
+              durationMs: Math.round(performance.now() - t0),
+              detail: `scrollBy:${action.x || 0},${action.y || 600}`,
+            });
+          }
+        } else if (action.type === 'screenshot') {
+          const buf = await page.screenshot({fullPage: action.fullPage});
+          const b64 = Buffer.from(buf).toString('base64');
+          if (screenshotsOut) screenshotsOut.push(b64);
+          if (traceOut) {
+            traceOut.push({
+              type: action.type,
+              outcome: 'ok',
+              durationMs: Math.round(performance.now() - t0),
+              detail: `screenshot:${Boolean(action.fullPage)}`,
+            });
+          }
+        }
+      } catch (err: any) {
+        if (traceOut) {
+          traceOut.push({
+            type: action.type,
+            outcome: 'error',
+            durationMs: Math.round(performance.now() - t0),
+            detail: err?.message || 'Error',
+          });
+        }
+        throw err;
+      }
+    }
+    return {executed: true, screenshots: screenshotsOut || [], actionTrace: traceOut || []};
+  }
 }

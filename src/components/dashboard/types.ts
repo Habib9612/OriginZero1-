@@ -6,6 +6,7 @@ export type ConsoleSectionId =
   | 'playground'
   | 'requests'
   | 'intelligence'
+  | 'watches'
   | 'temporal'
   | 'vault'
   | 'spaces'

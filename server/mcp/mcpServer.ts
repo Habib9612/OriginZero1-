@@ -9,12 +9,25 @@ import type {IntelligenceEngine} from '../intelligence/routerEngine.ts';
 import {AuthRegistry, extractBearerOrApiKey} from '../security/auth.ts';
 import type {TenantRateLimiter} from '../security/rateLimiter.ts';
 import {SsrfBlockedError} from '../security/ssrf.ts';
-import type {TenantContext} from '../types.ts';
+import {BrowserActionsSchema, type TenantContext} from '../types.ts';
 import type {TemporalIntelligenceService} from '../temporal/snapshotService.ts';
 import {authorizeKnowledgeAccess} from '../model-intelligence/spaces/accessControl.ts';
 import type {SpacesService} from '../model-intelligence/spaces/spacesService.ts';
 import type {RetrievalService} from '../model-intelligence/retrieval/retrievalService.ts';
 import type {WorkspaceService} from '../model-intelligence/workspace/workspaceService.ts';
+import type {ModelsService} from '../model-intelligence/models/modelsService.ts';
+import type {DistillationService} from '../model-intelligence/distillation/service.ts';
+import type {WatchService} from '../fact-stream/watchService.ts';
+import type {DatasetService} from '../model-intelligence/datasets/datasetService.ts';
+import type {EvaluationService} from '../model-intelligence/evaluation/evaluationService.ts';
+import type {FinetuningService} from '../model-intelligence/finetuning/finetuningService.ts';
+import type {CommercialStore} from '../model-intelligence/commercial/commercialStore.ts';
+import {
+  formatNoProviderModeError,
+  isLocalModelProvider,
+  isMcpExtendedToolsEnabled,
+  isNoProviderMode,
+} from '../model-intelligence/noProviderMode.ts';
 
 export interface McpServerOptions {
   engine: IntelligenceEngine;
@@ -26,6 +39,13 @@ export interface McpServerOptions {
   spacesService?: SpacesService;
   retrievalService?: RetrievalService;
   workspaceService?: WorkspaceService;
+  modelsService?: ModelsService;
+  distillationService?: DistillationService;
+  watchService?: WatchService;
+  datasetService?: DatasetService;
+  evaluationService?: EvaluationService;
+  finetuningService?: FinetuningService;
+  commercialStore?: CommercialStore;
 }
 
 export interface McpAuthenticatedContext {
@@ -160,6 +180,13 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
     spacesService,
     retrievalService,
     workspaceService,
+    modelsService,
+    distillationService,
+    watchService,
+    datasetService,
+    evaluationService,
+    finetuningService,
+    commercialStore,
   } = options;
 
   // Active stateful sessions indexed by sessionId, bound to owning tenant & API key
@@ -246,9 +273,18 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
           .boolean()
           .optional()
           .describe('Include routing decisions and trace steps.'),
+        actions: z
+          .array(z.any())
+          .optional()
+          .describe('Optional list of browser actions (click, type, scroll, wait_for_selector, screenshot).'),
       },
-      async ({url, freshness, mode, include_metadata}) => {
+      async ({url, freshness, mode, include_metadata, actions}) => {
         try {
+          if (actions && actions.length > 0) {
+            if (!engine.config.browserService.browserActionsEnabled) {
+              throw new Error('Browser actions are disabled by platform configuration (ORIGINZERO_BROWSER_ACTIONS_ENABLED=false).');
+            }
+          }
           const parsedUrl = parseHttpUrl(url, false);
           const tenantScope = authContext.orgId || tenantId;
           const allowance = await checkRetrievalAllowance(tenantScope);
@@ -276,8 +312,15 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
             policy,
             maxAgeSeconds,
             allowBrowser,
+            actions: actions as any,
             ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
           });
+
+          if (authContext.orgId) {
+            Promise.resolve(
+              getDatabase().recordOrganizationFirstRetrieval(authContext.orgId, new Date().toISOString())
+            ).catch(() => {});
+          }
 
           return {
             content: [
@@ -294,6 +337,79 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
                     latencyMs: result.latencyMs,
                     reason: result.reason,
                     markdown: result.markdown,
+                    metadata: include_metadata ? result.decision : undefined,
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 1b: browse_url (feature-flagged interactive agent browser primitives on LIVE tier)
+    server.tool(
+      'browse_url',
+      'Run bounded interactive browser actions (click, type, scroll, wait_for_selector, screenshot) on a URL using the isolated LIVE tier. Disabled unless ORIGINZERO_BROWSER_ACTIONS_ENABLED=true.',
+      {
+        url: z.string().trim().min(1).max(2048).describe('Target URL to open (http:// or https://).'),
+        actions: BrowserActionsSchema.describe('Ordered list of up to 10 bounded browser actions (timeout capped at 5000ms).'),
+        include_metadata: z
+          .boolean()
+          .optional()
+          .describe('Include routing decisions and trace steps.'),
+      },
+      async ({url, actions, include_metadata}) => {
+        try {
+          if (!engine.config.browserService.browserActionsEnabled) {
+            throw new Error('Browser actions are disabled by platform configuration (ORIGINZERO_BROWSER_ACTIONS_ENABLED=false).');
+          }
+          const parsedUrl = parseHttpUrl(url, false);
+          const tenantScope = authContext.orgId || tenantId;
+          const allowance = await checkRetrievalAllowance(tenantScope);
+          if (!allowance.allowed) {
+            throw new Error(allowance.reason || 'Retrieval quota or subscription limit exceeded.');
+          }
+
+          const result = await engine.retrieve({
+            tenantId,
+            tenantConcurrencyLimit: concurrencyLimit,
+            projectId,
+            apiKeyId,
+            url: parsedUrl.toString(),
+            policy: 'balanced',
+            bypassCache: true,
+            allowBrowser: true,
+            actions,
+            ssrfOptions: allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+          });
+
+          if (authContext.orgId) {
+            Promise.resolve(
+              getDatabase().recordOrganizationFirstRetrieval(authContext.orgId, new Date().toISOString())
+            ).catch(() => {});
+          }
+
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(
+                  {
+                    requestId: result.requestId,
+                    url: result.url,
+                    httpStatus: result.httpStatus,
+                    selectedLayer: result.selectedLayer,
+                    cacheStatus: result.cacheStatus,
+                    qualityScore: result.qualityScore,
+                    latencyMs: result.latencyMs,
+                    reason: result.reason,
+                    markdown: result.markdown,
+                    screenshots: result.screenshots,
                     metadata: include_metadata ? result.decision : undefined,
                   },
                   null,
@@ -1074,6 +1190,577 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
       }
     );
 
+    // TOOL 18: invoke_model (Phase 9 — invoke a tenant's connected BYOM/local/custom_http model)
+    server.tool(
+      'invoke_model',
+      'Invoke a connected model registered in this workspace via OriginZero Model Studio (supports OpenAI, Anthropic, Gemini, Ollama, OpenAI-compatible, and custom_http). Requires a passing test-connection.',
+      {
+        modelId: z.string().trim().min(1).max(128).describe('Connected model ID (mdl_...).'),
+        prompt: z.string().trim().min(1).max(16000).describe('Prompt to send to the model.'),
+        maxTokens: z.number().int().min(1).max(8192).optional().describe('Optional maximum output tokens.'),
+      },
+      async ({modelId, prompt, maxTokens}) => {
+        try {
+          if (!modelsService) {
+            throw new Error('Model Gateway service is not enabled on this deployment.');
+          }
+          if (rateLimiter) {
+            const rl = await rateLimiter.checkAsync(`invoke_model:${tenantId}`);
+            if (!rl.allowed) {
+              throw new Error('Rate limit exceeded for this workspace.');
+            }
+          }
+          const model = await modelsService.getModel(tenantId, modelId);
+          if (!model) {
+            throw new Error('Model not found or access denied for this workspace.');
+          }
+          if (isNoProviderMode() && !isLocalModelProvider(model.provider)) {
+            const errPayload = formatNoProviderModeError(`invoke_model on provider "${model.provider}"`);
+            return {
+              isError: true,
+              content: [{type: 'text', text: JSON.stringify(errPayload, null, 2)}],
+            };
+          }
+          if (model.lastTestStatus !== 'ok') {
+            throw new Error(
+              `Model "${model.displayName}" has not passed a connection test yet. Run test-connection before invoking via MCP.`
+            );
+          }
+          const {response} = await modelsService.complete({
+            tenantId,
+            modelId,
+            messages: [{role: 'user', content: prompt}],
+            maxOutputTokens: maxTokens,
+          });
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(
+                  {
+                    text: response.content,
+                    modelId: model.modelId,
+                    latencyMs: response.latencyMs,
+                    provider: response.provider,
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // TOOL 19: create_distillation_job (Phase 10 — Distillation Bridge)
+    server.tool(
+      'create_distillation_job',
+      'Create a Distillation Bridge job to generate a grounded, governance-pending training dataset from a verified Knowledge Space or dataset using a connected teacher model. Requires ORIGINZERO_DISTILLATION_ENABLED=true.',
+      {
+        teacherModelId: z.string().trim().min(1).max(128).describe('Connected teacher model ID (mdl_...).'),
+        sourceSpaceId: z.string().trim().min(1).max(128).optional().describe('Source Knowledge Space ID (spc_...). Provide either sourceSpaceId or sourceDatasetId.'),
+        sourceDatasetId: z.string().trim().min(1).max(128).optional().describe('Source governed dataset ID (ds_...). Provide either sourceSpaceId or sourceDatasetId.'),
+        taskType: z.enum(['instruction', 'chat', 'qa']).describe('Distillation task template type.'),
+        targetRecordCount: z.number().int().min(1).max(10000).describe('Target number of records to generate.'),
+        studentName: z.string().trim().min(1).max(128).optional().describe('Optional student model/dataset name.'),
+        autoTrain: z.boolean().optional().describe('Automatically submit LLaMA-Factory fine-tuning when enabled and records are approved.'),
+        autoEval: z.boolean().optional().describe('Automatically run student vs teacher evaluation after training.'),
+      },
+      async ({
+        teacherModelId,
+        sourceSpaceId,
+        sourceDatasetId,
+        taskType,
+        targetRecordCount,
+        studentName,
+        autoTrain,
+        autoEval,
+      }) => {
+        try {
+          if (!distillationService || !distillationService.isEnabled()) {
+            throw new Error(
+              'Distillation bridge is disabled on this deployment. Set ORIGINZERO_DISTILLATION_ENABLED=true to enable.'
+            );
+          }
+          if (rateLimiter) {
+            const rl = await rateLimiter.checkAsync(`create_distillation_job:${tenantId}`);
+            if (!rl.allowed) {
+              throw new Error('Rate limit exceeded for this workspace.');
+            }
+          }
+          const job = await distillationService.createJob({
+            tenantId,
+            projectId,
+            teacherModelId,
+            sourceSpaceId: sourceSpaceId ?? null,
+            sourceDatasetId: sourceDatasetId ?? null,
+            taskType,
+            targetRecordCount,
+            studentName,
+            autoTrain: Boolean(autoTrain),
+            autoEval: Boolean(autoEval),
+          });
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(
+                  {
+                    jobId: job.jobId,
+                    status: job.status,
+                    statusUrl: `/api/model-intelligence/distillation/jobs/${job.jobId}`,
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err) {
+          throw new Error(toSafeToolErrorMessage(err));
+        }
+      }
+    );
+
+    // PHASE 11 EXTENDED PLATFORM TOOLS (behind ORIGINZERO_MCP_EXTENDED_TOOLS=true)
+    if (isMcpExtendedToolsEnabled()) {
+      const formatMcpError = (err: unknown, fallbackCode = 'MCP_TOOL_ERROR') => {
+        const message = toSafeToolErrorMessage(err);
+        const code =
+          err && typeof err === 'object' && 'code' in err && typeof (err as any).code === 'string'
+            ? (err as any).code
+            : fallbackCode;
+        return {
+          isError: true,
+          content: [{type: 'text' as const, text: JSON.stringify({error: message, code}, null, 2)}],
+        };
+      };
+
+      const checkToolQuota = async (toolName: string) => {
+        if (rateLimiter) {
+          const rl = await rateLimiter.checkAsync(`${toolName}:${tenantId}`);
+          if (!rl.allowed) {
+            const err = new Error('Rate limit exceeded for this workspace.') as Error & {code?: string};
+            err.code = 'RATE_LIMITED';
+            throw err;
+          }
+        }
+      };
+
+      // EXT 1: watch_topic
+      server.tool(
+        'watch_topic',
+        'Subscribe to a fact-delta watch for a topic and source URLs using the existing WatchService (enforces maxWatches quota).',
+        {
+          topic: z.string().trim().min(1).max(300).describe('Topic label to watch.'),
+          sources: z.array(z.string().trim().min(1).max(2048)).max(10).optional().describe('Source HTTP(S) URLs to monitor for changes.'),
+          cadence: z.enum(['hourly', 'daily', 'weekly']).optional().describe('Check cadence (default daily).'),
+        },
+        async ({topic, sources, cadence}) => {
+          try {
+            await checkToolQuota('watch_topic');
+            if (!watchService) {
+              return formatMcpError(Object.assign(new Error('Watch service is not enabled on this deployment.'), {code: 'SERVICE_UNAVAILABLE'}));
+            }
+            const url = sources?.[0];
+            if (!url) {
+              return formatMcpError(
+                Object.assign(new Error('At least one source HTTP(S) URL is required in sources[] to create a watch.'), {
+                  code: 'VALIDATION_ERROR',
+                })
+              );
+            }
+            const created = await watchService.createWatch({
+              tenantId,
+              projectId,
+              url,
+              watchType: 'topic',
+              label: topic,
+              topicQuery: topic,
+              cadence: cadence ?? 'daily',
+            });
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify(
+                    {
+                      watchId: created.watch.watchId,
+                      status: created.watch.status,
+                      nextCheckAt: created.watch.target?.nextCheckAt ?? null,
+                    },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            };
+          } catch (err) {
+            return formatMcpError(err, 'WATCH_CREATE_FAILED');
+          }
+        }
+      );
+
+      // EXT 2: get_fact_deltas
+      server.tool(
+        'get_fact_deltas',
+        'Retrieve recent signed fact-delta records with provenance certificate verification status.',
+        {
+          watchId: z.string().trim().min(1).max(128).optional().describe('Optional watch ID (wtc_...).'),
+          since: z.string().trim().min(1).max(64).optional().describe('Optional ISO-8601 timestamp lower bound.'),
+          limit: z.number().int().min(1).max(200).optional().describe('Maximum deltas to return (default 25).'),
+        },
+        async ({watchId, since, limit}) => {
+          try {
+            await checkToolQuota('get_fact_deltas');
+            if (!watchService) {
+              return formatMcpError(Object.assign(new Error('Watch service is not enabled on this deployment.'), {code: 'SERVICE_UNAVAILABLE'}));
+            }
+            const deltas = watchId
+              ? await watchService.listDeltasForWatch(tenantId, watchId, {since, limit: limit ?? 25})
+              : await watchService.store.listDeltasForTenant(tenantId, {since, limit: limit ?? 25});
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify(
+                    {
+                      deltas: deltas.map((d) => ({
+                        ...d,
+                        provenanceCertificate: {
+                          hmac: d.certificateHmac,
+                          verified: watchService.verifyDelta(d),
+                        },
+                      })),
+                    },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            };
+          } catch (err) {
+            return formatMcpError(err, 'FACT_DELTAS_ERROR');
+          }
+        }
+      );
+
+      // EXT 3: query_knowledge_space
+      server.tool(
+        'query_knowledge_space',
+        'Run governed hybrid retrieval over a specific Knowledge Space and return ranked chunks with citations.',
+        {
+          spaceId: z.string().trim().min(1).max(128).describe('Knowledge Space ID (spc_...).'),
+          query: z.string().trim().min(1).max(2000).describe('Search query.'),
+          topK: z.number().int().min(1).max(25).optional().describe('Maximum results to return (default 8).'),
+        },
+        async ({spaceId, query, topK}) => {
+          try {
+            await checkToolQuota('query_knowledge_space');
+            if (!retrievalService) {
+              return formatMcpError(Object.assign(new Error('Retrieval service is not enabled on this deployment.'), {code: 'SERVICE_UNAVAILABLE'}));
+            }
+            const res = await retrievalService.search({
+              tenantId,
+              projectId,
+              apiKeyId: authContext.apiKeyId,
+              authMode: authContext.authMode,
+              query,
+              spaceIds: [spaceId],
+              mode: 'hybrid',
+              topK: topK ?? 8,
+            });
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify(
+                    {
+                      retrievalId: res.retrievalId,
+                      spaceId,
+                      total: res.total,
+                      results: res.results.map((r) => ({
+                        chunkId: r.chunkId,
+                        document: r.document,
+                        score: r.retrieval.score,
+                        text: r.text,
+                        evidence: r.evidence,
+                        isTrainingBlocked: r.isTrainingBlocked,
+                      })),
+                    },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            };
+          } catch (err) {
+            return formatMcpError(err, 'RETRIEVAL_ERROR');
+          }
+        }
+      );
+
+      // EXT 4: generate_dataset (records ALWAYS enter as pending_review — never auto-approved)
+      server.tool(
+        'generate_dataset',
+        'Generate a new governed dataset from a Knowledge Space. All records enter as pending_review and require human approval.',
+        {
+          spaceId: z.string().trim().min(1).max(128).describe('Source Knowledge Space ID (spc_...).'),
+          format: z.enum(['instruction', 'chat', 'qa']).optional().describe('Dataset format (default instruction).'),
+          maxRecords: z.number().int().min(1).max(500).optional().describe('Maximum records to generate (default 25).'),
+        },
+        async ({spaceId, format, maxRecords}) => {
+          try {
+            await checkToolQuota('generate_dataset');
+            if (!datasetService) {
+              return formatMcpError(Object.assign(new Error('Dataset service is not enabled on this deployment.'), {code: 'SERVICE_UNAVAILABLE'}));
+            }
+            const datasetType = format === 'qa' ? 'qa' : 'instruction';
+            const ds = await datasetService.createDataset({
+              tenantId,
+              projectId,
+              name: `MCP Generated (${format ?? 'instruction'})`,
+              description: `Generated via MCP generate_dataset from space ${spaceId}. Records pending human review.`,
+              datasetType,
+            });
+            const drafts = await datasetService.generator.generateFromSpace({
+              tenantId,
+              spaceId,
+              datasetType,
+              maxRecords: maxRecords ?? 25,
+            });
+            const governed = drafts.filter(
+              (d) => !d.sourceMetadata.isTrainingBlocked && d.sourceMetadata.governanceState === 'INCLUDED'
+            );
+            const version = await datasetService.store.createVersion({
+              datasetId: ds.datasetId,
+              tenantId,
+              versionNumber: 1,
+              recordCount: governed.length,
+              manifest: {
+                generator: 'OriginZero MCP generate_dataset',
+                spaceId,
+                format: format ?? 'instruction',
+                autoApproved: false,
+                generatedAt: new Date().toISOString(),
+              },
+            });
+            for (const d of governed) {
+              await datasetService.store.saveRecord({
+                datasetId: ds.datasetId,
+                versionId: version.versionId,
+                tenantId,
+                externalId: d.externalId,
+                prompt: d.prompt,
+                completion: d.completion,
+                context: d.context,
+                sourceUrl: d.sourceUrl ?? null,
+                sourceFactId: d.sourceFactId ?? null,
+                sourceMetadata: d.sourceMetadata as unknown as Record<string, unknown>,
+                qualityScores: d.qualityScores,
+                validationStatus: 'pending_review',
+                reviewNotes: 'Generated via MCP — requires human approval before training export.',
+              });
+            }
+            await datasetService.store.updateDatasetStatus(tenantId, ds.datasetId, 'ready');
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify(
+                    {
+                      datasetId: ds.datasetId,
+                      versionId: version.versionId,
+                      recordCount: governed.length,
+                      validationStatus: 'pending_review',
+                    },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            };
+          } catch (err) {
+            return formatMcpError(err, 'DATASET_GENERATE_FAILED');
+          }
+        }
+      );
+
+      // EXT 5: run_evaluation
+      server.tool(
+        'run_evaluation',
+        'Run the evaluation suite against a connected model using a governed dataset version.',
+        {
+          modelId: z.string().trim().min(1).max(128).describe('Connected model ID (mdl_...).'),
+          suiteId: z.string().trim().min(1).max(128).optional().describe('Optional dataset/suite ID to evaluate against.'),
+        },
+        async ({modelId, suiteId}) => {
+          try {
+            await checkToolQuota('run_evaluation');
+            if (!evaluationService || !datasetService) {
+              return formatMcpError(Object.assign(new Error('Evaluation service is not enabled on this deployment.'), {code: 'SERVICE_UNAVAILABLE'}));
+            }
+            let targetDatasetId = suiteId?.trim() || '';
+            if (!targetDatasetId) {
+              const allDatasets = await datasetService.listDatasets(tenantId, projectId);
+              targetDatasetId = allDatasets[0]?.datasetId ?? '';
+            }
+            if (!targetDatasetId) {
+              return formatMcpError(Object.assign(new Error('No dataset found for evaluation. Provide suiteId or generate a dataset first.'), {code: 'DATASET_NOT_FOUND'}));
+            }
+            const versions = await datasetService.store.listVersions(tenantId, targetDatasetId);
+            if (!versions[0]) {
+              return formatMcpError(Object.assign(new Error('Dataset has no versions to evaluate.'), {code: 'VERSION_NOT_FOUND'}));
+            }
+            const run = await evaluationService.runEvaluation({
+              tenantId,
+              projectId,
+              name: `MCP Eval (${modelId})`,
+              datasetId: targetDatasetId,
+              versionId: versions[0].versionId,
+              modelId,
+            });
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify({evalRunId: run.runId, status: run.status}, null, 2),
+                },
+              ],
+            };
+          } catch (err) {
+            return formatMcpError(err, 'EVALUATION_FAILED');
+          }
+        }
+      );
+
+      // EXT 7: submit_finetune
+      server.tool(
+        'submit_finetune',
+        'Submit a fine-tuning job for a connected model and governed dataset via the existing FinetuningService.',
+        {
+          modelId: z.string().trim().min(1).max(128).describe('Connected base model ID (mdl_...).'),
+          datasetId: z.string().trim().min(1).max(128).describe('Approved dataset ID (ds_...).'),
+          method: z.enum(['lora', 'qlora', 'full']).optional().describe('Training method hint (default lora).'),
+        },
+        async ({modelId, datasetId, method}) => {
+          try {
+            await checkToolQuota('submit_finetune');
+            if (!finetuningService) {
+              return formatMcpError(Object.assign(new Error('Fine-tuning service is not enabled on this deployment.'), {code: 'SERVICE_UNAVAILABLE'}));
+            }
+            if (isNoProviderMode() && modelsService) {
+              const model = await modelsService.getModel(tenantId, modelId);
+              if (model && !isLocalModelProvider(model.provider)) {
+                return {
+                  isError: true,
+                  content: [{type: 'text', text: JSON.stringify(formatNoProviderModeError(`submit_finetune on provider "${model.provider}"`), null, 2)}],
+                };
+              }
+            }
+            const job = await finetuningService.createJob({
+              tenantId,
+              projectId,
+              modelId,
+              datasetId,
+              suffix: method ? `mcp-${method}` : 'mcp-lora',
+            });
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify({jobId: job.jobId, status: job.status}, null, 2),
+                },
+              ],
+            };
+          } catch (err) {
+            return formatMcpError(err, 'FINETUNE_SUBMIT_FAILED');
+          }
+        }
+      );
+
+      // EXT 8: get_platform_status
+      server.tool(
+        'get_platform_status',
+        'Return a self-describing capability, quota, and resource snapshot for the calling tenant.',
+        {},
+        async () => {
+          try {
+            await checkToolQuota('get_platform_status');
+            let planCode = 'FREE';
+            let maxWatches = 5;
+            let monthlyRequests = 0;
+            if (commercialStore) {
+              try {
+                const sub = await commercialStore.getOrCreateSubscription(tenantId);
+                planCode = sub.planCode;
+                const plan = await commercialStore.getPlan(sub.planCode);
+                if (plan) {
+                  maxWatches = plan.maxWatches ?? 5;
+                  monthlyRequests = plan.includedRequests ?? 0;
+                }
+              } catch {
+                // Best-effort plan lookup
+              }
+            }
+            const watches = watchService ? await watchService.listWatches(tenantId, projectId).catch(() => []) : [];
+            const datasets = datasetService ? await datasetService.listDatasets(tenantId, projectId).catch(() => []) : [];
+            let staleCount = 0;
+            if (datasetService) {
+              for (const ds of datasets.slice(0, 20)) {
+                const summary = await datasetService.getStalenessSummary(tenantId, ds.datasetId).catch(() => null);
+                if (summary && summary.staleRecords > 0) staleCount += 1;
+              }
+            }
+            const models = modelsService ? await modelsService.listModels(tenantId, {includeDisabled: false}).catch(() => []) : [];
+            const localModels = models.filter((m) => isLocalModelProvider(m.provider)).length;
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify(
+                    {
+                      planCode,
+                      quotas: {
+                        maxWatches,
+                        monthlyRequestLimit: monthlyRequests,
+                      },
+                      watches: {
+                        active: watches.filter((w) => w.status === 'active').length,
+                        max: maxWatches,
+                      },
+                      datasets: {
+                        count: datasets.length,
+                        staleCount,
+                      },
+                      models: {
+                        connected: models.length,
+                        local: localModels,
+                      },
+                      features: {
+                        watches: Boolean(watchService),
+                        distillation: Boolean(distillationService?.isEnabled()),
+                        browserActions: engine.browserRenderer.mode !== 'disabled',
+                        mcpExtendedTools: isMcpExtendedToolsEnabled(),
+                        noProviderMode: isNoProviderMode(),
+                      },
+                    },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            };
+          } catch (err) {
+            return formatMcpError(err, 'PLATFORM_STATUS_ERROR');
+          }
+        }
+      );
+    }
+
     // RESOURCES
     server.resource(
       'capabilities',
@@ -1146,7 +1833,36 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
               role: 'user',
               content: {
                 type: 'text',
-                text: `Please research ${url} by calling the OriginZero retrieve_url and extract_structured_data tools. Analyze the extracted contents, source freshness, and main topics.`,
+                text: `Please research ${url} by calling the OriginZero retrieve_url and extract_structured_data tools. Analyze the extracted contents, source freshness, and main topics. If extended MCP tools are enabled, you may also call watch_topic to track future fact deltas or query_knowledge_space to cross-check internal evidence.`,
+              },
+            },
+          ],
+        };
+      }
+    );
+
+    server.prompt(
+      'train_local_model',
+      'Walk through the end-to-end local model training loop: query_knowledge_space -> generate_dataset -> submit_finetune -> run_evaluation.',
+      {
+        spaceId: z.string().trim().min(1).max(128).describe('Source Knowledge Space ID (spc_...).'),
+        modelId: z.string().trim().min(1).max(128).describe('Target local base model ID (mdl_...).'),
+        topic: z.string().trim().min(1).max(200).optional().describe('Focus query/topic for verifying space coverage.'),
+      },
+      async ({spaceId, modelId, topic}) => {
+        return {
+          messages: [
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text: [
+                  `Walk through training a local model (${modelId}) from Knowledge Space ${spaceId}:`,
+                  `1. Call query_knowledge_space with spaceId "${spaceId}" and query "${topic || 'key domain concepts'}" to verify approved evidence exists.`,
+                  `2. Call generate_dataset with spaceId "${spaceId}" and format "instruction". Remind the user that generated records enter as pending_review and must be approved before export.`,
+                  `3. Once approved records exist, call submit_finetune with modelId "${modelId}", the generated datasetId, and method "lora".`,
+                  `4. Call run_evaluation with modelId "${modelId}" and the datasetId to record quality metrics.`,
+                ].join('\n'),
               },
             },
           ],

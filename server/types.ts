@@ -19,6 +19,43 @@ export const PolicyModeSchema = z.enum([
   'max_freshness',
 ]);
 
+export const BrowserActionItemSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('click'),
+    selector: z.string().trim().min(1).max(256),
+    timeoutMs: z.number().int().min(100).max(5000).optional(),
+  }),
+  z.object({
+    type: z.literal('type'),
+    selector: z.string().trim().min(1).max(256),
+    text: z.string().min(1).max(1000),
+    timeoutMs: z.number().int().min(100).max(5000).optional(),
+  }),
+  z.object({
+    type: z.literal('scroll'),
+    y: z.number().int().min(-50000).max(50000).optional(),
+    x: z.number().int().min(-50000).max(50000).optional(),
+  }),
+  z.object({
+    type: z.literal('wait_for_selector'),
+    selector: z.string().trim().min(1).max(256),
+    timeoutMs: z.number().int().min(100).max(5000).optional(),
+  }),
+  z.object({
+    type: z.literal('screenshot'),
+    fullPage: z.boolean().optional(),
+  }),
+]);
+
+export const BrowserActionsSchema = z.array(BrowserActionItemSchema).min(1).max(10);
+
+export const BrowserActionsRequestSchema = z.object({
+  url: z.string().trim().min(1, 'Enter a valid URL starting with https:// or http://.').max(2048),
+  actions: BrowserActionsSchema,
+  policy: PolicyModeSchema.default('max_freshness'),
+  projectId: z.string().trim().max(64).optional(),
+});
+
 export const RetrieveRequestSchema = z.object({
   url: z.string().trim().min(1, 'Enter a valid URL starting with https:// or http://.').max(2048),
   policy: PolicyModeSchema.default('balanced'),
@@ -26,6 +63,7 @@ export const RetrieveRequestSchema = z.object({
   allowBrowser: z.boolean().optional(),
   maxAgeSeconds: z.number().int().min(0).max(86400).optional(),
   projectId: z.string().trim().max(64).optional(),
+  actions: BrowserActionsSchema.optional(),
 });
 
 export const CacheInvalidateSchema = z.object({
@@ -114,6 +152,8 @@ export interface RetrievalResult {
   contentHash: string;
   contentType: string;
   cacheControl: string;
+  headers?: Record<string, string>;
+  screenshots?: string[];
   steps: TraceStep[];
   decision: DecisionRecord;
   markdown: string;

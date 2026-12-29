@@ -1,0 +1,14 @@
+# OriginZero multi-node production load balancer (Caddy).
+# Replace :80 with your domain name (e.g. originzero.yourcompany.com) for automatic TLS.
+
+:80 {
+  encode zstd gzip
+
+  reverse_proxy app-1:3000 app-2:3000 {
+    lb_policy least_conn
+    health_uri /api/health
+    health_interval 15s
+    health_timeout 5s
+    fail_duration 30s
+  }
+}

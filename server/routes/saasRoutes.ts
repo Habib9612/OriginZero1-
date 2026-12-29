@@ -25,6 +25,8 @@ import type {TenantRateLimiter} from '../security/rateLimiter.ts';
 import {SsrfBlockedError} from '../security/ssrf.ts';
 import type {TemporalIntelligenceService} from '../temporal/snapshotService.ts';
 import type {TemporalSeverity} from '../temporal/types.ts';
+import type {WatchService} from '../fact-stream/watchService.ts';
+import {fireAndForgetFunnelEvent} from '../observability/activationFunnel.ts';
 import type {TenantContext} from '../types.ts';
 
 type RequestWithTenant = Request & {tenant?: TenantContext};
@@ -123,6 +125,8 @@ export function createSaasRouter(deps: {
   allowLoopbackForTests?: boolean;
   getActiveSessionsCount?: () => number;
   temporalService?: TemporalIntelligenceService;
+  watchService?: WatchService;
+  factStreamEnabled?: boolean;
 }) {
   const router = withAsyncSafety(express.Router());
   const {
@@ -134,6 +138,8 @@ export function createSaasRouter(deps: {
     allowLoopbackForTests,
     getActiveSessionsCount,
     temporalService,
+    watchService,
+    factStreamEnabled,
   } = deps;
 
   // =========================================================================
@@ -174,6 +180,7 @@ export function createSaasRouter(deps: {
       });
     }
 
+    fireAndForgetFunnelEvent(result.organization.orgId, 'signup');
     res.setHeader(
       'Set-Cookie',
       serializeSessionCookie(result.sessionToken, result.expiresInSeconds, req)
@@ -1027,16 +1034,7 @@ export function createSaasRouter(deps: {
     const proto = req.protocol === 'https' ? 'https' : 'http';
     const baseUrl = config.billing.appPublicUrl || (safeHost ? `${proto}://${safeHost}` : '');
 
-    return res.json({
-      status: 'operational',
-      endpoint: '/mcp',
-      fullEndpoint: `${baseUrl}/mcp`,
-      protocolVersion: '2024-11-05',
-      transport: 'streamable_http',
-      transportsSupported: ['streamable_http', 'http_jsonrpc'],
-      activeSessions: getActiveSessionsCount ? getActiveSessionsCount() : 0,
-      toolsCount: 11,
-      tools: [
+    const baseTools = [
         {
           name: 'retrieve_url',
           description:
@@ -1125,7 +1123,49 @@ export function createSaasRouter(deps: {
           description: 'Retrieve full immutable details, hashes, metadata, and content for a snapshot ID.',
           parameters: [{name: 'snapshot_id', type: 'string', required: true, description: 'Snapshot ID (snp_...)'}],
         },
-      ],
+      ];
+
+    const watchTools = factStreamEnabled && watchService
+      ? [
+          {
+            name: 'watch_source',
+            description: 'Subscribe to a URL or topic in the Fact-Delta Stream to receive signed fact deltas.',
+            parameters: [
+              {name: 'url', type: 'string', required: true, description: 'Target URL to watch'},
+              {name: 'label', type: 'string', required: false, description: 'Optional label'},
+              {name: 'cadence', type: 'string', required: false, description: 'realtime, hourly, daily, weekly, or adaptive'},
+              {name: 'selector', type: 'string', required: false, description: 'Optional field/regex selector'},
+            ],
+          },
+          {
+            name: 'list_watches',
+            description: 'List active Fact-Delta Stream watches for the workspace.',
+            parameters: [],
+          },
+          {
+            name: 'get_fact_deltas',
+            description: 'Fetch signed FactDelta updates for a watch ID.',
+            parameters: [
+              {name: 'watch_id', type: 'string', required: true, description: 'Watch ID (fw_...)'},
+              {name: 'since', type: 'string', required: false, description: 'ISO timestamp cursor'},
+              {name: 'limit', type: 'number', required: false, description: 'Max deltas (default 25)'},
+            ],
+          },
+        ]
+      : [];
+
+    const tools = [...baseTools, ...watchTools];
+
+    return res.json({
+      status: 'operational',
+      endpoint: '/mcp',
+      fullEndpoint: `${baseUrl}/mcp`,
+      protocolVersion: '2024-11-05',
+      transport: 'streamable_http',
+      transportsSupported: ['streamable_http', 'http_jsonrpc'],
+      activeSessions: getActiveSessionsCount ? getActiveSessionsCount() : 0,
+      toolsCount: tools.length,
+      tools,
     });
   });
 
@@ -1651,6 +1691,52 @@ export function createSaasRouter(deps: {
           }
           const durationMs = Math.round(performance.now() - startTime);
           return res.json({ok: true, toolName, durationMs, result: snapshot});
+        }
+
+        if (factStreamEnabled && watchService && toolName === 'watch_source') {
+          const url = String(args.url || '').trim();
+          if (!url) return res.status(400).json({error: 'url parameter is required', code: 'INVALID_ARGUMENT'});
+          validateHttpUrlInput(url, false);
+          const tenantScope = tenant.orgId || tenantId;
+          const result = await watchService.createWatch({
+            tenantId: tenantScope,
+            projectId: effectiveProjectId,
+            url,
+            label: typeof args.label === 'string' && args.label.trim() ? args.label.trim() : undefined,
+            cadence:
+              typeof args.cadence === 'string' &&
+              ['realtime', 'hourly', 'daily', 'weekly', 'adaptive'].includes(args.cadence)
+                ? (args.cadence as any)
+                : 'adaptive',
+            selectorSpec:
+              typeof args.selector === 'string' && args.selector.trim()
+                ? {regex: args.selector.trim()}
+                : null,
+            checkImmediately: args.check_immediately !== false,
+          });
+          fireAndForgetFunnelEvent(tenantScope, 'first_watch');
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({ok: true, toolName, durationMs, result});
+        }
+
+        if (factStreamEnabled && watchService && toolName === 'list_watches') {
+          const tenantScope = tenant.orgId || tenantId;
+          const watches = await watchService.listWatches(tenantScope, effectiveProjectId);
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({ok: true, toolName, durationMs, result: {watches}});
+        }
+
+        if (factStreamEnabled && watchService && toolName === 'get_fact_deltas') {
+          const watchId = String(args.watch_id || '').trim();
+          if (!watchId) {
+            return res.status(400).json({error: 'watch_id is required', code: 'INVALID_ARGUMENT'});
+          }
+          const tenantScope = tenant.orgId || tenantId;
+          const since = typeof args.since === 'string' && args.since.trim() ? args.since.trim() : undefined;
+          const limit = args.limit !== undefined ? Math.max(1, Math.min(100, Number(args.limit))) : 25;
+          const deltas = await watchService.listDeltasForWatch(tenantScope, watchId, {since, limit});
+          const durationMs = Math.round(performance.now() - startTime);
+          return res.json({ok: true, toolName, durationMs, result: {deltas}});
         }
 
         return res.status(400).json({error: `Unknown tool: ${toolName}`, code: 'UNKNOWN_TOOL'});

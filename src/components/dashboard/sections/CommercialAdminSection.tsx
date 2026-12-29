@@ -10,6 +10,9 @@ export function CommercialAdminSection() {
   const [providers, setProviders] = useState<any[]>([]);
   const [paymentEvents, setPaymentEvents] = useState<any[]>([]);
   const [selectedOrgDiag, setSelectedOrgDiag] = useState<any | null>(null);
+  const [consoleFunnel, setConsoleFunnel] = useState<{steps: Array<{step: string; count: number; conversionFromSignupPct: number}>} | null>(null);
+  const [studioFunnel, setStudioFunnel] = useState<{steps: Array<{step: string; count: number; conversionFromSignupPct: number}>} | null>(null);
+  const [errorBudget, setErrorBudget] = useState<{windows: {'1h': {totalRequests: number; status5xx: number; error5xxRatePct: number; totalGuardTriggers: number}; '24h': {totalRequests: number; status5xx: number; error5xxRatePct: number; totalGuardTriggers: number}}} | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -30,16 +33,22 @@ export function CommercialAdminSection() {
     setLoading(true);
     setError(null);
     try {
-      const [orgsRes, plansRes, provRes, evtRes] = await Promise.all([
+      const [orgsRes, plansRes, provRes, evtRes, cFunnel, sFunnel, errBud] = await Promise.all([
         apiRequest<{ organizations: any[] }>('/api/commercial/admin/organizations'),
         apiRequest<{ plans: any[] }>('/api/commercial/plans'),
         apiRequest<{ providers: any[] }>('/api/commercial/admin/payment-providers'),
         apiRequest<{ paymentEvents: any[] }>('/api/commercial/admin/payment-events'),
+        apiRequest<any>('/api/console/funnel').catch(() => null),
+        apiRequest<any>('/api/studio/funnel').catch(() => null),
+        apiRequest<any>('/api/admin/error-budget').catch(() => null),
       ]);
       setOrgs(orgsRes.organizations || []);
       setPlans(plansRes.plans || []);
       setProviders(provRes.providers || []);
       setPaymentEvents(evtRes.paymentEvents || []);
+      setConsoleFunnel(cFunnel);
+      setStudioFunnel(sFunnel);
+      setErrorBudget(errBud);
       if (orgsRes.organizations?.length > 0 && !overrideOrgId) {
         const firstId = orgsRes.organizations[0].orgId;
         setOverrideOrgId(firstId);
@@ -414,6 +423,55 @@ export function CommercialAdminSection() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {(consoleFunnel || studioFunnel || errorBudget) && (
+        <div className="rounded-xl border border-border bg-card p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-semibold text-foreground">
+              Activation &amp; Error Budget
+            </h3>
+            {errorBudget && (
+              <div className="flex flex-wrap gap-4 font-mono text-[11px] text-muted-foreground tabular-nums">
+                <span>1h 5xx: {errorBudget.windows['1h'].error5xxRatePct}% ({errorBudget.windows['1h'].status5xx}/{errorBudget.windows['1h'].totalRequests})</span>
+                <span>24h 5xx: {errorBudget.windows['24h'].error5xxRatePct}% ({errorBudget.windows['24h'].status5xx}/{errorBudget.windows['24h'].totalRequests})</span>
+                <span>Guards (24h): {errorBudget.windows['24h'].totalGuardTriggers}</span>
+              </div>
+            )}
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {consoleFunnel && (
+              <div className="rounded-lg border border-border/70 bg-secondary/20 p-4">
+                <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Agent Console Funnel
+                </div>
+                <div className="mt-2 space-y-1.5 text-xs">
+                  {consoleFunnel.steps.map((s) => (
+                    <div key={s.step} className="flex items-center justify-between font-mono tabular-nums">
+                      <span className="text-foreground">{s.step}</span>
+                      <span className="text-muted-foreground">{s.count} ({s.conversionFromSignupPct}%)</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {studioFunnel && (
+              <div className="rounded-lg border border-border/70 bg-secondary/20 p-4">
+                <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Model Studio Funnel
+                </div>
+                <div className="mt-2 space-y-1.5 text-xs">
+                  {studioFunnel.steps.map((s) => (
+                    <div key={s.step} className="flex items-center justify-between font-mono tabular-nums">
+                      <span className="text-foreground">{s.step}</span>
+                      <span className="text-muted-foreground">{s.count} ({s.conversionFromSignupPct}%)</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

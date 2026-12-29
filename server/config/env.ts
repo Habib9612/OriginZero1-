@@ -25,6 +25,7 @@ export interface OriginZeroConfig {
     cacheTtlSeconds: number;
     maxEntries: number;
     maxBytes: number;
+    rateLimitEnabled: boolean;
     fallbackMode: 'memory_lru';
   };
   auth: {
@@ -59,6 +60,7 @@ export interface OriginZeroConfig {
   };
   browserService: {
     enabled: boolean;
+    browserActionsEnabled: boolean;
     url: string | null;
     token: string | null;
     timeoutMs: number;
@@ -101,6 +103,13 @@ export interface OriginZeroConfig {
     evalRegressionThresholdPct: number;
     syntheticDataEnabled: boolean;
     finetuningEnabled: boolean;
+  };
+  workloadIsolation: {
+    interactiveMaxConcurrent: number;
+    agentMaxConcurrent: number;
+    backgroundMaxConcurrent: number;
+    liveInteractiveAgentRatioPct: number;
+    backgroundQueueLimit: number;
   };
 }
 
@@ -334,6 +343,7 @@ export function loadOriginZeroConfig(
       cacheTtlSeconds: clampInt(env.ORIGINZERO_CACHE_TTL_SECONDS, 300, 10, 86400),
       maxEntries: clampInt(env.ORIGINZERO_CACHE_MAX_ENTRIES, 1000, 50, 25000),
       maxBytes: clampInt(env.ORIGINZERO_CACHE_MAX_MB, 64, 4, 1024) * 1024 * 1024,
+      rateLimitEnabled: parseBooleanFlag(env.ORIGINZERO_VALKEY_RATE_LIMIT, true),
       fallbackMode: 'memory_lru',
     },
     auth: {
@@ -374,6 +384,10 @@ export function loadOriginZeroConfig(
     },
     browserService: {
       enabled: browserEnabled,
+      browserActionsEnabled: parseBooleanFlag(
+        env.ORIGINZERO_BROWSER_ACTIONS_ENABLED ?? env.ORIGINZERO_BROWSER_ACTIONS,
+        false
+      ),
       url: sanitizeOptionalHttpUrl(env.BROWSER_SERVICE_URL),
       token: env.BROWSER_SERVICE_TOKEN?.trim() || null,
       timeoutMs: clampInt(env.BROWSER_SERVICE_TIMEOUT_MS, 8000, 2000, 30000),
@@ -423,6 +437,13 @@ export function loadOriginZeroConfig(
       evalRegressionThresholdPct: clampInt(env.EVAL_REGRESSION_THRESHOLD_PCT, 5, 0, 100),
       syntheticDataEnabled: parseBooleanFlag(env.SYNTHETIC_DATA_ENABLED, false),
       finetuningEnabled: parseBooleanFlag(env.ORIGINZERO_FINETUNING_ENABLED, false),
+    },
+    workloadIsolation: {
+      interactiveMaxConcurrent: clampInt(env.ORIGINZERO_LANE_INTERACTIVE_MAX, 24, 1, 256),
+      agentMaxConcurrent: clampInt(env.ORIGINZERO_LANE_AGENT_MAX, 16, 1, 256),
+      backgroundMaxConcurrent: clampInt(env.ORIGINZERO_LANE_BACKGROUND_MAX, 8, 1, 128),
+      liveInteractiveAgentRatioPct: clampInt(env.ORIGINZERO_LIVE_INTERACTIVE_AGENT_RATIO_PCT, 70, 50, 95),
+      backgroundQueueLimit: clampInt(env.ORIGINZERO_LANE_BACKGROUND_QUEUE_LIMIT, 64, 1, 1024),
     },
   };
 }

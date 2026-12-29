@@ -19,8 +19,11 @@ import {
   Wand2,
 } from 'lucide-react';
 import { apiRequest } from '@/src/lib/apiClient';
+import { SPDX_LICENSE_OPTIONS } from '@/src/lib/spdxLicenses';
 import { DEFAULT_STUDIO_CAPABILITIES, fetchStudioCapabilities, type StudioCapabilities } from '@/src/lib/studioCapabilities';
 import { cn } from '@/src/lib/utils';
+import { TierBadge } from '@/src/components/shared/tier-badge';
+import { DistillationSection } from './DistillationSection';
 
 type ExportFormat = 'jsonl' | 'instruction' | 'chat' | 'qa' | 'evaluation' | 'manifest';
 type DatasetSplit = 'train' | 'val' | 'all';
@@ -68,6 +71,37 @@ const FINETUNE_PROVIDERS: Array<{
   },
 ];
 
+interface DatasetFreshnessSummary {
+  score: number;
+  staleCount: number;
+  totalCount: number;
+  oldestRecordAge: number | null;
+  oldestStaleSince?: string | null;
+  lastComputedAt: string;
+}
+
+type DatasetLicenseSummary = Record<string, number> & {
+  unknown: number;
+};
+
+interface DatasetVerificationCriterion {
+  met: boolean;
+  detail: string;
+}
+
+interface DatasetVerificationStatus {
+  verified: boolean;
+  verifiedAt: string | null;
+  qualityThreshold: number;
+  criteria: {
+    freshness: DatasetVerificationCriterion;
+    provenance: DatasetVerificationCriterion;
+    licensing: DatasetVerificationCriterion;
+    governance: DatasetVerificationCriterion;
+    quality: DatasetVerificationCriterion;
+  };
+}
+
 interface DatasetRecord {
   datasetId: string;
   name: string;
@@ -77,6 +111,11 @@ interface DatasetRecord {
   latestVersionNumber?: number;
   recordCount?: number;
   approvedCount?: number;
+  freshnessScore?: number | null;
+  freshness?: DatasetFreshnessSummary;
+  licenseSummary?: DatasetLicenseSummary;
+  verification?: DatasetVerificationStatus;
+  verifiedAt?: string | null;
   createdAt: string;
 }
 
@@ -104,6 +143,10 @@ interface DatasetItemRecord {
   };
   validationStatus: 'approved' | 'rejected' | 'pending_review' | 'flagged';
   generationSource?: 'space' | 'synthetic';
+  sourceLicense?: string | null;
+  licenseSource?: 'declared' | 'inferred' | 'manual' | 'unknown';
+  retrievedAt?: string | null;
+  contentHash?: string | null;
 }
 
 interface KnowledgeSpace {
@@ -229,6 +272,7 @@ export function TrainingStudioSection() {
   const [evalRuns, setEvalRuns] = useState<EvaluationRun[]>([]);
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [capabilities, setCapabilities] = useState<StudioCapabilities>(DEFAULT_STUDIO_CAPABILITIES);
+  const [studioTab, setStudioTab] = useState<'datasets' | 'distillation'>('datasets');
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -240,10 +284,20 @@ export function TrainingStudioSection() {
   const [datasetType, setDatasetType] = useState('qa');
 
   const [activeDatasetId, setActiveDatasetId] = useState<string | null>(null);
+  const [activeDatasetDetail, setActiveDatasetDetail] = useState<DatasetRecord | null>(null);
   const [versions, setVersions] = useState<DatasetVersion[]>([]);
   const [activeVersionId, setActiveVersionId] = useState<string | null>(null);
   const [records, setRecords] = useState<DatasetItemRecord[]>([]);
   const [submitting, setSubmitting] = useState(false);
+
+  // Phase 12 freshness, license, and verification state
+  const [freshnessDetail, setFreshnessDetail] = useState<DatasetFreshnessSummary | null>(null);
+  const [licenseSummary, setLicenseSummary] = useState<DatasetLicenseSummary | null>(null);
+  const [verificationDetail, setVerificationDetail] = useState<DatasetVerificationStatus | null>(null);
+  const [licenseFilter, setLicenseFilter] = useState<string>('all');
+  const [bulkLicenseChoice, setBulkLicenseChoice] = useState<string>('MIT');
+  const [bulkLicensing, setBulkLicensing] = useState(false);
+  const [reRetrieving, setReRetrieving] = useState(false);
 
   const [selectedSpaceIds, setSelectedSpaceIds] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
@@ -385,27 +439,41 @@ export function TrainingStudioSection() {
     };
   }, [finetuneJobs]);
 
-  const loadDatasetDetail = useCallback(async (datasetId: string) => {
+  const loadDatasetDetail = useCallback(async (datasetId: string, overrideLicenseFilter?: string) => {
     try {
-      const res = await apiRequest<{ dataset: DatasetRecord; versions: DatasetVersion[] }>(
-        `/api/model-intelligence/datasets/${datasetId}`
-      );
+      const res = await apiRequest<{
+        dataset: DatasetRecord;
+        versions: DatasetVersion[];
+        freshness?: DatasetFreshnessSummary;
+        licenseSummary?: DatasetLicenseSummary;
+        verification?: DatasetVerificationStatus;
+      }>(`/api/model-intelligence/datasets/${datasetId}`);
+      setActiveDatasetDetail(res.dataset ?? null);
+      setFreshnessDetail(res.freshness ?? res.dataset?.freshness ?? null);
+      setLicenseSummary(res.licenseSummary ?? res.dataset?.licenseSummary ?? null);
+      setVerificationDetail(res.verification ?? res.dataset?.verification ?? null);
       setVersions(res.versions ?? []);
       const latestVer = res.versions?.[0]?.versionId;
       setActiveVersionId(latestVer ?? null);
       if (latestVer) {
+        const effFilter = overrideLicenseFilter ?? licenseFilter;
+        const licenseQuery = effFilter && effFilter !== 'all' ? `&license=${encodeURIComponent(effFilter)}` : '';
         const recRes = await apiRequest<{ records: DatasetItemRecord[] }>(
-          `/api/model-intelligence/datasets/${datasetId}/records?versionId=${latestVer}`
+          `/api/model-intelligence/datasets/${datasetId}/records?versionId=${latestVer}${licenseQuery}`
         );
         setRecords(recRes.records ?? []);
       } else {
         setRecords([]);
       }
     } catch {
+      setActiveDatasetDetail(null);
+      setFreshnessDetail(null);
+      setLicenseSummary(null);
+      setVerificationDetail(null);
       setVersions([]);
       setRecords([]);
     }
-  }, []);
+  }, [licenseFilter]);
 
   useEffect(() => {
     if (activeDatasetId) {
@@ -547,9 +615,71 @@ export function TrainingStudioSection() {
         body: JSON.stringify({ validationStatus: status }),
       });
       setRecords((prev) => prev.map((r) => (r.recordId === recordId ? { ...r, validationStatus: status } : r)));
+      await loadDatasetDetail(activeDatasetId);
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update record status.');
+    }
+  };
+
+  const handleUpdateRecordLicense = async (recordId: string, sourceLicense: string) => {
+    if (!activeDatasetId) return;
+    setError(null);
+    try {
+      await apiRequest(`/api/model-intelligence/datasets/${activeDatasetId}/records/${recordId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ sourceLicense: sourceLicense || null }),
+      });
+      setNotice(sourceLicense ? `Record license updated to ${sourceLicense}.` : 'Record license cleared.');
+      await loadDatasetDetail(activeDatasetId);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update record license.');
+    }
+  };
+
+  const handleBulkSetLicense = async () => {
+    if (!activeDatasetId) return;
+    setBulkLicensing(true);
+    setError(null);
+    try {
+      const res = await apiRequest<{ updatedCount: number; licenseSummary: DatasetLicenseSummary }>(
+        `/api/model-intelligence/datasets/${activeDatasetId}/records/set-license`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ sourceLicense: bulkLicenseChoice || null }),
+        }
+      );
+      setLicenseSummary(res.licenseSummary);
+      setNotice(`Applied ${bulkLicenseChoice} license to ${res.updatedCount} record(s).`);
+      await loadDatasetDetail(activeDatasetId);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to apply bulk license.');
+    } finally {
+      setBulkLicensing(false);
+    }
+  };
+
+  const handleReRetrieveStale = async () => {
+    if (!activeDatasetId) return;
+    setReRetrieving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await apiRequest<{ refreshedCount: number; refreshedUrls: string[] }>(
+        `/api/model-intelligence/datasets/${activeDatasetId}/re-retrieve`,
+        { method: 'POST' }
+      );
+      setNotice(
+        `Re-retrieved ${res.refreshedCount} stale record(s) into a new version as pending_review.`
+      );
+      await loadDatasetDetail(activeDatasetId);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to re-retrieve stale records.');
+    } finally {
+      setReRetrieving(false);
     }
   };
 
@@ -738,6 +868,51 @@ export function TrainingStudioSection() {
         </div>
       </div>
 
+      {/* Studio Mode Tabs */}
+      <div role="tablist" aria-label="Training Studio sections" className="flex items-center gap-1 border-b border-border">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={studioTab === 'datasets'}
+          onClick={() => setStudioTab('datasets')}
+          className={cn(
+            'border-b-2 px-3.5 py-2 text-xs font-medium transition-colors',
+            studioTab === 'datasets'
+              ? 'border-foreground text-foreground'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          )}
+        >
+          Datasets & Training
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={studioTab === 'distillation'}
+          onClick={() => setStudioTab('distillation')}
+          className={cn(
+            'border-b-2 px-3.5 py-2 text-xs font-medium transition-colors',
+            studioTab === 'distillation'
+              ? 'border-foreground text-foreground'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          )}
+        >
+          Distillation
+        </button>
+      </div>
+
+      {studioTab === 'distillation' ? (
+        <DistillationSection
+          capabilities={capabilities}
+          datasets={datasets}
+          spaces={spaces}
+          models={models}
+          onOpenDataset={(datasetId) => {
+            setActiveDatasetId(datasetId);
+            setStudioTab('datasets');
+          }}
+        />
+      ) : (
+        <>
       {error && (
         <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -834,36 +1009,73 @@ export function TrainingStudioSection() {
             </div>
           ) : (
             <div className="space-y-2">
-              {datasets.map((d) => (
-                <button
-                  key={d.datasetId}
-                  type="button"
-                  onClick={() => setActiveDatasetId(d.datasetId)}
-                  className={cn(
-                    'w-full text-left rounded-xl border p-4 transition-all',
-                    activeDatasetId === d.datasetId
-                      ? 'border-indigo-400 bg-indigo-50/40 shadow-subtle'
-                      : 'border-border bg-white hover:bg-slate-50'
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-foreground">{d.name}</span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-600">
-                      {d.datasetType}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
-                    {d.description || 'No description'}
-                  </p>
-                  <div className="mt-3 flex items-center justify-between font-mono text-[10px] text-muted-foreground">
-                    <span>Records: {d.recordCount ?? 0}</span>
-                    <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 font-semibold">
-                      Approved: {d.approvedCount ?? 0}
-                    </span>
-                    <span>v{d.latestVersionNumber ?? 1}</span>
-                  </div>
-                </button>
-              ))}
+              {datasets.map((d) => {
+                const freshnessScore = d.freshness?.score ?? d.freshnessScore;
+                const showFreshnessChip =
+                  capabilities.datasetFreshness && typeof freshnessScore === 'number';
+                const isVerified =
+                  capabilities.verifiedDatasets && Boolean(d.verifiedAt || d.verification?.verified);
+                const freshnessChipClass =
+                  typeof freshnessScore === 'number'
+                    ? freshnessScore >= 80
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : freshnessScore >= 50
+                        ? 'border-amber-200 bg-amber-50 text-amber-800'
+                        : 'border-rose-200 bg-rose-50 text-rose-800'
+                    : '';
+                return (
+                  <button
+                    key={d.datasetId}
+                    type="button"
+                    onClick={() => {
+                      setLicenseFilter('all');
+                      setActiveDatasetId(d.datasetId);
+                    }}
+                    className={cn(
+                      'w-full text-left rounded-xl border p-4 transition-all',
+                      activeDatasetId === d.datasetId
+                        ? 'border-indigo-400 bg-indigo-50/40 shadow-subtle'
+                        : 'border-border bg-white hover:bg-slate-50'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-foreground">{d.name}</span>
+                      <div className="flex items-center gap-1.5">
+                        {isVerified && (
+                          <span
+                            data-testid="verified-dataset-badge"
+                            className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800"
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                            Verified
+                          </span>
+                        )}
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-600">
+                          {d.datasetType}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
+                      {d.description || 'No description'}
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[10px] text-muted-foreground">
+                      <span>Records: {d.recordCount ?? 0}</span>
+                      {showFreshnessChip && (
+                        <span
+                          data-testid="freshness-score-chip"
+                          className={cn('rounded border px-1.5 py-0.5 font-semibold', freshnessChipClass)}
+                        >
+                          Freshness: {freshnessScore}%
+                        </span>
+                      )}
+                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 font-semibold">
+                        Approved: {d.approvedCount ?? 0}
+                      </span>
+                      <span>v{d.latestVersionNumber ?? 1}</span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -927,10 +1139,226 @@ export function TrainingStudioSection() {
                 </div>
               </div>
 
+              {/* Phase 12: Verified Dataset Badge & Criteria Checklist */}
+              {capabilities.verifiedDatasets && (
+                <div
+                  data-testid="dataset-verification-panel"
+                  className="rounded-xl border border-border bg-[#F8FAFC] p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-xs font-semibold text-foreground">Verified Training Data Status</h3>
+                      {verificationDetail?.verified ? (
+                        <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Verified
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                          Not verified yet
+                        </span>
+                      )}
+                    </div>
+                    {verificationDetail?.verifiedAt && (
+                      <span className="font-mono text-[10px] text-muted-foreground">
+                        Earned: {new Date(verificationDetail.verifiedAt).toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                  {!verificationDetail ? (
+                    <div className="text-xs text-muted-foreground">
+                      Verification status will evaluate once dataset records are available.
+                    </div>
+                  ) : (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {(
+                        [
+                          { key: 'freshness', label: 'Freshness >= 80' },
+                          { key: 'provenance', label: '100% Provenance' },
+                          { key: 'licensing', label: '100% Known SPDX License' },
+                          { key: 'governance', label: '100% Approved Governance' },
+                          { key: 'quality', label: `Avg Quality >= ${verificationDetail.qualityThreshold}` },
+                        ] as const
+                      ).map((item) => {
+                        const c = verificationDetail.criteria[item.key];
+                        return (
+                          <div
+                            key={item.key}
+                            className={cn(
+                              'flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs',
+                              c.met
+                                ? 'border-emerald-200 bg-emerald-50/50 text-emerald-900'
+                                : 'border-rose-200 bg-rose-50/50 text-rose-900'
+                            )}
+                          >
+                            {c.met ? (
+                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                            ) : (
+                              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+                            )}
+                            <div className="min-w-0">
+                              <div className="font-semibold">{item.label}</div>
+                              <div className="text-[11px] opacity-85">{c.detail}</div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Phase 12: Dataset Freshness Panel */}
+              {capabilities.datasetFreshness && (
+                <div
+                  data-testid="dataset-freshness-panel"
+                  className="rounded-xl border border-border bg-[#F8FAFC] p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-xs font-semibold text-foreground">Dataset Freshness</h3>
+                      {freshnessDetail && (
+                        <span
+                          className={cn(
+                            'rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold',
+                            freshnessDetail.score >= 80
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              : freshnessDetail.score >= 50
+                                ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                : 'border-rose-200 bg-rose-50 text-rose-800'
+                          )}
+                        >
+                          {freshnessDetail.score}/100
+                        </span>
+                      )}
+                      <TierBadge label="EDGE" />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={reRetrieving || !freshnessDetail || freshnessDetail.staleCount === 0}
+                      onClick={() => void handleReRetrieveStale()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <RefreshCw className={cn('h-3.5 w-3.5', reRetrieving && 'animate-spin')} />
+                      {reRetrieving ? 'Re-retrieving...' : 'Re-retrieve stale records'}
+                    </button>
+                  </div>
+                  {!freshnessDetail || freshnessDetail.totalCount === 0 ? (
+                    <div className="text-xs text-muted-foreground">
+                      No records evaluated yet. Generate a dataset version to track source freshness.
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <div>
+                        {freshnessDetail.staleCount > 0 ? (
+                          <span className="font-medium text-rose-700">
+                            {freshnessDetail.staleCount} record{freshnessDetail.staleCount === 1 ? '' : 's'} stale
+                            {freshnessDetail.oldestStaleSince
+                              ? ` since ${new Date(freshnessDetail.oldestStaleSince).toLocaleDateString()}`
+                              : ''}
+                          </span>
+                        ) : (
+                          <span className="font-medium text-emerald-700">
+                            All {freshnessDetail.totalCount} records fresh against source deltas and watch cadence.
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-mono text-[10px]">
+                        Checked: {new Date(freshnessDetail.lastComputedAt).toLocaleTimeString()}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Phase 12: License Tracking Panel */}
+              {capabilities.licenseTracking && (
+                <div
+                  data-testid="dataset-license-panel"
+                  className="rounded-xl border border-border bg-[#F8FAFC] p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-xs font-semibold text-foreground">License Attribution (SPDX)</h3>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <label className="inline-flex items-center gap-1.5">
+                        <span className="text-muted-foreground">Filter:</span>
+                        <select
+                          aria-label="Filter records by license"
+                          value={licenseFilter}
+                          onChange={(e) => {
+                            const next = e.target.value;
+                            setLicenseFilter(next);
+                            if (activeDatasetId) {
+                              void loadDatasetDetail(activeDatasetId, next);
+                            }
+                          }}
+                          className="rounded border border-border bg-white px-2 py-1 text-xs"
+                        >
+                          <option value="all">All licenses</option>
+                          <option value="unknown">Unknown only</option>
+                          {Object.keys(licenseSummary ?? {})
+                            .filter((k) => k !== 'unknown')
+                            .map((spdx) => (
+                              <option key={spdx} value={spdx}>
+                                {spdx} ({licenseSummary?.[spdx]})
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          aria-label="Bulk SPDX license"
+                          value={bulkLicenseChoice}
+                          onChange={(e) => setBulkLicenseChoice(e.target.value)}
+                          className="rounded border border-border bg-white px-2 py-1 text-xs"
+                        >
+                          {SPDX_LICENSE_OPTIONS.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.id} — {opt.name}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={bulkLicensing || records.length === 0}
+                          onClick={() => void handleBulkSetLicense()}
+                          className="rounded-lg bg-foreground px-2.5 py-1 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
+                        >
+                          {bulkLicensing ? 'Applying...' : 'Apply to all'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  {licenseSummary && Object.keys(licenseSummary).length > 0 ? (
+                    <div className="flex flex-wrap gap-2 font-mono text-[10px]">
+                      {Object.entries(licenseSummary).map(([k, count]) => (
+                        <span
+                          key={k}
+                          className={cn(
+                            'rounded border px-2 py-0.5',
+                            k === 'unknown' && count > 0
+                              ? 'border-amber-200 bg-amber-50 text-amber-800'
+                              : 'border-border bg-white text-foreground'
+                          )}
+                        >
+                          {k}: {count}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-xs text-muted-foreground">
+                      No license breakdown available until records are generated.
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Export Controls: 6 formats + split selector + ratio slider */}
               <div className="rounded-xl border border-border bg-[#F8FAFC] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="text-xs font-semibold text-foreground">Export Dataset ({approvedRecordCount} approved)</h3>
+                  <h3 className="text-xs font-semibold text-foreground">
+                    Export Dataset ({approvedRecordCount} approved{activeDatasetDetail?.name ? ` · ${activeDatasetDetail.name}` : ''})
+                  </h3>
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     <label className="inline-flex items-center gap-1.5">
                       <span className="text-muted-foreground">Split:</span>
@@ -1037,13 +1465,13 @@ export function TrainingStudioSection() {
 
                 {records.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-                    No records generated in this version yet. Select Knowledge Spaces above and click Generate.
+                    No records match the current filter in this version.
                   </div>
                 ) : (
                   <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
                     {records.map((r) => (
                       <div key={r.recordId} className="rounded-xl border border-border bg-[#F8FAFC] p-3 text-xs space-y-2">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="truncate font-mono text-[10px] text-muted-foreground">{r.externalId}</span>
                             {r.generationSource === 'synthetic' && (
@@ -1051,8 +1479,28 @@ export function TrainingStudioSection() {
                                 synthetic
                               </span>
                             )}
+                            {capabilities.licenseTracking && (
+                              <span className="rounded border border-border bg-white px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                                {r.sourceLicense || 'unknown'} ({r.licenseSource ?? 'unknown'})
+                              </span>
+                            )}
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {capabilities.licenseTracking && (
+                              <select
+                                aria-label={`License for ${r.externalId}`}
+                                value={r.sourceLicense ?? ''}
+                                onChange={(e) => void handleUpdateRecordLicense(r.recordId, e.target.value)}
+                                className="rounded border border-border bg-white px-2 py-0.5 text-[11px]"
+                              >
+                                <option value="">Unknown license</option>
+                                {SPDX_LICENSE_OPTIONS.map((opt) => (
+                                  <option key={opt.id} value={opt.id}>
+                                    {opt.id}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
                             <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] text-brand-accent">
                               Quality: {r.qualityScores.overallScore}/100
                             </span>
@@ -1579,6 +2027,8 @@ export function TrainingStudioSection() {
             </div>
           </form>
         </div>
+      )}
+        </>
       )}
     </div>
   );

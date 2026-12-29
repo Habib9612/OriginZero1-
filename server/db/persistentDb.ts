@@ -127,6 +127,24 @@ export class PersistentDatabase implements IDatabase {
         PRIMARY KEY (tenant_id, date)
       );
 
+      CREATE TABLE IF NOT EXISTS reflex_strategies (
+        strategy_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        intent_shape_hash TEXT NOT NULL,
+        domain TEXT NOT NULL,
+        strategy_json TEXT NOT NULL,
+        success_count INTEGER NOT NULL DEFAULT 0,
+        failure_count INTEGER NOT NULL DEFAULT 0,
+        avg_latency_ms INTEGER NOT NULL DEFAULT 0,
+        avg_quality INTEGER NOT NULL DEFAULT 0,
+        last_verified_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(tenant_id, intent_shape_hash)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_reflex_strategies_tenant_domain ON reflex_strategies(tenant_id, domain);
+
       CREATE TABLE IF NOT EXISTS sir_domain_profiles (
         domain_key TEXT PRIMARY KEY,
         tenant_scope TEXT NOT NULL,
@@ -271,6 +289,7 @@ export class PersistentDatabase implements IDatabase {
         slug TEXT UNIQUE NOT NULL,
         owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
         product_intent TEXT CHECK (product_intent IS NULL OR product_intent IN ('agents', 'models')),
+        first_retrieval_at TEXT,
         created_at TEXT NOT NULL
       );
 
@@ -553,6 +572,9 @@ export class PersistentDatabase implements IDatabase {
     if (!orgCols.has('product_intent')) {
       this.db.exec(`ALTER TABLE organizations ADD COLUMN product_intent TEXT`);
     }
+    if (!orgCols.has('first_retrieval_at')) {
+      this.db.exec(`ALTER TABLE organizations ADD COLUMN first_retrieval_at TEXT`);
+    }
     // One-time defensive cleanup for pre-existing databases upgraded via ALTER TABLE
     this.db.exec(
       `UPDATE organizations SET product_intent = NULL WHERE product_intent IS NOT NULL AND product_intent NOT IN ('agents', 'models')`
@@ -622,10 +644,11 @@ export class PersistentDatabase implements IDatabase {
               slug TEXT NOT NULL,
               owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
               product_intent TEXT CHECK (product_intent IS NULL OR product_intent IN ('agents', 'models')),
+              first_retrieval_at TEXT,
               created_at TEXT NOT NULL
             );
-            INSERT INTO organizations_fk (org_id, name, slug, owner_user_id, product_intent, created_at)
-            SELECT org_id, name, slug, owner_user_id, NULL, created_at
+            INSERT INTO organizations_fk (org_id, name, slug, owner_user_id, product_intent, first_retrieval_at, created_at)
+            SELECT org_id, name, slug, owner_user_id, NULL, NULL, created_at
             FROM organizations
             WHERE owner_user_id IN (SELECT id FROM users);
             DROP TABLE organizations;
@@ -2286,6 +2309,7 @@ export class PersistentDatabase implements IDatabase {
     slug: string;
     ownerUserId: string;
     productIntent: 'agents' | 'models' | null;
+    firstRetrievalAt: string | null;
     createdAt: string;
   } | null {
     const row = this.db
@@ -2298,7 +2322,99 @@ export class PersistentDatabase implements IDatabase {
       slug: row.slug,
       ownerUserId: row.owner_user_id,
       productIntent: row.product_intent === 'agents' || row.product_intent === 'models' ? row.product_intent : null,
+      firstRetrievalAt: row.first_retrieval_at ?? null,
       createdAt: row.created_at,
+    };
+  }
+
+  recordOrganizationFirstRetrieval(orgId: string, timestampIso: string): boolean {
+    const res = this.db
+      .prepare(
+        `UPDATE organizations
+         SET first_retrieval_at = ?
+         WHERE org_id = ? AND first_retrieval_at IS NULL`
+      )
+      .run(timestampIso, orgId);
+    return res.changes > 0;
+  }
+
+  getActivationSummary(): {
+    totalOrganizations: number;
+    activatedOrganizations: number;
+    activationRatePct: number;
+    medianTimeToFirstRetrievalSeconds: number | null;
+    recentOrganizations: Array<{
+      orgId: string;
+      name: string;
+      slug: string;
+      productIntent: 'agents' | 'models' | null;
+      createdAt: string;
+      firstRetrievalAt: string | null;
+      timeToFirstRetrievalSeconds: number | null;
+    }>;
+  } {
+    const rows = this.db
+      .prepare(
+        `SELECT org_id, name, slug, product_intent, created_at, first_retrieval_at
+         FROM organizations
+         ORDER BY created_at DESC`
+      )
+      .all() as Array<{
+        org_id: string;
+        name: string;
+        slug: string;
+        product_intent: string | null;
+        created_at: string;
+        first_retrieval_at: string | null;
+      }>;
+
+    const totalOrganizations = rows.length;
+    const durations: number[] = [];
+    const mapped = rows.map((r) => {
+      let timeToFirstRetrievalSeconds: number | null = null;
+      if (r.first_retrieval_at && r.created_at) {
+        const diffMs = Date.parse(r.first_retrieval_at) - Date.parse(r.created_at);
+        if (Number.isFinite(diffMs) && diffMs >= 0) {
+          timeToFirstRetrievalSeconds = Math.round(diffMs / 1000);
+          durations.push(timeToFirstRetrievalSeconds);
+        }
+      }
+      return {
+        orgId: r.org_id,
+        name: r.name,
+        slug: r.slug,
+        productIntent:
+          r.product_intent === 'agents' || r.product_intent === 'models'
+            ? (r.product_intent as 'agents' | 'models')
+            : null,
+        createdAt: r.created_at,
+        firstRetrievalAt: r.first_retrieval_at ?? null,
+        timeToFirstRetrievalSeconds,
+      };
+    });
+
+    const activatedOrganizations = rows.filter((r) => Boolean(r.first_retrieval_at)).length;
+    const activationRatePct =
+      totalOrganizations > 0
+        ? Math.round((activatedOrganizations / totalOrganizations) * 1000) / 10
+        : 0;
+
+    let medianTimeToFirstRetrievalSeconds: number | null = null;
+    if (durations.length > 0) {
+      durations.sort((a, b) => a - b);
+      const mid = Math.floor(durations.length / 2);
+      medianTimeToFirstRetrievalSeconds =
+        durations.length % 2 === 1
+          ? durations[mid]
+          : Math.round((durations[mid - 1] + durations[mid]) / 2);
+    }
+
+    return {
+      totalOrganizations,
+      activatedOrganizations,
+      activationRatePct,
+      medianTimeToFirstRetrievalSeconds,
+      recentOrganizations: mapped.slice(0, 50),
     };
   }
 

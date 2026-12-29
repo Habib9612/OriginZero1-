@@ -9,7 +9,15 @@ export type ProviderId =
   | 'openai_compatible'
   | 'ollama'
   | 'litellm'
-  | 'llamafactory';
+  | 'llamafactory'
+  | 'custom_http';
+
+export interface CustomHttpConfig {
+  requestTemplate: string;
+  responsePath: string;
+  headers?: Record<string, string>;
+  method?: 'POST';
+}
 
 export interface ProviderDescriptor {
   id: ProviderId;
@@ -69,6 +77,7 @@ export interface ModelCompletionRequest {
   endpointUrl?: string | null;
   apiKey?: string | null;
   maxResponseBytes?: number;
+  customHttp?: CustomHttpConfig | null;
 }
 
 export interface ModelCompletionResponse {
@@ -97,6 +106,7 @@ export interface ModelProvider {
     modelName: string;
     endpointUrl?: string | null;
     apiKey?: string | null;
+    customHttp?: CustomHttpConfig | null;
   }): {valid: boolean; error?: string};
   testConnection(request: {
     modelName: string;
@@ -104,7 +114,8 @@ export interface ModelProvider {
     apiKey?: string | null;
     timeoutMs?: number;
     signal?: AbortSignal;
-  }): Promise<{ok: boolean; latencyMs: number; error?: string}>;
+    customHttp?: CustomHttpConfig | null;
+  }): Promise<{ok: boolean; latencyMs: number; error?: string; preview?: string}>;
   complete(request: ModelCompletionRequest): Promise<ModelCompletionResponse>;
   stream(request: ModelCompletionRequest): AsyncGenerator<ModelStreamChunk, void, unknown>;
 }
@@ -146,6 +157,7 @@ export interface ModelConfigRecord {
   capabilities: ModelCapabilities;
   pricing: ModelPricing;
   limits: ModelLimits;
+  customHttp?: CustomHttpConfig | null;
   lastTestedAt: string | null;
   lastTestStatus: 'ok' | 'error' | null;
   lastTestError: string | null;

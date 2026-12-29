@@ -174,6 +174,24 @@ export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
       sql: loadMigrationFile(path.join('migrations', '021_model_studio_oss_integrations.up.sql')),
       downSql: loadMigrationFile(path.join('migrations', '021_model_studio_oss_integrations.down.sql')),
     },
+    {
+      version: 24,
+      name: '024_reflex_and_provenance',
+      sql: loadMigrationFile(path.join('migrations', '024_reflex_and_provenance.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '024_reflex_and_provenance.down.sql')),
+    },
+    {
+      version: 26,
+      name: '026_distillation_jobs',
+      sql: loadMigrationFile(path.join('migrations', '026_distillation_jobs.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '026_distillation_jobs.down.sql')),
+    },
+    {
+      version: 27,
+      name: '027_dataset_freshness_license_verification',
+      sql: loadMigrationFile(path.join('migrations', '027_dataset_freshness_license_verification.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '027_dataset_freshness_license_verification.down.sql')),
+    },
   ];
 }
 

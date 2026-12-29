@@ -19,10 +19,21 @@ import {
   setIngestionQueueMetricsProvider,
   telemetryStore,
 } from './server/observability/telemetry.ts';
+import {
+  fireAndForgetFunnelEvent,
+  getFunnelSummary,
+} from './server/observability/activationFunnel.ts';
+import {emitWeeklyOpsDigest} from './server/observability/opsDigest.ts';
+import {
+  classifyAuthModeToLane,
+  LaneSaturatedError,
+  WorkloadLaneController,
+} from './server/reliability/workloadLanes.ts';
 import {AuthRegistry, createAuthMiddleware} from './server/security/auth.ts';
 import {TenantRateLimiter} from './server/security/rateLimiter.ts';
 import {isConsumerEmailDomain, ResendEmailService} from './server/email/resendService.ts';
 import {
+  BrowserActionsRequestSchema,
   CacheInvalidateSchema,
   CreateApiKeySchema,
   EmailTestRequestSchema,
@@ -103,6 +114,15 @@ import {createEvaluationRouter} from './server/model-intelligence/evaluation/rou
 import {FinetuningStore} from './server/model-intelligence/finetuning/finetuningStore.ts';
 import {FinetuningService} from './server/model-intelligence/finetuning/finetuningService.ts';
 import {createFinetuningRouter} from './server/model-intelligence/finetuning/routes.ts';
+import {DistillationStore} from './server/model-intelligence/distillation/store.ts';
+import {DistillationService} from './server/model-intelligence/distillation/service.ts';
+import {createDistillationRouter} from './server/model-intelligence/distillation/routes.ts';
+import {WatchService} from './server/fact-stream/watchService.ts';
+import {
+  getNoProviderModeDegradedFeatures,
+  isMcpExtendedToolsEnabled,
+  isNoProviderMode,
+} from './server/model-intelligence/noProviderMode.ts';
 
 import {ConnectorStore} from './server/model-intelligence/connectors/connectorStore.ts';
 import {ConnectorRegistry} from './server/model-intelligence/connectors/connectorRegistry.ts';
@@ -333,14 +353,49 @@ export async function createOriginZeroApp(options: {
     emailService,
     onDispatchToken: options.onDispatchAuthToken,
   });
+  const workloadLanes = new WorkloadLaneController(config.workloadIsolation);
   const tenantRateLimiter = new TenantRateLimiter(
     config.auth.tenantRateLimitPerMin,
     60_000,
-    {valkeyUrl: config.valkey.url}
+    {
+      valkeyUrl: config.valkey.url,
+      valkeyEnabled: config.valkey.rateLimitEnabled,
+    }
   );
   const waitlistRateLimiter = new TenantRateLimiter(10, 60_000, {
     valkeyUrl: config.valkey.url,
+    valkeyEnabled: config.valkey.rateLimitEnabled,
     keyPrefix: 'oz:waitlistlimit:',
+  });
+
+  // Privacy-safe HTTP status counter & activation funnel observer (no content, URLs, or PII)
+  app.use((req, res, next) => {
+    res.on('finish', () => {
+      telemetryStore.recordHttpResponse(res.statusCode);
+      if (res.statusCode === 429) {
+        telemetryStore.recordGuardTrigger('rate_limited');
+      }
+      if (res.statusCode >= 200 && res.statusCode < 300 && req.method === 'POST') {
+        const tenant = (req as RequestWithTenant).tenant;
+        const tenantScope = tenant?.orgId || tenant?.tenantId;
+        const pathName = (req.originalUrl || req.path).split('?')[0];
+        if (tenantScope) {
+          if (pathName === '/api/keys') {
+            fireAndForgetFunnelEvent(tenantScope, 'first_api_key');
+          } else if (pathName === '/api/watches' || pathName.startsWith('/api/fact-stream/watches')) {
+            fireAndForgetFunnelEvent(tenantScope, 'first_watch');
+          } else if (pathName === '/api/model-intelligence/datasets') {
+            fireAndForgetFunnelEvent(tenantScope, 'first_dataset');
+          } else if (
+            pathName === '/api/model-intelligence/finetuning/jobs' ||
+            pathName.includes('/training/jobs')
+          ) {
+            fireAndForgetFunnelEvent(tenantScope, 'first_finetune');
+          }
+        }
+      }
+    });
+    next();
   });
   const registry = new SourceIntelligenceRegistry({
     enabled: process.env.ORIGINZERO_REGISTRY_ENABLED !== 'false',
@@ -451,6 +506,13 @@ export async function createOriginZeroApp(options: {
     syntheticData: process.env.SYNTHETIC_DATA_ENABLED?.trim().toLowerCase() === 'true',
     comparisonEval: process.env.COMPARISON_EVAL_ENABLED?.trim().toLowerCase() === 'true',
     finetuning: process.env.ORIGINZERO_FINETUNING_ENABLED?.trim().toLowerCase() === 'true',
+    distillation: process.env.ORIGINZERO_DISTILLATION_ENABLED?.trim().toLowerCase() === 'true',
+    datasetFreshness: process.env.ORIGINZERO_DATASET_FRESHNESS?.trim().toLowerCase() === 'true',
+    licenseTracking: process.env.ORIGINZERO_LICENSE_TRACKING?.trim().toLowerCase() === 'true',
+    verifiedDatasets: process.env.ORIGINZERO_VERIFIED_DATASETS?.trim().toLowerCase() === 'true',
+    noProviderMode: isNoProviderMode(),
+    mcpExtendedTools: isMcpExtendedToolsEnabled(),
+    degradedFeatures: getNoProviderModeDegradedFeatures(),
   });
 
   app.get('/api/studio/capabilities', (_req, res) => {
@@ -480,6 +542,7 @@ export async function createOriginZeroApp(options: {
         requireApiKey: config.auth.requireApiKey,
         adminConfigured: authRegistry.hasAdminConfigured(),
       },
+      lanes: workloadLanes.getSnapshot(),
     });
   });
 
@@ -571,6 +634,119 @@ export async function createOriginZeroApp(options: {
     res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
     res.set('Cache-Control', 'no-store');
     return res.send(formatPrometheusMetrics());
+  });
+
+  app.get('/api/admin/activation', async (req, res, next) => {
+    try {
+      const configuredAdminKey = config.auth.adminKey?.trim() || '';
+      if (!configuredAdminKey) {
+        return res.status(403).json({
+          error: 'Activation endpoint disabled until ORIGINZERO_ADMIN_KEY is configured.',
+          code: 'ADMIN_NOT_CONFIGURED',
+        });
+      }
+      const authHeader = req.header('authorization') || '';
+      const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+      const headerKey = (req.header('x-admin-key') || bearer).trim();
+      const a = Buffer.from(headerKey);
+      const b = Buffer.from(configuredAdminKey);
+      if (a.length === 0 || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return res.status(401).json({
+          error: 'Valid admin key required in Authorization Bearer or X-Admin-Key header.',
+          code: 'UNAUTHORIZED',
+        });
+      }
+      const summary = await getDatabase().getActivationSummary();
+      res.set('Cache-Control', 'no-store');
+      return res.status(200).json(summary);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  const requireAdminKeyOrPlatformAdmin: express.RequestHandler = async (req, res, next) => {
+    const configuredAdminKey = config.auth.adminKey?.trim() || '';
+    const authHeader = req.header('authorization') || '';
+    const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+    const headerKey = (req.header('x-admin-key') || bearer).trim();
+
+    if (configuredAdminKey && headerKey) {
+      const a = Buffer.from(headerKey);
+      const b = Buffer.from(configuredAdminKey);
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+        return next();
+      }
+    }
+
+    // Check customer session role if present
+    try {
+      const sessionCtx = await customerAuth.resolveCustomerSessionFromRequest(req);
+      if (sessionCtx?.userId) {
+        const user = await getDatabase().getUserById(sessionCtx.userId);
+        if (user && (user.role === 'admin' || user.role === 'platform_admin' || user.role === 'superadmin')) {
+          return next();
+        }
+        return res.status(403).json({
+          error: 'Forbidden: platform administrator privileges required.',
+          code: 'FORBIDDEN',
+        });
+      }
+    } catch {
+      // fall through to 401/403
+    }
+
+    if (!configuredAdminKey) {
+      return res.status(403).json({
+        error: 'Admin endpoints disabled until ORIGINZERO_ADMIN_KEY is configured.',
+        code: 'ADMIN_NOT_CONFIGURED',
+      });
+    }
+
+    return res.status(403).json({
+      error: 'Forbidden: valid admin key or platform admin session required.',
+      code: 'FORBIDDEN',
+    });
+  };
+
+  app.get('/api/console/funnel', requireAdminKeyOrPlatformAdmin, async (_req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      return res.json(await getFunnelSummary('console'));
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  app.get('/api/studio/funnel', requireAdminKeyOrPlatformAdmin, async (_req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      return res.json(await getFunnelSummary('studio'));
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  app.get('/api/admin/error-budget', requireAdminKeyOrPlatformAdmin, (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+      ...telemetryStore.getErrorBudgetSnapshot(),
+      lanes: workloadLanes.getSnapshot(),
+    });
+  });
+
+  app.post('/api/admin/ops-digest/run', requireAdminKeyOrPlatformAdmin, async (_req, res, next) => {
+    try {
+      const enabled = process.env.ORIGINZERO_OPS_DIGEST_ENABLED?.trim().toLowerCase() === 'true';
+      const outcome = await emitWeeklyOpsDigest({
+        enabled,
+        emailService,
+        recipientEmail: process.env.ORIGINZERO_OPS_DIGEST_EMAIL || null,
+      });
+      res.set('Cache-Control', 'no-store');
+      return res.json(outcome);
+    } catch (err) {
+      return next(err);
+    }
   });
 
   // Issues an isolated, short-lived preview session token for interactive browser users.
@@ -882,6 +1058,177 @@ export async function createOriginZeroApp(options: {
       });
     }
 
+    if (parsed.data.actions && parsed.data.actions.length > 0) {
+      if (!config.browserService.browserActionsEnabled) {
+        return res.status(400).json({
+          error: 'Agent browser actions are disabled by platform configuration (ORIGINZERO_BROWSER_ACTIONS_ENABLED=false).',
+          code: 'BROWSER_ACTIONS_DISABLED',
+          retryable: false,
+        });
+      }
+    }
+
+    const requestedProjectId = parsed.data.projectId?.trim() || null;
+    let effectiveProjectId = tenant.projectId ?? null;
+    if (tenant.projectId) {
+      if (requestedProjectId && requestedProjectId !== tenant.projectId) {
+        return res.status(403).json({
+          error: 'Forbidden: project-scoped API key cannot access another project.',
+          code: 'FORBIDDEN',
+        });
+      }
+      effectiveProjectId = tenant.projectId;
+    } else if (requestedProjectId) {
+      const proj = await getDatabase().getProject(requestedProjectId);
+      const allowedOrg = tenant.orgId || tenant.tenantId;
+      if (!proj || (proj.orgId !== allowedOrg && tenant.authMode !== 'admin_key')) {
+        return res.status(403).json({
+          error: 'Forbidden: projectId does not belong to this workspace.',
+          code: 'FORBIDDEN',
+        });
+      }
+      effectiveProjectId = proj.projectId;
+    }
+
+    const tenantScope = tenant.orgId || tenant.tenantId;
+    const quota = await checkRetrievalAllowance(tenantScope);
+    if (!quota.allowed) {
+      return res.status(402).json({
+        error: quota.reason || 'Monthly quota reached.',
+        code: 'QUOTA_EXCEEDED',
+        retryable: false,
+      });
+    }
+
+    const abortController = new AbortController();
+    const onClose = () => {
+      if (!res.writableFinished) {
+        abortController.abort();
+      }
+    };
+    res.on('close', onClose);
+
+    try {
+      const rate = await tenantRateLimiter.checkAsync(tenantScope);
+      res.set('X-RateLimit-Limit', String(rate.limit));
+      res.set('X-RateLimit-Remaining', String(rate.remaining));
+      res.set('X-RateLimit-Reset', String(Math.ceil(rate.resetAt / 1000)));
+      if (!rate.allowed) {
+        return res.status(429).json({
+          error: 'Tenant rate limit exceeded. Retry after the reset window.',
+          code: 'RATE_LIMITED',
+          retryable: true,
+        });
+      }
+
+      const lane = classifyAuthModeToLane(tenant.authMode);
+      const releaseLane = await workloadLanes.acquire(lane, {
+        tenantId: tenantScope,
+        tenantMaxConcurrency: tenant.concurrencyLimit,
+        signal: abortController.signal,
+      });
+
+      let result;
+      try {
+        result = await engine.retrieve({
+          tenantId: tenant.tenantId,
+          tenantConcurrencyLimit: tenant.concurrencyLimit,
+          projectId: effectiveProjectId,
+          apiKeyId: tenant.apiKeyId ?? null,
+          url: parsed.data.url,
+          policy: parsed.data.policy,
+          bypassCache: parsed.data.bypassCache,
+          allowBrowser: parsed.data.allowBrowser,
+          maxAgeSeconds: parsed.data.maxAgeSeconds,
+          signal: abortController.signal,
+          ssrfOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+          actions: parsed.data.actions,
+        });
+      } finally {
+        releaseLane();
+      }
+
+      res.set('X-OriginZero-Request-Id', result.requestId);
+      res.set('X-OriginZero-Trace-Id', result.traceId);
+      res.set('X-OriginZero-Layer', result.selectedLayer);
+      res.set('X-OriginZero-Cache', result.cacheStatus);
+      await meteringService
+        .recordUsageEvent({
+          tenantId: tenantScope,
+          projectId: effectiveProjectId || '',
+          apiKeyId: tenant.apiKeyId ?? null,
+          usageCategory: 'web_retrieval',
+          operationId: result.requestId,
+          meterCode: 'web_retrieval',
+          quantity: 1,
+          idempotencyKey: `retr_${result.requestId}`,
+          metadata: {
+            layer: result.selectedLayer,
+            cacheStatus: result.cacheStatus,
+          },
+        })
+        .catch(() => {});
+      if (tenant.orgId) {
+        Promise.resolve(
+          getDatabase().recordOrganizationFirstRetrieval(tenant.orgId, new Date().toISOString())
+        ).catch(() => {});
+      }
+      fireAndForgetFunnelEvent(tenantScope, 'first_retrieval');
+      return res.status(200).json(result);
+    } catch (err) {
+      if (abortController.signal.aborted) {
+        return;
+      }
+      if (err instanceof LaneSaturatedError) {
+        telemetryStore.recordGuardTrigger('lane_saturated');
+        res.set('Retry-After', String(err.retryAfterSeconds));
+        return res.status(429).json({
+          error: err.message,
+          code: err.code,
+          lane: err.lane,
+          retryable: true,
+        });
+      }
+      const mapped = mapRetrievalErrorToHttp(err);
+      if (mapped.code === 'SSRF_BLOCKED') {
+        telemetryStore.recordGuardTrigger('ssrf_blocked');
+      } else if (mapped.code === 'BROWSER_ACTIONS_SECURITY_BLOCKED') {
+        telemetryStore.recordGuardTrigger('browser_actions_blocked');
+      }
+      logStructured('warn', 'retrieval_error', {
+        tenantId: tenant.tenantId,
+        code: mapped.code,
+        status: mapped.status,
+      });
+      return res.status(mapped.status).json({
+        error: mapped.error,
+        code: mapped.code,
+        retryable: mapped.retryable,
+      });
+    } finally {
+      res.off('close', onClose);
+    }
+  });
+
+  app.post('/api/retrieve/actions', requireTenantAuth, verifiedEmailGuard, async (req, res) => {
+    const tenant = (req as RequestWithTenant).tenant!;
+    if (!config.browserService.browserActionsEnabled) {
+      return res.status(400).json({
+        error: 'Agent browser actions are disabled by platform configuration (ORIGINZERO_BROWSER_ACTIONS_ENABLED=false).',
+        code: 'BROWSER_ACTIONS_DISABLED',
+        retryable: false,
+      });
+    }
+
+    const parsed = BrowserActionsRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid browser actions payload.',
+        code: 'VALIDATION_ERROR',
+        retryable: false,
+      });
+    }
+
     const requestedProjectId = parsed.data.projectId?.trim() || null;
     let effectiveProjectId = tenant.projectId ?? null;
     if (tenant.projectId) {
@@ -941,12 +1288,12 @@ export async function createOriginZeroApp(options: {
         projectId: effectiveProjectId,
         apiKeyId: tenant.apiKeyId ?? null,
         url: parsed.data.url,
-        policy: parsed.data.policy,
-        bypassCache: parsed.data.bypassCache,
-        allowBrowser: parsed.data.allowBrowser,
-        maxAgeSeconds: parsed.data.maxAgeSeconds,
+        policy: parsed.data.policy ?? 'balanced',
+        bypassCache: true,
+        allowBrowser: true,
         signal: abortController.signal,
         ssrfOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
+        actions: parsed.data.actions,
       });
 
       res.set('X-OriginZero-Request-Id', result.requestId);
@@ -960,22 +1307,28 @@ export async function createOriginZeroApp(options: {
           apiKeyId: tenant.apiKeyId ?? null,
           usageCategory: 'web_retrieval',
           operationId: result.requestId,
-          meterCode: 'web_retrieval',
+          meterCode: 'browser_action_session',
           quantity: 1,
-          idempotencyKey: `retr_${result.requestId}`,
+          idempotencyKey: `bact_${result.requestId}`,
           metadata: {
             layer: result.selectedLayer,
             cacheStatus: result.cacheStatus,
+            actionCount: parsed.data.actions.length,
           },
         })
         .catch(() => {});
+      if (tenant.orgId) {
+        Promise.resolve(
+          getDatabase().recordOrganizationFirstRetrieval(tenant.orgId, new Date().toISOString())
+        ).catch(() => {});
+      }
       return res.status(200).json(result);
     } catch (err) {
       if (abortController.signal.aborted) {
         return;
       }
       const mapped = mapRetrievalErrorToHttp(err);
-      logStructured('warn', 'retrieval_error', {
+      logStructured('warn', 'browser_actions_error', {
         tenantId: tenant.tenantId,
         code: mapped.code,
         status: mapped.status,
@@ -1631,6 +1984,8 @@ export async function createOriginZeroApp(options: {
     '/api/model-intelligence/datasets',
     requireTenantAuth,
     createDatasetsRouter(datasetService, {
+      engine,
+      allowLoopbackForTests: options.allowLoopbackForTests,
       beforeRead: [(req, res, next) => enforceTenantRateLimit(req, res, next)],
       beforeMutate: [
         (req, res, next) =>
@@ -1695,6 +2050,30 @@ export async function createOriginZeroApp(options: {
     '/api/model-intelligence/finetuning',
     requireTenantAuth,
     createFinetuningRouter(finetuningService, {
+      beforeRead: [(req, res, next) => enforceTenantRateLimit(req, res, next)],
+      beforeMutate: [
+        (req, res, next) =>
+          verifiedEmailGuard(req, res, (err?: unknown) => {
+            if (err) return next(err);
+            return enforceTenantRateLimit(req, res, next);
+          }),
+      ],
+    })
+  );
+
+  // Phase 10: Distillation Bridge (flag-gated: ORIGINZERO_DISTILLATION_ENABLED=true)
+  const distillationService = new DistillationService({
+    store: new DistillationStore(),
+    datasetService,
+    modelsService,
+    finetuningService,
+    evaluationService: modelEvaluationService,
+  });
+
+  app.use(
+    '/api/model-intelligence/distillation',
+    requireTenantAuth,
+    createDistillationRouter(distillationService, {
       beforeRead: [(req, res, next) => enforceTenantRateLimit(req, res, next)],
       beforeMutate: [
         (req, res, next) =>
@@ -1865,6 +2244,25 @@ export async function createOriginZeroApp(options: {
   );
 
 
+  const watchService = new WatchService({
+    config,
+    engine,
+    temporalService,
+    quotaEngine,
+    meteringService,
+    allowLoopbackForTests: options.allowLoopbackForTests,
+    onFactDelta: async ({delta, target}) => {
+      await datasetService.propagateFactDelta({
+        tenantId: delta.tenantId,
+        sourceUrl: target.canonicalUrl,
+        deltaId: delta.deltaId,
+        detectedAt: delta.detectedAt,
+        alertingService,
+        monitoringScheduler,
+      });
+    },
+  });
+
   const mcpServer = createOriginZeroMcpServer({
     engine,
     authRegistry,
@@ -1875,6 +2273,13 @@ export async function createOriginZeroApp(options: {
     spacesService,
     retrievalService,
     workspaceService,
+    modelsService,
+    distillationService,
+    watchService,
+    datasetService,
+    evaluationService: modelEvaluationService,
+    finetuningService,
+    commercialStore,
   });
 
   app.use(
@@ -2142,6 +2547,11 @@ if (isEntryPoint) {
 
     httpServer.listen(listenPort, '0.0.0.0', () => {
       console.log(`OriginZero server listening on http://0.0.0.0:${listenPort}`);
+      if (isNoProviderMode()) {
+        console.log(
+          `[no-provider-mode] Sovereign Mode active (zero external providers). Degraded features: ${getNoProviderModeDegradedFeatures().join('; ')}`
+        );
+      }
     });
 
     let authCleanupTimer: NodeJS.Timeout | null = null;

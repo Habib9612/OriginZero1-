@@ -1861,7 +1861,83 @@ export class PostgresDatabaseAdapter implements IDatabase {
       slug: r.slug,
       ownerUserId: r.owner_user_id,
       productIntent: r.product_intent === 'agents' || r.product_intent === 'models' ? r.product_intent : null,
+      firstRetrievalAt: r.first_retrieval_at ?? null,
       createdAt: r.created_at,
+    };
+  }
+
+  async recordOrganizationFirstRetrieval(orgId: string, timestampIso: string): Promise<boolean> {
+    const res = await this.query(
+      `UPDATE organizations
+       SET first_retrieval_at = $1
+       WHERE org_id = $2 AND first_retrieval_at IS NULL`,
+      [timestampIso, orgId]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async getActivationSummary() {
+    const res = await this.query(
+      `SELECT org_id, name, slug, product_intent, created_at, first_retrieval_at
+       FROM organizations
+       ORDER BY created_at DESC`
+    );
+    const rows = res.rows as Array<{
+      org_id: string;
+      name: string;
+      slug: string;
+      product_intent: string | null;
+      created_at: string;
+      first_retrieval_at: string | null;
+    }>;
+
+    const totalOrganizations = rows.length;
+    const durations: number[] = [];
+    const mapped = rows.map((r) => {
+      let timeToFirstRetrievalSeconds: number | null = null;
+      if (r.first_retrieval_at && r.created_at) {
+        const diffMs = Date.parse(r.first_retrieval_at) - Date.parse(r.created_at);
+        if (Number.isFinite(diffMs) && diffMs >= 0) {
+          timeToFirstRetrievalSeconds = Math.round(diffMs / 1000);
+          durations.push(timeToFirstRetrievalSeconds);
+        }
+      }
+      return {
+        orgId: r.org_id,
+        name: r.name,
+        slug: r.slug,
+        productIntent:
+          r.product_intent === 'agents' || r.product_intent === 'models'
+            ? (r.product_intent as 'agents' | 'models')
+            : null,
+        createdAt: r.created_at,
+        firstRetrievalAt: r.first_retrieval_at ?? null,
+        timeToFirstRetrievalSeconds,
+      };
+    });
+
+    const activatedOrganizations = rows.filter((r) => Boolean(r.first_retrieval_at)).length;
+    const activationRatePct =
+      totalOrganizations > 0
+        ? Math.round((activatedOrganizations / totalOrganizations) * 1000) / 10
+        : 0;
+
+    let medianTimeToFirstRetrievalSeconds: number | null = null;
+    if (durations.length > 0) {
+      durations.sort((a, b) => a - b);
+      const mid = Math.floor(durations.length / 2);
+      medianTimeToFirstRetrievalSeconds =
+        durations.length % 2 === 1
+          ? durations[mid]
+          : Math.round((durations[mid - 1] + durations[mid]) / 2);
+    }
+
+    return {
+      totalOrganizations,
+      activatedOrganizations,
+      activationRatePct,
+      medianTimeToFirstRetrievalSeconds,
+      recentOrganizations: mapped.slice(0, 50),
     };
   }
 

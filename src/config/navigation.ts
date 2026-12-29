@@ -181,6 +181,7 @@ export const footerNav: FooterGroup[] = [
   {
     title: 'Enterprise & Legal',
     items: [
+      { label: 'Trust Center', href: '/trust' },
       { label: 'Enterprise Security', href: '/resources/security' },
       { label: 'Customer Use Cases', href: '/resources/use-cases' },
       { label: 'Sign In / Register', href: '/login' },

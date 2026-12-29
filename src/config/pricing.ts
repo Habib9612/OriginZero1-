@@ -36,6 +36,7 @@ export const pricingTiers: PricingTier[] = [
       '3 governed Knowledge Spaces',
       '2 data connectors',
       'Direct HTTP & cached web retrieval',
+      '5 source watches · 100 checks/day (optional Watch Stream)',
       'Community documentation & Discord',
     ],
     specs: {
@@ -63,6 +64,7 @@ export const pricingTiers: PricingTier[] = [
       '10 governed Knowledge Spaces with access controls',
       '5 data connectors (Notion, GitHub, Drive)',
       'Keyword + semantic search across your data',
+      '25 source watches · 1,000 checks/day (Watch Stream)',
       'Python & TypeScript SDK with streaming',
     ],
     specs: {
@@ -92,6 +94,7 @@ export const pricingTiers: PricingTier[] = [
       '15 data connectors including Postgres & Slack',
       'Training Studio Q&A generation & JSONL export',
       'Model evaluations with accuracy & latency scoring',
+      '100 source watches · 5,000 checks/day + webhooks',
       'Continuous monitoring & drift alerts',
     ],
     specs: {
@@ -120,6 +123,7 @@ export const pricingTiers: PricingTier[] = [
       '50 data connectors & real-time sync schedules',
       'Connect your own models (OpenAI, Anthropic, Gemini, Ollama)',
       '99.9% uptime SLA with automated failover routing',
+      '500 source watches · 25,000 checks/day + lineage refresh',
       'Usage metering with configurable spending caps',
     ],
     specs: {
@@ -146,6 +150,7 @@ export const pricingTiers: PricingTier[] = [
       '1,000 Knowledge Spaces & 500 connectors (configurable overrides)',
       'Private cloud or fully offline deployment bundle',
       'Custom schema extractors, webhooks & bespoke connectors',
+      '5,000+ source watches · custom checks/day & dedicated drift SLAs',
       'Dedicated engineering Slack channel & 99.99% enterprise SLA',
       'SOC2 Type II, HIPAA, and GDPR audit readiness packages',
     ],

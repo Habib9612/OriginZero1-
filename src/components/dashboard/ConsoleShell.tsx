@@ -15,6 +15,7 @@ import {
   Mail,
   Menu,
   Play,
+  Radio,
   RefreshCw,
   Settings,
   ShieldCheck,
@@ -37,6 +38,7 @@ const PlaygroundSection = lazy(() => import('@/src/components/dashboard/sections
 const McpSection = lazy(() => import('@/src/components/dashboard/sections/McpSection').then(m => ({ default: m.McpSection })));
 const RequestsSection = lazy(() => import('@/src/components/dashboard/sections/RequestsSection').then(m => ({ default: m.RequestsSection })));
 const IntelligenceSection = lazy(() => import('@/src/components/dashboard/sections/IntelligenceSection').then(m => ({ default: m.IntelligenceSection })));
+const WatchStreamSection = lazy(() => import('@/src/components/dashboard/sections/WatchStreamSection').then(m => ({ default: m.WatchStreamSection })));
 const BenchmarksSection = lazy(() => import('@/src/components/dashboard/sections/BenchmarksSection').then(m => ({ default: m.BenchmarksSection })));
 const BillingSection = lazy(() => import('@/src/components/dashboard/sections/BillingSection').then(m => ({ default: m.BillingSection })));
 const CommercialAdminSection = lazy(() => import('@/src/components/dashboard/sections/CommercialAdminSection').then(m => ({ default: m.CommercialAdminSection })));
@@ -69,6 +71,7 @@ const NAV_GROUPS: NavGroupDef[] = [
       { id: 'playground', label: 'Playground', icon: Play },
       { id: 'requests', label: 'Request History', icon: Activity },
       { id: 'intelligence', label: 'Site Intelligence', icon: Compass },
+      { id: 'watches', label: 'Watch Stream', icon: Radio },
       { id: 'benchmarks', label: 'Benchmarks', icon: BarChart3 },
     ],
   },
@@ -678,6 +681,7 @@ export function ConsoleShell() {
                   />
                 )}
                 {section === 'intelligence' && <IntelligenceSection />}
+                {section === 'watches' && <WatchStreamSection selectedProjectId={selectedProjectId} />}
                 {section === 'benchmarks' && <BenchmarksSection />}
                 {section === 'billing' && <BillingSection />}
                 {section === 'commercial-admin' && (

@@ -105,7 +105,26 @@ export interface OrganizationRecord {
   slug: string;
   ownerUserId: string;
   productIntent?: ProductIntent | null;
+  firstRetrievalAt?: string | null;
   createdAt: string;
+}
+
+export interface ActivationOrganizationItem {
+  orgId: string;
+  name: string;
+  slug: string;
+  productIntent: ProductIntent | null;
+  createdAt: string;
+  firstRetrievalAt: string | null;
+  timeToFirstRetrievalSeconds: number | null;
+}
+
+export interface ActivationSummaryRecord {
+  totalOrganizations: number;
+  activatedOrganizations: number;
+  activationRatePct: number;
+  medianTimeToFirstRetrievalSeconds: number | null;
+  recentOrganizations: ActivationOrganizationItem[];
 }
 
 export interface OrganizationMemberWithOrg {
@@ -591,6 +610,8 @@ export interface IDatabase {
   upsertOrganizationMember(orgId: string, userId: string, role: string): Promise<void> | void;
   removeOrganizationMember(orgId: string, userId: string): Promise<boolean> | boolean;
   updateOrganizationName(orgId: string, name: string): Promise<boolean> | boolean;
+  recordOrganizationFirstRetrieval(orgId: string, timestampIso: string): Promise<boolean> | boolean;
+  getActivationSummary(): Promise<ActivationSummaryRecord> | ActivationSummaryRecord;
   createProject(record: {
     projectId: string;
     orgId: string;

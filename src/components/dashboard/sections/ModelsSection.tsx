@@ -12,15 +12,13 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
+import {
+  ModelConnectionWizard,
+  type WizardProviderId,
+} from '@/src/components/dashboard/sections/ModelConnectionWizard';
+import { ConnectAsAgentPanel } from '@/src/components/dashboard/sections/ConnectAsAgentPanel';
 
-type ProviderId =
-  | 'openai'
-  | 'anthropic'
-  | 'gemini'
-  | 'openai_compatible'
-  | 'ollama'
-  | 'litellm'
-  | 'llamafactory';
+type ProviderId = WizardProviderId;
 
 interface ProviderDescriptor {
   id: ProviderId;
@@ -111,6 +109,8 @@ function getProviderBadgeClass(provider: ProviderId): string {
       return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
     case 'gemini':
       return 'border-blue-500/30 bg-blue-500/10 text-blue-300';
+    case 'custom_http':
+      return 'border-violet-500/30 bg-violet-500/10 text-violet-300';
     default:
       return 'border-border bg-muted/50 text-muted-foreground';
   }
@@ -127,15 +127,6 @@ export function ModelsSection() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [showAdd, setShowAdd] = useState(false);
-  const [provider, setProvider] = useState<ProviderId>('openai');
-  const [modelName, setModelName] = useState('gpt-4o-mini');
-  const [displayName, setDisplayName] = useState('');
-  const [endpointUrl, setEndpointUrl] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const [inputPrice, setInputPrice] = useState('');
-  const [outputPrice, setOutputPrice] = useState('');
-  const [isDefault, setIsDefault] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
 
   const [busyModelId, setBusyModelId] = useState<string | null>(null);
   const [rotatingModelId, setRotatingModelId] = useState<string | null>(null);
@@ -170,55 +161,10 @@ export function ModelsSection() {
     void loadAll();
   }, [loadAll]);
 
-  const selectedProvider = providers.find((p) => p.id === provider);
-
-  const handleProviderChange = (next: ProviderId) => {
-    setProvider(next);
-    const meta = providers.find((p) => p.id === next);
-    setModelName(meta?.suggestedModels[0] ?? '');
-    setEndpointUrl(meta?.defaultEndpointUrl ?? '');
-  };
-
-  const handleCreateModel = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const pricingPayload =
-        inputPrice.trim() || outputPrice.trim()
-          ? {
-              inputCostPer1MTokensUsd: inputPrice.trim() ? Number(inputPrice) : null,
-              outputCostPer1MTokensUsd: outputPrice.trim() ? Number(outputPrice) : null,
-              currency: 'USD',
-              source: 'customer_configured',
-            }
-          : undefined;
-
-      await apiRequest('/api/model-intelligence/models', {
-        method: 'POST',
-        body: {
-          provider,
-          modelName: modelName.trim(),
-          displayName: displayName.trim() || modelName.trim(),
-          endpointUrl: endpointUrl.trim() || null,
-          apiKey: apiKey.trim() || null,
-          isDefault,
-          pricing: pricingPayload,
-        },
-      });
-      setApiKey('');
-      setDisplayName('');
-      setInputPrice('');
-      setOutputPrice('');
-      setShowAdd(false);
-      setNotice('Model connection saved with encrypted credentials.');
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save model connection.');
-    } finally {
-      setSubmitting(false);
-    }
+  const handleWizardSaved = async (message: string) => {
+    setShowAdd(false);
+    setNotice(message);
+    await loadAll();
   };
 
   const handleTest = async (modelId: string) => {
@@ -381,150 +327,12 @@ export function ModelsSection() {
       )}
 
       {showAdd && (
-        <form
-          onSubmit={handleCreateModel}
-          className="space-y-4 rounded-lg border border-border bg-card p-5"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-foreground">Add model connection</h2>
-            <button
-              type="button"
-              onClick={() => setShowAdd(false)}
-              className="text-xs text-muted-foreground hover:text-foreground"
-            >
-              Cancel
-            </button>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="space-y-1.5 text-xs">
-              <span className="text-muted-foreground">Provider</span>
-              <select
-                value={provider}
-                onChange={(e) => handleProviderChange(e.target.value as ProviderId)}
-                className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
-              >
-                {providers.map((p) => (
-                  <option key={p.id} value={p.id} disabled={p.enabled === false}>
-                    {p.displayName}
-                    {p.enabled === false ? ' (Disabled)' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="space-y-1.5 text-xs">
-              <span className="text-muted-foreground">Model identifier</span>
-              <input
-                type="text"
-                required
-                value={modelName}
-                onChange={(e) => setModelName(e.target.value)}
-                placeholder={selectedProvider?.suggestedModels[0] || 'model-name'}
-                className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
-              />
-            </label>
-
-            <label className="space-y-1.5 text-xs">
-              <span className="text-muted-foreground">Display label</span>
-              <input
-                type="text"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Production Reasoning Model"
-                className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
-              />
-            </label>
-
-            <label className="space-y-1.5 text-xs">
-              <span className="text-muted-foreground">
-                Endpoint URL {selectedProvider?.requiresEndpointUrl ? '(required)' : '(optional override)'}
-              </span>
-              <input
-                type="url"
-                required={Boolean(selectedProvider?.requiresEndpointUrl)}
-                value={endpointUrl}
-                onChange={(e) => setEndpointUrl(e.target.value)}
-                placeholder={selectedProvider?.defaultEndpointUrl || 'https://api.example.com/v1'}
-                className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
-              />
-            </label>
-
-            <label className="space-y-1.5 text-xs md:col-span-2">
-              <span className="text-muted-foreground">
-                API Key {selectedProvider?.requiresApiKey ? '(encrypted with AES-256-GCM)' : '(optional)'}
-              </span>
-              <input
-                type="password"
-                autoComplete="new-password"
-                required={Boolean(selectedProvider?.requiresApiKey)}
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="Stored encrypted; never shown again after submission"
-                className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
-              />
-            </label>
-
-            <label className="space-y-1.5 text-xs">
-              <span className="text-muted-foreground">Input price / 1M tokens USD (optional)</span>
-              <input
-                type="number"
-                step="0.0001"
-                min="0"
-                value={inputPrice}
-                onChange={(e) => setInputPrice(e.target.value)}
-                placeholder="Leave blank if unknown"
-                className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
-              />
-            </label>
-
-            <label className="space-y-1.5 text-xs">
-              <span className="text-muted-foreground">Output price / 1M tokens USD (optional)</span>
-              <input
-                type="number"
-                step="0.0001"
-                min="0"
-                value={outputPrice}
-                onChange={(e) => setOutputPrice(e.target.value)}
-                placeholder="Leave blank if unknown"
-                className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
-              />
-            </label>
-          </div>
-
-          {selectedProvider && (
-            <p className="text-xs text-muted-foreground">
-              {selectedProvider.notes}
-              {provider === 'ollama' && !localEndpointsAllowed && (
-                <span className="ml-1 text-amber-300">
-                  Localhost endpoints are blocked unless ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS=true.
-                </span>
-              )}
-              {selectedProvider.enabled === false && selectedProvider.disabledReason && (
-                <span className="ml-1 text-amber-300">{selectedProvider.disabledReason}</span>
-              )}
-            </p>
-          )}
-
-          <div className="flex items-center justify-between pt-2">
-            <label className="inline-flex items-center gap-2 text-xs text-foreground">
-              <input
-                type="checkbox"
-                checked={isDefault}
-                onChange={(e) => setIsDefault(e.target.checked)}
-                className="rounded border-border"
-              />
-              Set as default model
-            </label>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap disabled:opacity-50"
-            >
-              {submitting ? 'Encrypting & saving...' : 'Save connection'}
-            </button>
-          </div>
-        </form>
+        <ModelConnectionWizard
+          providers={providers}
+          localEndpointsAllowed={localEndpointsAllowed}
+          onCancel={() => setShowAdd(false)}
+          onSaved={handleWizardSaved}
+        />
       )}
 
       {/* Summary metrics */}
@@ -578,7 +386,7 @@ export function ModelsSection() {
             <KeyRound className="mx-auto size-6 text-muted-foreground" />
             <p className="mt-2 text-sm font-medium text-foreground">No models connected yet</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Connect OpenAI, Anthropic, Google Gemini, an OpenAI-compatible server, or self-hosted Ollama.
+              No models connected yet — scan for local models or add an endpoint to get started.
             </p>
           </div>
         ) : (
@@ -599,6 +407,11 @@ export function ModelsSection() {
                       >
                         {m.provider}
                       </span>
+                      {m.provider === 'custom_http' && (
+                        <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">
+                          Universal
+                        </span>
+                      )}
                       {m.isDefault && (
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-primary">
                           <Star className="size-3 fill-current" />
@@ -758,6 +571,9 @@ export function ModelsSection() {
         )}
       </div>
 
+      {/* Connect as Agent (MCP) quickstart */}
+      <ConnectAsAgentPanel />
+
       {/* Supported providers reference */}
       <div className="rounded-lg border border-border bg-card">
         <div className="border-b border-border px-4 py-3">
@@ -772,6 +588,11 @@ export function ModelsSection() {
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="font-medium text-foreground">{p.displayName}</div>
+                {p.id === 'custom_http' && p.enabled !== false && (
+                  <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">
+                    Universal
+                  </span>
+                )}
                 {p.enabled === false && (
                   <span className="rounded border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                     disabled

@@ -11,10 +11,12 @@ import {
   type DatasetRecord,
   type DatasetRecordRecord,
   type DatasetSourceLineage,
+  type DatasetStalenessSummary,
   type DatasetStatus,
   type DatasetType,
   type DatasetVersionRecord,
   type GenerationSource,
+  type LicenseSource,
   type QualityScores,
   type ValidationStatus,
 } from './types.ts';
@@ -52,12 +54,58 @@ export class DatasetStore {
   private ensureSqliteDatasetColumns(db: DatabaseSync): void {
     if (this.migratedSqlite.has(db)) return;
     try {
+      const dsRows = db.prepare('PRAGMA table_info(mi_datasets)').all() as Array<{name?: string}>;
+      if (dsRows.length > 0) {
+        const dsCols = new Set(dsRows.map((r) => String(r.name)));
+        if (!dsCols.has('drift_threshold_pct')) {
+          db.exec('ALTER TABLE mi_datasets ADD COLUMN drift_threshold_pct INTEGER');
+        }
+        if (!dsCols.has('freshness_score')) {
+          db.exec('ALTER TABLE mi_datasets ADD COLUMN freshness_score INTEGER');
+        }
+        if (!dsCols.has('freshness_computed_at')) {
+          db.exec('ALTER TABLE mi_datasets ADD COLUMN freshness_computed_at TEXT');
+        }
+        if (!dsCols.has('verified_at')) {
+          db.exec('ALTER TABLE mi_datasets ADD COLUMN verified_at TEXT');
+        }
+      }
       const rows = db.prepare('PRAGMA table_info(mi_dataset_records)').all() as Array<{name?: string}>;
       if (rows.length > 0) {
         const cols = new Set(rows.map((r) => String(r.name)));
         if (!cols.has('generation_source')) {
           db.exec("ALTER TABLE mi_dataset_records ADD COLUMN generation_source TEXT NOT NULL DEFAULT 'space'");
         }
+        if (!cols.has('source_url')) {
+          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN source_url TEXT');
+        }
+        if (!cols.has('source_fact_id')) {
+          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN source_fact_id TEXT');
+        }
+        if (!cols.has('stale_at')) {
+          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN stale_at TEXT');
+        }
+        if (!cols.has('stale_delta_id')) {
+          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN stale_delta_id TEXT');
+        }
+        if (!cols.has('source_license')) {
+          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN source_license TEXT');
+        }
+        if (!cols.has('license_source')) {
+          db.exec("ALTER TABLE mi_dataset_records ADD COLUMN license_source TEXT NOT NULL DEFAULT 'unknown'");
+        }
+        if (!cols.has('retrieved_at')) {
+          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN retrieved_at TEXT');
+        }
+        if (!cols.has('content_hash')) {
+          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN content_hash TEXT');
+        }
+        db.exec(
+          'CREATE INDEX IF NOT EXISTS idx_mi_dataset_records_source_url ON mi_dataset_records(tenant_id, source_url)'
+        );
+        db.exec(
+          'CREATE INDEX IF NOT EXISTS idx_mi_dataset_records_license ON mi_dataset_records(tenant_id, dataset_id, source_license)'
+        );
         this.migratedSqlite.add(db);
       }
     } catch {
@@ -162,6 +210,15 @@ export class DatasetStore {
       description: String(row.description ?? ''),
       datasetType: String(row.dataset_type) as DatasetType,
       status: String(row.status) as DatasetStatus,
+      driftThresholdPct:
+        row.drift_threshold_pct !== null && row.drift_threshold_pct !== undefined
+          ? Number(row.drift_threshold_pct)
+          : null,
+      ...(row.freshness_score !== null && row.freshness_score !== undefined
+        ? {freshnessScore: Number(row.freshness_score)}
+        : {}),
+      ...(row.freshness_computed_at ? {freshnessComputedAt: String(row.freshness_computed_at)} : {}),
+      ...(row.verified_at ? {verifiedAt: String(row.verified_at)} : {}),
       createdByUserId: row.created_by_user_id ? String(row.created_by_user_id) : null,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
@@ -201,6 +258,15 @@ export class DatasetStore {
       description: String(row.description ?? ''),
       datasetType: String(row.dataset_type) as DatasetType,
       status: String(row.status) as DatasetStatus,
+      driftThresholdPct:
+        row.drift_threshold_pct !== null && row.drift_threshold_pct !== undefined
+          ? Number(row.drift_threshold_pct)
+          : null,
+      ...(row.freshness_score !== null && row.freshness_score !== undefined
+        ? {freshnessScore: Number(row.freshness_score)}
+        : {}),
+      ...(row.freshness_computed_at ? {freshnessComputedAt: String(row.freshness_computed_at)} : {}),
+      ...(row.verified_at ? {verifiedAt: String(row.verified_at)} : {}),
       createdByUserId: row.created_by_user_id ? String(row.created_by_user_id) : null,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
@@ -303,6 +369,14 @@ export class DatasetStore {
       }),
       validationStatus: String(row.validation_status ?? 'pending_review') as ValidationStatus,
       generationSource: (row.generation_source === 'synthetic' ? 'synthetic' : 'space') as GenerationSource,
+      sourceUrl: row.source_url ? String(row.source_url) : null,
+      sourceFactId: row.source_fact_id ? String(row.source_fact_id) : null,
+      staleAt: row.stale_at ? String(row.stale_at) : null,
+      staleDeltaId: row.stale_delta_id ? String(row.stale_delta_id) : null,
+      sourceLicense: row.source_license ? String(row.source_license) : null,
+      licenseSource: (row.license_source ? String(row.license_source) : 'unknown') as LicenseSource,
+      retrievedAt: row.retrieved_at ? String(row.retrieved_at) : null,
+      contentHash: row.content_hash ? String(row.content_hash) : null,
       reviewNotes: row.review_notes ? String(row.review_notes) : null,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
@@ -322,6 +396,14 @@ export class DatasetStore {
     qualityScores: QualityScores;
     validationStatus?: ValidationStatus;
     generationSource?: GenerationSource;
+    sourceUrl?: string | null;
+    sourceFactId?: string | null;
+    staleAt?: string | null;
+    staleDeltaId?: string | null;
+    sourceLicense?: string | null;
+    licenseSource?: LicenseSource;
+    retrievedAt?: string | null;
+    contentHash?: string | null;
     reviewNotes?: string | null;
   }): Promise<DatasetRecordRecord> {
     const recordId = input.recordId ?? `drec_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
@@ -330,8 +412,10 @@ export class DatasetStore {
       `INSERT INTO mi_dataset_records (
         record_id, dataset_id, version_id, tenant_id, external_id, prompt, completion,
         context, source_metadata_json, quality_scores_json, validation_status, generation_source,
+        source_url, source_fact_id, stale_at, stale_delta_id,
+        source_license, license_source, retrieved_at, content_hash,
         review_notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         recordId,
         input.datasetId,
@@ -345,6 +429,14 @@ export class DatasetStore {
         JSON.stringify(input.qualityScores),
         input.validationStatus ?? 'pending_review',
         input.generationSource ?? 'space',
+        input.sourceUrl ?? null,
+        input.sourceFactId ?? null,
+        input.staleAt ?? null,
+        input.staleDeltaId ?? null,
+        input.sourceLicense ?? null,
+        input.licenseSource ?? 'unknown',
+        input.retrievedAt ?? null,
+        input.contentHash ?? null,
         input.reviewNotes ?? null,
         now,
         now,
@@ -365,7 +457,12 @@ export class DatasetStore {
     tenantId: string,
     datasetId: string,
     versionId?: string,
-    options?: {status?: ValidationStatus; generationSource?: GenerationSource; limit?: number}
+    options?: {
+      status?: ValidationStatus;
+      generationSource?: GenerationSource;
+      license?: string;
+      limit?: number;
+    }
   ): Promise<DatasetRecordRecord[]> {
     const clauses: string[] = ['tenant_id = ?', 'dataset_id = ?'];
     const params: unknown[] = [tenantId, datasetId];
@@ -380,6 +477,14 @@ export class DatasetStore {
     if (options?.generationSource) {
       clauses.push('generation_source = ?');
       params.push(options.generationSource);
+    }
+    if (options?.license) {
+      if (options.license === 'unknown') {
+        clauses.push("(source_license IS NULL OR license_source = 'unknown')");
+      } else {
+        clauses.push('source_license = ?');
+        params.push(options.license);
+      }
     }
     const limit = Math.max(1, Math.min(5000, options?.limit ?? 200));
     params.push(limit);
@@ -442,5 +547,329 @@ export class DatasetStore {
       [tenantId, recordId]
     );
     return res.changes > 0;
+  }
+
+  // ── Phase 5 Lineage, Staleness & Drift Thresholds ───────────────────────────
+
+  async updateDatasetDriftThreshold(
+    tenantId: string,
+    datasetId: string,
+    driftThresholdPct: number | null
+  ): Promise<DatasetRecord | null> {
+    await this.execute(
+      `UPDATE mi_datasets SET drift_threshold_pct = ?, updated_at = ? WHERE tenant_id = ? AND dataset_id = ?`,
+      [driftThresholdPct, new Date().toISOString(), tenantId, datasetId]
+    );
+    return this.getDatasetById(tenantId, datasetId);
+  }
+
+  async markRecordsStaleBySourceUrl(input: {
+    tenantId?: string | null;
+    sourceUrl: string;
+    staleDeltaId: string;
+    staleAt?: string;
+  }): Promise<{updatedCount: number; affectedDatasets: Array<{tenantId: string; datasetId: string}>}> {
+    const staleAt = input.staleAt ?? new Date().toISOString();
+    const clauses = ['source_url = ?'];
+    const params: unknown[] = [input.sourceUrl];
+    if (input.tenantId) {
+      clauses.push('tenant_id = ?');
+      params.push(input.tenantId);
+    }
+
+    const impactedRows = await this.queryAll(
+      `SELECT DISTINCT tenant_id, dataset_id FROM mi_dataset_records WHERE ${clauses.join(' AND ')}`,
+      params
+    );
+    if (impactedRows.length === 0) {
+      return {updatedCount: 0, affectedDatasets: []};
+    }
+
+    const updateRes = await this.execute(
+      `UPDATE mi_dataset_records
+       SET stale_at = ?, stale_delta_id = ?, updated_at = ?
+       WHERE ${clauses.join(' AND ')}`,
+      [staleAt, input.staleDeltaId, staleAt, ...params]
+    );
+
+    return {
+      updatedCount: updateRes.changes,
+      affectedDatasets: impactedRows.map((r) => ({
+        tenantId: String(r.tenant_id),
+        datasetId: String(r.dataset_id),
+      })),
+    };
+  }
+
+  async getDatasetStalenessSummary(
+    tenantId: string,
+    datasetId: string,
+    versionId?: string
+  ): Promise<DatasetStalenessSummary | null> {
+    const dataset = await this.getDatasetById(tenantId, datasetId);
+    if (!dataset) return null;
+
+    const versions = await this.listVersions(tenantId, datasetId);
+    const targetVersion = versionId
+      ? versions.find((v) => v.versionId === versionId)
+      : versions[0];
+
+    if (!targetVersion) {
+      return {
+        datasetId,
+        versionId: null,
+        versionNumber: null,
+        totalRecords: 0,
+        staleRecords: 0,
+        stalePct: 0,
+        driftThresholdPct: dataset.driftThresholdPct ?? null,
+        breached: false,
+        staleSources: [],
+      };
+    }
+
+    const records = await this.listRecords(tenantId, datasetId, targetVersion.versionId, {limit: 5000});
+    const staleByUrl = new Map<
+      string,
+      {sourceUrl: string; staleCount: number; deltaIds: Set<string>; latestStaleAt: string}
+    >();
+    let staleCount = 0;
+
+    for (const r of records) {
+      if (r.staleAt) {
+        staleCount += 1;
+        const url = r.sourceUrl || r.sourceMetadata?.sourceUrl || r.sourceMetadata?.sourceFilename || 'unknown';
+        const existing = staleByUrl.get(url);
+        if (!existing) {
+          staleByUrl.set(url, {
+            sourceUrl: url,
+            staleCount: 1,
+            deltaIds: new Set(r.staleDeltaId ? [r.staleDeltaId] : []),
+            latestStaleAt: r.staleAt,
+          });
+        } else {
+          existing.staleCount += 1;
+          if (r.staleDeltaId) existing.deltaIds.add(r.staleDeltaId);
+          if (r.staleAt > existing.latestStaleAt) existing.latestStaleAt = r.staleAt;
+        }
+      }
+    }
+
+    const stalePct =
+      records.length > 0 ? Math.round((staleCount / records.length) * 1000) / 10 : 0;
+    const threshold = dataset.driftThresholdPct ?? null;
+    const breached = threshold !== null && stalePct >= threshold && staleCount > 0;
+
+    return {
+      datasetId,
+      versionId: targetVersion.versionId,
+      versionNumber: targetVersion.versionNumber,
+      totalRecords: records.length,
+      staleRecords: staleCount,
+      stalePct,
+      driftThresholdPct: threshold,
+      breached,
+      staleSources: Array.from(staleByUrl.values()).map((s) => ({
+        sourceUrl: s.sourceUrl,
+        staleCount: s.staleCount,
+        staleDeltaIds: Array.from(s.deltaIds),
+        latestStaleAt: s.latestStaleAt,
+      })),
+    };
+  }
+
+  // ── Phase 12: Freshness, License Tracking & Verified Datasets ──────────────
+
+  async updateDatasetFreshness(
+    tenantId: string,
+    datasetId: string,
+    freshnessScore: number | null,
+    computedAt: string | null
+  ): Promise<void> {
+    await this.execute(
+      `UPDATE mi_datasets
+       SET freshness_score = ?, freshness_computed_at = ?
+       WHERE tenant_id = ? AND dataset_id = ?`,
+      [freshnessScore, computedAt, tenantId, datasetId]
+    );
+  }
+
+  async invalidateDatasetFreshness(tenantId: string, datasetId: string): Promise<void> {
+    await this.execute(
+      `UPDATE mi_datasets
+       SET freshness_computed_at = NULL
+       WHERE tenant_id = ? AND dataset_id = ?`,
+      [tenantId, datasetId]
+    );
+  }
+
+  async updateDatasetVerifiedAt(
+    tenantId: string,
+    datasetId: string,
+    verifiedAt: string | null
+  ): Promise<void> {
+    await this.execute(
+      `UPDATE mi_datasets
+       SET verified_at = ?, updated_at = ?
+       WHERE tenant_id = ? AND dataset_id = ?`,
+      [verifiedAt, new Date().toISOString(), tenantId, datasetId]
+    );
+  }
+
+  async updateRecordLicense(
+    tenantId: string,
+    recordId: string,
+    sourceLicense: string | null,
+    licenseSource: LicenseSource
+  ): Promise<DatasetRecordRecord | null> {
+    const existing = await this.getRecordById(tenantId, recordId);
+    if (!existing) return null;
+    const now = new Date().toISOString();
+    await this.execute(
+      `UPDATE mi_dataset_records
+       SET source_license = ?, license_source = ?, updated_at = ?
+       WHERE tenant_id = ? AND record_id = ?`,
+      [sourceLicense, licenseSource, now, tenantId, recordId]
+    );
+    await this.invalidateDatasetFreshness(tenantId, existing.datasetId);
+    return this.getRecordById(tenantId, recordId);
+  }
+
+  async bulkUpdateRecordLicenses(
+    tenantId: string,
+    datasetId: string,
+    sourceLicense: string | null,
+    licenseSource: LicenseSource,
+    recordIds?: string[]
+  ): Promise<number> {
+    const now = new Date().toISOString();
+    if (Array.isArray(recordIds) && recordIds.length > 0) {
+      const cleanIds = recordIds.map(String).filter(Boolean);
+      if (cleanIds.length === 0) return 0;
+      const placeholders = cleanIds.map(() => '?').join(', ');
+      const res = await this.execute(
+        `UPDATE mi_dataset_records
+         SET source_license = ?, license_source = ?, updated_at = ?
+         WHERE tenant_id = ? AND dataset_id = ? AND record_id IN (${placeholders})`,
+        [sourceLicense, licenseSource, now, tenantId, datasetId, ...cleanIds]
+      );
+      await this.invalidateDatasetFreshness(tenantId, datasetId);
+      return res.changes;
+    }
+
+    const res = await this.execute(
+      `UPDATE mi_dataset_records
+       SET source_license = ?, license_source = ?, updated_at = ?
+       WHERE tenant_id = ? AND dataset_id = ?`,
+      [sourceLicense, licenseSource, now, tenantId, datasetId]
+    );
+    await this.invalidateDatasetFreshness(tenantId, datasetId);
+    return res.changes;
+  }
+
+  async getLatestFactDeltaByUrls(tenantId: string, urls: string[]): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    const cleanUrls = Array.from(new Set(urls.map((u) => u.trim()).filter(Boolean)));
+    if (cleanUrls.length === 0) return result;
+
+    const placeholders = cleanUrls.map(() => '?').join(', ');
+    try {
+      const rows = await this.queryAll(
+        `SELECT t.canonical_url AS url, MAX(d.detected_at) AS latest_detected_at
+         FROM fact_deltas d
+         JOIN fact_watch_targets t ON t.target_id = d.target_id
+         WHERE d.tenant_id = ? AND t.canonical_url IN (${placeholders})
+         GROUP BY t.canonical_url`,
+        [tenantId, ...cleanUrls]
+      );
+      for (const r of rows) {
+        if (r.url && r.latest_detected_at) {
+          result.set(String(r.url), String(r.latest_detected_at));
+        }
+      }
+    } catch {
+      // fact_deltas/fact_watch_targets may not exist yet in isolated unit test DBs
+      try {
+        const rows = await this.queryAll(
+          `SELECT url, MAX(detected_at) AS latest_detected_at
+           FROM fact_deltas
+           WHERE tenant_id = ? AND url IN (${placeholders})
+           GROUP BY url`,
+          [tenantId, ...cleanUrls]
+        );
+        for (const r of rows) {
+          if (r.url && r.latest_detected_at) {
+            result.set(String(r.url), String(r.latest_detected_at));
+          }
+        }
+      } catch {
+        // Ignore if table not provisioned
+      }
+    }
+    return result;
+  }
+
+  async getWatchCadenceSecondsByUrls(tenantId: string, urls: string[]): Promise<Map<string, number>> {
+    const result = new Map<string, number>();
+    const cleanUrls = Array.from(new Set(urls.map((u) => u.trim()).filter(Boolean)));
+    if (cleanUrls.length === 0) return result;
+
+    const placeholders = cleanUrls.map(() => '?').join(', ');
+    const queries = [
+      `SELECT t.canonical_url AS url, t.adaptive_interval_seconds AS cadence_sec, w.check_interval_hint AS hint_sec, w.tenant_id AS w_tenant
+       FROM fact_watch_targets t
+       LEFT JOIN fact_watches w ON w.target_id = t.target_id AND w.tenant_id = ?
+       WHERE t.canonical_url IN (${placeholders})`,
+      `SELECT t.canonical_url AS url, t.cadence_seconds AS cadence_sec, w.check_interval_hint AS hint_sec, w.tenant_id AS w_tenant
+       FROM fact_watch_targets t
+       LEFT JOIN fact_watches w ON w.target_id = t.target_id AND w.tenant_id = ?
+       WHERE t.canonical_url IN (${placeholders})`,
+    ];
+
+    for (const sql of queries) {
+      try {
+        const rows = await this.queryAll(sql, [tenantId, ...cleanUrls]);
+        for (const r of rows) {
+          const url = String(r.url ?? '');
+          if (!url) continue;
+          const adaptive = Number(r.cadence_sec ?? 0);
+          const hint = Number(r.hint_sec ?? 0);
+          const chosen = Number.isFinite(adaptive) && adaptive > 0 ? adaptive : Number.isFinite(hint) && hint > 0 ? hint : 0;
+          if (chosen > 0 && (!result.has(url) || r.w_tenant === tenantId)) {
+            result.set(url, chosen);
+          }
+        }
+        return result;
+      } catch {
+        // Try alternate column naming (`adaptive_interval_seconds` vs `cadence_seconds`) or ignore missing table
+      }
+    }
+    return result;
+  }
+
+  async getDomainDefaultLicense(tenantId: string, hostname: string): Promise<string | null> {
+    if (!hostname) return null;
+    try {
+      const rows = await this.queryAll(
+        `SELECT capability_type, target_url, metadata_json
+         FROM sir_capabilities
+         WHERE hostname = ? AND tenant_scope IN (?, '__global__') AND status = 'verified'
+         ORDER BY CASE WHEN tenant_scope = ? THEN 0 ELSE 1 END
+         LIMIT 20`,
+        [hostname.toLowerCase(), tenantId, tenantId]
+      );
+      for (const r of rows) {
+        const meta = safeJsonParse<Record<string, unknown>>(r.metadata_json, {});
+        const cand =
+          (typeof meta.spdxLicense === 'string' && meta.spdxLicense) ||
+          (typeof meta.defaultLicense === 'string' && meta.defaultLicense) ||
+          (typeof meta.license === 'string' && meta.license) ||
+          (String(r.capability_type) === 'license' && typeof r.target_url === 'string' ? r.target_url : null);
+        if (cand) return String(cand);
+      }
+    } catch {
+      // sir_capabilities may not exist in isolated DBs
+    }
+    return null;
   }
 }

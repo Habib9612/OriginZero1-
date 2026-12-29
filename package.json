@@ -1,7 +1,7 @@
 {
   "name": "originzero",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -23,6 +23,7 @@
     "secrets:generate": "tsx server/config/provisionSecrets.ts"
   },
   "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@google/genai": "^2.4.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@mozilla/readability": "^0.6.0",
@@ -44,6 +45,7 @@
     "express": "^4.21.2",
     "fast-check": "^4.11.0",
     "fast-xml-parser": "^5.12.1",
+    "firebase": "^13.5.1",
     "ioredis": "^6.1.1",
     "linkedom": "^0.18.15",
     "lru-cache": "^11.5.4",

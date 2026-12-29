@@ -6,6 +6,17 @@ export interface StudioCapabilities {
   syntheticData: boolean;
   comparisonEval: boolean;
   finetuning: boolean;
+  factStream: boolean;
+  watchScheduler: boolean;
+  datasetLineage: boolean;
+  driftTriggers: boolean;
+  distillation: boolean;
+  datasetFreshness: boolean;
+  licenseTracking: boolean;
+  verifiedDatasets: boolean;
+  noProviderMode: boolean;
+  mcpExtendedTools: boolean;
+  degradedFeatures: string[];
 }
 
 export const DEFAULT_STUDIO_CAPABILITIES: StudioCapabilities = {
@@ -14,6 +25,17 @@ export const DEFAULT_STUDIO_CAPABILITIES: StudioCapabilities = {
   syntheticData: false,
   comparisonEval: false,
   finetuning: false,
+  factStream: false,
+  watchScheduler: false,
+  datasetLineage: false,
+  driftTriggers: false,
+  distillation: false,
+  datasetFreshness: false,
+  licenseTracking: false,
+  verifiedDatasets: false,
+  noProviderMode: false,
+  mcpExtendedTools: false,
+  degradedFeatures: [],
 };
 
 export async function fetchStudioCapabilities(): Promise<StudioCapabilities> {
@@ -25,6 +47,19 @@ export async function fetchStudioCapabilities(): Promise<StudioCapabilities> {
       syntheticData: Boolean(res?.syntheticData),
       comparisonEval: Boolean(res?.comparisonEval),
       finetuning: Boolean(res?.finetuning),
+      factStream: Boolean(res?.factStream),
+      watchScheduler: Boolean(res?.watchScheduler),
+      datasetLineage: Boolean(res?.datasetLineage),
+      driftTriggers: Boolean(res?.driftTriggers),
+      distillation: Boolean(res?.distillation),
+      datasetFreshness: Boolean(res?.datasetFreshness),
+      licenseTracking: Boolean(res?.licenseTracking),
+      verifiedDatasets: Boolean(res?.verifiedDatasets),
+      noProviderMode: Boolean(res?.noProviderMode),
+      mcpExtendedTools: Boolean(res?.mcpExtendedTools),
+      degradedFeatures: Array.isArray(res?.degradedFeatures)
+        ? res.degradedFeatures.filter((x): x is string => typeof x === 'string')
+        : [],
     };
   } catch {
     return { ...DEFAULT_STUDIO_CAPABILITIES };
