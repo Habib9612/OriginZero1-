@@ -15,7 +15,7 @@ export function ProductSwitcher({ active, onSelect, className }: ProductSwitcher
       role="group"
       aria-label="Switch OriginZero product"
       className={cn(
-        'inline-flex items-center rounded-lg border border-border bg-secondary/70 p-0.5 shadow-inner',
+        'inline-flex items-center rounded-none border border-oz-line bg-oz-stone/50 p-0.5',
         className
       )}
     >
@@ -24,10 +24,10 @@ export function ProductSwitcher({ active, onSelect, className }: ProductSwitcher
         aria-pressed={active === 'agents'}
         onClick={() => onSelect('agents')}
         className={cn(
-          'inline-flex min-h-[30px] items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-all cursor-pointer whitespace-nowrap',
+          'inline-flex min-h-[32px] items-center gap-1.5 rounded-none px-3 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
           active === 'agents'
-            ? 'bg-[#101116] text-white shadow-xs'
-            : 'text-muted-foreground hover:text-foreground'
+            ? 'bg-oz-indigo text-oz-white'
+            : 'text-oz-muted hover:text-oz-ink'
         )}
       >
         <Bot className="size-3.5 shrink-0" aria-hidden="true" />
@@ -38,10 +38,10 @@ export function ProductSwitcher({ active, onSelect, className }: ProductSwitcher
         aria-pressed={active === 'models'}
         onClick={() => onSelect('models')}
         className={cn(
-          'inline-flex min-h-[30px] items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-all cursor-pointer whitespace-nowrap',
+          'inline-flex min-h-[32px] items-center gap-1.5 rounded-none px-3 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
           active === 'models'
-            ? 'bg-[#0F766E] text-white shadow-xs'
-            : 'text-muted-foreground hover:text-foreground'
+            ? 'bg-oz-ink text-oz-lime'
+            : 'text-oz-muted hover:text-oz-ink'
         )}
       >
         <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />

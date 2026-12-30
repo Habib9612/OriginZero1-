@@ -180,7 +180,7 @@ export function ConnectAsAgentPanel() {
   };
 
   return (
-    <div className="rounded-lg border border-border bg-card">
+    <div className="rounded-none border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div className="flex items-center gap-2">
           <Plug className="size-4 text-primary" />
@@ -206,13 +206,13 @@ export function ConnectAsAgentPanel() {
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder="Paste oz_live_... key for snippet & live test"
-                className="w-full rounded-md border border-border bg-background px-3 py-1.5 font-mono text-xs text-foreground"
+                className="w-full rounded-none border border-border bg-background px-3 py-1.5 font-mono text-xs text-foreground"
               />
               <button
                 type="button"
                 aria-label={revealKey ? 'Hide API key' : 'Reveal API key'}
                 onClick={() => setRevealKey((v) => !v)}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:text-foreground"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-border bg-background text-muted-foreground hover:text-foreground"
               >
                 {revealKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
               </button>
@@ -224,7 +224,7 @@ export function ConnectAsAgentPanel() {
               type="button"
               onClick={() => void handleTestConnection()}
               disabled={testing}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-none border border-border bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               <Terminal className="size-3.5" />
               {testing ? 'Testing...' : 'Test agent connection'}
@@ -251,7 +251,7 @@ export function ConnectAsAgentPanel() {
         </div>
 
         <div className="relative">
-          <pre className="overflow-x-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px] text-foreground">
+          <pre className="overflow-x-auto rounded-none border border-border bg-muted/40 p-3 font-mono text-[11px] text-foreground">
             {snippets[activeTab].code}
           </pre>
           <button
@@ -267,7 +267,7 @@ export function ConnectAsAgentPanel() {
         {testResult && (
           <div
             className={cn(
-              'rounded-md border p-3 text-xs',
+              'rounded-none border p-3 text-xs',
               testResult.ok
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                 : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'

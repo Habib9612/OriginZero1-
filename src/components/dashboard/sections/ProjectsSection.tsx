@@ -143,13 +143,13 @@ export function ProjectsSection({
             Organize API keys, retrieval logs, and analytics by deployment environment or agent application.
           </p>
         </div>
-        <span className="rounded-md border border-border bg-secondary px-2.5 py-1 font-mono text-[11px] uppercase text-muted-foreground">
+        <span className="rounded-none border border-border bg-secondary px-2.5 py-1 font-mono text-[11px] uppercase text-muted-foreground">
           Role: {orgRole}
         </span>
       </div>
 
       {!canManageProjects && (
-        <div className="rounded-xl border border-border bg-secondary/70 p-4 text-xs text-muted-foreground">
+        <div className="rounded-none border border-border bg-secondary/70 p-4 text-xs text-muted-foreground">
           Your workspace role (<span className="font-mono font-semibold text-foreground">{orgRole}</span>) has read-only access to project configuration. Contact an owner or admin to create or rename projects.
         </div>
       )}
@@ -157,13 +157,13 @@ export function ProjectsSection({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-900"
+          className="rounded-none border border-red-200 bg-red-50/80 p-4 text-xs text-red-900"
         >
           {error}
         </div>
       )}
 
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-none border border-border bg-card p-6">
         <h3 className="font-display text-sm font-semibold text-foreground">Create Project</h3>
         <form onSubmit={handleCreate} className="mt-4 flex flex-col gap-3 sm:flex-row">
           <input
@@ -174,14 +174,14 @@ export function ProjectsSection({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Project name (e.g. Support Agent Production)"
-            className="min-h-[42px] flex-1 rounded-lg border border-border bg-card px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none disabled:opacity-60 transition-all"
+            className="min-h-[42px] flex-1 rounded-none border border-border bg-card px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none disabled:opacity-60 transition-all"
           />
           <select
             aria-label="Environment"
             disabled={!canManageProjects}
             value={environment}
             onChange={(e) => setEnvironment(e.target.value as any)}
-            className="min-h-[42px] rounded-lg border border-border bg-card px-3.5 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none disabled:opacity-60 transition-all"
+            className="min-h-[42px] rounded-none border border-border bg-card px-3.5 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none disabled:opacity-60 transition-all"
           >
             <option value="development">development</option>
             <option value="production">production</option>
@@ -200,14 +200,14 @@ export function ProjectsSection({
             <div
               key={p.projectId}
               className={cn(
-                'rounded-xl border bg-card p-5 flex flex-col justify-between gap-4 transition-all',
+                'rounded-none border bg-card p-5 flex flex-col justify-between gap-4 transition-all',
                 isInspected ? 'border-brand-accent ring-1 ring-brand-accent/20 shadow-soft' : 'border-border hover:border-slate-300'
               )}
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-brand-accent">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-none bg-secondary text-brand-accent">
                       <FolderKanban className="size-4" />
                     </div>
                     <div className="min-w-0">
@@ -217,7 +217,7 @@ export function ProjectsSection({
                             type="text"
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
-                            className="rounded-lg border border-brand-accent px-2.5 py-1 text-xs text-foreground focus:outline-none"
+                            className="rounded-none border border-brand-accent px-2.5 py-1 text-xs text-foreground focus:outline-none"
                           />
                           <button
                             type="button"
@@ -273,7 +273,7 @@ export function ProjectsSection({
                   </div>
                   <span
                     className={cn(
-                      'rounded-md px-2 py-0.5 font-mono text-[11px] font-medium uppercase shrink-0',
+                      'rounded-none px-2 py-0.5 font-mono text-[11px] font-medium uppercase shrink-0',
                       p.environment === 'production'
                         ? 'bg-indigo-50 text-indigo-700'
                         : 'bg-secondary text-muted-foreground'
@@ -283,7 +283,7 @@ export function ProjectsSection({
                   </span>
                 </div>
 
-                <div className="mt-4 grid grid-cols-3 divide-x divide-border rounded-lg bg-secondary/70 font-mono text-xs">
+                <div className="mt-4 grid grid-cols-3 divide-x divide-border rounded-none bg-secondary/70 font-mono text-xs">
                   <div className="p-2.5">
                     <div className="text-[11px] text-muted-foreground">Keys</div>
                     <div className="mt-0.5 font-semibold tabular-nums text-foreground">
@@ -328,7 +328,7 @@ export function ProjectsSection({
                     isInspected ? setInspectedProject(null) : void loadProjectDetails(p)
                   }
                   className={cn(
-                    'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors cursor-pointer',
+                    'inline-flex items-center gap-1 rounded-none border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors cursor-pointer',
                     isInspected
                       ? 'border-brand-accent bg-indigo-50/70 text-brand-accent'
                       : 'border-border bg-card text-foreground hover:border-foreground/40'
@@ -341,7 +341,7 @@ export function ProjectsSection({
           );
         })}
         {projects.length === 0 && (
-          <div className="md:col-span-2 rounded-xl border border-border bg-secondary/60 p-8 text-center text-xs text-muted-foreground">
+          <div className="md:col-span-2 rounded-none border border-border bg-secondary/60 p-8 text-center text-xs text-muted-foreground">
             No projects created yet. Create your first project above to scope API keys and request telemetry.
           </div>
         )}
@@ -349,7 +349,7 @@ export function ProjectsSection({
 
       {/* Selected Project Detail Inspector */}
       {inspectedProject && (
-        <div className="rounded-xl border border-brand-accent/40 bg-card p-6 space-y-5 shadow-card">
+        <div className="rounded-none border border-brand-accent/40 bg-card p-6 space-y-5 shadow-card">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
             <div>
               <p className="font-mono text-[11px] uppercase text-brand-accent">Project Scope Inspector</p>
@@ -365,7 +365,7 @@ export function ProjectsSection({
               <button
                 type="button"
                 onClick={() => onSelectProjectScope(inspectedProject.projectId, 'playground')}
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-none bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer whitespace-nowrap"
               >
                 <span>Test in Playground</span>
                 <ArrowRight className="size-3.5" />
@@ -374,7 +374,7 @@ export function ProjectsSection({
                 type="button"
                 aria-label="Close project inspector"
                 onClick={() => setInspectedProject(null)}
-                className="rounded-lg border border-border p-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                className="rounded-none border border-border p-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -400,7 +400,7 @@ export function ProjectsSection({
                     Open Keys Tab →
                   </button>
                 </div>
-                <div className="divide-y divide-border rounded-lg bg-secondary/65">
+                <div className="divide-y divide-border rounded-none bg-secondary/65">
                   {projectKeys.map((k) => (
                     <div
                       key={k.keyId}
@@ -441,7 +441,7 @@ export function ProjectsSection({
                     Open Explorer →
                   </button>
                 </div>
-                <div className="divide-y divide-border rounded-lg bg-secondary/65">
+                <div className="divide-y divide-border rounded-none bg-secondary/65">
                   {projectRequests.map((r) => (
                     <div
                       key={r.requestId}

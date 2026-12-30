@@ -683,7 +683,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
             type="button"
             disabled={busyAction}
             onClick={() => void handleRunDriftScan()}
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-white px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted/50 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-none border border-border bg-white px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted/50 cursor-pointer disabled:opacity-50"
           >
             <Clock className="size-3.5 text-brand-accent" />
             Run Freshness Scan
@@ -692,7 +692,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
             type="button"
             disabled={busyAction}
             onClick={() => void handleRunDiagnostics()}
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-white px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted/50 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-none border border-border bg-white px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted/50 cursor-pointer disabled:opacity-50"
           >
             <Stethoscope className="size-3.5 text-brand-accent" />
             Run Diagnostics
@@ -701,7 +701,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
             type="button"
             disabled={loading}
             onClick={() => void loadData()}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:opacity-95 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-none bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:opacity-95 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
             Refresh
@@ -711,7 +711,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
 
       {/* Notices */}
       {error && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+        <div className="flex items-center justify-between rounded-none border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
           <div className="flex items-center gap-2">
             <AlertTriangle className="size-4 shrink-0" />
             <span>{error}</span>
@@ -722,7 +722,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
         </div>
       )}
       {notice && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+        <div className="flex items-center justify-between rounded-none border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="size-4 shrink-0" />
             <span>{notice}</span>
@@ -754,7 +754,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               type="button"
               onClick={() => setTab(t.id)}
               className={cn(
-                'inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex items-center gap-2 rounded-none px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
                 active
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
@@ -772,7 +772,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
         <div className="space-y-6">
           {/* 1. System Health KPIs */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-border bg-white p-5">
+            <div className="rounded-none border border-border bg-white p-5">
               <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
                 <span>24h Pipeline Traces</span>
                 <Activity className="size-4 text-brand-accent" />
@@ -785,7 +785,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               </div>
             </div>
 
-            <div className="rounded-xl border border-border bg-white p-5">
+            <div className="rounded-none border border-border bg-white p-5">
               <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
                 <span>Open Alerts</span>
                 <ShieldAlert className="size-4 text-amber-600" />
@@ -798,7 +798,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               </div>
             </div>
 
-            <div className="rounded-xl border border-border bg-white p-5">
+            <div className="rounded-none border border-border bg-white p-5">
               <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
                 <span>Retrieval Health</span>
                 <Database className="size-4 text-brand-accent" />
@@ -811,7 +811,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               </div>
             </div>
 
-            <div className="rounded-xl border border-border bg-white p-5">
+            <div className="rounded-none border border-border bg-white p-5">
               <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
                 <span>Tracked Cost (USD)</span>
                 <DollarSign className="size-4 text-emerald-600" />
@@ -827,7 +827,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
 
           {/* 2. Connector Health, Data Freshness & Data Quality / Governance */}
           <div className="grid gap-4 lg:grid-cols-3">
-            <div className="rounded-xl border border-border bg-white p-5 space-y-3">
+            <div className="rounded-none border border-border bg-white p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-foreground">Connector & Sync Health</h2>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -835,15 +835,15 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-lg border border-border bg-muted/20 p-2.5">
+                <div className="rounded-none border border-border bg-muted/20 p-2.5">
                   <div className="font-mono text-[11px] text-muted-foreground">Connected</div>
                   <div className="mt-0.5 text-lg font-bold tabular-nums">{overview.connectors.connected}</div>
                 </div>
-                <div className="rounded-lg border border-border bg-muted/20 p-2.5">
+                <div className="rounded-none border border-border bg-muted/20 p-2.5">
                   <div className="font-mono text-[11px] text-muted-foreground">Stale</div>
                   <div className="mt-0.5 text-lg font-bold tabular-nums text-amber-700">{overview.connectors.staleCount}</div>
                 </div>
-                <div className="rounded-lg border border-border bg-muted/20 p-2.5">
+                <div className="rounded-none border border-border bg-muted/20 p-2.5">
                   <div className="font-mono text-[11px] text-muted-foreground">Failed</div>
                   <div className="mt-0.5 text-lg font-bold tabular-nums text-rose-700">{overview.connectors.failed}</div>
                 </div>
@@ -862,26 +862,26 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               )}
             </div>
 
-            <div className="rounded-xl border border-border bg-white p-5 space-y-3">
+            <div className="rounded-none border border-border bg-white p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-foreground">Data Freshness & Drift</h2>
                 {drift ? <StatusBadge status={drift.status} /> : <span className="font-mono text-[11px] text-muted-foreground">No scan</span>}
               </div>
               {drift ? (
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div className="rounded-lg border border-border p-2.5">
+                  <div className="rounded-none border border-border p-2.5">
                     <div className="text-muted-foreground">Freshness Score</div>
                     <div className="mt-0.5 font-mono text-base font-bold tabular-nums">{drift.freshnessScore}%</div>
                   </div>
-                  <div className="rounded-lg border border-border p-2.5">
+                  <div className="rounded-none border border-border p-2.5">
                     <div className="text-muted-foreground">Data Quality</div>
                     <div className="mt-0.5 font-mono text-base font-bold tabular-nums">{drift.qualityScore}%</div>
                   </div>
-                  <div className="rounded-lg border border-border p-2.5">
+                  <div className="rounded-none border border-border p-2.5">
                     <div className="text-muted-foreground">Knowledge Index</div>
                     <div className="mt-0.5 font-mono text-base font-bold tabular-nums">{drift.knowledgeScore}%</div>
                   </div>
-                  <div className="rounded-lg border border-border p-2.5">
+                  <div className="rounded-none border border-border p-2.5">
                     <div className="text-muted-foreground">Governance Posture</div>
                     <div className="mt-0.5 font-mono text-base font-bold tabular-nums">{drift.governanceScore}%</div>
                   </div>
@@ -893,7 +893,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               )}
             </div>
 
-            <div className="rounded-xl border border-border bg-white p-5 space-y-3">
+            <div className="rounded-none border border-border bg-white p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-foreground">Extraction & Governance</h2>
                 <span className="font-mono text-[11px] text-muted-foreground">Real counts</span>
@@ -932,7 +932,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
           </div>
 
           {/* 3. Model Performance & Cost Breakdown Table */}
-          <div className="rounded-xl border border-border bg-white overflow-hidden">
+          <div className="rounded-none border border-border bg-white overflow-hidden">
             <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
               <div>
                 <h2 className="text-sm font-semibold text-foreground">BYOM Model Performance & Cost Intelligence</h2>
@@ -997,7 +997,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
           </div>
 
           {/* 4. Training Observatory */}
-          <div className="rounded-xl border border-border bg-white overflow-hidden">
+          <div className="rounded-none border border-border bg-white overflow-hidden">
             <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
               <div>
                 <h2 className="text-sm font-semibold text-foreground">Training Observatory</h2>
@@ -1087,7 +1087,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
           </div>
 
           {/* 5. Evaluation History */}
-          <div className="rounded-xl border border-border bg-white overflow-hidden">
+          <div className="rounded-none border border-border bg-white overflow-hidden">
             <div className="border-b border-border px-5 py-3.5">
               <h2 className="text-sm font-semibold text-foreground">Continuous Evaluation History</h2>
             </div>
@@ -1142,7 +1142,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
             <button
               type="button"
               onClick={() => setShowCreateRule(!showCreateRule)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-none bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground cursor-pointer"
             >
               <Plus className="size-3.5" />
               New Monitoring Rule
@@ -1150,7 +1150,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
           </div>
 
           {showCreateRule && (
-            <form onSubmit={handleCreateRule} className="rounded-xl border border-border bg-white p-5 space-y-4">
+            <form onSubmit={handleCreateRule} className="rounded-none border border-border bg-white p-5 space-y-4">
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">Rule Name</label>
@@ -1159,7 +1159,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                     value={ruleName}
                     onChange={(e) => setRuleName(e.target.value)}
                     placeholder="e.g. Daily Freshness & Quality Guard"
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                   />
                 </div>
                 <div>
@@ -1167,7 +1167,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                   <select
                     value={ruleType}
                     onChange={(e) => setRuleType(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                   >
                     <option value="drift">Drift & Quality</option>
                     <option value="freshness">Source Freshness</option>
@@ -1181,7 +1181,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                   <select
                     value={ruleCadence}
                     onChange={(e) => setRuleCadence(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                   >
                     <option value="daily">Daily</option>
                     <option value="weekly">Weekly</option>
@@ -1198,7 +1198,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                     type="number"
                     value={ruleMinFreshness}
                     onChange={(e) => setRuleMinFreshness(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs tabular-nums"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs tabular-nums"
                   />
                 </div>
                 <div>
@@ -1207,7 +1207,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                     type="number"
                     value={ruleMinFaithfulness}
                     onChange={(e) => setRuleMinFaithfulness(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs tabular-nums"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs tabular-nums"
                   />
                 </div>
                 <div>
@@ -1216,7 +1216,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                     type="number"
                     value={ruleMaxLatency}
                     onChange={(e) => setRuleMaxLatency(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs tabular-nums"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs tabular-nums"
                   />
                 </div>
               </div>
@@ -1224,14 +1224,14 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                 <button
                   type="button"
                   onClick={() => setShowCreateRule(false)}
-                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium cursor-pointer"
+                  className="rounded-none border border-border px-3 py-1.5 text-xs font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busyAction}
-                  className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground cursor-pointer disabled:opacity-50"
+                  className="rounded-none bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground cursor-pointer disabled:opacity-50"
                 >
                   Save Rule
                 </button>
@@ -1240,7 +1240,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
           )}
 
           {/* Rules List */}
-          <div className="rounded-xl border border-border bg-white overflow-hidden">
+          <div className="rounded-none border border-border bg-white overflow-hidden">
             <div className="border-b border-border px-5 py-3 text-xs font-semibold text-foreground">
               Active Monitoring Rules
             </div>
@@ -1263,7 +1263,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                         type="button"
                         disabled={busyAction}
                         onClick={() => void handleTriggerRule(r.ruleId)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted/50 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-none border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted/50 cursor-pointer"
                       >
                         <Play className="size-3" />
                         Run Now
@@ -1272,7 +1272,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                         type="button"
                         disabled={busyAction}
                         onClick={() => void handleDeleteRule(r.ruleId)}
-                        className="inline-flex items-center rounded-lg border border-border p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        className="inline-flex items-center rounded-none border border-border p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
                         aria-label="Delete rule"
                       >
                         <Trash2 className="size-3.5" />
@@ -1285,7 +1285,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
           </div>
 
           {/* Recent Monitoring Runs */}
-          <div className="rounded-xl border border-border bg-white overflow-hidden">
+          <div className="rounded-none border border-border bg-white overflow-hidden">
             <div className="border-b border-border px-5 py-3 text-xs font-semibold text-foreground">
               Recent Monitoring Runs
             </div>
@@ -1315,11 +1315,11 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
       {/* TAB 3: TRACE EXPLORER */}
       {tab === 'traces' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-white p-3.5">
+          <div className="flex flex-wrap items-center gap-2 rounded-none border border-border bg-white p-3.5">
             <select
               value={traceOpFilter}
               onChange={(e) => setTraceOpFilter(e.target.value)}
-              className="rounded-lg border border-border bg-white px-3 py-1.5 text-xs"
+              className="rounded-none border border-border bg-white px-3 py-1.5 text-xs"
             >
               <option value="">All Operations</option>
               <option value="workspace_chat">workspace_chat</option>
@@ -1335,7 +1335,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
             <select
               value={traceStatusFilter}
               onChange={(e) => setTraceStatusFilter(e.target.value)}
-              className="rounded-lg border border-border bg-white px-3 py-1.5 text-xs"
+              className="rounded-none border border-border bg-white px-3 py-1.5 text-xs"
             >
               <option value="">All Statuses</option>
               <option value="ok">ok</option>
@@ -1345,11 +1345,11 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               value={traceCorrelationFilter}
               onChange={(e) => setTraceCorrelationFilter(e.target.value)}
               placeholder="Filter by correlationId..."
-              className="flex-1 min-w-[180px] rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-mono"
+              className="flex-1 min-w-[180px] rounded-none border border-border bg-white px-3 py-1.5 text-xs font-mono"
             />
           </div>
 
-          <div className="rounded-xl border border-border bg-white overflow-hidden">
+          <div className="rounded-none border border-border bg-white overflow-hidden">
             {traces.length === 0 ? (
               <div className="px-5 py-8 text-center text-xs text-muted-foreground">
                 No traces matched the current filter.
@@ -1411,7 +1411,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
             <select
               value={alertStatusFilter}
               onChange={(e) => setAlertStatusFilter(e.target.value)}
-              className="rounded-lg border border-border bg-white px-3 py-1.5 text-xs"
+              className="rounded-none border border-border bg-white px-3 py-1.5 text-xs"
             >
               <option value="">All Alert Statuses</option>
               <option value="open">Open</option>
@@ -1420,7 +1420,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
             </select>
           </div>
 
-          <div className="rounded-xl border border-border bg-white divide-y divide-border">
+          <div className="rounded-none border border-border bg-white divide-y divide-border">
             {alerts.length === 0 ? (
               <div className="px-5 py-8 text-center text-xs text-muted-foreground">
                 No alerts recorded. Threshold breaches, connector errors, and degradation signals appear here.
@@ -1447,7 +1447,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                       type="button"
                       disabled={busyAction}
                       onClick={() => void handleRunDiagnostics(a.alertId)}
-                      className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted/50 cursor-pointer"
+                      className="rounded-none border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted/50 cursor-pointer"
                     >
                       Diagnose
                     </button>
@@ -1456,7 +1456,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                         type="button"
                         disabled={busyAction}
                         onClick={() => void handleAlertAction(a.alertId, 'acknowledge')}
-                        className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted/50 cursor-pointer"
+                        className="rounded-none border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted/50 cursor-pointer"
                       >
                         Acknowledge
                       </button>
@@ -1466,7 +1466,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                         type="button"
                         disabled={busyAction}
                         onClick={() => void handleAlertAction(a.alertId, 'resolve')}
-                        className="rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground cursor-pointer"
+                        className="rounded-none bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground cursor-pointer"
                       >
                         Resolve
                       </button>
@@ -1483,12 +1483,12 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
       {tab === 'diagnostics' && (
         <div className="space-y-4">
           {diagnostics.length === 0 ? (
-            <div className="rounded-xl border border-border bg-white px-5 py-8 text-center text-xs text-muted-foreground">
+            <div className="rounded-none border border-border bg-white px-5 py-8 text-center text-xs text-muted-foreground">
               No diagnostic reports generated yet. Click "Run Diagnostics" to correlate recent errors, drift, and retrieval degradation.
             </div>
           ) : (
             diagnostics.map((d) => (
-              <div key={d.diagnosticId} className="rounded-xl border border-border bg-white p-5 space-y-3">
+              <div key={d.diagnosticId} className="rounded-none border border-border bg-white p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Sparkles className="size-4 text-brand-accent" />
@@ -1500,7 +1500,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                   </span>
                 </div>
                 <p className="text-xs text-foreground">{d.likelyCause}</p>
-                <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs">
+                <div className="rounded-none border border-border bg-muted/20 p-3 text-xs">
                   <div className="font-semibold text-foreground">Recommended Action</div>
                   <div className="mt-0.5 text-muted-foreground">{d.recommendedAction}</div>
                 </div>
@@ -1524,12 +1524,12 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
       {tab === 'readiness' && (
         <div className="space-y-4">
           {readinessForbidden || !readiness ? (
-            <div className="rounded-xl border border-border bg-white px-5 py-8 text-center text-xs text-muted-foreground">
+            <div className="rounded-none border border-border bg-white px-5 py-8 text-center text-xs text-muted-foreground">
               Production readiness telemetry requires administrator or workspace owner permissions.
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-border bg-white p-5">
                 <div className="flex items-center gap-3">
                   <ShieldCheck className="size-5 text-brand-accent" />
                   <div>
@@ -1557,7 +1557,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                     type="button"
                     disabled={busyAction}
                     onClick={() => void handleVerifyBackups(false)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium hover:bg-muted/50 cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-1.5 text-xs font-medium hover:bg-muted/50 cursor-pointer disabled:opacity-50"
                   >
                     <HardDrive className="size-3.5" />
                     Verify Vault Integrity
@@ -1567,7 +1567,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                       type="button"
                       disabled={busyAction}
                       onClick={() => void handleVerifyBackups(true)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-none bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground cursor-pointer disabled:opacity-50"
                     >
                       <Database className="size-3.5" />
                       Create Verified Snapshot
@@ -1577,7 +1577,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               </div>
 
               {readiness.warnings.length > 0 && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-1">
+                <div className="rounded-none border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-1">
                   <div className="font-semibold">Operational Warnings</div>
                   <ul className="list-disc pl-4 space-y-0.5">
                     {readiness.warnings.map((w, idx) => (
@@ -1588,7 +1588,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               )}
 
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                <div className="rounded-xl border border-border bg-white p-5 space-y-2 text-xs">
+                <div className="rounded-none border border-border bg-white p-5 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-foreground">Database & Migrations</span>
                     <StatusBadge status={readiness.database.healthy ? 'healthy' : 'critical'} />
@@ -1602,7 +1602,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-border bg-white p-5 space-y-2 text-xs">
+                <div className="rounded-none border border-border bg-white p-5 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-foreground">Raw Vault Storage</span>
                     <StatusBadge
@@ -1627,7 +1627,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-border bg-white p-5 space-y-2 text-xs">
+                <div className="rounded-none border border-border bg-white p-5 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-foreground">Schedulers & Queues</span>
                     <StatusBadge status="ok" />
@@ -1640,7 +1640,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-border bg-white p-5 space-y-2 text-xs">
+                <div className="rounded-none border border-border bg-white p-5 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-foreground">BYOM & Crypto Posture</span>
                     <StatusBadge status={readiness.providers.encryptionKeyConfigured ? 'healthy' : 'warning'} />
@@ -1652,7 +1652,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-border bg-white p-5 space-y-2 text-xs md:col-span-2">
+                <div className="rounded-none border border-border bg-white p-5 space-y-2 text-xs md:col-span-2">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-foreground">Backups & Verified Restore Tests</span>
                     <StatusBadge
@@ -1680,7 +1680,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
 
       {/* TAB 7: RETENTION & NOTIFICATION SETTINGS */}
       {tab === 'settings' && settings && (
-        <form onSubmit={handleSaveSettings} className="rounded-xl border border-border bg-white p-5 space-y-5 max-w-2xl">
+        <form onSubmit={handleSaveSettings} className="rounded-none border border-border bg-white p-5 space-y-5 max-w-2xl">
           <h2 className="text-sm font-semibold text-foreground">Observability Retention & Alert Channels</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -1691,7 +1691,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                 max={365}
                 value={retDays}
                 onChange={(e) => setRetDays(e.target.value)}
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs tabular-nums"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs tabular-nums"
               />
             </div>
             <div>
@@ -1702,7 +1702,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                 max={730}
                 value={metricDays}
                 onChange={(e) => setMetricDays(e.target.value)}
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs tabular-nums"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs tabular-nums"
               />
             </div>
           </div>
@@ -1724,7 +1724,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                   placeholder="https://alerts.example.com/originzero"
                   value={webhookUrl}
                   onChange={(e) => setWebhookUrl(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs font-mono"
+                  className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs font-mono"
                 />
               </div>
             )}
@@ -1733,7 +1733,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               <select
                 value={minSeverity}
                 onChange={(e) => setMinSeverity(e.target.value as 'info' | 'warning' | 'critical')}
-                className="rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                className="rounded-none border border-border bg-white px-3 py-2 text-xs"
               >
                 <option value="info">info</option>
                 <option value="warning">warning</option>
@@ -1747,14 +1747,14 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               type="button"
               disabled={busyAction}
               onClick={() => void handlePruneTraces()}
-              className="rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50 cursor-pointer"
+              className="rounded-none border border-border px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50 cursor-pointer"
             >
               Prune Expired Traces Now
             </button>
             <button
               type="submit"
               disabled={busyAction}
-              className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground cursor-pointer disabled:opacity-50"
+              className="rounded-none bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground cursor-pointer disabled:opacity-50"
             >
               Save Settings
             </button>
@@ -1765,7 +1765,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
       {/* Trace Detail Modal */}
       {selectedTrace && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-2xl rounded-xl border border-border bg-white p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-none border border-border bg-white p-5 space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <h3 className="text-sm font-semibold text-foreground">Trace Detail: {selectedTrace.trace.traceId}</h3>
@@ -1784,7 +1784,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               <div>Tokens: {selectedTrace.trace.inputTokens + selectedTrace.trace.outputTokens}</div>
             </div>
             {selectedTrace.trace.errorMessage && (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 font-mono">
+              <div className="rounded-none border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 font-mono">
                 [{selectedTrace.trace.errorCategory}] {selectedTrace.trace.errorMessage}
               </div>
             )}
@@ -1796,7 +1796,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                 <p className="text-xs text-muted-foreground">Top-level trace recorded without child spans.</p>
               ) : (
                 selectedTrace.spans.map((sp) => (
-                  <div key={sp.spanId} className="rounded-lg border border-border p-2.5 text-xs">
+                  <div key={sp.spanId} className="rounded-none border border-border p-2.5 text-xs">
                     <div className="flex items-center justify-between font-mono">
                       <span className="font-semibold">{sp.spanName}</span>
                       <span>{Math.round(sp.durationMs)}ms</span>

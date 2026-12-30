@@ -410,7 +410,7 @@ export function DistillationSection({
   // Locked state when feature flag is OFF
   if (!capabilities.distillation) {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-white p-8 text-center">
+      <div className="rounded-none border border-dashed border-border bg-white p-8 text-center">
         <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
           <Lock className="h-5 w-5" />
         </div>
@@ -443,7 +443,7 @@ export function DistillationSection({
           <button
             type="button"
             onClick={() => void loadJobs()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50"
           >
             <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
             Refresh
@@ -454,7 +454,7 @@ export function DistillationSection({
               setWizardStep(1);
               setWizardOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90"
+            className="inline-flex items-center gap-1.5 rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90"
           >
             <Plus className="h-3.5 w-3.5" />
             New Distillation Job
@@ -463,13 +463,13 @@ export function DistillationSection({
       </div>
 
       {error && (
-        <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+        <div className="flex items-start gap-2 rounded-none border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
+        <div className="flex items-start gap-2 rounded-none border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{notice}</span>
         </div>
@@ -477,7 +477,7 @@ export function DistillationSection({
 
       {/* 4-Step New Distillation Job Wizard */}
       {wizardOpen && (
-        <div className="rounded-xl border border-border bg-white p-5 shadow-sm space-y-5">
+        <div className="rounded-none border border-border bg-white p-5 shadow-sm space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div>
               <h3 className="text-sm font-semibold text-foreground">New Distillation Job</h3>
@@ -514,7 +514,7 @@ export function DistillationSection({
                   type="button"
                   onClick={() => setSourceKind('dataset')}
                   className={cn(
-                    'rounded-lg border px-3 py-1.5 text-xs font-medium',
+                    'rounded-none border px-3 py-1.5 text-xs font-medium',
                     sourceKind === 'dataset'
                       ? 'border-foreground bg-foreground text-white'
                       : 'border-border bg-white text-foreground hover:bg-slate-50'
@@ -526,7 +526,7 @@ export function DistillationSection({
                   type="button"
                   onClick={() => setSourceKind('space')}
                   className={cn(
-                    'rounded-lg border px-3 py-1.5 text-xs font-medium',
+                    'rounded-none border px-3 py-1.5 text-xs font-medium',
                     sourceKind === 'space'
                       ? 'border-foreground bg-foreground text-white'
                       : 'border-border bg-white text-foreground hover:bg-slate-50'
@@ -543,7 +543,7 @@ export function DistillationSection({
                     aria-label="Source dataset"
                     value={sourceDatasetId}
                     onChange={(e) => setSourceDatasetId(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                   >
                     <option value="">Choose a dataset...</option>
                     {datasets.map((d) => (
@@ -572,7 +572,7 @@ export function DistillationSection({
                     aria-label="Source Knowledge Space"
                     value={sourceSpaceId}
                     onChange={(e) => setSourceSpaceId(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                   >
                     <option value="">Choose a Knowledge Space...</option>
                     {spaces.map((s) => (
@@ -590,7 +590,7 @@ export function DistillationSection({
             <div className="space-y-3">
               <div className="text-xs font-medium text-foreground">Choose a connected teacher model</div>
               {capabilities.noProviderMode && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                <div className="rounded-none border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
                   Sovereign Mode is active — only local and self-hosted teacher providers (Ollama, LLaMA-Factory, OpenAI-compatible, custom HTTP) are available.
                 </div>
               )}
@@ -607,7 +607,7 @@ export function DistillationSection({
                         setTeacherTestStatus({ testing: false });
                       }}
                       className={cn(
-                        'flex flex-col items-start rounded-lg border p-3 text-left text-xs transition-colors',
+                        'flex flex-col items-start rounded-none border p-3 text-left text-xs transition-colors',
                         active
                           ? 'border-foreground bg-slate-50 ring-1 ring-foreground/20'
                           : 'border-border bg-white hover:bg-slate-50'
@@ -630,7 +630,7 @@ export function DistillationSection({
                 })}
               </div>
               {eligibleModels.length === 0 && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                <div className="rounded-none border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                   {capabilities.noProviderMode
                     ? 'No local or self-hosted teacher models connected. Connect Ollama, LLaMA-Factory, or a self-hosted endpoint in Connected AI Models first.'
                     : 'No connected models available. Connect a teacher model in Connected AI Models first.'}
@@ -642,7 +642,7 @@ export function DistillationSection({
                     type="button"
                     onClick={() => void handleTestTeacher()}
                     disabled={teacherTestStatus.testing}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50 disabled:opacity-50"
                   >
                     <TestTube2 className="h-3.5 w-3.5" />
                     {teacherTestStatus.testing ? 'Testing...' : 'Test Connection'}
@@ -671,7 +671,7 @@ export function DistillationSection({
                     type="button"
                     onClick={() => setTaskType(t)}
                     className={cn(
-                      'rounded-lg border p-3 text-left transition-colors',
+                      'rounded-none border p-3 text-left transition-colors',
                       taskType === t
                         ? 'border-foreground bg-slate-50 ring-1 ring-foreground/20'
                         : 'border-border bg-white hover:bg-slate-50'
@@ -717,7 +717,7 @@ export function DistillationSection({
                     max={100}
                     value={qualityThreshold}
                     onChange={(e) => setQualityThreshold(Number(e.target.value))}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border px-3 py-2 text-xs"
                   />
                 </label>
               </div>
@@ -731,7 +731,7 @@ export function DistillationSection({
                   value={customTemplate}
                   onChange={(e) => setCustomTemplate(e.target.value)}
                   placeholder="Leave blank to use the built-in grounded template..."
-                  className="w-full rounded-lg border border-border px-3 py-2 font-mono text-[11px]"
+                  className="w-full rounded-none border border-border px-3 py-2 font-mono text-[11px]"
                 />
               </label>
             </div>
@@ -746,13 +746,13 @@ export function DistillationSection({
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
                   placeholder="e.g. acme-support-student-v1"
-                  className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                  className="w-full rounded-none border border-border px-3 py-2 text-xs"
                 />
               </label>
 
               <label
                 className={cn(
-                  'flex items-start gap-2.5 rounded-lg border border-border p-3',
+                  'flex items-start gap-2.5 rounded-none border border-border p-3',
                   !capabilities.llamafactory && 'bg-slate-50 opacity-70'
                 )}
                 title={
@@ -778,7 +778,7 @@ export function DistillationSection({
                 </span>
               </label>
 
-              <label className="flex items-start gap-2.5 rounded-lg border border-border p-3">
+              <label className="flex items-start gap-2.5 rounded-none border border-border p-3">
                 <input
                   type="checkbox"
                   checked={autoEval}
@@ -793,7 +793,7 @@ export function DistillationSection({
                 </span>
               </label>
 
-              <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3 text-[11px] text-indigo-900">
+              <div className="rounded-none border border-indigo-200 bg-indigo-50/50 p-3 text-[11px] text-indigo-900">
                 All generated records enter as <strong>pending_review</strong> and are never auto-approved. Human governance review remains mandatory before training export.
               </div>
             </div>
@@ -803,7 +803,7 @@ export function DistillationSection({
             <button
               type="button"
               onClick={() => setWizardOpen(false)}
-              className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50"
+              className="rounded-none border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -812,7 +812,7 @@ export function DistillationSection({
                 <button
                   type="button"
                   onClick={() => setWizardStep((s) => (s - 1) as 1 | 2 | 3 | 4)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 rounded-none border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Back
@@ -822,7 +822,7 @@ export function DistillationSection({
                 <button
                   type="button"
                   onClick={() => setWizardStep((s) => (s + 1) as 1 | 2 | 3 | 4)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-foreground px-3.5 py-1.5 text-xs font-medium text-white hover:bg-foreground/90"
+                  className="inline-flex items-center gap-1 rounded-none bg-foreground px-3.5 py-1.5 text-xs font-medium text-white hover:bg-foreground/90"
                 >
                   Next
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -832,7 +832,7 @@ export function DistillationSection({
                   type="button"
                   disabled={submitting || !teacherModelId || (!sourceDatasetId && !sourceSpaceId)}
                   onClick={() => void handleCreateJob()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-4 py-1.5 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-none bg-foreground px-4 py-1.5 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
                 >
                   <Play className="h-3.5 w-3.5" />
                   {submitting ? 'Starting...' : 'Start Distillation Job'}
@@ -845,7 +845,7 @@ export function DistillationSection({
 
       {/* Empty State */}
       {!loading && jobs.length === 0 && !wizardOpen && (
-        <div className="rounded-xl border border-dashed border-border bg-white p-10 text-center">
+        <div className="rounded-none border border-dashed border-border bg-white p-10 text-center">
           <Database className="mx-auto h-7 w-7 text-muted-foreground" />
           <p className="mt-3 text-sm font-medium text-foreground">
             No distillation jobs yet — turn verified data into a model you own.
@@ -856,7 +856,7 @@ export function DistillationSection({
               setWizardStep(1);
               setWizardOpen(true);
             }}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90"
           >
             <Plus className="h-3.5 w-3.5" />
             New Distillation Job
@@ -884,7 +884,7 @@ export function DistillationSection({
                     if (e.key === 'Enter' || e.key === ' ') setSelectedJobId(job.jobId);
                   }}
                   className={cn(
-                    'cursor-pointer rounded-xl border bg-white p-4 text-xs transition-colors',
+                    'cursor-pointer rounded-none border bg-white p-4 text-xs transition-colors',
                     active ? 'border-foreground ring-1 ring-foreground/15' : 'border-border hover:bg-slate-50/70'
                   )}
                 >
@@ -938,7 +938,7 @@ export function DistillationSection({
           {/* Detail + Comparison */}
           {selectedJob && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-border bg-white p-5 space-y-4">
+              <div className="rounded-none border border-border bg-white p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-semibold text-foreground">{selectedJob.studentName}</h3>
@@ -957,7 +957,7 @@ export function DistillationSection({
                       <div
                         key={stage.id}
                         className={cn(
-                          'rounded-lg border px-2 py-2 text-center text-[10px] font-medium',
+                          'rounded-none border px-2 py-2 text-center text-[10px] font-medium',
                           state === 'done'
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                             : state === 'active'
@@ -976,25 +976,25 @@ export function DistillationSection({
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-lg border border-border bg-slate-50/70 p-2.5">
+                  <div className="rounded-none border border-border bg-slate-50/70 p-2.5">
                     <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Accepted</div>
                     <div className="mt-0.5 font-mono text-sm font-semibold text-emerald-700">
                       {selectedJob.acceptedCount}
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-slate-50/70 p-2.5">
+                  <div className="rounded-none border border-border bg-slate-50/70 p-2.5">
                     <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Rejected</div>
                     <div className="mt-0.5 font-mono text-sm font-semibold text-red-700">
                       {selectedJob.rejectedCount}
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-slate-50/70 p-2.5">
+                  <div className="rounded-none border border-border bg-slate-50/70 p-2.5">
                     <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Duplicates</div>
                     <div className="mt-0.5 font-mono text-sm font-semibold text-foreground">
                       {selectedJob.duplicateCount}
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-slate-50/70 p-2.5">
+                  <div className="rounded-none border border-border bg-slate-50/70 p-2.5">
                     <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Teacher Spend</div>
                     <div className="mt-0.5 font-mono text-sm font-semibold text-foreground">
                       {formatCents(selectedJob.teacherCostCents)}
@@ -1003,7 +1003,7 @@ export function DistillationSection({
                 </div>
 
                 {selectedJob.staleMessage && (
-                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <div className="flex items-start gap-2 rounded-none border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>{selectedJob.staleMessage}</span>
                   </div>
@@ -1026,7 +1026,7 @@ export function DistillationSection({
                 </div>
 
                 {selectedJob.error && (
-                  <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  <div className="flex items-start gap-2 rounded-none border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                     <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>{selectedJob.error}</span>
                   </div>
@@ -1034,7 +1034,7 @@ export function DistillationSection({
               </div>
 
               {/* Student vs Teacher Comparison View */}
-              <div className="rounded-xl border border-border bg-white p-5 space-y-3">
+              <div className="rounded-none border border-border bg-white p-5 space-y-3">
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <GitCompare className="h-4 w-4 text-muted-foreground" />
                   <span>Student vs Teacher Comparison</span>
@@ -1047,7 +1047,7 @@ export function DistillationSection({
                 {!comparisonLoading && comparison && comparison.available ? (
                   <>
                     {comparison.summaryLine && (
-                      <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                      <div className="rounded-none border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
                         {comparison.summaryLine}
                       </div>
                     )}
@@ -1078,7 +1078,7 @@ export function DistillationSection({
                   </>
                 ) : (
                   !comparisonLoading && (
-                    <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-xs text-muted-foreground">
+                    <div className="rounded-none border border-dashed border-border bg-slate-50/70 p-4 text-xs text-muted-foreground">
                       {comparison?.reason ||
                         'No evaluation comparison available yet. Enable auto-eval or run evaluations on both student and teacher models.'}
                     </div>

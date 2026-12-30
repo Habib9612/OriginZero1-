@@ -3,104 +3,114 @@ import { SiteFooter } from '@/src/components/layout/site-footer';
 import { PricingCards } from '@/src/components/pricing/pricing-cards';
 import { pricingNote } from '@/src/config/pricing';
 import { Faq } from '@/src/components/sections/faq';
-import { Eyebrow } from '@/src/components/shared/section-heading';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
-import { Button } from '@/src/components/ui/button';
 import { ArrowRight } from 'lucide-react';
+import { PageHero, PageSection, SectionReveal } from '@/src/components/shared/page';
 
 export function PricingPage() {
   const { navigate } = useCustomerAuth();
 
-  const handleSelectTier = (tierName: string) => {
+  const handleSelectTier = (_tierName: string) => {
     navigate('/register');
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="oz-marketing min-h-screen bg-oz-white text-oz-ink flex flex-col">
       <SiteHeader />
-      <main id="main-content" tabIndex={-1} className="flex-1 bg-white outline-none">
-        <section className="relative overflow-hidden border-b border-border bg-grid-architecture text-foreground pt-16 pb-16 sm:pt-20 sm:pb-20">
-          <div className="container-page relative">
-            <div className="mx-auto max-w-3xl text-center">
-              <Eyebrow>Commercial Plans &amp; Metering</Eyebrow>
-              <h1 className="mt-5 font-display text-3xl font-bold tracking-tight sm:text-5xl lg:text-6xl text-foreground [text-wrap:balance]">
-                Predictable plans for enterprise AI models.
-              </h1>
-              <p className="mt-5 text-base sm:text-lg text-muted-foreground leading-relaxed">
-                {pricingNote}
-              </p>
-            </div>
-          </div>
-        </section>
+      <main id="main-content" tabIndex={-1} className="flex-1 bg-oz-white outline-none">
+        <PageHero
+          eyebrow="COMMERCIAL PLANS & METERING"
+          variant="violet"
+          onNavigate={navigate}
+          breadcrumbs={[
+            { label: 'Home', href: '/' },
+            { label: 'Pricing' },
+          ]}
+          title="Predictable plans for enterprise AI models."
+          subline={pricingNote}
+        />
 
-        <section className="container-page py-14 sm:py-16">
+        <PageSection tone="white">
           <h2 className="sr-only">Plans &amp; Tiers</h2>
-          <PricingCards onSelectTier={handleSelectTier} />
+          <SectionReveal>
+            <PricingCards onSelectTier={handleSelectTier} />
+          </SectionReveal>
 
-          <div className="mx-auto mt-14 max-w-5xl overflow-hidden rounded-xl border border-border bg-white shadow-subtle">
-            <div className="border-b border-border px-6 py-4 sm:px-8">
-              <h2 className="font-display text-lg font-semibold text-foreground">Usage Metering &amp; On-Demand Overage Rates</h2>
+          <SectionReveal delay={0.08} className="mt-14">
+            <div className="mx-auto max-w-[1552px] overflow-hidden border border-oz-line bg-oz-white">
+              <div className="border-b border-oz-line bg-oz-stone px-6 py-4 sm:px-8">
+                <h2 className="m-0 text-lg font-semibold tracking-tight text-oz-ink">
+                  Usage Metering &amp; On-Demand Overage Rates
+                </h2>
+              </div>
+              <div className="grid divide-y divide-oz-line sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+                <div className="min-w-0 p-6">
+                  <div className="font-mono text-xs font-semibold text-oz-indigo">AI model usage</div>
+                  <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-oz-ink">$2.50 / 1M</div>
+                  <p className="mt-2 mb-0 text-xs leading-relaxed text-oz-muted">Charged per million tokens across your connected models and assistants.</p>
+                </div>
+                <div className="min-w-0 p-6">
+                  <div className="font-mono text-xs font-semibold text-oz-indigo">Web retrievals</div>
+                  <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-oz-ink">from $0.12 / 1k</div>
+                  <p className="mt-2 mb-0 text-xs leading-relaxed text-oz-muted">Cached reads are nearly free; real-browser reads cost more and run only when needed.</p>
+                </div>
+                <div className="min-w-0 p-6">
+                  <div className="font-mono text-xs font-semibold text-oz-indigo">File storage</div>
+                  <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-oz-ink">$0.10 / GB</div>
+                  <p className="mt-2 mb-0 text-xs leading-relaxed text-oz-muted">Tamper-proof storage for your documents and extracted content.</p>
+                </div>
+                <div className="min-w-0 p-6">
+                  <div className="font-mono text-xs font-semibold text-oz-indigo">Knowledge spaces</div>
+                  <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-oz-ink">$5.00 / space</div>
+                  <p className="mt-2 mb-0 text-xs leading-relaxed text-oz-muted">Private, access-controlled collections your AI can search.</p>
+                </div>
+                <div className="min-w-0 p-6 sm:col-span-2 lg:col-span-1">
+                  <div className="font-mono text-xs font-semibold text-oz-indigo">Data connectors</div>
+                  <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-oz-ink">$10.00 / conn</div>
+                  <p className="mt-2 mb-0 text-xs leading-relaxed text-oz-muted">Keep Notion, Slack, Drive, and Postgres in sync automatically.</p>
+                </div>
+              </div>
             </div>
-            <div className="grid divide-y divide-border sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
-              <div className="min-w-0 p-6">
-                <div className="font-mono text-xs font-semibold text-brand-accent">AI model usage</div>
-                <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-foreground">$2.50 / 1M</div>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Charged per million tokens across your connected models and assistants.</p>
-              </div>
-              <div className="min-w-0 p-6">
-                <div className="font-mono text-xs font-semibold text-brand-accent">Web retrievals</div>
-                <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-foreground">from $0.12 / 1k</div>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Cached reads are nearly free; real-browser reads cost more and run only when needed.</p>
-              </div>
-              <div className="min-w-0 p-6">
-                <div className="font-mono text-xs font-semibold text-brand-accent">File storage</div>
-                <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-foreground">$0.10 / GB</div>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Tamper-proof storage for your documents and extracted content.</p>
-              </div>
-              <div className="min-w-0 p-6">
-                <div className="font-mono text-xs font-semibold text-brand-accent">Knowledge spaces</div>
-                <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-foreground">$5.00 / space</div>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Private, access-controlled collections your AI can search.</p>
-              </div>
-              <div className="min-w-0 p-6 sm:col-span-2 lg:col-span-1">
-                <div className="font-mono text-xs font-semibold text-brand-accent">Data connectors</div>
-                <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-foreground">$10.00 / conn</div>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Keep Notion, Slack, Drive, and Postgres in sync automatically.</p>
-              </div>
-            </div>
-          </div>
-        </section>
+          </SectionReveal>
+        </PageSection>
 
         <Faq />
 
-        <section className="container-page pb-20 sm:pb-24">
-          <div className="relative mx-auto max-w-4xl overflow-hidden rounded-2xl border border-border bg-[#F8FAFC] p-6 text-left text-foreground shadow-subtle sm:p-10 sm:text-center">
-            <div className="relative">
-              <h2 className="font-display text-2xl font-semibold text-foreground">Run OriginZero inside your own infrastructure</h2>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:mx-auto">
-                Run the agent retrieval layer and the model training pipeline inside your private
-                cloud or fully offline deployment. Control your encryption keys, custom extraction
-                rules, and a 99.99% SLA.
-              </p>
-              <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-center sm:gap-5">
-                <a
-                  href="mailto:engineering@originzero.dev"
-                  className="inline-flex h-11 w-full max-w-xs items-center justify-center rounded-lg bg-brand-accent px-6 text-xs font-semibold text-white transition-opacity hover:opacity-90 shadow-subtle sm:w-auto"
-                >
-                  Contact Enterprise Sales
-                  <ArrowRight className="ml-1.5 size-4" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => navigate('/register')}
-                  className="inline-flex items-center text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline cursor-pointer"
-                >
-                  Get Started Free
-                </button>
+        <PageSection tone="stone">
+          <SectionReveal>
+            <div className="border border-oz-ink bg-oz-ink p-8 text-oz-white md:p-12">
+              <div className="max-w-2xl">
+                <p className="m-0 mb-3 text-xs font-semibold tracking-[0.14em] uppercase text-oz-lime">
+                  Private Infrastructure
+                </p>
+                <h2 className="m-0 text-[clamp(1.65rem,3vw,2.35rem)] font-semibold tracking-[-0.03em] text-oz-white [text-wrap:balance]">
+                  Run OriginZero inside your own infrastructure
+                </h2>
+                <p className="mt-3 mb-0 text-sm leading-relaxed text-oz-inverse-muted md:text-base">
+                  Run the agent retrieval layer and the model training pipeline inside your private
+                  cloud or fully offline deployment. Control your encryption keys, custom extraction
+                  rules, and a 99.99% SLA.
+                </p>
+                <div className="mt-7 flex flex-wrap items-center gap-4">
+                  <a
+                    href="mailto:engineering@originzero.dev"
+                    className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-none border border-oz-lime bg-oz-lime px-6 text-sm font-semibold text-oz-ink transition-colors duration-150 hover:border-oz-white hover:bg-oz-white"
+                  >
+                    <span>Contact Enterprise Sales</span>
+                    <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/register')}
+                    className="inline-flex min-h-11 cursor-pointer items-center border border-oz-white/30 px-5 text-sm font-semibold text-oz-white transition-colors duration-150 hover:border-oz-white hover:bg-oz-white/10"
+                  >
+                    Get Started Free
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </SectionReveal>
+        </PageSection>
       </main>
       <SiteFooter />
     </div>

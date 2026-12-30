@@ -211,7 +211,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
                   type="text"
                   value={renameValue}
                   onChange={(e) => setRenameValue(e.target.value)}
-                  className="rounded-lg border border-brand-accent px-2 py-1 text-xs text-foreground focus:outline-none"
+                  className="rounded-none border border-brand-accent px-2 py-1 text-xs text-foreground focus:outline-none"
                 />
                 <button
                   type="button"
@@ -255,7 +255,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
           return (
             <span
               className={cn(
-                'rounded-md border px-2 py-0.5 text-[11px] font-medium uppercase',
+                'rounded-none border px-2 py-0.5 text-[11px] font-medium uppercase',
                 env === 'production'
                   ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
                   : 'border-border bg-secondary text-muted-foreground'
@@ -384,7 +384,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
         <button
           type="button"
           onClick={() => void loadKeys()}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer whitespace-nowrap"
         >
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
           <span>Refresh</span>
@@ -394,14 +394,14 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-900"
+          className="rounded-none border border-red-200 bg-red-50/80 p-4 text-xs text-red-900"
         >
           {error}
         </div>
       )}
 
       {revealedSecret && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/75 p-5">
+        <div className="rounded-none border border-emerald-200 bg-emerald-50/75 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-xs font-semibold text-emerald-950">
@@ -416,7 +416,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
               <button
                 type="button"
                 onClick={() => void handleCopy()}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-emerald-300 bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-emerald-500 cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-none border border-emerald-300 bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-emerald-500 cursor-pointer whitespace-nowrap"
               >
                 {copiedSecret ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
                 <span>{copiedSecret ? 'Copied' : 'Copy Secret'}</span>
@@ -430,13 +430,13 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
               </button>
             </div>
           </div>
-          <div className="mt-3 select-all break-all rounded-lg border border-[#1B2438] bg-[#060913] p-3 font-mono text-xs text-emerald-300">
+          <div className="mt-3 select-all break-all rounded-none border border-oz-white/15 bg-oz-ink p-3 font-mono text-xs text-emerald-300">
             {revealedSecret.apiKey}
           </div>
         </div>
       )}
 
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-none border border-border bg-card p-6">
         <h3 className="font-display text-sm font-semibold text-foreground">Generate New API Key</h3>
         <form onSubmit={handleCreateKey} className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-12">
           <input
@@ -446,13 +446,13 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Key label (e.g. Crawler Worker Prod)"
-            className="min-h-[42px] lg:col-span-5 rounded-lg border border-border bg-card px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+            className="min-h-[42px] lg:col-span-5 rounded-none border border-border bg-card px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
           />
           <select
             aria-label="Project"
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
-            className="min-h-[42px] lg:col-span-3 rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+            className="min-h-[42px] lg:col-span-3 rounded-none border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
           >
             <option value="">Workspace-wide (no project)</option>
             {projects.map((p) => (
@@ -465,7 +465,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
             aria-label="Key environment"
             value={environment}
             onChange={(e) => setEnvironment(e.target.value as any)}
-            className="min-h-[42px] lg:col-span-2 rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+            className="min-h-[42px] lg:col-span-2 rounded-none border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
           >
             <option value="development">Test (oz_test_)</option>
             <option value="production">Live (oz_live_)</option>
@@ -477,7 +477,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
         </form>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-none border border-border bg-card p-6">
         <div className="overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
             <thead className="border-b border-border text-muted-foreground uppercase">

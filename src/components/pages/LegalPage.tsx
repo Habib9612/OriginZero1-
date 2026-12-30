@@ -1,7 +1,7 @@
-import { ArrowLeft } from 'lucide-react';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
+import { PageHero, PageSection, SectionReveal } from '@/src/components/shared/page';
 
 export type LegalDocumentKind = 'privacy' | 'terms' | 'acceptable-use';
 
@@ -127,33 +127,22 @@ export function LegalPage({ kind }: { kind: LegalDocumentKind }) {
   ];
 
   return (
-    <div className="oz-marketing min-h-screen bg-[#FAFAFA] text-[#101116]">
+    <div className="oz-marketing min-h-screen bg-oz-white text-oz-ink">
       <SiteHeader />
-      <main id="main-content" className="mx-auto max-w-[820px] px-5 pt-14 pb-24 sm:px-8 sm:pt-20">
-        <a
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate('/');
-          }}
-          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#56585D] hover:text-[#101116] transition-colors"
+      <main id="main-content">
+        <PageHero
+          eyebrow={`LEGAL · LAST UPDATED ${doc.updated.toUpperCase()}`}
+          variant="light"
+          onNavigate={navigate}
+          breadcrumbs={[
+            { label: 'Home', href: '/' },
+            { label: 'Legal' },
+            { label: doc.title },
+          ]}
+          title={doc.title}
+          subline={doc.subtitle}
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          <span>Back to home</span>
-        </a>
-
-        <header className="mt-8 border-b border-[#101116]/12 pb-8">
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#56585D]">
-            Last updated: {doc.updated}
-          </p>
-          <h1 className="mt-3 text-[clamp(2rem,4vw,3rem)] leading-[1.08] font-semibold tracking-[-0.03em] text-[#101116]">
-            {doc.title}
-          </h1>
-          <p className="mt-3 text-[1.08rem] leading-[1.6] text-[#56585D]">
-            {doc.subtitle}
-          </p>
-
-          <nav aria-label="Legal documents" className="mt-6 flex flex-wrap gap-5 text-[13px] font-medium">
+          <nav aria-label="Legal documents" className="flex flex-wrap gap-2">
             {siblingLinks.map((item) => (
               <a
                 key={item.href}
@@ -165,30 +154,34 @@ export function LegalPage({ kind }: { kind: LegalDocumentKind }) {
                 }}
                 className={
                   item.kind === kind
-                    ? 'text-[#101116] underline underline-offset-4'
-                    : 'text-[#56585D] hover:text-[#101116]'
+                    ? 'inline-flex min-h-10 items-center border border-oz-ink bg-oz-ink px-4 text-xs font-semibold text-oz-white'
+                    : 'inline-flex min-h-10 items-center border border-oz-line bg-oz-white px-4 text-xs font-semibold text-oz-muted transition-colors hover:border-oz-indigo hover:text-oz-ink'
                 }
               >
                 {item.label}
               </a>
             ))}
           </nav>
-        </header>
+        </PageHero>
 
-        <div className="mt-10 space-y-10">
-          {doc.sections.map((section) => (
-            <section key={section.heading} className="space-y-3">
-              <h2 className="text-[20px] font-semibold text-[#101116]">
-                {section.heading}
-              </h2>
-              {section.body.map((paragraph) => (
-                <p key={paragraph} className="text-[15.5px] leading-[1.7] text-[#56585D]">
-                  {paragraph}
-                </p>
-              ))}
-            </section>
-          ))}
-        </div>
+        <PageSection tone="white" bordered={false}>
+          <div className="max-w-[780px] space-y-10">
+            {doc.sections.map((section) => (
+              <SectionReveal key={section.heading}>
+                <section className="space-y-3 border-b border-oz-line/70 pb-8 last:border-b-0">
+                  <h2 className="m-0 text-xl font-semibold tracking-tight text-oz-ink">
+                    {section.heading}
+                  </h2>
+                  {section.body.map((paragraph) => (
+                    <p key={paragraph} className="m-0 text-[15.5px] leading-[1.7] text-oz-muted">
+                      {paragraph}
+                    </p>
+                  ))}
+                </section>
+              </SectionReveal>
+            ))}
+          </div>
+        </PageSection>
       </main>
       <SiteFooter />
     </div>

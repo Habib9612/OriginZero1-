@@ -29,6 +29,7 @@ import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
 import { OnboardingFlow } from '@/src/components/onboarding/OnboardingFlow';
+import { MountReveal } from '@/src/components/shared/page';
 import type { ConsoleSectionId, ProjectSummary } from '@/src/components/dashboard/types';
 
 const OverviewSection = lazy(() => import('@/src/components/dashboard/sections/OverviewSection').then(m => ({ default: m.OverviewSection })));
@@ -257,17 +258,17 @@ export function ConsoleShell() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-foreground flex flex-col lg:flex-row">
+    <div className="oz-marketing min-h-screen bg-oz-mist text-oz-ink flex flex-col lg:flex-row">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground focus:shadow-card"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-50 focus:rounded-none focus:bg-oz-indigo focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-oz-white"
       >
         Skip to workspace content
       </a>
 
       {/* Desktop Sidebar with Grouped Navigation */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-[#F8FAFC] lg:text-foreground">
-        <div className="flex h-14 items-center justify-between border-b border-border bg-white px-5">
+      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-oz-line lg:bg-oz-white lg:text-oz-ink">
+        <div className="flex h-14 items-center justify-between border-b border-oz-line bg-oz-white px-5">
           <Logo
             href="/"
             onClick={(e) => {
@@ -277,22 +278,22 @@ export function ConsoleShell() {
           />
         </div>
 
-        <div className="border-b border-border px-4 py-3">
-          <div className="rounded-lg border border-border bg-white px-3 py-2.5 shadow-subtle">
-            <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+        <div className="border-b border-oz-line px-4 py-3">
+          <div className="rounded-none border border-oz-line bg-oz-mist px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-oz-muted">
               <span>Agent Console</span>
               {activeOrg?.role && (
-                <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-accent">
+                <span className="rounded-none border border-oz-violet bg-oz-stone px-1.5 py-0.5 text-[10px] font-semibold text-oz-indigo">
                   {activeOrg.role}
                 </span>
               )}
             </div>
-            <div className="mt-1 truncate text-xs font-semibold text-foreground">
+            <div className="mt-1 truncate text-xs font-semibold text-oz-ink">
               {activeOrg?.name || 'OriginZero Workspace'}
             </div>
             {tenantPlan.planCode && (
-              <div className="mt-1 font-mono text-[10px] text-muted-foreground">
-                Plan: <span className="font-semibold text-foreground">{tenantPlan.planCode}</span>
+              <div className="mt-1 font-mono text-[10px] text-oz-muted">
+                Plan: <span className="font-semibold text-oz-ink">{tenantPlan.planCode}</span>
               </div>
             )}
           </div>
@@ -307,7 +308,7 @@ export function ConsoleShell() {
 
             return (
               <div key={group.category}>
-                <div className="px-2 pb-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-muted-foreground/80">
+                <div className="px-2 pb-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-oz-muted">
                   {group.category}
                 </div>
                 <div className="space-y-0.5">
@@ -325,17 +326,17 @@ export function ConsoleShell() {
                             handleSelectSection(item.id);
                           }}
                           className={cn(
-                            'flex flex-1 min-w-0 min-h-[36px] items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                            'flex flex-1 min-w-0 min-h-[38px] items-center justify-between rounded-none border-l-4 px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
                             active
-                              ? 'bg-primary text-primary-foreground shadow-subtle'
-                              : 'text-muted-foreground hover:bg-white hover:text-foreground'
+                              ? 'border-l-oz-indigo bg-oz-stone text-oz-indigo'
+                              : 'border-l-transparent text-oz-muted hover:bg-oz-mist hover:text-oz-ink'
                           )}
                         >
                           <div className="flex items-center gap-2.5 truncate">
                             <Icon
                               className={cn(
                                 'size-3.5 shrink-0',
-                                active ? 'text-white' : 'text-muted-foreground'
+                                active ? 'text-oz-indigo' : 'text-oz-muted'
                               )}
                               aria-hidden="true"
                             />
@@ -344,8 +345,10 @@ export function ConsoleShell() {
                           {item.badge && (
                             <span
                               className={cn(
-                                'font-mono text-[9px] font-bold px-1 rounded shrink-0',
-                                active ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-600'
+                                'font-mono text-[9px] font-bold px-1 rounded-none shrink-0 border',
+                                active
+                                  ? 'bg-oz-white text-oz-indigo border-oz-violet'
+                                  : 'bg-oz-stone text-oz-indigo border-oz-violet'
                               )}
                             >
                               {item.badge}
@@ -360,7 +363,7 @@ export function ConsoleShell() {
                               setOnboardingDismissed(true);
                               handleSelectSection('billing');
                             }}
-                            className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                            className="shrink-0 rounded-none border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
                           >
                             {gate.badge}
                           </button>
@@ -374,17 +377,17 @@ export function ConsoleShell() {
           })}
         </nav>
 
-        <div className="border-t border-border p-4 space-y-3 bg-white">
+        <div className="border-t border-oz-line p-4 space-y-3 bg-oz-white">
           <div className="min-w-0">
-            <div className="truncate text-xs font-semibold text-foreground">
+            <div className="truncate text-xs font-semibold text-oz-ink">
               {user?.name || 'Developer'}
             </div>
-            <div className="truncate font-mono text-[11px] text-muted-foreground">{user?.email}</div>
+            <div className="truncate font-mono text-[11px] text-oz-muted">{user?.email}</div>
           </div>
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex w-full min-h-[36px] items-center justify-center gap-1.5 rounded-lg border border-border bg-white py-1.5 text-xs font-medium text-foreground hover:bg-secondary transition-colors cursor-pointer"
+            className="flex w-full min-h-[38px] items-center justify-center gap-1.5 rounded-none border border-oz-ink bg-oz-white py-1.5 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white transition-colors cursor-pointer"
           >
             <LogOut className="size-3.5" />
             <span>Sign Out</span>
@@ -398,10 +401,10 @@ export function ConsoleShell() {
           role="dialog"
           aria-modal="true"
           aria-label="Console Navigation Drawer"
-          className="fixed inset-0 z-50 flex lg:hidden bg-[#090D16]/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex lg:hidden bg-oz-ink/50 backdrop-blur-xs"
         >
-          <div className="flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-[#F8FAFC] text-foreground shadow-float">
-            <div className="flex h-14 items-center justify-between border-b border-border bg-white px-5">
+          <div className="flex h-full w-72 max-w-[85vw] flex-col border-r border-oz-line bg-oz-white text-oz-ink">
+            <div className="flex h-14 items-center justify-between border-b border-oz-line bg-oz-white px-5">
               <Logo
                 href="/"
                 onClick={(e) => {
@@ -414,12 +417,12 @@ export function ConsoleShell() {
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setMobileOpen(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-none text-oz-muted hover:text-oz-ink cursor-pointer"
               >
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="border-b border-border bg-white px-4 py-2.5">
+            <div className="border-b border-oz-line bg-oz-white px-4 py-2.5">
               <ProductSwitcher active="agents" onSelect={handleSwitchProduct} className="w-full justify-between [&>button]:flex-1 [&>button]:justify-center" />
             </div>
             <nav aria-label="Mobile Console Navigation" className="flex-1 p-3 overflow-y-auto space-y-4">
@@ -431,7 +434,7 @@ export function ConsoleShell() {
 
                 return (
                   <div key={group.category}>
-                    <div className="px-2 pb-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-muted-foreground/80">
+                    <div className="px-2 pb-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-oz-muted">
                       {group.category}
                     </div>
                     <div className="space-y-0.5">
@@ -449,24 +452,24 @@ export function ConsoleShell() {
                                 handleSelectSection(item.id);
                               }}
                               className={cn(
-                                'flex flex-1 min-w-0 min-h-[40px] items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer',
+                                'flex flex-1 min-w-0 min-h-[44px] items-center justify-between rounded-none border-l-4 px-3 py-2 text-xs font-semibold transition-colors cursor-pointer',
                                 active
-                                  ? 'bg-primary text-primary-foreground shadow-subtle'
-                                  : 'text-muted-foreground hover:bg-white hover:text-foreground'
+                                  ? 'border-l-oz-indigo bg-oz-stone text-oz-indigo'
+                                  : 'border-l-transparent text-oz-muted hover:bg-oz-mist hover:text-oz-ink'
                               )}
                             >
                               <div className="flex items-center gap-2.5 truncate">
                                 <Icon
                                   className={cn(
                                     'size-4 shrink-0',
-                                    active ? 'text-white' : 'text-muted-foreground'
+                                    active ? 'text-oz-indigo' : 'text-oz-muted'
                                   )}
                                   aria-hidden="true"
                                 />
                                 <span className="truncate">{item.label}</span>
                               </div>
                               {item.badge && (
-                                <span className="font-mono text-[9px] font-bold px-1 rounded bg-blue-50 text-blue-600 shrink-0">
+                                <span className="font-mono text-[9px] font-bold px-1 rounded-none bg-oz-stone text-oz-indigo border border-oz-violet shrink-0">
                                   {item.badge}
                                 </span>
                               )}
@@ -479,7 +482,7 @@ export function ConsoleShell() {
                                   setOnboardingDismissed(true);
                                   handleSelectSection('billing');
                                 }}
-                                className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                                className="shrink-0 rounded-none border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
                               >
                                 {gate.badge}
                               </button>
@@ -492,11 +495,11 @@ export function ConsoleShell() {
                 );
               })}
             </nav>
-            <div className="border-t border-border p-4 bg-white">
+            <div className="border-t border-oz-line p-4 bg-oz-white">
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="flex w-full min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-white py-2 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+                className="flex w-full min-h-[44px] items-center justify-center gap-1.5 rounded-none border border-oz-ink bg-oz-white py-2 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white transition-colors cursor-pointer"
               >
                 <LogOut className="size-3.5" />
                 <span>Sign Out</span>
@@ -510,19 +513,19 @@ export function ConsoleShell() {
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col min-w-0">
         {/* Compact Sticky Top Bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/92 px-4 sm:px-8 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-oz-line bg-oz-white px-4 sm:px-8">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               aria-label="Open navigation"
               onClick={() => setMobileOpen(true)}
-              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-border bg-card text-foreground lg:hidden cursor-pointer"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-none border border-oz-ink bg-oz-white text-oz-ink lg:hidden cursor-pointer"
             >
               <Menu className="size-4" />
             </button>
-            <span className="truncate font-mono text-xs text-muted-foreground">
+            <span className="truncate font-mono text-xs text-oz-muted">
               <span className="hidden sm:inline">{activeOrg?.name || 'Workspace'} / </span>
-              <span className="font-semibold text-foreground">
+              <span className="font-semibold text-oz-ink">
                 {showOnboarding
                   ? 'Onboarding'
                   : ALL_NAV_ITEMS.find((i) => i.id === section)?.label}
@@ -540,7 +543,7 @@ export function ConsoleShell() {
               aria-label="Project Scope Filter"
               value={selectedProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="h-9 max-w-[150px] sm:max-w-[220px] truncate rounded-lg border border-border bg-card px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+              className="h-10 max-w-[150px] sm:max-w-[220px] truncate rounded-none border border-oz-line bg-oz-white px-3 font-mono text-xs text-oz-ink focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none transition-all"
             >
               <option value="">All Projects</option>
               {projects.map((p) => (
@@ -553,7 +556,7 @@ export function ConsoleShell() {
               <button
                 type="button"
                 onClick={() => setOnboardingDismissed(false)}
-                className="hidden sm:inline-flex min-h-[36px] items-center rounded-lg border border-brand-accent/40 bg-indigo-50/70 px-3 py-1 text-xs font-medium text-brand-accent hover:bg-brand-accent hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden sm:inline-flex min-h-[40px] items-center rounded-none border border-oz-indigo bg-oz-stone px-3.5 py-1 text-xs font-semibold text-oz-indigo hover:bg-oz-indigo hover:text-oz-white transition-colors cursor-pointer whitespace-nowrap"
               >
                 Resume Setup
               </button>
@@ -561,11 +564,11 @@ export function ConsoleShell() {
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-8 outline-none">
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-8 outline-none bg-oz-mist">
           {user && !user.emailVerified && (
             <div
               role="status"
-              className="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/85 px-5 py-3.5 text-xs text-amber-950"
+              className="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-none border border-amber-300 bg-amber-50 px-5 py-3.5 text-xs text-amber-950"
             >
               <div className="flex items-start gap-2.5">
                 <Mail className="mt-0.5 size-4 shrink-0 text-amber-700" />
@@ -584,7 +587,7 @@ export function ConsoleShell() {
                   type="button"
                   disabled={verifyBusy}
                   onClick={() => void handleResendVerification()}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none bg-oz-indigo px-4 py-1.5 text-xs font-semibold text-oz-white hover:bg-oz-indigo-hover disabled:opacity-50 cursor-pointer whitespace-nowrap transition-colors"
                 >
                   {verifyBusy ? <RefreshCw className="size-3.5 animate-spin" /> : null}
                   <span>Resend Verification Email</span>
@@ -592,7 +595,7 @@ export function ConsoleShell() {
                 <button
                   type="button"
                   onClick={() => void refreshAuth()}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-amber-300 bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-amber-500 cursor-pointer whitespace-nowrap"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-none border border-oz-ink bg-oz-white px-4 py-1.5 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white cursor-pointer whitespace-nowrap transition-colors"
                 >
                   <span>Refresh Status</span>
                 </button>
@@ -614,13 +617,13 @@ export function ConsoleShell() {
               {activeGate && (
                 <div
                   role="note"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/75 px-4 py-3 text-xs text-amber-950"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
                 >
                   <span>{activeGate.reason}</span>
                   <button
                     type="button"
                     onClick={() => handleSelectSection('billing')}
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1 font-semibold text-amber-900 hover:bg-amber-100 transition-colors cursor-pointer"
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-none border border-amber-400 bg-oz-white px-3 py-1 font-semibold text-amber-900 hover:bg-amber-100 transition-colors cursor-pointer"
                   >
                     <span>Upgrade plan</span>
                     <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -630,72 +633,74 @@ export function ConsoleShell() {
               <Suspense
                 fallback={
                   <div className="flex flex-col items-center justify-center gap-3 py-20">
-                    <div className="size-6 rounded-full border-2 border-border border-t-brand-accent animate-spin" />
-                    <span className="font-mono text-xs text-muted-foreground">Loading section...</span>
+                    <div className="size-6 rounded-full border-2 border-oz-line border-t-oz-indigo animate-spin" />
+                    <span className="font-mono text-xs text-oz-muted">Loading section...</span>
                   </div>
                 }
               >
-                {section === 'overview' && (
-                  <OverviewSection
-                    selectedProjectId={selectedProjectId}
-                    onNavigateSection={handleSelectSection}
-                    onSelectRequest={(reqId) => handleInspectRequest(reqId)}
-                    onResumeOnboarding={() => setOnboardingDismissed(false)}
-                  />
-                )}
-                {section === 'projects' && (
-                  <ProjectsSection
-                    projects={projects}
-                    onRefreshProjects={loadProjects}
-                    onSelectProjectScope={(projId, nextSec) => {
-                      setSelectedProjectId(projId);
-                      if (nextSec) handleSelectSection(nextSec);
-                    }}
-                  />
-                )}
-                {section === 'keys' && (
-                  <ApiKeysSection projects={projects} selectedProjectId={selectedProjectId} />
-                )}
-                {section === 'playground' && (
-                  <PlaygroundSection
-                    key={openDocsFromAlias ? 'docs-open' : 'pg-default'}
-                    projects={projects}
-                    selectedProjectId={selectedProjectId}
-                    initialShowDocs={openDocsFromAlias}
-                  />
-                )}
-                {section === 'mcp' && (
-                  <McpSection
-                    projects={projects}
-                    selectedProjectId={selectedProjectId}
-                    onInspectRequest={handleInspectRequest}
-                    onNavigateSection={handleSelectSection}
-                  />
-                )}
-                {section === 'requests' && (
-                  <RequestsSection
-                    projects={projects}
-                    selectedProjectId={selectedProjectId}
-                    inspectedRequestId={inspectedRequestId}
-                    onInspectRequest={setInspectedRequestId}
-                  />
-                )}
-                {section === 'intelligence' && <IntelligenceSection />}
-                {section === 'watches' && <WatchStreamSection selectedProjectId={selectedProjectId} />}
-                {section === 'benchmarks' && <BenchmarksSection />}
-                {section === 'billing' && <BillingSection />}
-                {section === 'commercial-admin' && (
-                  user?.role === 'admin' ? (
-                    <CommercialAdminSection />
-                  ) : (
-                    <div className="rounded-xl border border-red-200 bg-red-50/80 p-6 text-xs text-red-900">
-                      Administrator privileges are required to view the Commercial Admin Console.
-                    </div>
-                  )
-                )}
-                {section === 'integrations' && <IntegrationCommandCenterSection />}
-                {section === 'discovery' && <AiDiscoverySection />}
-                {section === 'settings' && <SettingsSection />}
+                <MountReveal key={section}>
+                  {section === 'overview' && (
+                    <OverviewSection
+                      selectedProjectId={selectedProjectId}
+                      onNavigateSection={handleSelectSection}
+                      onSelectRequest={(reqId) => handleInspectRequest(reqId)}
+                      onResumeOnboarding={() => setOnboardingDismissed(false)}
+                    />
+                  )}
+                  {section === 'projects' && (
+                    <ProjectsSection
+                      projects={projects}
+                      onRefreshProjects={loadProjects}
+                      onSelectProjectScope={(projId, nextSec) => {
+                        setSelectedProjectId(projId);
+                        if (nextSec) handleSelectSection(nextSec);
+                      }}
+                    />
+                  )}
+                  {section === 'keys' && (
+                    <ApiKeysSection projects={projects} selectedProjectId={selectedProjectId} />
+                  )}
+                  {section === 'playground' && (
+                    <PlaygroundSection
+                      key={openDocsFromAlias ? 'docs-open' : 'pg-default'}
+                      projects={projects}
+                      selectedProjectId={selectedProjectId}
+                      initialShowDocs={openDocsFromAlias}
+                    />
+                  )}
+                  {section === 'mcp' && (
+                    <McpSection
+                      projects={projects}
+                      selectedProjectId={selectedProjectId}
+                      onInspectRequest={handleInspectRequest}
+                      onNavigateSection={handleSelectSection}
+                    />
+                  )}
+                  {section === 'requests' && (
+                    <RequestsSection
+                      projects={projects}
+                      selectedProjectId={selectedProjectId}
+                      inspectedRequestId={inspectedRequestId}
+                      onInspectRequest={setInspectedRequestId}
+                    />
+                  )}
+                  {section === 'intelligence' && <IntelligenceSection />}
+                  {section === 'watches' && <WatchStreamSection selectedProjectId={selectedProjectId} />}
+                  {section === 'benchmarks' && <BenchmarksSection />}
+                  {section === 'billing' && <BillingSection />}
+                  {section === 'commercial-admin' && (
+                    user?.role === 'admin' ? (
+                      <CommercialAdminSection />
+                    ) : (
+                      <div className="rounded-none border border-red-300 bg-red-50 p-6 text-xs text-red-900">
+                        Administrator privileges are required to view the Commercial Admin Console.
+                      </div>
+                    )
+                  )}
+                  {section === 'integrations' && <IntegrationCommandCenterSection />}
+                  {section === 'discovery' && <AiDiscoverySection />}
+                  {section === 'settings' && <SettingsSection />}
+                </MountReveal>
               </Suspense>
             </div>
           )}

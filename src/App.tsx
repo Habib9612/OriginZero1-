@@ -184,8 +184,8 @@ export function OriginZeroRouter() {
   if (routePath === '/studio' || routePath.startsWith('/studio/')) {
     if (!ready) {
       return (
-        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background font-mono text-xs text-muted-foreground">
-          <div className="size-5 animate-spin rounded-full border-2 border-border border-t-[#0F766E]" aria-hidden="true" />
+        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-oz-mist font-mono text-xs text-oz-muted">
+          <div className="size-5 animate-spin rounded-full border-2 border-oz-line border-t-oz-indigo" aria-hidden="true" />
           <span>Loading OriginZero Model Studio...</span>
         </div>
       );

@@ -210,7 +210,7 @@ export function AiDiscoverySection() {
             type="button"
             disabled={loading || evaluating}
             onClick={() => void runEvaluation(false)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors cursor-pointer"
           >
             <RefreshCw className={`size-3.5 ${loading || evaluating ? 'animate-spin' : ''}`} />
             Run &amp; Record Audit
@@ -219,7 +219,7 @@ export function AiDiscoverySection() {
             type="button"
             disabled={loading || evaluating}
             onClick={() => void runEvaluation(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-accent px-4 py-2 text-xs font-medium text-white hover:bg-brand-accent/90 disabled:opacity-50 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-none bg-brand-accent px-4 py-2 text-xs font-medium text-white hover:bg-brand-accent/90 disabled:opacity-50 transition-colors cursor-pointer"
           >
             <Sparkles className={`size-3.5 ${evaluating ? 'animate-pulse' : ''}`} />
             {evaluating ? 'Evaluating...' : 'Run Live Gemini Eval'}
@@ -228,7 +228,7 @@ export function AiDiscoverySection() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive">
+        <div className="rounded-none border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive">
           {error}
         </div>
       )}
@@ -244,7 +244,7 @@ export function AiDiscoverySection() {
             { label: 'API Discovery', value: data.scores.apiDiscoverability },
             { label: 'AI Comprehension', value: data.scores.aiComprehension },
           ].map((kpi) => (
-            <div key={kpi.label} className="rounded-xl border border-border bg-card p-4">
+            <div key={kpi.label} className="rounded-none border border-border bg-card p-4">
               <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                 {kpi.label}
               </div>
@@ -259,7 +259,7 @@ export function AiDiscoverySection() {
 
       {/* Historical Trend */}
       {data && chartData.length > 0 && (
-        <div className="rounded-xl border border-border bg-card p-5">
+        <div className="rounded-none border border-border bg-card p-5">
           <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
             <div className="flex items-center gap-2">
               <TrendingUp className="size-4 text-brand-accent" />
@@ -272,19 +272,19 @@ export function AiDiscoverySection() {
           <div className="h-52 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#64748B' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-oz-line)" />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--color-oz-muted)' }} />
+                <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--color-oz-muted)' }} />
                 <Tooltip
                   contentStyle={{
-                    borderRadius: 10,
-                    borderColor: '#E2E8F0',
+                    borderRadius: 0,
+                    borderColor: 'var(--color-oz-line)',
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="Overall" fill="#4F46E5" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Comprehension" fill="#059669" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Crawlability" fill="#334155" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Overall" fill="var(--color-oz-indigo)" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="Comprehension" fill="#059669" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="Crawlability" fill="var(--color-oz-ink)" radius={[0, 0, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -293,7 +293,7 @@ export function AiDiscoverySection() {
 
       {/* Machine-Readable Assets Matrix */}
       {data && (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="overflow-hidden rounded-none border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border bg-muted/30 px-5 py-3.5">
             <div className="flex items-center gap-2">
               <FileText className="size-4 text-brand-accent" />
@@ -357,7 +357,7 @@ export function AiDiscoverySection() {
 
       {/* Public Page Crawlability Matrix */}
       {data && (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="overflow-hidden rounded-none border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border bg-muted/30 px-5 py-3.5">
             <div className="flex items-center gap-2">
               <Globe className="size-4 text-brand-accent" />
@@ -403,7 +403,7 @@ export function AiDiscoverySection() {
 
       {/* MCP Compatibility */}
       {data && (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="overflow-hidden rounded-none border border-border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-5 py-3.5">
             <div className="flex items-center gap-2">
               <Bot className="size-4 text-brand-accent" />
@@ -452,7 +452,7 @@ export function AiDiscoverySection() {
 
       {/* AI Comprehension Evaluations */}
       {data && (
-        <div className="rounded-xl border border-border bg-card p-5 space-y-4">
+        <div className="rounded-none border border-border bg-card p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div>
               <h3 className="text-sm font-semibold text-foreground">AI Comprehension Evaluation</h3>
@@ -471,7 +471,7 @@ export function AiDiscoverySection() {
                 key={`${ev.provider}-${ev.modelId}`}
                 type="button"
                 onClick={() => setActiveEvalIdx(idx)}
-                className={`rounded-xl border p-4 text-left transition-colors cursor-pointer ${
+                className={`rounded-none border p-4 text-left transition-colors cursor-pointer ${
                   idx === activeEvalIdx
                     ? 'border-brand-accent bg-brand-accent/5'
                     : 'border-border bg-background hover:bg-muted/30'
@@ -497,7 +497,7 @@ export function AiDiscoverySection() {
           </div>
 
           {selectedEval && selectedEval.questions.length > 0 && (
-            <div className="divide-y divide-border rounded-xl border border-border">
+            <div className="divide-y divide-border rounded-none border border-border">
               {selectedEval.questions.map((q) => (
                 <div key={q.id} className="p-4 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -511,7 +511,7 @@ export function AiDiscoverySection() {
                       {q.score}/100
                     </span>
                   </div>
-                  <p className="rounded-lg bg-muted/40 p-2.5 font-mono text-[11px] text-muted-foreground">
+                  <p className="rounded-none bg-muted/40 p-2.5 font-mono text-[11px] text-muted-foreground">
                     {q.answerExcerpt}
                   </p>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
@@ -538,7 +538,7 @@ export function AiDiscoverySection() {
 
       {/* Recommendations */}
       {data && data.recommendations.length > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-5 space-y-2.5">
+        <div className="rounded-none border border-amber-200 bg-amber-50/70 p-5 space-y-2.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-amber-950">
             <AlertTriangle className="size-4 text-amber-700" />
             <span>Actionable Discoverability &amp; Accuracy Notes</span>

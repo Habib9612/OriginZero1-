@@ -308,7 +308,7 @@ export function PlaygroundSection({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/40 p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-none border border-border bg-secondary/40 p-1">
           {(
             [
               { id: 'playground', label: 'Live Playground', icon: Play },
@@ -324,7 +324,7 @@ export function PlaygroundSection({
                 type="button"
                 onClick={() => setPortalTab(t.id)}
                 className={cn(
-                  'inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
+                  'inline-flex min-h-[34px] items-center gap-1.5 rounded-none px-3 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
                   active
                     ? 'bg-card text-foreground shadow-subtle'
                     : 'text-muted-foreground hover:text-foreground'
@@ -341,7 +341,7 @@ export function PlaygroundSection({
       {/* TAB 1: LIVE INTERACTIVE PLAYGROUND */}
       {portalTab === 'playground' && (
         <div className="space-y-6">
-          <div className="rounded-xl border border-border bg-card p-6">
+          <div className="rounded-none border border-border bg-card p-6">
             <form onSubmit={handleExecute} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                 <div className="lg:col-span-5">
@@ -355,7 +355,7 @@ export function PlaygroundSection({
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                     placeholder="https://example.com"
-                    className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="min-h-[42px] w-full rounded-none border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   />
                 </div>
 
@@ -367,7 +367,7 @@ export function PlaygroundSection({
                     id="dash-pg-policy"
                     value={policy}
                     onChange={(e) => setPolicy(e.target.value as any)}
-                    className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="min-h-[42px] w-full rounded-none border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   >
                     <option value="balanced">balanced</option>
                     <option value="lowest_cost">lowest_cost</option>
@@ -387,7 +387,7 @@ export function PlaygroundSection({
                     max={86400}
                     value={maxAgeSeconds}
                     onChange={(e) => setMaxAgeSeconds(e.target.value)}
-                    className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="min-h-[42px] w-full rounded-none border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   />
                 </div>
 
@@ -399,7 +399,7 @@ export function PlaygroundSection({
                     id="dash-pg-project"
                     value={projectId}
                     onChange={(e) => setProjectId(e.target.value)}
-                    className="min-h-[42px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="min-h-[42px] w-full rounded-none border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   >
                     <option value="">Workspace default</option>
                     {projects.map((p) => (
@@ -441,8 +441,8 @@ export function PlaygroundSection({
             </form>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-[#1B2438] bg-[#060913] shadow-obsidian">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1B2438] bg-[#0C1222] px-4 py-2.5">
+          <div className="overflow-hidden rounded-none border border-oz-white/15 bg-oz-ink shadow-obsidian">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-oz-white/15 bg-oz-ink px-4 py-2.5">
               <div className="flex items-center gap-1.5">
                 {(['curl', 'typescript', 'python'] as const).map((lang) => (
                   <button
@@ -450,10 +450,10 @@ export function PlaygroundSection({
                     type="button"
                     onClick={() => setSnippetLang(lang)}
                     className={cn(
-                      'rounded-md px-3 py-1 font-mono text-xs font-medium transition-colors cursor-pointer',
+                      'rounded-none px-3 py-1 font-mono text-xs font-medium transition-colors cursor-pointer',
                       snippetLang === lang
                         ? 'bg-brand-accent text-white'
-                        : 'text-slate-400 hover:bg-[#141D33] hover:text-slate-100'
+                        : 'text-slate-400 hover:bg-oz-ink hover:text-slate-100'
                     )}
                   >
                     {lang}
@@ -463,7 +463,7 @@ export function PlaygroundSection({
               <button
                 type="button"
                 onClick={() => void handleCopySnippet()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#243049] bg-[#060913] px-3 py-1 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-none border border-oz-white/15 bg-oz-ink px-3 py-1 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white cursor-pointer whitespace-nowrap"
               >
                 {copiedSnippet ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
                 <span>{copiedSnippet ? 'Copied' : `Copy ${snippetLang}`}</span>
@@ -477,7 +477,7 @@ export function PlaygroundSection({
           {errorDetail && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/80 p-4 font-mono text-xs text-red-900"
+              className="flex items-start gap-2.5 rounded-none border border-red-200 bg-red-50/80 p-4 font-mono text-xs text-red-900"
             >
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
               <div>
@@ -492,7 +492,7 @@ export function PlaygroundSection({
 
           {result && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-xl border border-border bg-card font-mono text-xs sm:grid-cols-6">
+              <div className="grid grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-none border border-border bg-card font-mono text-xs sm:grid-cols-6">
                 <div className="p-3.5">
                   <div className="text-muted-foreground">HTTP Status</div>
                   <div className="mt-1 font-semibold tabular-nums text-emerald-700">{result.httpStatus}</div>
@@ -523,7 +523,7 @@ export function PlaygroundSection({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-border bg-card overflow-hidden">
+              <div className="rounded-none border border-border bg-card overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/50 px-5 py-3">
                   <div className="flex items-center gap-2">
                     {(['markdown', 'json', 'trace'] as const).map((tab) => (
@@ -532,7 +532,7 @@ export function PlaygroundSection({
                         type="button"
                         onClick={() => setOutputTab(tab)}
                         className={cn(
-                          'rounded-lg px-3 py-1 font-mono text-xs font-medium transition-colors cursor-pointer',
+                          'rounded-none px-3 py-1 font-mono text-xs font-medium transition-colors cursor-pointer',
                           outputTab === tab
                             ? 'bg-primary text-primary-foreground'
                             : 'text-muted-foreground hover:bg-card hover:text-foreground'
@@ -547,19 +547,19 @@ export function PlaygroundSection({
 
                 <div className="p-5">
                   {outputTab === 'markdown' && (
-                    <pre className="max-h-[420px] overflow-y-auto rounded-lg border border-[#1B2438] bg-[#060913] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
+                    <pre className="max-h-[420px] overflow-y-auto rounded-none border border-oz-white/15 bg-oz-ink p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
                       {result.markdown || '(Empty response)'}
                     </pre>
                   )}
                   {outputTab === 'json' && (
-                    <pre className="max-h-[420px] overflow-y-auto rounded-lg border border-[#1B2438] bg-[#060913] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-emerald-300">
+                    <pre className="max-h-[420px] overflow-y-auto rounded-none border border-oz-white/15 bg-oz-ink p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-emerald-300">
                       {JSON.stringify(result.structuredJson, null, 2)}
                     </pre>
                   )}
                   {outputTab === 'trace' && (
                     <div className="space-y-3 font-mono text-xs">
-                      <div className="rounded-lg bg-secondary/75 p-3 text-foreground">{result.reason}</div>
-                      <div className="divide-y divide-border rounded-lg border border-border bg-card">
+                      <div className="rounded-none bg-secondary/75 p-3 text-foreground">{result.reason}</div>
+                      <div className="divide-y divide-border rounded-none border border-border bg-card">
                         {(result.steps || []).map((s: any, idx: number) => (
                           <div key={idx} className="p-3.5">
                             <div className="flex items-center justify-between">
@@ -583,9 +583,9 @@ export function PlaygroundSection({
 
       {/* TAB 2: SCALAR-INSPIRED 3-COLUMN OPENAPI 3.1 EXPLORER */}
       {portalTab === 'reference' && (
-        <div className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-card overflow-hidden lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 rounded-none border border-border bg-card overflow-hidden lg:grid-cols-12">
           {/* Column 1: Endpoint Navigator */}
-          <div className="border-b border-border bg-[#F8FAFC] p-4 lg:col-span-4 lg:border-r lg:border-b-0 max-h-[680px] overflow-y-auto">
+          <div className="border-b border-border bg-oz-mist p-4 lg:col-span-4 lg:border-r lg:border-b-0 max-h-[680px] overflow-y-auto">
             <div className="relative mb-3">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -593,7 +593,7 @@ export function PlaygroundSection({
                 value={apiSearch}
                 onChange={(e) => setApiSearch(e.target.value)}
                 placeholder="Filter endpoints or tags..."
-                className="w-full rounded-lg border border-border bg-white py-2 pr-3 pl-8 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                className="w-full rounded-none border border-border bg-white py-2 pr-3 pl-8 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
               />
             </div>
 
@@ -617,7 +617,7 @@ export function PlaygroundSection({
                             type="button"
                             onClick={() => setSelectedEndpointId(ep.id)}
                             className={cn(
-                              'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left font-mono text-[11px] transition-colors cursor-pointer',
+                              'flex w-full items-center gap-2 rounded-none px-2 py-1.5 text-left font-mono text-[11px] transition-colors cursor-pointer',
                               active
                                 ? 'bg-primary text-primary-foreground'
                                 : 'text-foreground hover:bg-white'
@@ -677,7 +677,7 @@ export function PlaygroundSection({
                     <h4 className="font-mono text-[11px] font-semibold uppercase text-muted-foreground">
                       Parameters
                     </h4>
-                    <div className="divide-y divide-border rounded-lg border border-border font-mono text-xs">
+                    <div className="divide-y divide-border rounded-none border border-border font-mono text-xs">
                       {activeEndpoint.parameters.map((p) => (
                         <div key={p.name} className="flex items-center justify-between px-3 py-2">
                           <span>
@@ -698,7 +698,7 @@ export function PlaygroundSection({
                   <h4 className="font-mono text-[11px] font-semibold uppercase text-muted-foreground">
                     Response Codes
                   </h4>
-                  <div className="divide-y divide-border rounded-lg border border-border font-mono text-xs">
+                  <div className="divide-y divide-border rounded-none border border-border font-mono text-xs">
                     {Object.entries(activeEndpoint.responses).map(([code, r]) => (
                       <div key={code} className="flex items-center justify-between px-3 py-2">
                         <span className="font-semibold text-foreground">HTTP {code}</span>
@@ -708,8 +708,8 @@ export function PlaygroundSection({
                   </div>
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-[#1B2438] bg-[#060913]">
-                  <div className="flex items-center justify-between border-b border-[#1B2438] bg-[#0C1222] px-4 py-2">
+                <div className="overflow-hidden rounded-none border border-oz-white/15 bg-oz-ink">
+                  <div className="flex items-center justify-between border-b border-oz-white/15 bg-oz-ink px-4 py-2">
                     <div className="flex items-center gap-1.5">
                       {(['curl', 'typescript', 'python'] as const).map((lang) => (
                         <button
@@ -751,7 +751,7 @@ export function PlaygroundSection({
       {/* TAB 3: WORKFLOW EXAMPLES & DEVELOPER GUIDES */}
       {portalTab === 'guides' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-card p-6 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-4 rounded-none border border-border bg-card p-6 lg:grid-cols-12">
             <div className="space-y-1.5 lg:col-span-4">
               <div className="pb-2 font-mono text-[11px] font-semibold uppercase text-muted-foreground">
                 8 Core API Workflows
@@ -762,7 +762,7 @@ export function PlaygroundSection({
                   type="button"
                   onClick={() => setSelectedWorkflowId(wf.id)}
                   className={cn(
-                    'flex w-full items-start gap-2 rounded-lg border px-3 py-2.5 text-left text-xs transition-colors cursor-pointer',
+                    'flex w-full items-start gap-2 rounded-none border px-3 py-2.5 text-left text-xs transition-colors cursor-pointer',
                     activeWorkflow.id === wf.id
                       ? 'border-brand-accent bg-indigo-50/40 font-semibold text-foreground'
                       : 'border-transparent hover:bg-secondary/60 text-muted-foreground'
@@ -779,8 +779,8 @@ export function PlaygroundSection({
                 <h3 className="font-display text-sm font-semibold text-foreground">{activeWorkflow.title}</h3>
                 <p className="mt-0.5 text-xs text-muted-foreground">{activeWorkflow.description}</p>
               </div>
-              <div className="overflow-hidden rounded-xl border border-[#1B2438] bg-[#060913]">
-                <div className="flex items-center justify-between border-b border-[#1B2438] bg-[#0C1222] px-4 py-2">
+              <div className="overflow-hidden rounded-none border border-oz-white/15 bg-oz-ink">
+                <div className="flex items-center justify-between border-b border-oz-white/15 bg-oz-ink px-4 py-2">
                   <div className="flex items-center gap-1.5">
                     {(['curl', 'typescript', 'python'] as const).map((lang) => (
                       <button
@@ -821,7 +821,7 @@ export function PlaygroundSection({
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-border bg-card p-6 space-y-2.5">
+            <div className="rounded-none border border-border bg-card p-6 space-y-2.5">
               <h3 className="font-display text-sm font-semibold text-foreground">
                 Authentication &amp; Idempotency
               </h3>
@@ -831,7 +831,7 @@ export function PlaygroundSection({
               </p>
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-6 space-y-2.5">
+            <div className="rounded-none border border-border bg-card p-6 space-y-2.5">
               <h3 className="font-display text-sm font-semibold text-foreground">
                 Rate Limits &amp; Webhook Verification
               </h3>

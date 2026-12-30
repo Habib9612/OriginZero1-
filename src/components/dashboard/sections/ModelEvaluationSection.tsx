@@ -339,10 +339,10 @@ export function ModelEvaluationSection() {
               Model Quality &amp; Benchmarks
             </span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#101116]">
+          <h1 className="text-2xl font-bold tracking-tight text-oz-ink">
             Model Evaluation Suite
           </h1>
-          <p className="mt-1 text-xs text-[#56585D]">
+          <p className="mt-1 text-xs text-oz-muted">
             Benchmark model faithfulness, factual consistency, response latency, and compare fine-tuned models against base baselines.
           </p>
         </div>
@@ -352,7 +352,7 @@ export function ModelEvaluationSection() {
             type="button"
             onClick={() => void fetchData()}
             disabled={loading}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#101116]/15 bg-white px-3.5 text-xs font-medium text-[#101116] hover:bg-neutral-50 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-none border border-oz-line bg-white px-3.5 text-xs font-medium text-oz-ink hover:bg-neutral-50 disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
             <span>Refresh</span>
@@ -367,10 +367,10 @@ export function ModelEvaluationSection() {
                 : 'Compare a base model and fine-tuned model on the same dataset split'
             }
             className={cn(
-              'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-medium',
+              'inline-flex h-9 items-center gap-1.5 rounded-none border px-3.5 text-xs font-medium',
               comparisonEnabled
                 ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 cursor-pointer'
-                : 'border-[#101116]/10 bg-neutral-100 text-[#56585D]/60 cursor-not-allowed'
+                : 'border-oz-line bg-neutral-100 text-oz-muted cursor-not-allowed'
             )}
           >
             {comparisonEnabled ? <GitCompare className="size-3.5" /> : <Lock className="size-3.5" />}
@@ -379,7 +379,7 @@ export function ModelEvaluationSection() {
           <button
             type="button"
             onClick={() => setShowModal(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#101116] px-4 text-xs font-medium text-white hover:opacity-90 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-none bg-oz-ink px-4 text-xs font-medium text-white hover:opacity-90 cursor-pointer"
           >
             <Plus className="size-3.5" />
             <span>Launch Evaluation Run</span>
@@ -391,7 +391,7 @@ export function ModelEvaluationSection() {
       {regressedRuns.length > 0 && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900"
+          className="flex items-start gap-3 rounded-none border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900"
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" />
           <div>
@@ -410,78 +410,78 @@ export function ModelEvaluationSection() {
       )}
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-900">
+        <div className="rounded-none border border-red-200 bg-red-50 p-4 text-xs text-red-900">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
+        <div className="rounded-none border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
           {notice}
         </div>
       )}
 
       {/* KPI Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-[#101116]/10 bg-white p-5 shadow-sm">
+        <div className="rounded-none border border-oz-line bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#56585D]">Total Evaluation Runs</span>
+            <span className="text-xs font-medium text-oz-muted">Total Evaluation Runs</span>
             <BarChart2 className="size-4 text-blue-600" />
           </div>
-          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-[#101116]">
+          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-oz-ink">
             {runs.length}
           </div>
-          <p className="mt-1 text-[11px] text-[#56585D]">
+          <p className="mt-1 text-[11px] text-oz-muted">
             {runs.filter((r) => r.status === 'completed').length} completed ·{' '}
             {runs.filter((r) => r.runType === 'compare').length} comparisons
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#101116]/10 bg-white p-5 shadow-sm">
+        <div className="rounded-none border border-oz-line bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#56585D]">Average Faithfulness</span>
+            <span className="text-xs font-medium text-oz-muted">Average Faithfulness</span>
             <CheckCircle2 className="size-4 text-emerald-600" />
           </div>
           <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-emerald-700">
             {avgFaithfulnessPct}
           </div>
-          <p className="mt-1 text-[11px] text-[#56585D]">
+          <p className="mt-1 text-[11px] text-oz-muted">
             {runs.length > 0 ? 'Factual accuracy across completed runs' : 'No completed evaluation runs yet'}
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#101116]/10 bg-white p-5 shadow-sm">
+        <div className="rounded-none border border-oz-line bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#56585D]">Average Latency</span>
+            <span className="text-xs font-medium text-oz-muted">Average Latency</span>
             <Clock className="size-4 text-purple-600" />
           </div>
-          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-[#101116]">
+          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-oz-ink">
             {avgLatencyLabel}
           </div>
-          <p className="mt-1 text-[11px] text-[#56585D]">
+          <p className="mt-1 text-[11px] text-oz-muted">
             {runs.length > 0 ? 'Round-trip prompt and generation time' : 'No latency samples recorded yet'}
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#101116]/10 bg-white p-5 shadow-sm">
+        <div className="rounded-none border border-oz-line bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#56585D]">Model Recommendations</span>
+            <span className="text-xs font-medium text-oz-muted">Model Recommendations</span>
             <Sparkles className="size-4 text-amber-500" />
           </div>
-          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-[#101116]">
+          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-oz-ink">
             {recommendations.length}
           </div>
-          <p className="mt-1 text-[11px] text-[#56585D]">Optimization opportunities identified</p>
+          <p className="mt-1 text-[11px] text-oz-muted">Optimization opportunities identified</p>
         </div>
       </div>
 
       {/* Side-by-Side Comparison Delta Table */}
       {activeComparisonRun?.comparisonReport && (
-        <div className="rounded-2xl border border-[#101116]/10 bg-white shadow-sm overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#101116]/8 px-6 py-4">
+        <div className="rounded-none border border-oz-line bg-white shadow-sm overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-oz-line px-6 py-4">
             <div>
               <div className="flex items-center gap-2">
                 <GitCompare className="size-4 text-blue-600" />
-                <h2 className="text-sm font-bold text-[#101116]">
+                <h2 className="text-sm font-bold text-oz-ink">
                   Side-by-Side Delta: {activeComparisonRun.comparisonReport.baseModelName} vs{' '}
                   {activeComparisonRun.comparisonReport.tunedModelName}
                 </h2>
@@ -492,13 +492,13 @@ export function ModelEvaluationSection() {
                       ? 'bg-rose-100 text-rose-700'
                       : activeComparisonRun.comparisonReport.overallStatus === 'improved'
                         ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-neutral-100 text-[#56585D]'
+                        : 'bg-neutral-100 text-oz-muted'
                   )}
                 >
                   {activeComparisonRun.comparisonReport.overallStatus}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-[#56585D]">
+              <p className="mt-0.5 text-xs text-oz-muted">
                 Split: <span className="font-mono">{activeComparisonRun.comparisonReport.datasetSplit}</span> ·{' '}
                 {activeComparisonRun.comparisonReport.evaluatedRecords} records · Regression threshold:{' '}
                 <span className="font-mono">{activeComparisonRun.comparisonReport.regressionThresholdPct}%</span>
@@ -508,7 +508,7 @@ export function ModelEvaluationSection() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#101116]/8 bg-[#FAFAFA] text-[#56585D]">
+              <thead className="border-b border-oz-line bg-oz-mist text-oz-muted">
                 <tr>
                   <th className="px-6 py-2.5 font-semibold">Metric</th>
                   <th className="px-4 py-2.5 font-semibold text-right">Base Model</th>
@@ -517,14 +517,14 @@ export function ModelEvaluationSection() {
                   <th className="px-6 py-2.5 font-semibold text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#101116]/5">
+              <tbody className="divide-y divide-oz-line">
                 {activeComparisonRun.comparisonReport.metrics.map((m) => (
                   <tr key={m.key}>
-                    <td className="px-6 py-3 font-medium text-[#101116]">{m.label}</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-[#56585D]">
+                    <td className="px-6 py-3 font-medium text-oz-ink">{m.label}</td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-oz-muted">
                       {m.baseValue.toFixed(1)}%
                     </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-[#101116]">
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-oz-ink">
                       {m.tunedValue.toFixed(1)}%
                     </td>
                     <td
@@ -534,7 +534,7 @@ export function ModelEvaluationSection() {
                           ? 'text-rose-700'
                           : m.delta > 0
                             ? 'text-emerald-700'
-                            : 'text-[#56585D]'
+                            : 'text-oz-muted'
                       )}
                     >
                       {m.delta > 0 ? `+${m.delta.toFixed(1)}` : m.delta.toFixed(1)}%
@@ -560,11 +560,11 @@ export function ModelEvaluationSection() {
       )}
 
       {/* Evaluation Runs Table */}
-      <div className="rounded-2xl border border-[#101116]/10 bg-white shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#101116]/8 px-6 py-4">
+      <div className="rounded-none border border-oz-line bg-white shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between border-b border-oz-line px-6 py-4">
           <div>
-            <h2 className="text-sm font-bold text-[#101116]">Evaluation Runs History</h2>
-            <p className="text-xs text-[#56585D]">
+            <h2 className="text-sm font-bold text-oz-ink">Evaluation Runs History</h2>
+            <p className="text-xs text-oz-muted">
               Full logs of single benchmarks and side-by-side comparison evaluations.
             </p>
           </div>
@@ -572,7 +572,7 @@ export function ModelEvaluationSection() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#101116]/8 bg-[#FAFAFA] text-[#56585D]">
+            <thead className="border-b border-oz-line bg-oz-mist text-oz-muted">
               <tr>
                 <th className="px-6 py-3 font-semibold">Run Name</th>
                 <th className="px-4 py-3 font-semibold">Type</th>
@@ -584,12 +584,12 @@ export function ModelEvaluationSection() {
                 <th className="px-6 py-3 font-semibold text-right">Date</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#101116]/5">
+            <tbody className="divide-y divide-oz-line">
               {runs.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-[#56585D]">
-                    <BarChart2 className="mx-auto size-8 text-[#56585D]/40 mb-2" />
-                    <p className="font-semibold text-xs text-[#101116]">No evaluation runs yet</p>
+                  <td colSpan={8} className="px-6 py-12 text-center text-oz-muted">
+                    <BarChart2 className="mx-auto size-8 text-oz-muted mb-2" />
+                    <p className="font-semibold text-xs text-oz-ink">No evaluation runs yet</p>
                     <p className="mt-1 text-[11px]">
                       Run your first eval to measure how accurate your model is.
                     </p>
@@ -616,9 +616,9 @@ export function ModelEvaluationSection() {
                           : 'hover:bg-neutral-50/60'
                       )}
                     >
-                      <td className="px-6 py-3.5 font-medium text-[#101116]">
+                      <td className="px-6 py-3.5 font-medium text-oz-ink">
                         {run.name}
-                        <span className="block font-mono text-[10px] text-[#56585D]/70">{run.runId}</span>
+                        <span className="block font-mono text-[10px] text-oz-muted">{run.runId}</span>
                       </td>
                       <td className="px-4 py-3.5">
                         <span
@@ -628,13 +628,13 @@ export function ModelEvaluationSection() {
                               ? run.regressionDetected
                                 ? 'bg-rose-100 text-rose-700'
                                 : 'bg-blue-100 text-blue-700'
-                              : 'bg-neutral-100 text-[#56585D]'
+                              : 'bg-neutral-100 text-oz-muted'
                           )}
                         >
                           {isCompare ? (run.regressionDetected ? 'compare · regressed' : 'compare') : 'single'}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-xs text-[#56585D]">
+                      <td className="px-4 py-3.5 font-mono text-xs text-oz-muted">
                         {run.modelName || run.modelId}
                       </td>
                       <td className="px-4 py-3.5">
@@ -647,7 +647,7 @@ export function ModelEvaluationSection() {
                                 ? 'bg-blue-50 text-blue-700'
                                 : run.status === 'failed'
                                   ? 'bg-red-50 text-red-700'
-                                  : 'bg-neutral-100 text-[#56585D]'
+                                  : 'bg-neutral-100 text-oz-muted'
                           )}
                         >
                           {run.status}
@@ -656,13 +656,13 @@ export function ModelEvaluationSection() {
                       <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-emerald-700">
                         {faith !== null ? `${faith.toFixed(1)}%` : '—'}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#101116]">
+                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-oz-ink">
                         {rel !== null ? `${rel.toFixed(1)}%` : '—'}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#56585D]">
+                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-oz-muted">
                         {lat !== null ? `${lat.toFixed(0)} ms` : '—'}
                       </td>
-                      <td className="px-6 py-3.5 text-right font-mono text-[#56585D]">
+                      <td className="px-6 py-3.5 text-right font-mono text-oz-muted">
                         {new Date(run.createdAt).toLocaleDateString()}
                       </td>
                     </tr>
@@ -676,16 +676,16 @@ export function ModelEvaluationSection() {
 
       {/* Model Recommendations Section */}
       {recommendations.length > 0 && (
-        <div className="rounded-2xl border border-[#101116]/10 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2 border-b border-[#101116]/8 pb-4">
+        <div className="rounded-none border border-oz-line bg-white p-6 shadow-sm">
+          <div className="flex items-center gap-2 border-b border-oz-line pb-4">
             <Sparkles className="size-4 text-amber-500" />
-            <h2 className="text-sm font-bold text-[#101116]">Automated Model Recommendations</h2>
+            <h2 className="text-sm font-bold text-oz-ink">Automated Model Recommendations</h2>
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {recommendations.map((rec) => (
               <div
                 key={rec.recommendationId || rec.id}
-                className="rounded-xl border border-[#101116]/8 bg-[#FAFAFA] p-4 flex flex-col justify-between"
+                className="rounded-none border border-oz-line bg-oz-mist p-4 flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between">
@@ -701,11 +701,11 @@ export function ModelEvaluationSection() {
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-2 text-xs font-bold text-[#101116]">{rec.title}</h3>
-                  <p className="mt-1 text-[11px] leading-relaxed text-[#56585D]">{rec.description}</p>
+                  <h3 className="mt-2 text-xs font-bold text-oz-ink">{rec.title}</h3>
+                  <p className="mt-1 text-[11px] leading-relaxed text-oz-muted">{rec.description}</p>
                 </div>
-                <div className="mt-4 pt-3 border-t border-[#101116]/5">
-                  <span className="text-[11px] font-semibold text-[#101116]">
+                <div className="mt-4 pt-3 border-t border-oz-line">
+                  <span className="text-[11px] font-semibold text-oz-ink">
                     {rec.actionableGuidance || rec.suggestedAction}
                   </span>
                 </div>
@@ -718,31 +718,31 @@ export function ModelEvaluationSection() {
       {/* Compare Models Modal */}
       {showCompareModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#101116]/10 bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-[#101116]">Compare Models</h3>
-            <p className="mt-1 text-xs text-[#56585D]">
+          <div className="w-full max-w-md rounded-none border border-oz-line bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-oz-ink">Compare Models</h3>
+            <p className="mt-1 text-xs text-oz-muted">
               Run a side-by-side evaluation comparing a base model against a fine-tuned model on the same dataset split.
             </p>
 
             <form onSubmit={handleCompareModels} className="mt-5 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#101116] mb-1">Comparison Name (optional)</label>
+                <label className="block text-xs font-semibold text-oz-ink mb-1">Comparison Name (optional)</label>
                 <input
                   type="text"
                   placeholder="e.g. Support v2 vs Base"
                   value={compareName}
                   onChange={(e) => setCompareName(e.target.value)}
-                  className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                  className="w-full rounded-none border border-oz-line bg-oz-mist px-3 py-2 text-xs text-oz-ink"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#101116] mb-1">Base Model</label>
+                  <label className="block text-xs font-semibold text-oz-ink mb-1">Base Model</label>
                   <select
                     value={baseModelId}
                     onChange={(e) => setBaseModelId(e.target.value)}
-                    className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                    className="w-full rounded-none border border-oz-line bg-oz-mist px-3 py-2 text-xs text-oz-ink"
                   >
                     {models.map((m) => (
                       <option key={m.modelId} value={m.modelId}>
@@ -752,11 +752,11 @@ export function ModelEvaluationSection() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#101116] mb-1">Tuned Model</label>
+                  <label className="block text-xs font-semibold text-oz-ink mb-1">Tuned Model</label>
                   <select
                     value={tunedModelId}
                     onChange={(e) => setTunedModelId(e.target.value)}
-                    className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                    className="w-full rounded-none border border-oz-line bg-oz-mist px-3 py-2 text-xs text-oz-ink"
                   >
                     {models.map((m) => (
                       <option key={m.modelId} value={m.modelId}>
@@ -768,11 +768,11 @@ export function ModelEvaluationSection() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#101116] mb-1">Dataset</label>
+                <label className="block text-xs font-semibold text-oz-ink mb-1">Dataset</label>
                 <select
                   value={compareDatasetId}
                   onChange={(e) => setCompareDatasetId(e.target.value)}
-                  className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                  className="w-full rounded-none border border-oz-line bg-oz-mist px-3 py-2 text-xs text-oz-ink"
                 >
                   {datasets.map((d) => (
                     <option key={d.datasetId} value={d.datasetId}>
@@ -784,11 +784,11 @@ export function ModelEvaluationSection() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#101116] mb-1">Dataset Split</label>
+                  <label className="block text-xs font-semibold text-oz-ink mb-1">Dataset Split</label>
                   <select
                     value={compareSplit}
                     onChange={(e) => setCompareSplit(e.target.value as 'val' | 'train' | 'all')}
-                    className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                    className="w-full rounded-none border border-oz-line bg-oz-mist px-3 py-2 text-xs text-oz-ink"
                   >
                     <option value="val">Validation (val)</option>
                     <option value="train">Training (train)</option>
@@ -796,7 +796,7 @@ export function ModelEvaluationSection() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#101116] mb-1">Regression Threshold (%)</label>
+                  <label className="block text-xs font-semibold text-oz-ink mb-1">Regression Threshold (%)</label>
                   <input
                     type="number"
                     min={0}
@@ -804,29 +804,29 @@ export function ModelEvaluationSection() {
                     step={0.5}
                     value={compareThreshold}
                     onChange={(e) => setCompareThreshold(e.target.value)}
-                    className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116]"
+                    className="w-full rounded-none border border-oz-line bg-oz-mist px-3 py-2 text-xs text-oz-ink"
                   />
                 </div>
               </div>
 
               {compareError && (
-                <p className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
+                <p className="rounded-none border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
                   {compareError}
                 </p>
               )}
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#101116]/8">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-oz-line">
                 <button
                   type="button"
                   onClick={() => setShowCompareModal(false)}
-                  className="rounded-lg border border-[#101116]/20 px-4 py-2 text-xs font-medium text-[#101116] hover:bg-neutral-50 cursor-pointer"
+                  className="rounded-none border border-oz-line px-4 py-2 text-xs font-medium text-oz-ink hover:bg-neutral-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={comparing || !baseModelId || !tunedModelId || !compareDatasetId}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+                  className="rounded-none bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
                 >
                   {comparing ? 'Comparing...' : 'Run Comparison'}
                 </button>
@@ -839,31 +839,31 @@ export function ModelEvaluationSection() {
       {/* Launch Evaluation Run Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#101116]/10 bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-[#101116]">Launch Evaluation Run</h3>
-            <p className="mt-1 text-xs text-[#56585D]">
+          <div className="w-full max-w-md rounded-none border border-oz-line bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-oz-ink">Launch Evaluation Run</h3>
+            <p className="mt-1 text-xs text-oz-muted">
               Benchmark a model against a curated or synthetic evaluation dataset.
             </p>
 
             <form onSubmit={handleStartRun} className="mt-5 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#101116] mb-1">Run Name</label>
+                <label className="block text-xs font-semibold text-oz-ink mb-1">Run Name</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Q4 Financial Benchmark v1"
                   value={runName}
                   onChange={(e) => setRunName(e.target.value)}
-                  className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none"
+                  className="w-full rounded-none border border-oz-line bg-oz-mist px-3 py-2 text-xs text-oz-ink focus:border-oz-line focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#101116] mb-1">Target Model</label>
+                <label className="block text-xs font-semibold text-oz-ink mb-1">Target Model</label>
                 <select
                   value={selectedModelId}
                   onChange={(e) => setSelectedModelId(e.target.value)}
-                  className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none"
+                  className="w-full rounded-none border border-oz-line bg-oz-mist px-3 py-2 text-xs text-oz-ink focus:border-oz-line focus:bg-white focus:outline-none"
                 >
                   {models.map((m) => (
                     <option key={m.modelId} value={m.modelId}>
@@ -877,11 +877,11 @@ export function ModelEvaluationSection() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#101116] mb-1">Evaluation Dataset</label>
+                <label className="block text-xs font-semibold text-oz-ink mb-1">Evaluation Dataset</label>
                 <select
                   value={selectedDatasetId}
                   onChange={(e) => setSelectedDatasetId(e.target.value)}
-                  className="w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 py-2 text-xs text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none"
+                  className="w-full rounded-none border border-oz-line bg-oz-mist px-3 py-2 text-xs text-oz-ink focus:border-oz-line focus:bg-white focus:outline-none"
                 >
                   {datasets.map((d) => (
                     <option key={d.datasetId} value={d.datasetId}>
@@ -895,23 +895,23 @@ export function ModelEvaluationSection() {
               </div>
 
               {formError && (
-                <p className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
+                <p className="rounded-none border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
                   {formError}
                 </p>
               )}
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#101116]/8">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-oz-line">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="rounded-lg border border-[#101116]/20 px-4 py-2 text-xs font-medium text-[#101116] hover:bg-neutral-50 cursor-pointer"
+                  className="rounded-none border border-oz-line px-4 py-2 text-xs font-medium text-oz-ink hover:bg-neutral-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting || !selectedModelId || !selectedDatasetId}
-                  className="rounded-lg bg-[#101116] px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                  className="rounded-none bg-oz-ink px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? 'Starting...' : 'Start Benchmark'}
                 </button>

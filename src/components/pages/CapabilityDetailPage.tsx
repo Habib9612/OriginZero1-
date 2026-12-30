@@ -1,6 +1,7 @@
 import { ArrowRight, Check, Code, Database, FileText, Layers, ShieldCheck, Sparkles, Terminal, Cpu, BarChart2 } from 'lucide-react';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
+import { PageHero, PageSection, SectionReveal } from '@/src/components/shared/page';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { cn } from '@/src/lib/utils';
 
@@ -340,103 +341,90 @@ export function CapabilityDetailPage({ slug }: { slug: CapabilitySlug }) {
   const Icon = config.icon;
 
   return (
-    <div className="oz-marketing min-h-screen bg-[#FAFAFA] text-[#101116]">
+    <div className="oz-marketing min-h-screen bg-oz-white text-oz-ink">
       <SiteHeader />
-      <main id="main-content" className="py-12 sm:py-16">
-        <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-xs font-mono text-[#56585D]">
-            <a href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }} className="hover:text-[#101116]">Home</a>
-            <span>/</span>
-            <a href="/product/model-intelligence" onClick={(e) => { e.preventDefault(); navigate('/product/model-intelligence'); }} className="hover:text-[#101116]">Model Intelligence</a>
-            <span>/</span>
-            <span className="text-blue-600 font-medium">{config.title}</span>
-          </div>
+      <main id="main-content">
+        <PageHero
+          eyebrow={config.badge.toUpperCase()}
+          variant="violet"
+          onNavigate={navigate}
+          breadcrumbs={[
+            { label: 'Home', href: '/' },
+            { label: 'Model Intelligence', href: '/product/model-intelligence' },
+            { label: config.title },
+          ]}
+          title={config.headline}
+          subline={config.summary}
+          ctas={[
+            {
+              label: authenticated ? 'Open in Console' : 'Start Free Pilot',
+              href: authenticated ? '/console' : '/register',
+              variant: 'primary',
+            },
+            {
+              label: 'Developer Docs',
+              href: '/docs',
+              variant: 'secondary',
+            },
+          ]}
+        />
 
-          {/* Hero */}
-          <div className="mt-8 max-w-[820px]">
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-blue-600">
-                {config.badge}
-              </span>
-            </div>
-            <h1 className="mt-3 text-[clamp(2.4rem,4.5vw,3.8rem)] leading-[1.08] font-semibold tracking-[-0.035em] text-[#101116] [text-wrap:balance]">
-              {config.headline}
-            </h1>
-            <p className="mt-6 text-lg leading-relaxed text-[#56585D]">
-              {config.summary}
-            </p>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <a
-                href={authenticated ? '/console' : '/register'}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate(authenticated ? '/console' : '/register');
-                }}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#101116] px-6 text-sm font-medium text-white transition-opacity hover:opacity-85"
-              >
-                <span>{authenticated ? 'Open in Console' : 'Start Free Pilot'}</span>
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </a>
-              <a
-                href="/docs"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('/docs');
-                }}
-                className="inline-flex h-11 items-center justify-center rounded-lg border border-[#101116]/25 bg-white px-6 text-sm font-medium text-[#101116] transition-colors hover:border-[#101116]/55"
-              >
-                Developer Docs
-              </a>
-            </div>
-          </div>
-
-          {/* Architecture Details */}
-          <div className="mt-16 rounded-2xl border border-[#101116]/10 bg-white p-8 shadow-sm">
-            <h2 className="text-xl font-bold text-[#101116]">
-              Architectural Specifications & Guarantees
-            </h2>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <PageSection tone="white" eyebrow="Architectural Specifications" title="Specifications & Guarantees">
+          <SectionReveal>
+            <div className="grid gap-3 sm:grid-cols-2">
               {config.architectureDetails.map((detail, idx) => (
-                <div key={idx} className="flex items-start gap-3 rounded-lg border border-[#101116]/8 bg-[#FAFAFA] p-4">
-                  <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                  <span className="text-xs leading-relaxed text-[#101116]">{detail}</span>
+                <div
+                  key={idx}
+                  className="flex items-start gap-3 rounded-none border border-oz-line bg-oz-stone/40 p-5"
+                >
+                  <Check className="mt-0.5 size-4 shrink-0 text-oz-indigo" aria-hidden="true" />
+                  <span className="text-sm leading-relaxed text-oz-ink">{detail}</span>
                 </div>
               ))}
             </div>
-          </div>
+          </SectionReveal>
+        </PageSection>
 
-          {/* REST API & Code Section */}
-          <div className="mt-12 rounded-2xl border border-[#101116]/10 bg-white p-8 shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#101116]/10 pb-4">
-              <h2 className="text-lg font-bold text-[#101116]">
-                Live REST API Specification
-              </h2>
-              <span className="font-mono text-xs font-semibold text-blue-600">
-                {config.restEndpoint}
-              </span>
-            </div>
-
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              <div>
-                <p className="text-xs font-semibold text-[#101116] uppercase tracking-wider">Sample Request</p>
-                <pre className="mt-2 overflow-x-auto rounded-xl bg-[#161618] p-4 font-mono text-xs text-[#F2F2F4]">
-                  <code>{config.sampleRequest}</code>
-                </pre>
+        <PageSection tone="stone" eyebrow="REST Specification" title="Live REST API Specification">
+          <SectionReveal>
+            <div className="rounded-none border border-oz-line bg-oz-white p-6 md:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-oz-line pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex size-9 items-center justify-center border border-oz-violet-soft bg-oz-stone text-oz-indigo">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </div>
+                  <h2 className="m-0 text-lg font-semibold text-oz-ink">{config.title}</h2>
+                </div>
+                <span className="font-mono text-xs font-semibold text-oz-indigo break-all">
+                  {config.restEndpoint}
+                </span>
               </div>
-              <div>
-                <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Sample Response</p>
-                <pre className="mt-2 overflow-x-auto rounded-xl bg-[#161618] p-4 font-mono text-xs text-[#F2F2F4]">
-                  <code>{config.sampleResponse}</code>
-                </pre>
+
+              <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                <div className="min-w-0">
+                  <p className="m-0 text-xs font-semibold uppercase tracking-[0.1em] text-oz-ink">
+                    Sample Request
+                  </p>
+                  <pre className="m-0 mt-2 overflow-x-auto rounded-none border border-oz-ink bg-oz-ink p-4 font-mono text-xs leading-relaxed text-oz-stone">
+                    <code>{config.sampleRequest}</code>
+                  </pre>
+                </div>
+                <div className="min-w-0">
+                  <p className="m-0 text-xs font-semibold uppercase tracking-[0.1em] text-success">
+                    Sample Response
+                  </p>
+                  <pre className="m-0 mt-2 overflow-x-auto rounded-none border border-oz-ink bg-oz-ink p-4 font-mono text-xs leading-relaxed text-oz-stone">
+                    <code>{config.sampleResponse}</code>
+                  </pre>
+                </div>
               </div>
             </div>
-          </div>
+          </SectionReveal>
 
-          {/* Related Links */}
-          <div className="mt-12 flex flex-wrap items-center gap-6 border-t border-[#101116]/10 pt-6">
-            <span className="text-xs font-semibold text-[#56585D] uppercase tracking-wider">Related Capabilities:</span>
+          <div className="mt-10 flex flex-wrap items-center gap-6 border-t border-oz-line pt-6">
+            <span className="text-xs font-semibold uppercase tracking-[0.1em] text-oz-muted">
+              Related Capabilities:
+            </span>
             {config.relatedLinks.map((link) => (
               <a
                 key={link.href}
@@ -445,14 +433,14 @@ export function CapabilityDetailPage({ slug }: { slug: CapabilitySlug }) {
                   e.preventDefault();
                   navigate(link.href);
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-oz-indigo hover:underline"
               >
                 <span>{link.label}</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </a>
             ))}
           </div>
-        </div>
+        </PageSection>
       </main>
       <SiteFooter />
     </div>

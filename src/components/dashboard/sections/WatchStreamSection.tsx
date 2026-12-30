@@ -350,7 +350,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
           <button
             type="button"
             onClick={() => void loadWatches()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
             Refresh
@@ -359,7 +359,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
             type="button"
             disabled={!capabilities.factStream}
             onClick={() => setShowCreateForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
             New Watch
@@ -368,7 +368,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
       </div>
 
       {!loading && !capabilities.factStream && (
-        <div className="rounded-xl border border-border bg-[#F8FAFC] p-6 space-y-2">
+        <div className="rounded-none border border-border bg-oz-mist p-6 space-y-2">
           <div className="text-sm font-semibold text-foreground">Fact-Delta Stream is disabled on this environment</div>
           <p className="text-xs text-muted-foreground">
             Set <code className="font-mono text-foreground">ORIGINZERO_FACT_STREAM_ENABLED=true</code> to enable source watches, signed fact-deltas, and retrieval piggyback updates. Set <code className="font-mono text-foreground">ORIGINZERO_WATCH_SCHEDULER_ENABLED=true</code> to run background scheduled checks.
@@ -377,14 +377,14 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
       )}
 
       {error && (
-        <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+        <div className="flex items-start gap-2 rounded-none border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {notice && (
-        <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
+        <div className="flex items-start gap-2 rounded-none border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{notice}</span>
         </div>
@@ -394,7 +394,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
         <>
           {/* Cost Savings KPI Summary */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-border bg-white p-4 space-y-1">
+            <div className="rounded-none border border-border bg-white p-4 space-y-1">
               <div className="text-xs text-muted-foreground">Active Watches</div>
               <div className="font-mono text-2xl font-semibold tabular-nums text-foreground">
                 {loading ? '—' : activeWatchesCount}
@@ -403,7 +403,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                 {watches.length} total configured
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-white p-4 space-y-1">
+            <div className="rounded-none border border-border bg-white p-4 space-y-1">
               <div className="text-xs text-muted-foreground">Checks Executed</div>
               <div className="font-mono text-2xl font-semibold tabular-nums text-foreground">
                 {loading ? '—' : summary.totalChecks.toLocaleString()}
@@ -412,7 +412,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                 {zeroCostRatioPct}% short-circuited before full fetch
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-white p-4 space-y-1">
+            <div className="rounded-none border border-border bg-white p-4 space-y-1">
               <div className="text-xs text-muted-foreground">Signed Fact-Deltas</div>
               <div className="font-mono text-2xl font-semibold tabular-nums text-foreground">
                 {loading ? '—' : summary.totalDeltas.toLocaleString()}
@@ -421,7 +421,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                 HMAC-SHA256 verifiable provenance
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-white p-4 space-y-1">
+            <div className="rounded-none border border-border bg-white p-4 space-y-1">
               <div className="text-xs text-muted-foreground">Browser Cost Saved</div>
               <div className="font-mono text-2xl font-semibold tabular-nums text-emerald-700">
                 {loading ? '—' : summary.costUnitsSaved.toFixed(1)}
@@ -436,7 +436,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
           {showCreateForm && (
             <form
               onSubmit={handleCreateWatch}
-              className="space-y-4 rounded-xl border border-border bg-[#F8FAFC] p-5"
+              className="space-y-4 rounded-none border border-border bg-oz-mist p-5"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-foreground">Create Source Watch</h2>
@@ -457,7 +457,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                     value={watchUrl}
                     onChange={(e) => setWatchUrl(e.target.value)}
                     placeholder="https://example.com/pricing"
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                   />
                 </label>
                 <label className="space-y-1 text-xs">
@@ -467,7 +467,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                     value={watchLabel}
                     onChange={(e) => setWatchLabel(e.target.value)}
                     placeholder="Competitor Pricing"
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                   />
                 </label>
                 <label className="space-y-1 text-xs">
@@ -475,7 +475,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                   <select
                     value={watchType}
                     onChange={(e) => setWatchType(e.target.value as WatchType)}
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                   >
                     <option value="url">URL Snapshot & Structured Fact Diff</option>
                     <option value="topic">Feed / Release Channel Monitor</option>
@@ -486,7 +486,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                   <select
                     value={cadence}
                     onChange={(e) => setCadence(e.target.value as WatchCadence)}
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                   >
                     <option value="adaptive">Adaptive (SIR learned)</option>
                     <option value="hourly">Hourly</option>
@@ -502,7 +502,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                     value={selectorRegex}
                     onChange={(e) => setSelectorRegex(e.target.value)}
                     placeholder="Enterprise:\\s*(\\$[0-9,]+)"
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 font-mono text-xs"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 font-mono text-xs"
                   />
                 </label>
                 <label className="space-y-1 text-xs md:col-span-2">
@@ -512,7 +512,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                     value={webhookUrl}
                     onChange={(e) => setWebhookUrl(e.target.value)}
                     placeholder="https://hooks.example.com/fact-deltas"
-                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                   />
                 </label>
                 <label className="flex items-center gap-2 self-end pb-2 text-xs text-foreground cursor-pointer">
@@ -528,7 +528,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                 <button
                   type="submit"
                   disabled={creating}
-                  className="rounded-lg bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50 cursor-pointer"
+                  className="rounded-none bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50 cursor-pointer"
                 >
                   {creating ? 'Capturing Baseline...' : 'Save Watch & Capture Baseline'}
                 </button>
@@ -537,7 +537,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
           )}
 
           {/* Watches Table */}
-          <div className="rounded-xl border border-border bg-white overflow-hidden">
+          <div className="rounded-none border border-border bg-white overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div className="relative flex-1 min-w-[200px] max-w-sm">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
@@ -547,17 +547,17 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter watches by URL or label..."
                   aria-label="Filter watches"
-                  className="w-full rounded-lg border border-border bg-white pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-brand-accent"
+                  className="w-full rounded-none border border-border bg-white pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-brand-accent"
                 />
               </div>
-              <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+              <div className="flex items-center gap-1 rounded-none bg-slate-100 p-1">
                 {(['all', 'active', 'paused', 'error'] as const).map((statusOpt) => (
                   <button
                     key={statusOpt}
                     type="button"
                     onClick={() => setStatusFilter(statusOpt)}
                     className={cn(
-                      'rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors cursor-pointer whitespace-nowrap shrink-0',
+                      'rounded-none px-2.5 py-1 text-xs font-medium capitalize transition-colors cursor-pointer whitespace-nowrap shrink-0',
                       statusFilter === statusOpt
                         ? 'bg-white text-foreground shadow-subtle'
                         : 'text-muted-foreground hover:text-foreground'
@@ -586,7 +586,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                   <button
                     type="button"
                     onClick={() => setShowCreateForm(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Create First Watch
@@ -596,7 +596,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border bg-[#F8FAFC] text-[11px] font-medium text-muted-foreground">
+                  <thead className="border-b border-border bg-oz-mist text-[11px] font-medium text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2.5">Source</th>
                       <th className="px-3 py-2.5">Status</th>
@@ -711,7 +711,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
             </div>
 
             {deltas.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border bg-[#F8FAFC] p-6 text-center text-xs text-muted-foreground">
+              <div className="rounded-none border border-dashed border-border bg-oz-mist p-6 text-center text-xs text-muted-foreground">
                 No semantic deltas emitted yet. Trigger a watch check after watched content changes to inspect signed fact-deltas.
               </div>
             ) : (
@@ -721,7 +721,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                   return (
                     <div
                       key={delta.deltaId}
-                      className="rounded-xl border border-border bg-white p-4 space-y-3"
+                      className="rounded-none border border-border bg-white p-4 space-y-3"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1 min-w-0">
@@ -740,7 +740,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                           type="button"
                           disabled={verifyingDeltaId === delta.deltaId}
                           onClick={() => void handleVerifyDelta(delta.deltaId)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                         >
                           <ShieldCheck className="h-3.5 w-3.5" />
                           {verifyingDeltaId === delta.deltaId ? 'Verifying...' : 'Verify Signature'}
@@ -749,13 +749,13 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
 
                       {(delta.evidence.previousExcerpt || delta.evidence.currentExcerpt) && (
                         <div className="grid gap-2 md:grid-cols-2 text-xs">
-                          <div className="rounded-lg border border-border bg-[#F8FAFC] p-2.5 space-y-1">
+                          <div className="rounded-none border border-border bg-oz-mist p-2.5 space-y-1">
                             <div className="font-mono text-[10px] text-muted-foreground">Previous</div>
                             <div className="font-mono text-[11px] text-foreground break-words">
                               {delta.evidence.previousExcerpt ?? '—'}
                             </div>
                           </div>
-                          <div className="rounded-lg border border-border bg-[#F8FAFC] p-2.5 space-y-1">
+                          <div className="rounded-none border border-border bg-oz-mist p-2.5 space-y-1">
                             <div className="font-mono text-[10px] text-muted-foreground">Current</div>
                             <div className="font-mono text-[11px] text-foreground break-words">
                               {delta.evidence.currentExcerpt ?? '—'}

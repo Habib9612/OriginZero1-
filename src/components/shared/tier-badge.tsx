@@ -40,10 +40,10 @@ export function getTierColorClasses(layerOrTier: string): {
     };
   }
   return {
-    badge: 'border-border bg-secondary text-foreground',
-    bar: 'bg-brand-accent',
-    dot: 'bg-slate-400',
-    text: 'text-foreground',
+    badge: 'border-oz-line bg-oz-mist text-oz-ink',
+    bar: 'bg-oz-indigo',
+    dot: 'bg-oz-muted',
+    text: 'text-oz-ink',
   };
 }
 
@@ -69,7 +69,7 @@ export function TierBadge({
     <span
       title={plain ? `${label} — ${plain}` : label}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded-none border px-2 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap',
         colors.badge,
         className
       )}

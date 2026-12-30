@@ -70,28 +70,28 @@ export function GieDisabledEmptyState({
   onRetry?: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-8 shadow-subtle">
+    <div className="rounded-none border border-oz-line bg-oz-white p-8">
       <div className="mx-auto max-w-xl text-center space-y-4">
-        <div className="mx-auto flex size-11 items-center justify-center rounded-xl border border-border bg-secondary text-brand-accent">
+        <div className="mx-auto flex size-11 items-center justify-center rounded-none border border-oz-violet bg-oz-stone text-oz-indigo">
           <Network className="size-5" />
         </div>
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-amber-800">
+          <div className="inline-flex items-center gap-1.5 rounded-none border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-amber-800">
             <ShieldAlert className="size-3" />
             <span>Opt-in Beta · Disabled</span>
           </div>
-          <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-          <p className="text-sm text-muted-foreground leading-relaxed">{description}</p>
+          <h2 className="text-lg font-semibold text-oz-ink">{title}</h2>
+          <p className="text-sm text-oz-muted leading-relaxed">{description}</p>
         </div>
 
-        <div className="rounded-lg border border-border bg-secondary/60 px-4 py-3 text-left font-mono text-xs text-foreground">
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+        <div className="rounded-none border border-oz-line bg-oz-mist px-4 py-3 text-left font-mono text-xs text-oz-ink">
+          <div className="text-[10px] uppercase tracking-wider text-oz-muted mb-1">
             Enable in server environment
           </div>
           <code>ORIGINZERO_GIE_ENABLED=true</code>
         </div>
 
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-oz-muted">
           Global Intelligence Engine modules (knowledge schemas, entity matching, time-aware
           knowledge graph, and fact checking) are off by default until opted in.
         </p>
@@ -101,7 +101,7 @@ export function GieDisabledEmptyState({
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3.5 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white cursor-pointer transition-colors"
             >
               <RefreshCw className="size-3.5" />
               <span>Re-check status</span>
@@ -115,9 +115,9 @@ export function GieDisabledEmptyState({
 
 export function GieLoadingCard({ label = 'Loading Global Intelligence data...' }: { label?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-border bg-card py-16 shadow-subtle">
-      <div className="size-6 rounded-full border-2 border-border border-t-brand-accent animate-spin" />
-      <span className="font-mono text-xs text-muted-foreground">{label}</span>
+    <div className="flex flex-col items-center justify-center gap-3 rounded-none border border-oz-line bg-oz-white py-16">
+      <div className="size-6 rounded-full border-2 border-oz-line border-t-oz-indigo animate-spin" />
+      <span className="font-mono text-xs text-oz-muted">{label}</span>
     </div>
   );
 }

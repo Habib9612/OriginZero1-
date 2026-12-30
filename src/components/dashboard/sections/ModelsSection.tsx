@@ -284,7 +284,7 @@ export function ModelsSection() {
           <button
             type="button"
             onClick={() => void loadAll()}
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground whitespace-nowrap hover:bg-muted/60"
+            className="inline-flex h-9 items-center gap-2 rounded-none border border-border bg-card px-3 text-xs font-medium text-foreground whitespace-nowrap hover:bg-muted/60"
           >
             <RefreshCw className="size-3.5" />
             Refresh
@@ -292,7 +292,7 @@ export function ModelsSection() {
           <button
             type="button"
             onClick={() => setShowAdd((v) => !v)}
-            className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
+            className="inline-flex h-9 items-center gap-2 rounded-none bg-primary px-3.5 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
           >
             <Plus className="size-3.5" />
             Connect model
@@ -301,7 +301,7 @@ export function ModelsSection() {
       </div>
 
       {!encryptionConfigured && (
-        <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+        <div className="flex items-start gap-3 rounded-none border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
           <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-400" />
           <div>
             <p className="font-medium text-foreground">Encryption key not configured</p>
@@ -313,14 +313,14 @@ export function ModelsSection() {
       )}
 
       {error && (
-        <div className="flex items-center gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+        <div className="flex items-center gap-2.5 rounded-none border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
           <AlertCircle className="size-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {notice && (
-        <div className="flex items-center gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
+        <div className="flex items-center gap-2.5 rounded-none border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
           <CheckCircle2 className="size-4 shrink-0" />
           <span>{notice}</span>
         </div>
@@ -337,19 +337,19 @@ export function ModelsSection() {
 
       {/* Summary metrics */}
       <div className="grid gap-3 sm:grid-cols-4">
-        <div className="rounded-lg border border-border bg-card p-4">
+        <div className="rounded-none border border-border bg-card p-4">
           <div className="text-xs text-muted-foreground">Configured models</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">
             {models.length}
           </div>
         </div>
-        <div className="rounded-lg border border-border bg-card p-4">
+        <div className="rounded-none border border-border bg-card p-4">
           <div className="text-xs text-muted-foreground">Workspace requests</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">
             {usage?.totalRequests ?? 0}
           </div>
         </div>
-        <div className="rounded-lg border border-border bg-card p-4">
+        <div className="rounded-none border border-border bg-card p-4">
           <div className="text-xs text-muted-foreground">Reported tokens</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">
             {usage && (usage.totalInputTokens !== null || usage.totalOutputTokens !== null)
@@ -357,7 +357,7 @@ export function ModelsSection() {
               : '—'}
           </div>
         </div>
-        <div className="rounded-lg border border-border bg-card p-4">
+        <div className="rounded-none border border-border bg-card p-4">
           <div className="text-xs text-muted-foreground">
             {usage?.totalActualCostUsd !== null && usage?.totalActualCostUsd !== undefined
               ? 'Actual LiteLLM spend'
@@ -374,7 +374,7 @@ export function ModelsSection() {
       </div>
 
       {/* Connected models table */}
-      <div className="rounded-lg border border-border bg-card">
+      <div className="rounded-none border border-border bg-card">
         <div className="border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold text-foreground">Connected models</h2>
         </div>
@@ -392,7 +392,7 @@ export function ModelsSection() {
               <button
                 type="button"
                 onClick={() => setShowAdd(true)}
-                className="mt-4 inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
+                className="mt-4 inline-flex h-9 items-center gap-2 rounded-none bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
               >
                 <Plus className="size-3.5" />
                 Connect a model
@@ -491,7 +491,7 @@ export function ModelsSection() {
                       type="button"
                       disabled={busyModelId === m.modelId}
                       onClick={() => void handleTest(m.modelId)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-none border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
                     >
                       <Zap className="size-3" />
                       Test
@@ -501,7 +501,7 @@ export function ModelsSection() {
                         type="button"
                         disabled={busyModelId === m.modelId}
                         onClick={() => void handleSetDefault(m.modelId)}
-                        className="inline-flex h-8 items-center rounded-md border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
+                        className="inline-flex h-8 items-center rounded-none border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
                       >
                         Set default
                       </button>
@@ -512,7 +512,7 @@ export function ModelsSection() {
                       onClick={() =>
                         setRotatingModelId(rotatingModelId === m.modelId ? null : m.modelId)
                       }
-                      className="inline-flex h-8 items-center rounded-md border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
+                      className="inline-flex h-8 items-center rounded-none border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
                     >
                       Rotate key
                     </button>
@@ -520,7 +520,7 @@ export function ModelsSection() {
                       type="button"
                       disabled={busyModelId === m.modelId}
                       onClick={() => void handleToggleEnabled(m)}
-                      className="inline-flex h-8 items-center rounded-md border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
+                      className="inline-flex h-8 items-center rounded-none border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
                     >
                       {m.isEnabled ? 'Disable' : 'Enable'}
                     </button>
@@ -529,7 +529,7 @@ export function ModelsSection() {
                         type="button"
                         disabled={busyModelId === m.modelId}
                         onClick={() => void handleRevokeKey(m.modelId)}
-                        className="inline-flex h-8 items-center rounded-md border border-border bg-background px-2.5 text-xs text-amber-300 whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
+                        className="inline-flex h-8 items-center rounded-none border border-border bg-background px-2.5 text-xs text-amber-300 whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
                       >
                         Revoke key
                       </button>
@@ -539,7 +539,7 @@ export function ModelsSection() {
                       disabled={busyModelId === m.modelId}
                       onClick={() => void handleDeleteModel(m.modelId)}
                       aria-label="Delete model"
-                      className="inline-flex h-8 items-center rounded-md border border-border bg-background px-2 text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                      className="inline-flex h-8 items-center rounded-none border border-border bg-background px-2 text-destructive hover:bg-destructive/10 disabled:opacity-50"
                     >
                       <Trash2 className="size-3.5" />
                     </button>
@@ -547,18 +547,18 @@ export function ModelsSection() {
                 </div>
 
                 {rotatingModelId === m.modelId && (
-                  <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3 sm:flex-row sm:items-center">
+                  <div className="flex flex-col gap-2 rounded-none border border-border bg-background p-3 sm:flex-row sm:items-center">
                     <input
                       type="password"
                       value={rotateKeyValue}
                       onChange={(e) => setRotateKeyValue(e.target.value)}
                       placeholder="Enter new API key (AES-256-GCM re-encrypted)"
-                      className="h-8 flex-1 rounded-md border border-border bg-card px-2.5 font-mono text-xs text-foreground"
+                      className="h-8 flex-1 rounded-none border border-border bg-card px-2.5 font-mono text-xs text-foreground"
                     />
                     <button
                       type="button"
                       onClick={() => void handleRotateKey(m.modelId)}
-                      className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground whitespace-nowrap"
+                      className="h-8 rounded-none bg-primary px-3 text-xs font-medium text-primary-foreground whitespace-nowrap"
                     >
                       Save rotated key
                     </button>
@@ -585,7 +585,7 @@ export function ModelsSection() {
       <ConnectAsAgentPanel />
 
       {/* Supported providers reference */}
-      <div className="rounded-lg border border-border bg-card">
+      <div className="rounded-none border border-border bg-card">
         <div className="border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold text-foreground">Provider compatibility</h2>
         </div>

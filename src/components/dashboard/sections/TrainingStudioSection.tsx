@@ -852,7 +852,7 @@ export function TrainingStudioSection() {
           <button
             type="button"
             onClick={() => void loadAll()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50"
           >
             <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
             Refresh
@@ -860,7 +860,7 @@ export function TrainingStudioSection() {
           <button
             type="button"
             onClick={() => setShowCreate((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90"
+            className="inline-flex items-center gap-1.5 rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90"
           >
             <Plus className="h-3.5 w-3.5" />
             New Dataset
@@ -914,13 +914,13 @@ export function TrainingStudioSection() {
       ) : (
         <>
       {error && (
-        <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+        <div className="flex items-start gap-2 rounded-none border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
+        <div className="flex items-start gap-2 rounded-none border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{notice}</span>
         </div>
@@ -928,14 +928,14 @@ export function TrainingStudioSection() {
 
       {/* Recommendations Banner */}
       {recommendations.length > 0 && (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2">
+        <div className="rounded-none border border-indigo-200 bg-indigo-50/50 p-4 space-y-2">
           <div className="flex items-center gap-2 font-semibold text-xs text-indigo-900">
             <Sparkles className="h-4 w-4 text-brand-accent" />
             <span>Improvement Recommendations ({recommendations.length})</span>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {recommendations.slice(0, 2).map((rec) => (
-              <div key={rec.recommendationId} className="rounded-lg border border-indigo-200 bg-white p-3 text-xs space-y-1">
+              <div key={rec.recommendationId} className="rounded-none border border-indigo-200 bg-white p-3 text-xs space-y-1">
                 <div className="font-semibold text-foreground">{rec.title}</div>
                 <div className="text-muted-foreground">{rec.actionableGuidance}</div>
               </div>
@@ -946,7 +946,7 @@ export function TrainingStudioSection() {
 
       {/* Create Dataset Form */}
       {showCreate && (
-        <form onSubmit={handleCreateDataset} className="space-y-4 rounded-xl border border-border bg-[#F8FAFC] p-5">
+        <form onSubmit={handleCreateDataset} className="space-y-4 rounded-none border border-border bg-oz-mist p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">Create Dataset</h2>
             <button type="button" onClick={() => setShowCreate(false)} className="text-xs text-muted-foreground">Cancel</button>
@@ -960,7 +960,7 @@ export function TrainingStudioSection() {
                 value={datasetName}
                 onChange={(e) => setDatasetName(e.target.value)}
                 placeholder="Q4 Financial Q&A"
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
               />
             </label>
             <label className="space-y-1 text-xs">
@@ -968,7 +968,7 @@ export function TrainingStudioSection() {
               <select
                 value={datasetType}
                 onChange={(e) => setDatasetType(e.target.value)}
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
               >
                 <option value="qa">Question & Answer</option>
                 <option value="instruction">Instruction Following</option>
@@ -983,7 +983,7 @@ export function TrainingStudioSection() {
                 value={datasetDesc}
                 onChange={(e) => setDatasetDesc(e.target.value)}
                 placeholder="Verified fine-tuning examples"
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
               />
             </label>
           </div>
@@ -991,7 +991,7 @@ export function TrainingStudioSection() {
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-lg bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90"
+              className="rounded-none bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90"
             >
               Save Dataset
             </button>
@@ -1004,7 +1004,7 @@ export function TrainingStudioSection() {
         <div className="space-y-3 lg:col-span-1">
           <h2 className="text-sm font-semibold text-foreground">Datasets ({datasets.length})</h2>
           {datasets.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-[#F8FAFC] p-6 text-center text-xs text-muted-foreground">
+            <div className="rounded-none border border-dashed border-border bg-oz-mist p-6 text-center text-xs text-muted-foreground">
               No datasets yet. Connect a data source or generate a dataset from a Knowledge Space to start training.
             </div>
           ) : (
@@ -1032,7 +1032,7 @@ export function TrainingStudioSection() {
                       setActiveDatasetId(d.datasetId);
                     }}
                     className={cn(
-                      'w-full text-left rounded-xl border p-4 transition-all',
+                      'w-full text-left rounded-none border p-4 transition-all',
                       activeDatasetId === d.datasetId
                         ? 'border-indigo-400 bg-indigo-50/40 shadow-subtle'
                         : 'border-border bg-white hover:bg-slate-50'
@@ -1081,7 +1081,7 @@ export function TrainingStudioSection() {
         </div>
 
         {/* Dataset Workspace / Inspector */}
-        <div className="rounded-xl border border-border bg-white p-5 space-y-4 lg:col-span-2">
+        <div className="rounded-none border border-border bg-white p-5 space-y-4 lg:col-span-2">
           {!activeDatasetId ? (
             <div className="flex h-64 items-center justify-center text-xs text-muted-foreground">
               Select a dataset to generate records, inspect lineage, export splits, and run model evaluations.
@@ -1106,7 +1106,7 @@ export function TrainingStudioSection() {
                         : 'Generate synthetic training candidates for human review'
                     }
                     className={cn(
-                      'inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-medium',
+                      'inline-flex items-center gap-1 rounded-none border px-3 py-1.5 text-xs font-medium',
                       capabilities.syntheticData
                         ? 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
                         : 'border-border bg-slate-100 text-muted-foreground/70 cursor-not-allowed'
@@ -1123,7 +1123,7 @@ export function TrainingStudioSection() {
                     type="button"
                     onClick={() => setEvalModalOpen(true)}
                     disabled={models.length === 0 || records.length === 0}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-none border border-border bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-50"
                   >
                     <Play className="h-3.5 w-3.5" /> Evaluate Models
                   </button>
@@ -1132,7 +1132,7 @@ export function TrainingStudioSection() {
                     onClick={handleOpenFinetuneModal}
                     disabled={!canLaunchFinetune}
                     title={finetuneDisabledReason}
-                    className="inline-flex items-center gap-1 rounded-lg bg-foreground px-3 py-1.5 text-xs font-medium text-white hover:bg-foreground/90 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-none bg-foreground px-3 py-1.5 text-xs font-medium text-white hover:bg-foreground/90 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <GraduationCap className="h-3.5 w-3.5" /> Fine-tune
                   </button>
@@ -1143,7 +1143,7 @@ export function TrainingStudioSection() {
               {capabilities.verifiedDatasets && (
                 <div
                   data-testid="dataset-verification-panel"
-                  className="rounded-xl border border-border bg-[#F8FAFC] p-4 space-y-3"
+                  className="rounded-none border border-border bg-oz-mist p-4 space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -1185,7 +1185,7 @@ export function TrainingStudioSection() {
                           <div
                             key={item.key}
                             className={cn(
-                              'flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs',
+                              'flex items-start gap-2 rounded-none border px-2.5 py-2 text-xs',
                               c.met
                                 ? 'border-emerald-200 bg-emerald-50/50 text-emerald-900'
                                 : 'border-rose-200 bg-rose-50/50 text-rose-900'
@@ -1212,7 +1212,7 @@ export function TrainingStudioSection() {
               {capabilities.datasetFreshness && (
                 <div
                   data-testid="dataset-freshness-panel"
-                  className="rounded-xl border border-border bg-[#F8FAFC] p-4 space-y-3"
+                  className="rounded-none border border-border bg-oz-mist p-4 space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -1237,7 +1237,7 @@ export function TrainingStudioSection() {
                       type="button"
                       disabled={reRetrieving || !freshnessDetail || freshnessDetail.staleCount === 0}
                       onClick={() => void handleReRetrieveStale()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <RefreshCw className={cn('h-3.5 w-3.5', reRetrieving && 'animate-spin')} />
                       {reRetrieving ? 'Re-retrieving...' : 'Re-retrieve stale records'}
@@ -1275,7 +1275,7 @@ export function TrainingStudioSection() {
               {capabilities.licenseTracking && (
                 <div
                   data-testid="dataset-license-panel"
-                  className="rounded-xl border border-border bg-[#F8FAFC] p-4 space-y-3"
+                  className="rounded-none border border-border bg-oz-mist p-4 space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="text-xs font-semibold text-foreground">License Attribution (SPDX)</h3>
@@ -1322,7 +1322,7 @@ export function TrainingStudioSection() {
                           type="button"
                           disabled={bulkLicensing || records.length === 0}
                           onClick={() => void handleBulkSetLicense()}
-                          className="rounded-lg bg-foreground px-2.5 py-1 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
+                          className="rounded-none bg-foreground px-2.5 py-1 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
                         >
                           {bulkLicensing ? 'Applying...' : 'Apply to all'}
                         </button>
@@ -1354,7 +1354,7 @@ export function TrainingStudioSection() {
               )}
 
               {/* Export Controls: 6 formats + split selector + ratio slider */}
-              <div className="rounded-xl border border-border bg-[#F8FAFC] p-4 space-y-3">
+              <div className="rounded-none border border-border bg-oz-mist p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-xs font-semibold text-foreground">
                     Export Dataset ({approvedRecordCount} approved{activeDatasetDetail?.name ? ` · ${activeDatasetDetail.name}` : ''})
@@ -1397,7 +1397,7 @@ export function TrainingStudioSection() {
                       key={opt.id}
                       type="button"
                       onClick={() => handleExport(opt.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 rounded-none border border-border bg-white px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50"
                     >
                       {opt.id === 'jsonl' ? (
                         <Download className="h-3.5 w-3.5" />
@@ -1411,7 +1411,7 @@ export function TrainingStudioSection() {
               </div>
 
               {/* Generator Panel */}
-              <div className="rounded-xl border border-border bg-[#F8FAFC] p-4 space-y-3">
+              <div className="rounded-none border border-border bg-oz-mist p-4 space-y-3">
                 <h3 className="text-xs font-semibold text-foreground">Generate Version from Knowledge Spaces</h3>
                 {spaces.length === 0 ? (
                   <div className="text-xs text-muted-foreground">No Knowledge Spaces available. Create a Knowledge Space first.</div>
@@ -1424,7 +1424,7 @@ export function TrainingStudioSection() {
                           <label
                             key={s.spaceId}
                             className={cn(
-                              'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs',
+                              'inline-flex cursor-pointer items-center gap-1.5 rounded-none border px-2.5 py-1.5 text-xs',
                               checked ? 'border-indigo-300 bg-indigo-50 text-indigo-800' : 'border-border bg-white text-foreground'
                             )}
                           >
@@ -1446,7 +1446,7 @@ export function TrainingStudioSection() {
                       type="button"
                       disabled={generating || selectedSpaceIds.length === 0}
                       onClick={() => void handleGenerateVersion()}
-                      className="rounded-lg bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
+                      className="rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
                     >
                       {generating ? 'Generating Examples & Enforcing Governance...' : 'Generate New Dataset Version'}
                     </button>
@@ -1464,13 +1464,13 @@ export function TrainingStudioSection() {
                 </div>
 
                 {records.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                  <div className="rounded-none border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
                     No records match the current filter in this version.
                   </div>
                 ) : (
                   <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
                     {records.map((r) => (
-                      <div key={r.recordId} className="rounded-xl border border-border bg-[#F8FAFC] p-3 text-xs space-y-2">
+                      <div key={r.recordId} className="rounded-none border border-border bg-oz-mist p-3 text-xs space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="truncate font-mono text-[10px] text-muted-foreground">{r.externalId}</span>
@@ -1538,13 +1538,13 @@ export function TrainingStudioSection() {
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-foreground">Model Evaluation Runs ({evalRuns.length})</h2>
         {evalRuns.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-[#F8FAFC] p-6 text-center text-xs text-muted-foreground">
+          <div className="rounded-none border border-dashed border-border bg-oz-mist p-6 text-center text-xs text-muted-foreground">
             No model evaluation benchmarks run yet.
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {evalRuns.map((run) => (
-              <div key={run.runId} className="rounded-xl border border-border bg-white p-4 space-y-2">
+              <div key={run.runId} className="rounded-none border border-border bg-white p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm font-semibold text-foreground">{run.name}</span>
                   <span
@@ -1584,7 +1584,7 @@ export function TrainingStudioSection() {
           )}
         </div>
         {finetuneJobs.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-[#F8FAFC] p-6 text-center text-xs text-muted-foreground">
+          <div className="rounded-none border border-dashed border-border bg-oz-mist p-6 text-center text-xs text-muted-foreground">
             No fine-tune jobs yet — generate a dataset to get started
           </div>
         ) : (
@@ -1604,7 +1604,7 @@ export function TrainingStudioSection() {
                       ? 'bg-slate-100 text-slate-600'
                       : 'bg-indigo-50 text-indigo-700';
               return (
-                <div key={job.jobId} className="rounded-xl border border-border bg-white p-4 space-y-2.5">
+                <div key={job.jobId} className="rounded-none border border-border bg-white p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold text-foreground">{job.baseModel}</div>
@@ -1649,7 +1649,7 @@ export function TrainingStudioSection() {
                     </div>
                   )}
                   {job.fineTunedModel && (
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-2.5 py-1.5 text-[11px] text-emerald-800">
+                    <div className="rounded-none border border-emerald-200 bg-emerald-50/60 px-2.5 py-1.5 text-[11px] text-emerald-800">
                       <div className="font-medium break-all">{job.fineTunedModel}</div>
                       {job.registeredModelId && (
                         <div className="mt-0.5 text-[10px] text-emerald-700">
@@ -1661,7 +1661,7 @@ export function TrainingStudioSection() {
                   {job.comparisonEvalRunId && (
                     <div
                       className={cn(
-                        'flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-medium',
+                        'flex items-center gap-1.5 rounded-none border px-2.5 py-1.5 text-[10px] font-medium',
                         linkedEval?.regressionDetected
                           ? 'border-rose-200 bg-rose-50 text-rose-800'
                           : 'border-blue-200 bg-blue-50 text-blue-800'
@@ -1676,7 +1676,7 @@ export function TrainingStudioSection() {
                     </div>
                   )}
                   {job.error && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] text-red-700 space-y-1">
+                    <div className="rounded-none border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] text-red-700 space-y-1">
                       <div>{job.error}</div>
                       {job.errorHint && (
                         <div className="text-[10px] text-red-800/90 font-medium">Hint: {job.errorHint}</div>
@@ -1697,7 +1697,7 @@ export function TrainingStudioSection() {
                       <button
                         type="button"
                         onClick={() => void handleSyncFinetuneJob(job.jobId)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 rounded-none border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-slate-50"
                       >
                         <RefreshCw className="h-3 w-3" /> Refresh
                       </button>
@@ -1705,7 +1705,7 @@ export function TrainingStudioSection() {
                         type="button"
                         disabled={cancellingJobId === job.jobId}
                         onClick={() => void handleCancelFinetuneJob(job.jobId)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-none border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
                       >
                         <Square className="h-3 w-3" /> {cancellingJobId === job.jobId ? 'Cancelling...' : 'Cancel'}
                       </button>
@@ -1721,7 +1721,7 @@ export function TrainingStudioSection() {
       {/* Synthetic Data Modal */}
       {syntheticModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleGenerateSynthetic} className="w-full max-w-md rounded-2xl bg-white p-6 space-y-4 shadow-xl">
+          <form onSubmit={handleGenerateSynthetic} className="w-full max-w-md rounded-none bg-white p-6 space-y-4 shadow-xl">
             <h2 className="text-base font-semibold text-foreground">Generate Synthetic Records</h2>
             <p className="text-xs text-muted-foreground">
               Generated candidates enter the review queue as <span className="font-mono font-semibold">pending_review</span> with a{' '}
@@ -1732,7 +1732,7 @@ export function TrainingStudioSection() {
               <select
                 value={syntheticMode}
                 onChange={(e) => setSyntheticMode(e.target.value as SyntheticMode)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border px-3 py-2 text-xs"
               >
                 <option value="instruction_augmentation">Instruction Augmentation</option>
                 <option value="hard_negative_mining">Hard Negative Mining</option>
@@ -1747,21 +1747,21 @@ export function TrainingStudioSection() {
                 max={200}
                 value={syntheticCount}
                 onChange={(e) => setSyntheticCount(e.target.value)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border px-3 py-2 text-xs"
               />
             </label>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setSyntheticModalOpen(false)}
-                className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-slate-50"
+                className="rounded-none border border-border px-3 py-2 text-xs font-medium hover:bg-slate-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={synthesizing}
-                className="rounded-lg bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
+                className="rounded-none bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
               >
                 {synthesizing ? 'Synthesizing...' : 'Generate Drafts'}
               </button>
@@ -1773,7 +1773,7 @@ export function TrainingStudioSection() {
       {/* Fine-tune Modal */}
       {finetuneModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleStartFinetune} className="w-full max-w-lg rounded-2xl bg-white p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+          <form onSubmit={handleStartFinetune} className="w-full max-w-lg rounded-none bg-white p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h2 className="text-base font-semibold text-foreground">Launch Fine-tuning Job</h2>
             <p className="text-xs text-muted-foreground">
               Choose a training provider, review pre-flight dataset checks, and submit using your configured provider credentials.
@@ -1794,7 +1794,7 @@ export function TrainingStudioSection() {
                       title={!enabled ? p.enableHint : p.label}
                       onClick={() => handleSelectFinetuneProvider(p.id)}
                       className={cn(
-                        'flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-colors',
+                        'flex items-center justify-between rounded-none border px-3 py-2 text-xs font-medium transition-colors',
                         !enabled
                           ? 'border-border bg-slate-100 text-muted-foreground/60 cursor-not-allowed'
                           : selected
@@ -1821,7 +1821,7 @@ export function TrainingStudioSection() {
                     const match = matchingModelsForProvider.find((m) => m.modelId === nextId);
                     if (match) setFinetuneBaseModel(match.modelName);
                   }}
-                  className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                  className="w-full rounded-none border border-border px-3 py-2 text-xs"
                 >
                   {matchingModelsForProvider.map((m) => (
                     <option key={m.modelId} value={m.modelId}>
@@ -1840,7 +1840,7 @@ export function TrainingStudioSection() {
                 value={finetuneBaseModel}
                 onChange={(e) => setFinetuneBaseModel(e.target.value)}
                 placeholder="gpt-4o-mini-2024-07-18"
-                className="w-full rounded-lg border border-border px-3 py-2 text-xs font-mono"
+                className="w-full rounded-none border border-border px-3 py-2 text-xs font-mono"
               />
             </label>
 
@@ -1855,7 +1855,7 @@ export function TrainingStudioSection() {
                       value={finetuneAdapterName}
                       onChange={(e) => setFinetuneAdapterName(e.target.value)}
                       placeholder="oz-lora-v1"
-                      className="w-full rounded-lg border border-border px-3 py-2 text-xs font-mono"
+                      className="w-full rounded-none border border-border px-3 py-2 text-xs font-mono"
                     />
                   </label>
                   <label className="block space-y-1 text-xs">
@@ -1863,7 +1863,7 @@ export function TrainingStudioSection() {
                     <select
                       value={finetuneDatasetFormat}
                       onChange={(e) => setFinetuneDatasetFormat(e.target.value as 'alpaca' | 'sharegpt')}
-                      className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                      className="w-full rounded-none border border-border px-3 py-2 text-xs"
                     >
                       <option value="alpaca">Alpaca JSON</option>
                       <option value="sharegpt">ShareGPT JSON</option>
@@ -1879,7 +1879,7 @@ export function TrainingStudioSection() {
                     value={finetuneSuffix}
                     onChange={(e) => setFinetuneSuffix(e.target.value)}
                     placeholder="oz-support-v1"
-                    className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                    className="w-full rounded-none border border-border px-3 py-2 text-xs"
                   />
                 </label>
               )}
@@ -1892,13 +1892,13 @@ export function TrainingStudioSection() {
                   value={finetuneEpochs}
                   onChange={(e) => setFinetuneEpochs(e.target.value)}
                   placeholder="auto"
-                  className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                  className="w-full rounded-none border border-border px-3 py-2 text-xs"
                 />
               </label>
             </div>
 
             {/* Pre-flight Check Panel */}
-            <div className="rounded-xl border border-border bg-[#F8FAFC] p-3.5 space-y-2.5 text-xs">
+            <div className="rounded-none border border-border bg-oz-mist p-3.5 space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-foreground">Pre-flight Check</span>
                 {preflightLoading && (
@@ -1934,7 +1934,7 @@ export function TrainingStudioSection() {
                   </div>
                   <p className="text-[10px] text-muted-foreground">{preflight.costNote}</p>
                   {preflight.blockingIssues.length > 0 && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-[11px] text-red-800 space-y-1">
+                    <div className="rounded-none border border-red-200 bg-red-50 p-2 text-[11px] text-red-800 space-y-1">
                       {preflight.blockingIssues.map((issue, idx) => (
                         <div key={idx} className="flex items-start gap-1.5">
                           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -1944,7 +1944,7 @@ export function TrainingStudioSection() {
                     </div>
                   )}
                   {preflight.warnings.length > 0 && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-800 space-y-0.5">
+                    <div className="rounded-none border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-800 space-y-0.5">
                       {preflight.warnings.map((w, idx) => (
                         <div key={idx}>• {w}</div>
                       ))}
@@ -1962,7 +1962,7 @@ export function TrainingStudioSection() {
               <button
                 type="button"
                 onClick={() => setFinetuneModalOpen(false)}
-                className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-slate-50"
+                className="rounded-none border border-border px-3 py-2 text-xs font-medium hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -1973,7 +1973,7 @@ export function TrainingStudioSection() {
                   !finetuneBaseModel.trim() ||
                   Boolean(preflight && !preflight.canSubmit)
                 }
-                className="rounded-lg bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
+                className="rounded-none bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
               >
                 {finetuning ? 'Submitting Job...' : 'Start Fine-tuning'}
               </button>
@@ -1985,7 +1985,7 @@ export function TrainingStudioSection() {
       {/* Evaluation Modal */}
       {evalModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleRunEvaluation} className="w-full max-w-md rounded-2xl bg-white p-6 space-y-4 shadow-xl">
+          <form onSubmit={handleRunEvaluation} className="w-full max-w-md rounded-none bg-white p-6 space-y-4 shadow-xl">
             <h2 className="text-base font-semibold text-foreground">Evaluate BYOM Model</h2>
             <p className="text-xs text-muted-foreground">Run benchmark questions from the active dataset version against a connected BYOM model.</p>
             <label className="block space-y-1 text-xs">
@@ -1994,7 +1994,7 @@ export function TrainingStudioSection() {
                 type="text"
                 value={evalRunName}
                 onChange={(e) => setEvalRunName(e.target.value)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border px-3 py-2 text-xs"
               />
             </label>
             <label className="block space-y-1 text-xs">
@@ -2002,7 +2002,7 @@ export function TrainingStudioSection() {
               <select
                 value={evalModelId}
                 onChange={(e) => setEvalModelId(e.target.value)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border px-3 py-2 text-xs"
               >
                 {models.map((m) => (
                   <option key={m.modelId} value={m.modelId}>{m.displayName} ({m.provider})</option>
@@ -2013,14 +2013,14 @@ export function TrainingStudioSection() {
               <button
                 type="button"
                 onClick={() => setEvalModalOpen(false)}
-                className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-slate-50"
+                className="rounded-none border border-border px-3 py-2 text-xs font-medium hover:bg-slate-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={evaluating || !evalModelId}
-                className="rounded-lg bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
+                className="rounded-none bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
               >
                 {evaluating ? 'Evaluating Model...' : 'Start Evaluation Run'}
               </button>

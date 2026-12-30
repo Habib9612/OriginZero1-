@@ -1,7 +1,15 @@
-import { ArrowRight, Bot, Cpu, Database, FileText, Search, ShieldCheck } from 'lucide-react';
+import { Bot, Cpu, Search, ShieldCheck } from 'lucide-react';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
+import {
+  BentoGrid,
+  BentoItem,
+  FeatureCard,
+  PageHero,
+  PageSection,
+  SectionReveal,
+} from '@/src/components/shared/page';
 
 export function UseCasesPage() {
   const { navigate, authenticated } = useCustomerAuth();
@@ -14,6 +22,7 @@ export function UseCasesPage() {
       problem: 'Employees waste hours searching across Notion specs, Google Drive PDFs, Slack threads, and Postgres tables without reliable source citations.',
       solution: 'OriginZero continuously syncs all internal repositories into governed Knowledge Spaces. Employees query via hybrid search (BM25 + Semantic Embeddings) and receive answers with precise footnote citations.',
       stats: '84% faster information retrieval · 0 unverified citations',
+      span: 'wide' as const,
     },
     {
       title: 'Autonomous Research Agents',
@@ -22,6 +31,7 @@ export function UseCasesPage() {
       problem: 'AI agents navigating the web face rate limits, broken headless browser scripts, stale HTML caches, and silent content drift.',
       solution: 'Use OriginZero’s unified REST API and MCP server. Agents read through cache and direct HTTP first, falling back to a backup extraction pass and a real browser (headless Chromium) only when necessary.',
       stats: '92% reduction in browser sandbox compute costs',
+      span: 'narrow' as const,
     },
     {
       title: 'Domain Model Fine-Tuning',
@@ -30,6 +40,7 @@ export function UseCasesPage() {
       problem: 'Fine-tuning proprietary models requires thousands of cleaned, domain-grounded Q&A pairs, which are expensive and slow to produce manually.',
       solution: 'OriginZero Training Studio generates synthetic reasoning pairs directly from private Knowledge Spaces, filters out low-quality outputs via LLM-as-a-judge, and exports standardized JSONL datasets.',
       stats: '10,000+ synthetic Q&A pairs generated in minutes',
+      span: 'narrow' as const,
     },
     {
       title: 'Compliance & Audit Assurance',
@@ -38,95 +49,93 @@ export function UseCasesPage() {
       problem: 'Regulated industries (finance, healthcare, legal) require verifiable evidence lineage and cannot permit training on sensitive PII.',
       solution: 'Every artifact is preserved immutably with SHA-256 hashes. Automatic PII redaction scrubs personal identifiers, and strict training consent flags prevent unapproved model training.',
       stats: '100% cryptographic auditability across all evidence',
+      span: 'wide' as const,
     },
   ];
 
   return (
-    <div className="oz-marketing min-h-screen bg-[#FAFAFA] text-[#101116]">
+    <div className="oz-marketing min-h-screen bg-oz-white text-oz-ink">
       <SiteHeader />
-      <main id="main-content" className="py-12 sm:py-16">
-        <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-          <div className="flex items-center gap-2 text-xs font-mono text-[#56585D]">
-            <a href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }} className="hover:text-[#101116]">Home</a>
-            <span>/</span>
-            <span className="text-[#101116] font-medium">Resources</span>
-            <span>/</span>
-            <span className="text-blue-600 font-medium">Enterprise Use Cases</span>
-          </div>
+      <main id="main-content">
+        <PageHero
+          eyebrow="SOLUTIONS & DEPLOYMENTS"
+          variant="violet"
+          onNavigate={navigate}
+          breadcrumbs={[
+            { label: 'Home', href: '/' },
+            { label: 'Resources' },
+            { label: 'Enterprise Use Cases' },
+          ]}
+          title="Built for real production workloads."
+          subline="How leading engineering organizations use OriginZero to power internal search, autonomous agent fleets, model fine-tuning, and compliant intelligence workflows."
+        />
 
-          <div className="mt-8 max-w-[800px]">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-blue-600">
-              Solutions & Deployments
-            </p>
-            <h1 className="mt-3 text-[clamp(2.4rem,4.5vw,3.8rem)] leading-[1.08] font-semibold tracking-[-0.035em] text-[#101116] [text-wrap:balance]">
-              Built for real production workloads.
-            </h1>
-            <p className="mt-6 text-lg leading-relaxed text-[#56585D]">
-              How leading engineering organizations use OriginZero to power internal search, autonomous agent fleets, model fine-tuning, and compliant intelligence workflows.
-            </p>
-          </div>
-
-          <div className="mt-16 grid gap-8 md:grid-cols-2">
-            {CASES.map((c) => {
-              const Icon = c.icon;
-              return (
-                <div key={c.title} className="flex flex-col justify-between rounded-2xl border border-[#101116]/10 bg-white p-8 shadow-sm">
-                  <div>
-                    <div className="flex size-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                      <Icon className="size-6" />
-                    </div>
-                    <h3 className="mt-5 text-xl font-bold text-[#101116]">{c.title}</h3>
-                    <p className="mt-1 text-xs font-medium text-[#56585D]">{c.subtitle}</p>
-
-                    <div className="mt-6 space-y-4 border-t border-[#101116]/8 pt-5">
+        <PageSection tone="white" eyebrow="Production Scenarios" title="Four architectures deployed today.">
+          <BentoGrid>
+            {CASES.map((c, idx) => (
+              <BentoItem key={c.title} span={c.span}>
+                <SectionReveal delay={idx * 0.06} className="h-full">
+                  <FeatureCard
+                    icon={c.icon}
+                    eyebrow={c.subtitle}
+                    title={c.title}
+                    meta={c.stats}
+                  >
+                    <div className="space-y-4 border-t border-oz-line/70 pt-4">
                       <div>
-                        <span className="text-xs font-semibold text-red-700 uppercase tracking-wider">Challenge</span>
-                        <p className="mt-1 text-xs leading-relaxed text-[#56585D]">{c.problem}</p>
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-oz-indigo">
+                          Challenge
+                        </span>
+                        <p className="mt-1 mb-0 text-xs leading-relaxed text-oz-muted">{c.problem}</p>
                       </div>
                       <div>
-                        <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">OriginZero Solution</span>
-                        <p className="mt-1 text-xs leading-relaxed text-[#56585D]">{c.solution}</p>
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-success">
+                          OriginZero Solution
+                        </span>
+                        <p className="mt-1 mb-0 text-xs leading-relaxed text-oz-muted">{c.solution}</p>
                       </div>
                     </div>
-                  </div>
+                  </FeatureCard>
+                </SectionReveal>
+              </BentoItem>
+            ))}
+          </BentoGrid>
+        </PageSection>
 
-                  <div className="mt-8 border-t border-[#101116]/8 pt-5">
-                    <p className="font-mono text-xs font-semibold text-[#101116]">{c.stats}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-16 rounded-2xl border border-[#101116]/10 bg-[#161618] p-8 sm:p-12 text-white">
-            <h2 className="text-2xl font-bold">Ready to deploy OriginZero for your enterprise?</h2>
-            <p className="mt-3 text-sm text-[#A4A4A5] max-w-[60ch]">
-              Get started with our free pilot or talk to engineering for private cloud peering, fully offline on-premise Docker bundles, and custom SLAs.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-4">
-              <a
-                href={authenticated ? '/console' : '/register'}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate(authenticated ? '/console' : '/register');
-                }}
-                className="inline-flex h-10 items-center justify-center rounded-lg bg-white px-5 text-xs font-semibold text-[#101116] hover:bg-neutral-100"
-              >
-                {authenticated ? 'Open Console' : 'Start Free Pilot'}
-              </a>
-              <a
-                href="/pricing"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('/pricing');
-                }}
-                className="inline-flex h-10 items-center justify-center rounded-lg border border-white/20 bg-transparent px-5 text-xs font-semibold text-white hover:border-white/50"
-              >
-                View Plans & Quotas
-              </a>
+        <PageSection tone="stone">
+          <SectionReveal>
+            <div className="border border-oz-ink bg-oz-ink p-8 text-oz-white md:p-12">
+              <h2 className="m-0 text-2xl font-semibold tracking-tight md:text-3xl">
+                Ready to deploy OriginZero for your enterprise?
+              </h2>
+              <p className="mt-3 mb-0 max-w-[60ch] text-sm leading-relaxed text-oz-inverse-muted md:text-base">
+                Get started with our free pilot or talk to engineering for private cloud peering, fully offline on-premise Docker bundles, and custom SLAs.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <a
+                  href={authenticated ? '/console' : '/register'}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(authenticated ? '/console' : '/register');
+                  }}
+                  className="inline-flex min-h-11 items-center justify-center rounded-none border border-oz-lime bg-oz-lime px-5 text-sm font-semibold text-oz-ink transition-colors duration-150 hover:border-oz-white hover:bg-oz-white"
+                >
+                  {authenticated ? 'Open Console' : 'Start Free Pilot'}
+                </a>
+                <a
+                  href="/pricing"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/pricing');
+                  }}
+                  className="inline-flex min-h-11 items-center justify-center rounded-none border border-oz-white/30 bg-transparent px-5 text-sm font-semibold text-oz-white transition-colors duration-150 hover:border-oz-white hover:bg-oz-white/10"
+                >
+                  View Plans &amp; Quotas
+                </a>
+              </div>
             </div>
-          </div>
-        </div>
+          </SectionReveal>
+        </PageSection>
       </main>
       <SiteFooter />
     </div>

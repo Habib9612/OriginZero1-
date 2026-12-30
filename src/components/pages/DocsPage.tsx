@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
+import { PageHero } from '@/src/components/shared/page';
 import {
   ArrowLeft,
   ArrowRight,
@@ -299,10 +300,10 @@ function CodeBlock({
                     onSelectLang(tab.isPreferredLang);
                   }
                 }}
-                className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-1 ${
+                className={`min-h-[34px] px-3 py-1 rounded-none text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo focus-visible:ring-offset-1 ${
                   isSelected
-                    ? 'bg-[#101116] text-white'
-                    : 'bg-white text-[#56585D] border border-[#E5E7EB] hover:text-[#101116] hover:border-slate-300'
+                    ? 'bg-oz-ink text-oz-white'
+                    : 'bg-oz-white text-oz-muted border border-oz-line hover:text-oz-ink hover:border-oz-indigo'
                 }`}
               >
                 {tab.label}
@@ -312,12 +313,12 @@ function CodeBlock({
         </div>
       )}
 
-      <div className="rounded-xl border border-slate-800 bg-[#0D1117] overflow-hidden shadow-[0_1px_2px_rgba(16,17,22,0.06)]">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800/90 bg-[#131820] px-4 py-2.5">
+      <div className="rounded-none border border-oz-white/15 bg-oz-ink overflow-hidden">
+        <div className="flex items-center justify-between gap-3 border-b border-oz-white/10 bg-oz-ink px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             {activeMethod && (
               <span
-                className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wide ${getMethodBadgeClasses(activeMethod, true)}`}
+                className={`shrink-0 rounded-none border px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wide ${getMethodBadgeClasses(activeMethod, true)}`}
               >
                 {activeMethod}
               </span>
@@ -331,7 +332,7 @@ function CodeBlock({
             type="button"
             onClick={handleCopy}
             aria-label={copied ? 'Code copied' : 'Copy code'}
-            className="shrink-0 inline-flex min-h-[30px] items-center gap-1.5 rounded-md border border-slate-700/80 bg-slate-800/60 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:bg-slate-700/80 hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+            className="shrink-0 inline-flex min-h-[30px] items-center gap-1.5 rounded-none border border-oz-white/20 bg-oz-white/10 px-2.5 py-1 text-[11px] font-medium text-oz-stone transition-colors hover:bg-oz-white/20 hover:text-oz-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-lime"
           >
             {copied ? (
               <>
@@ -376,11 +377,11 @@ function ExampleResponse({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#56585D] transition-colors hover:border-slate-300 hover:text-[#101116] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-none border border-oz-line bg-oz-white px-3 py-1.5 text-xs font-medium text-oz-muted transition-colors hover:border-oz-indigo hover:text-oz-ink cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo"
       >
         {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
         <span>{label}</span>
-        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+        <span className="rounded-none bg-oz-stone px-1.5 py-0.5 font-mono text-[10px] text-oz-indigo">
           JSON
         </span>
       </button>
@@ -408,8 +409,8 @@ function HelpfulFeedback({
   const vote = votes[sectionId];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E7EB] pt-6">
-      <span className="text-sm text-[#56585D]">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-oz-line pt-6">
+      <span className="text-sm text-oz-muted">
         {vote ? 'Thanks for the feedback.' : 'Was this helpful?'}
       </span>
       <div className="flex items-center gap-2">
@@ -418,10 +419,10 @@ function HelpfulFeedback({
           aria-pressed={vote === 'up'}
           aria-label="Yes, this page was helpful"
           onClick={() => onVote(sectionId, 'up')}
-          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-none border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo ${
             vote === 'up'
-              ? 'border-[#4F46E5] bg-indigo-50 text-[#4F46E5]'
-              : 'border-[#E5E7EB] bg-white text-[#56585D] hover:text-[#101116] hover:border-slate-300'
+              ? 'border-oz-indigo bg-oz-stone text-oz-indigo'
+              : 'border-oz-line bg-oz-white text-oz-muted hover:text-oz-ink hover:border-oz-ink'
           }`}
         >
           <ThumbsUp className="size-3.5" />
@@ -432,10 +433,10 @@ function HelpfulFeedback({
           aria-pressed={vote === 'down'}
           aria-label="No, this page needs improvement"
           onClick={() => onVote(sectionId, 'down')}
-          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-none border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo ${
             vote === 'down'
-              ? 'border-[#101116] bg-slate-100 text-[#101116]'
-              : 'border-[#E5E7EB] bg-white text-[#56585D] hover:text-[#101116] hover:border-slate-300'
+              ? 'border-oz-ink bg-oz-mist text-oz-ink'
+              : 'border-oz-line bg-oz-white text-oz-muted hover:text-oz-ink hover:border-oz-ink'
           }`}
         >
           <ThumbsDown className="size-3.5" />
@@ -1636,44 +1637,37 @@ export function DocsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#101116] flex flex-col">
+    <div className="oz-marketing min-h-screen bg-oz-white text-oz-ink flex flex-col">
       <SiteHeader />
 
-      <main id="main-content" tabIndex={-1} className="oz-marketing flex-1 outline-none">
-        {/* Subtle header band */}
-        <section className="relative overflow-hidden border-b border-[#E5E7EB] bg-white">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_70%_at_18%_0%,rgba(79,70,229,0.08),transparent_70%)]"
-          />
-          <div className="relative mx-auto max-w-[1240px] px-4 py-10 sm:px-8 sm:py-12">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#4F46E5]">
-              Developer Documentation
-            </p>
-            <h1 className="mt-2.5 text-3xl font-bold tracking-tight text-[#101116] sm:text-4xl">
-              Build with OriginZero
-            </h1>
-            <p className="mt-2 max-w-2xl text-base text-[#56585D] leading-relaxed">
-              Practical integration guides for web retrieval, knowledge spaces, grounded chat, and production monitoring.
-            </p>
-          </div>
-        </section>
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
+        <PageHero
+          eyebrow="DEVELOPER DOCUMENTATION"
+          variant="violet"
+          onNavigate={navigate}
+          breadcrumbs={[
+            { label: 'Home', href: '/' },
+            { label: 'Documentation' },
+          ]}
+          title="Build with OriginZero"
+          subline="Practical integration guides for web retrieval, knowledge spaces, grounded chat, and production monitoring."
+        />
 
         {/* Mobile sticky chip bar (< lg) */}
-        <div className="sticky top-16 z-30 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-md lg:hidden">
+        <div className="sticky top-16 z-30 border-b border-oz-line bg-oz-white/95 backdrop-blur-md lg:hidden">
           <div className="flex items-center gap-2 px-4 py-2">
             <button
               type="button"
               aria-expanded={mobileMenuOpen}
               aria-controls="docs-mobile-drawer"
               onClick={() => setMobileMenuOpen(true)}
-              className="shrink-0 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#FAFAFA] px-3 text-xs font-semibold text-[#101116] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+              className="shrink-0 inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-line bg-oz-mist px-3 text-xs font-semibold text-oz-ink cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo"
             >
-              <Menu className="size-4 text-[#4F46E5]" />
+              <Menu className="size-4 text-oz-indigo" />
               <span>Menu</span>
             </button>
 
-            <div className="h-5 w-px shrink-0 bg-[#E5E7EB]" aria-hidden="true" />
+            <div className="h-5 w-px shrink-0 bg-oz-line" aria-hidden="true" />
 
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {FLAT_ITEMS.map((item) => {
@@ -1684,10 +1678,10 @@ export function DocsPage() {
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => handleSelectSection(item.id)}
-                    className={`shrink-0 inline-flex min-h-[40px] items-center gap-1 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                    className={`shrink-0 inline-flex min-h-[40px] items-center gap-1 rounded-none px-3 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo ${
                       isSelected
-                        ? 'bg-indigo-50 text-[#4F46E5] border border-indigo-200'
-                        : 'bg-transparent text-[#56585D] border border-transparent hover:bg-slate-100 hover:text-[#101116]'
+                        ? 'bg-oz-stone text-oz-indigo border border-oz-violet font-semibold'
+                        : 'bg-transparent text-oz-muted border border-transparent hover:bg-oz-stone/50 hover:text-oz-ink'
                     }`}
                   >
                     {item.icon === 'zap' && <Zap className="size-3.5" />}
@@ -1706,20 +1700,20 @@ export function DocsPage() {
               type="button"
               aria-label="Close navigation menu"
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-[#101116]/40 backdrop-blur-[2px] cursor-pointer"
+              className="fixed inset-0 bg-oz-ink/40 backdrop-blur-[2px] cursor-pointer"
             />
             <div
               id="docs-mobile-drawer"
-              className="fixed inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-2xl border-t border-[#E5E7EB] bg-white px-5 pb-8 pt-4 shadow-2xl"
+              className="fixed inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-none border-t border-oz-line bg-oz-white px-5 pb-8 pt-4 shadow-2xl"
             >
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" aria-hidden="true" />
-              <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
-                <span className="text-sm font-semibold text-[#101116]">Documentation</span>
+              <div className="mx-auto mb-3 h-1 w-10 bg-oz-line" aria-hidden="true" />
+              <div className="flex items-center justify-between pb-3 border-b border-oz-line">
+                <span className="text-sm font-semibold text-oz-ink">Documentation</span>
                 <button
                   type="button"
                   aria-label="Close menu"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#56585D] hover:bg-slate-100 hover:text-[#101116] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-none text-oz-muted hover:bg-oz-stone/50 hover:text-oz-ink cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo"
                 >
                   <X className="size-5" />
                 </button>
@@ -1728,7 +1722,7 @@ export function DocsPage() {
               <div className="mt-4 space-y-5">
                 {DOC_SECTIONS.map((group) => (
                   <div key={group.id}>
-                    <p className="mb-1.5 px-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#56585D]">
+                    <p className="mb-1.5 px-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-oz-muted">
                       {group.label}
                     </p>
                     <ul className="space-y-1">
@@ -1740,10 +1734,10 @@ export function DocsPage() {
                               type="button"
                               aria-pressed={isSelected}
                               onClick={() => handleSelectSection(item.id)}
-                              className={`flex w-full min-h-[42px] items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                              className={`flex w-full min-h-[42px] items-center gap-2 rounded-none px-3 py-2 text-left text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo ${
                                 isSelected
-                                  ? 'bg-indigo-50 font-semibold text-[#4F46E5] border-l-[3px] border-l-[#4F46E5]'
-                                  : 'text-[#56585D] hover:bg-slate-50 hover:text-[#101116]'
+                                  ? 'bg-oz-stone font-semibold text-oz-indigo border-l-4 border-l-oz-indigo'
+                                  : 'text-oz-muted hover:bg-oz-mist hover:text-oz-ink'
                               }`}
                             >
                               {item.icon === 'zap' && <Zap className="size-4 shrink-0" />}
@@ -1756,9 +1750,9 @@ export function DocsPage() {
                   </div>
                 ))}
 
-                <div className="rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] p-4">
-                  <div className="text-sm font-semibold text-[#101116]">Need API Credentials?</div>
-                  <p className="mt-1 text-xs text-[#56585D] leading-relaxed">
+                <div className="rounded-none border border-oz-line bg-oz-mist p-4">
+                  <div className="text-sm font-semibold text-oz-ink">Need API Credentials?</div>
+                  <p className="mt-1 text-xs text-oz-muted leading-relaxed">
                     Create an account to grab your API key and explore the console.
                   </p>
                   <button
@@ -1767,7 +1761,7 @@ export function DocsPage() {
                       setMobileMenuOpen(false);
                       navigate('/register');
                     }}
-                    className="mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#101116] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1f222c] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                    className="mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-none bg-oz-ink px-4 text-xs font-semibold text-oz-white transition-colors hover:bg-oz-indigo cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo"
                   >
                     Create Account <ArrowRight className="size-3.5" />
                   </button>
@@ -1793,18 +1787,18 @@ export function DocsPage() {
                       type="button"
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleGroup(group.id)}
-                      className="flex w-full items-center justify-between rounded-md px-2 py-1 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#56585D] transition-colors hover:text-[#101116] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                      className="flex w-full items-center justify-between rounded-none px-2 py-1 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-oz-muted transition-colors hover:text-oz-ink cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo"
                     >
                       <span>{group.label}</span>
                       {isCollapsed ? (
-                        <ChevronRight className="size-3.5 text-slate-400" />
+                        <ChevronRight className="size-3.5 text-oz-muted" />
                       ) : (
-                        <ChevronDown className="size-3.5 text-slate-400" />
+                        <ChevronDown className="size-3.5 text-oz-muted" />
                       )}
                     </button>
 
                     {!isCollapsed && (
-                      <ul className="mt-1.5 space-y-0.5 border-l border-[#E5E7EB] pl-0">
+                      <ul className="mt-1.5 space-y-0.5 border-l border-oz-line pl-0">
                         {group.items.map((item) => {
                           const isSelected = activeCategory === item.id;
                           return (
@@ -1813,16 +1807,16 @@ export function DocsPage() {
                                 type="button"
                                 aria-pressed={isSelected}
                                 onClick={() => handleSelectSection(item.id)}
-                                className={`-ml-px flex w-full items-center gap-2 rounded-r-lg border-l-[3px] py-1.5 pl-3 pr-2.5 text-left text-[13.5px] leading-snug transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                                className={`-ml-px flex w-full items-center gap-2 rounded-none border-l-4 py-1.5 pl-3 pr-2.5 text-left text-[13.5px] leading-snug transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo ${
                                   isSelected
-                                    ? 'border-l-[#4F46E5] bg-indigo-50/90 font-semibold text-[#4F46E5]'
-                                    : 'border-l-transparent text-[#56585D] hover:bg-slate-100/80 hover:text-[#101116]'
+                                    ? 'border-l-oz-indigo bg-oz-stone font-semibold text-oz-indigo'
+                                    : 'border-l-transparent text-oz-muted hover:bg-oz-stone/40 hover:text-oz-ink'
                                 }`}
                               >
                                 {item.icon === 'zap' && (
                                   <Zap
                                     className={`size-3.5 shrink-0 ${
-                                      isSelected ? 'text-[#4F46E5]' : 'text-slate-400'
+                                      isSelected ? 'text-oz-indigo' : 'text-oz-muted'
                                     }`}
                                   />
                                 )}
@@ -1837,15 +1831,15 @@ export function DocsPage() {
                 );
               })}
 
-              <div className="rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-[0_1px_2px_rgba(16,17,22,0.03)]">
-                <div className="text-[13px] font-semibold text-[#101116]">Need API Credentials?</div>
-                <p className="mt-1 text-xs leading-relaxed text-[#56585D]">
+              <div className="rounded-none border border-oz-line bg-oz-white p-4">
+                <div className="text-[13px] font-semibold text-oz-ink">Need API Credentials?</div>
+                <p className="mt-1 text-xs leading-relaxed text-oz-muted">
                   Create a free organization account to copy your API key and open the console.
                 </p>
                 <button
                   type="button"
                   onClick={() => navigate('/register')}
-                  className="mt-3 inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#FAFAFA] px-3 text-xs font-semibold text-[#101116] transition-colors hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                  className="mt-3 inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-none border border-oz-ink bg-oz-mist px-3 text-xs font-semibold text-oz-ink transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo"
                 >
                   Create Account <ArrowRight className="size-3.5" />
                 </button>
@@ -1857,14 +1851,14 @@ export function DocsPage() {
               {activeCategory === 'quickstart' ? (
                 <article className="space-y-8">
                   <header className="space-y-2.5">
-                    <div className="inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-[11px] font-medium text-[#4F46E5]">
+                    <div className="inline-flex items-center gap-1.5 rounded-none border border-oz-violet bg-oz-stone px-2.5 py-1 font-mono text-[11px] font-medium text-oz-indigo">
                       <Zap className="size-3" />
                       <span>Quickstart</span>
                     </div>
-                    <h2 className="text-2xl font-bold tracking-tight text-[#101116] sm:text-3xl">
+                    <h2 className="text-2xl font-semibold tracking-tight text-oz-ink sm:text-3xl">
                       Make your first call in 3 steps
                     </h2>
-                    <p className="text-base text-[#56585D] leading-relaxed">
+                    <p className="text-base text-oz-muted leading-relaxed">
                       From API key to a grounded answer in under a minute.
                     </p>
                   </header>
@@ -1873,18 +1867,18 @@ export function DocsPage() {
                   <div className="relative space-y-6">
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute bottom-6 left-[13.5px] top-6 w-px bg-[#E5E7EB]"
+                      className="pointer-events-none absolute bottom-6 left-[13.5px] top-6 w-px bg-oz-line"
                     />
 
                     {/* Step 1 */}
                     <section id="step-1" className="relative flex gap-4 sm:gap-5 scroll-mt-28">
-                      <div className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full bg-[#4F46E5] text-xs font-semibold text-white shadow-sm">
+                      <div className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-none bg-oz-indigo text-xs font-semibold text-oz-white">
                         1
                       </div>
-                      <div className="min-w-0 flex-1 rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 space-y-4">
+                      <div className="min-w-0 flex-1 rounded-none border border-oz-line bg-oz-white p-5 sm:p-6 space-y-4">
                         <div>
-                          <h3 className="text-lg font-semibold text-[#101116]">Get your API key</h3>
-                          <p className="mt-1 text-sm text-[#56585D] leading-relaxed">
+                          <h3 className="text-lg font-semibold text-oz-ink">Get your API key</h3>
+                          <p className="mt-1 text-sm text-oz-muted leading-relaxed">
                             Create a free account and copy your key from the console.
                           </p>
                         </div>
@@ -1892,7 +1886,7 @@ export function DocsPage() {
                           <button
                             type="button"
                             onClick={() => navigate('/register')}
-                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#101116]/20 bg-white px-4 text-sm font-semibold text-[#101116] transition-colors hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-4 text-sm font-semibold text-oz-ink transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo"
                           >
                             <span>Get API key</span>
                             <ArrowRight className="size-4" />
@@ -1900,7 +1894,7 @@ export function DocsPage() {
                           <button
                             type="button"
                             onClick={() => handleSelectSection('auth')}
-                            className="text-xs font-medium text-[#56585D] underline-offset-4 hover:text-[#101116] hover:underline cursor-pointer"
+                            className="text-xs font-medium text-oz-muted underline-offset-4 hover:text-oz-ink hover:underline cursor-pointer"
                           >
                             How header auth works
                           </button>
@@ -1910,18 +1904,18 @@ export function DocsPage() {
 
                     {/* Step 2 */}
                     <section id="step-2" className="relative flex gap-4 sm:gap-5 scroll-mt-28">
-                      <div className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full bg-[#4F46E5] text-xs font-semibold text-white shadow-sm">
+                      <div className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-none bg-oz-indigo text-xs font-semibold text-oz-white">
                         2
                       </div>
-                      <div className="min-w-0 flex-1 rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 space-y-4">
+                      <div className="min-w-0 flex-1 rounded-none border border-oz-line bg-oz-white p-5 sm:p-6 space-y-4">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-lg font-semibold text-[#101116]">Retrieve any web page</h3>
-                            <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#4F46E5]">
+                            <h3 className="text-lg font-semibold text-oz-ink">Retrieve any web page</h3>
+                            <span className="rounded-none border border-oz-violet bg-oz-stone px-1.5 py-0.5 font-mono text-[10px] font-semibold text-oz-indigo">
                               POST /api/retrieve
                             </span>
                           </div>
-                          <p className="mt-1 text-sm text-[#56585D] leading-relaxed">
+                          <p className="mt-1 text-sm text-oz-muted leading-relaxed">
                             Fetch clean, readable text from a URL using automatic caching and fallback rendering.
                           </p>
                         </div>
@@ -1946,18 +1940,18 @@ export function DocsPage() {
 
                     {/* Step 3 */}
                     <section id="step-3" className="relative flex gap-4 sm:gap-5 scroll-mt-28">
-                      <div className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full bg-[#4F46E5] text-xs font-semibold text-white shadow-sm">
+                      <div className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-none bg-oz-indigo text-xs font-semibold text-oz-white">
                         3
                       </div>
-                      <div className="min-w-0 flex-1 rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 space-y-4">
+                      <div className="min-w-0 flex-1 rounded-none border border-oz-line bg-oz-white p-5 sm:p-6 space-y-4">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-lg font-semibold text-[#101116]">Search your own data</h3>
-                            <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#4F46E5]">
+                            <h3 className="text-lg font-semibold text-oz-ink">Search your own data</h3>
+                            <span className="rounded-none border border-oz-violet bg-oz-stone px-1.5 py-0.5 font-mono text-[10px] font-semibold text-oz-indigo">
                               POST /api/model-intelligence/retrieval/search
                             </span>
                           </div>
-                          <p className="mt-1 text-sm text-[#56585D] leading-relaxed">
+                          <p className="mt-1 text-sm text-oz-muted leading-relaxed">
                             Query a knowledge space with hybrid search — keyword + semantic — merged automatically.
                           </p>
                         </div>
@@ -1993,17 +1987,17 @@ export function DocsPage() {
                       <button
                         type="button"
                         onClick={() => handleSelectSection(nextItem.id)}
-                        className="group inline-flex min-h-[48px] items-center justify-between gap-4 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-left transition-colors hover:border-[#4F46E5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] sm:min-w-[240px]"
+                        className="group inline-flex min-h-[48px] items-center justify-between gap-4 rounded-none border border-oz-line bg-oz-white px-4 py-3 text-left transition-colors hover:border-oz-indigo cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo sm:min-w-[240px]"
                       >
                         <div>
-                          <div className="font-mono text-[10px] uppercase tracking-wider text-[#56585D]">
+                          <div className="font-mono text-[10px] uppercase tracking-wider text-oz-muted">
                             Next
                           </div>
-                          <div className="text-sm font-semibold text-[#101116] group-hover:text-[#4F46E5]">
+                          <div className="text-sm font-semibold text-oz-ink group-hover:text-oz-indigo">
                             {nextItem.label}
                           </div>
                         </div>
-                        <ArrowRight className="size-4 shrink-0 text-[#56585D] group-hover:text-[#4F46E5]" />
+                        <ArrowRight className="size-4 shrink-0 text-oz-muted group-hover:text-oz-indigo" />
                       </button>
                     )}
                   </div>
@@ -2013,10 +2007,10 @@ export function DocsPage() {
               ) : activeContent ? (
                 <article className="space-y-8">
                   <header className="space-y-3">
-                    <h2 className="text-2xl font-bold tracking-tight text-[#101116] sm:text-3xl">
+                    <h2 className="text-2xl font-semibold tracking-tight text-oz-ink sm:text-3xl">
                       {activeContent.title}
                     </h2>
-                    <p className="text-base text-[#56585D] leading-relaxed">
+                    <p className="text-base text-oz-muted leading-relaxed">
                       {activeContent.summary}
                     </p>
 
@@ -2025,14 +2019,14 @@ export function DocsPage() {
                         {activeContent.endpoints.map((ep) => (
                           <div
                             key={`${ep.method}-${ep.path}`}
-                            className="inline-flex max-w-full items-center gap-2 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5"
+                            className="inline-flex max-w-full items-center gap-2 rounded-none border border-oz-line bg-oz-white px-2.5 py-1.5"
                           >
                             <span
-                              className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${getMethodBadgeClasses(ep.method)}`}
+                              className={`shrink-0 rounded-none border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${getMethodBadgeClasses(ep.method)}`}
                             >
                               {ep.method}
                             </span>
-                            <code className="truncate font-mono text-[11.5px] text-[#101116]">
+                            <code className="truncate font-mono text-[11.5px] text-oz-ink">
                               {ep.path}
                             </code>
                           </div>
@@ -2043,11 +2037,11 @@ export function DocsPage() {
 
                   {/* How it works */}
                   <section id="how-it-works" className="scroll-mt-28 space-y-3">
-                    <h3 className="text-base font-semibold text-[#101116]">How it works</h3>
-                    <ul className="space-y-2.5 rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                    <h3 className="text-base font-semibold text-oz-ink">How it works</h3>
+                    <ul className="space-y-2.5 rounded-none border border-oz-line bg-oz-white p-5">
                       {activeContent.howItWorks.map((point, idx) => (
-                        <li key={idx} className="flex items-start gap-3 text-sm leading-relaxed text-[#56585D]">
-                          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#4F46E5]" />
+                        <li key={idx} className="flex items-start gap-3 text-sm leading-relaxed text-oz-muted">
+                          <span className="mt-2 size-1.5 shrink-0 bg-oz-indigo" />
                           <span>{point}</span>
                         </li>
                       ))}
@@ -2060,16 +2054,16 @@ export function DocsPage() {
                       <button
                         type="button"
                         onClick={() => navigate('/developers/typescript-sdk')}
-                        className="group rounded-2xl border border-[#E5E7EB] bg-white p-5 text-left transition-colors hover:border-[#4F46E5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                        className="group rounded-none border border-oz-line bg-oz-white p-5 text-left transition-all hover:-translate-y-0.5 hover:border-oz-indigo cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo"
                       >
-                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-[#101116]">
-                          <Terminal className="size-4 text-[#4F46E5]" />
+                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-oz-ink">
+                          <Terminal className="size-4 text-oz-indigo" />
                           <span>@originzero/sdk</span>
                         </div>
-                        <p className="mt-2 text-xs leading-relaxed text-[#56585D]">
+                        <p className="mt-2 text-xs leading-relaxed text-oz-muted">
                           Full TypeScript definitions, streaming chat helpers, and Node/edge support.
                         </p>
-                        <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5]">
+                        <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-oz-indigo">
                           Read TypeScript guide <ChevronRight className="size-3.5" />
                         </span>
                       </button>
@@ -2077,16 +2071,16 @@ export function DocsPage() {
                       <button
                         type="button"
                         onClick={() => navigate('/developers/python-sdk')}
-                        className="group rounded-2xl border border-[#E5E7EB] bg-white p-5 text-left transition-colors hover:border-[#4F46E5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                        className="group rounded-none border border-oz-line bg-oz-white p-5 text-left transition-all hover:-translate-y-0.5 hover:border-oz-indigo cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo"
                       >
-                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-[#101116]">
-                          <Terminal className="size-4 text-[#4F46E5]" />
+                        <div className="flex items-center gap-2 font-mono text-xs font-semibold text-oz-ink">
+                          <Terminal className="size-4 text-oz-indigo" />
                           <span>originzero_client</span>
                         </div>
-                        <p className="mt-2 text-xs leading-relaxed text-[#56585D]">
+                        <p className="mt-2 text-xs leading-relaxed text-oz-muted">
                           Lightweight Python client for pipelines, eval scripts, and dataset workflows.
                         </p>
-                        <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5]">
+                        <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-oz-indigo">
                           Read Python guide <ChevronRight className="size-3.5" />
                         </span>
                       </button>
@@ -2096,10 +2090,10 @@ export function DocsPage() {
                   {/* Optional security checklist */}
                   {activeContent.securityChecklist && activeContent.securityChecklist.length > 0 && (
                     <section id="key-controls" className="scroll-mt-28 space-y-3">
-                      <h3 className="text-base font-semibold text-[#101116]">Key controls</h3>
-                      <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                      <h3 className="text-base font-semibold text-oz-ink">Key controls</h3>
+                      <div className="space-y-3 rounded-none border border-oz-line bg-oz-white p-5">
                         {activeContent.securityChecklist.map((item, idx) => (
-                          <div key={idx} className="flex items-start gap-2.5 text-sm text-[#101116]">
+                          <div key={idx} className="flex items-start gap-2.5 text-sm text-oz-ink">
                             <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
                             <span className="leading-relaxed">{item}</span>
                           </div>
@@ -2111,7 +2105,7 @@ export function DocsPage() {
                   {/* Code example */}
                   {activeContent.codeTabs && activeContent.codeTabs.length > 0 && (
                     <section id="example" className="scroll-mt-28 space-y-3.5">
-                      <h3 className="text-base font-semibold text-[#101116]">
+                      <h3 className="text-base font-semibold text-oz-ink">
                         {activeContent.codeHeading ?? 'Example'}
                       </h3>
                       <CodeBlock
@@ -2131,12 +2125,12 @@ export function DocsPage() {
                   {/* Good to know callout */}
                   <aside
                     id="good-to-know"
-                    className="scroll-mt-28 rounded-xl border border-[#E5E7EB] border-l-[3px] border-l-[#4F46E5] bg-slate-50 px-5 py-4"
+                    className="scroll-mt-28 rounded-none border border-oz-line border-l-4 border-l-oz-indigo bg-oz-mist px-5 py-4"
                   >
-                    <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#4F46E5]">
+                    <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-oz-indigo">
                       Good to know
                     </div>
-                    <p className="mt-1.5 text-sm leading-relaxed text-[#56585D]">
+                    <p className="mt-1.5 text-sm leading-relaxed text-oz-muted">
                       {activeContent.goodToKnow}
                     </p>
                   </aside>
@@ -2147,14 +2141,14 @@ export function DocsPage() {
                       <button
                         type="button"
                         onClick={() => handleSelectSection(prevItem.id)}
-                        className="group flex min-h-[54px] items-center gap-3 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-left transition-colors hover:border-[#4F46E5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                        className="group flex min-h-[54px] items-center gap-3 rounded-none border border-oz-line bg-oz-white px-4 py-3 text-left transition-colors hover:border-oz-indigo cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo"
                       >
-                        <ArrowLeft className="size-4 shrink-0 text-[#56585D] group-hover:text-[#4F46E5]" />
+                        <ArrowLeft className="size-4 shrink-0 text-oz-muted group-hover:text-oz-indigo" />
                         <div className="min-w-0">
-                          <div className="font-mono text-[10px] uppercase tracking-wider text-[#56585D]">
+                          <div className="font-mono text-[10px] uppercase tracking-wider text-oz-muted">
                             Previous
                           </div>
-                          <div className="truncate text-sm font-semibold text-[#101116] group-hover:text-[#4F46E5]">
+                          <div className="truncate text-sm font-semibold text-oz-ink group-hover:text-oz-indigo">
                             {prevItem.label}
                           </div>
                         </div>
@@ -2167,17 +2161,17 @@ export function DocsPage() {
                       <button
                         type="button"
                         onClick={() => handleSelectSection(nextItem.id)}
-                        className="group flex min-h-[54px] items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-right transition-colors hover:border-[#4F46E5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                        className="group flex min-h-[54px] items-center justify-between gap-3 rounded-none border border-oz-line bg-oz-white px-4 py-3 text-right transition-colors hover:border-oz-indigo cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="font-mono text-[10px] uppercase tracking-wider text-[#56585D]">
+                          <div className="font-mono text-[10px] uppercase tracking-wider text-oz-muted">
                             Next
                           </div>
-                          <div className="truncate text-sm font-semibold text-[#101116] group-hover:text-[#4F46E5]">
+                          <div className="truncate text-sm font-semibold text-oz-ink group-hover:text-oz-indigo">
                             {nextItem.label}
                           </div>
                         </div>
-                        <ArrowRight className="size-4 shrink-0 text-[#56585D] group-hover:text-[#4F46E5]" />
+                        <ArrowRight className="size-4 shrink-0 text-oz-muted group-hover:text-oz-indigo" />
                       </button>
                     ) : (
                       <div />
@@ -2192,8 +2186,8 @@ export function DocsPage() {
             {/* Right sticky mini-TOC (xl+) */}
             <aside aria-label="On this page" className="hidden xl:block xl:sticky xl:top-24 xl:self-start">
               {tocEntries.length > 0 && (
-                <div className="border-l border-[#E5E7EB] pl-4">
-                  <p className="mb-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#101116]">
+                <div className="border-l border-oz-line pl-4">
+                  <p className="mb-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-oz-ink">
                     On this page
                   </p>
                   <ul className="space-y-1.5">
@@ -2204,10 +2198,10 @@ export function DocsPage() {
                           <button
                             type="button"
                             onClick={() => scrollToAnchor(entry.id)}
-                            className={`w-full text-left text-xs leading-snug transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded ${
+                            className={`w-full text-left text-xs leading-snug transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oz-indigo rounded-none ${
                               isActive
-                                ? 'font-semibold text-[#4F46E5]'
-                                : 'text-[#56585D] hover:text-[#101116]'
+                                ? 'font-semibold text-oz-indigo'
+                                : 'text-oz-muted hover:text-oz-ink'
                             }`}
                           >
                             {entry.label}

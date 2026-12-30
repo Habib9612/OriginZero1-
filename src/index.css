@@ -107,6 +107,48 @@
   --shadow-card: 0 4px 12px -2px rgb(9 13 22 / 0.05), 0 1px 3px 0 rgb(9 13 22 / 0.03);
   --shadow-float: 0 16px 36px -12px rgb(9 13 22 / 0.14), 0 4px 12px -4px rgb(9 13 22 / 0.06);
   --shadow-obsidian: 0 18px 40px -15px rgb(9 13 22 / 0.28), 0 0 0 1px rgb(9 13 22 / 0.08);
+
+  /* OriginZero Brand Token Utilities (source of truth from live landing page) */
+  --color-oz-ink: #0e0d14;
+  --color-oz-indigo: #4b04d3;
+  --color-oz-indigo-hover: #3c03ab;
+  --color-oz-lime: #c2ee3a;
+  --color-oz-violet: #dec7f8;
+  --color-oz-violet-soft: #dec8f8;
+  --color-oz-stone: #f4ebfd;
+  --color-oz-mist: #f6f4fb;
+  --color-oz-white: #ffffff;
+  --color-oz-line: #d8d2e2;
+  --color-oz-muted: #56585d;
+  --color-oz-muted-ink: #4d4a57;
+  --color-oz-inverse-muted: #cfc9dc;
+}
+
+@keyframes oz-marquee {
+  from {
+    transform: translateX(0%);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.oz-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: oz-marquee 28s linear infinite;
+}
+
+.oz-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oz-marquee-track {
+    animation: none;
+    flex-wrap: wrap;
+    width: auto;
+  }
 }
 
 @utility container-page {

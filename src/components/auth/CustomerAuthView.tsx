@@ -196,11 +196,11 @@ export function CustomerAuthView({
   };
 
   return (
-    <div className="relative min-h-screen bg-grid-architecture text-foreground flex flex-col overflow-hidden">
-      <header className="border-b border-border bg-white/95 backdrop-blur-md">
+    <div className="oz-marketing relative min-h-screen bg-oz-mist text-oz-ink flex flex-col overflow-hidden">
+      <header className="border-b border-oz-line bg-oz-white">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground focus:shadow-card"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-50 focus:rounded-none focus:bg-oz-indigo focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-oz-white"
         >
           Skip to main content
         </a>
@@ -216,7 +216,7 @@ export function CustomerAuthView({
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground cursor-pointer px-2 rounded-lg"
+            className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-oz-muted transition-colors hover:text-oz-ink cursor-pointer px-2 rounded-none"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             <span>Back to OriginZero</span>
@@ -225,11 +225,15 @@ export function CustomerAuthView({
       </header>
 
       <main id="main-content" tabIndex={-1} className="flex flex-1 items-center justify-center px-4 py-10 sm:py-12 outline-none">
-        <div className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-white text-foreground shadow-card">
-          <div className="flex items-center justify-between border-b border-border bg-[#F8FAFC] px-6 py-3 sm:px-8">
+        <div className="w-full max-w-md overflow-hidden rounded-none border border-oz-line bg-oz-white text-oz-ink">
+          <div
+            className={`flex items-center justify-between border-b border-oz-line px-6 py-3 sm:px-8 ${
+              productIntent === 'models' ? 'bg-oz-ink' : 'bg-oz-stone'
+            }`}
+          >
             <p
               className={`font-mono text-[11px] font-semibold tracking-[0.14em] uppercase ${
-                productIntent === 'models' ? 'text-[#0F766E]' : 'text-brand-accent'
+                productIntent === 'models' ? 'text-oz-lime' : 'text-oz-indigo'
               }`}
             >
               {productIntent === 'models'
@@ -240,7 +244,7 @@ export function CustomerAuthView({
             </p>
           </div>
           <div className="p-6 sm:p-8">
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-oz-ink">
               {mode === 'login' &&
                 (productIntent === 'models'
                   ? 'Start building with OriginZero Model Studio'
@@ -257,7 +261,7 @@ export function CustomerAuthView({
               {mode === 'reset' && 'Set a new password'}
               {mode === 'verify' && 'Verify your email address'}
             </h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
+            <p className="mt-1.5 text-sm text-oz-muted">
               {mode === 'login' &&
                 (productIntent === 'models'
                   ? 'Sign in with your OriginZero account to manage datasets, fine-tuning, evaluation, and ModelOps.'
@@ -281,7 +285,7 @@ export function CustomerAuthView({
             {error && (
               <div
                 role="alert"
-                className="mt-5 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs text-red-900"
+                className="mt-5 flex items-start gap-2.5 rounded-none border border-red-300 bg-red-50 p-3.5 text-xs text-red-900"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
                 <span>{error}</span>
@@ -289,7 +293,7 @@ export function CustomerAuthView({
             )}
 
             {notice && (
-              <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900">
+              <div className="mt-5 flex items-start gap-2.5 rounded-none border border-emerald-300 bg-emerald-50 p-3.5 text-xs text-emerald-900">
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
                 <span>{notice}</span>
               </div>
@@ -299,7 +303,7 @@ export function CustomerAuthView({
               {mode === 'register' && (
                 <>
                   <div>
-                    <label htmlFor="auth-name" className="mb-1.5 block text-xs font-medium text-foreground">
+                    <label htmlFor="auth-name" className="mb-1.5 block text-xs font-medium text-oz-ink">
                       Full Name
                     </label>
                     <input
@@ -310,12 +314,12 @@ export function CustomerAuthView({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Ada Lovelace"
-                      className="min-h-[44px] w-full rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                      className="min-h-[44px] w-full rounded-none border border-oz-line bg-oz-white px-3.5 py-2.5 text-sm text-oz-ink placeholder:text-oz-muted focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label htmlFor="auth-org" className="mb-1.5 block text-xs font-medium text-foreground">
-                      Organization Name <span className="text-muted-foreground font-normal">(optional)</span>
+                    <label htmlFor="auth-org" className="mb-1.5 block text-xs font-medium text-oz-ink">
+                      Organization Name <span className="text-oz-muted font-normal">(optional)</span>
                     </label>
                     <input
                       id="auth-org"
@@ -323,7 +327,7 @@ export function CustomerAuthView({
                       value={orgName}
                       onChange={(e) => setOrgName(e.target.value)}
                       placeholder="Acme AI Labs"
-                      className="min-h-[44px] w-full rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                      className="min-h-[44px] w-full rounded-none border border-oz-line bg-oz-white px-3.5 py-2.5 text-sm text-oz-ink placeholder:text-oz-muted focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none"
                     />
                   </div>
                 </>
@@ -331,7 +335,7 @@ export function CustomerAuthView({
 
               {(mode === 'login' || mode === 'register' || mode === 'forgot') && (
                 <div>
-                  <label htmlFor="auth-email" className="mb-1.5 block text-xs font-medium text-foreground">
+                  <label htmlFor="auth-email" className="mb-1.5 block text-xs font-medium text-oz-ink">
                     Work Email
                   </label>
                   <input
@@ -345,14 +349,14 @@ export function CustomerAuthView({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@company.com"
-                    className="min-h-[44px] w-full rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                    className="min-h-[44px] w-full rounded-none border border-oz-line bg-oz-white px-3.5 py-2.5 text-sm text-oz-ink placeholder:text-oz-muted focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none"
                   />
                 </div>
               )}
 
               {(mode === 'reset' || mode === 'verify') && (
                 <div>
-                  <label htmlFor="auth-token" className="mb-1.5 block text-xs font-medium text-foreground">
+                  <label htmlFor="auth-token" className="mb-1.5 block text-xs font-medium text-oz-ink">
                     Verification / Reset Token
                   </label>
                   <input
@@ -362,7 +366,7 @@ export function CustomerAuthView({
                     value={token}
                     onChange={(e) => setToken(e.target.value)}
                     placeholder="Paste token from email"
-                    className="min-h-[44px] w-full rounded-lg border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                    className="min-h-[44px] w-full rounded-none border border-oz-line bg-oz-white px-3.5 py-2.5 font-mono text-xs text-oz-ink placeholder:text-oz-muted focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none"
                   />
                 </div>
               )}
@@ -370,7 +374,7 @@ export function CustomerAuthView({
               {(mode === 'login' || mode === 'register' || mode === 'reset') && (
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
-                    <label htmlFor="auth-password" className="block text-xs font-medium text-foreground">
+                    <label htmlFor="auth-password" className="block text-xs font-medium text-oz-ink">
                       {mode === 'reset' ? 'New Password' : 'Password'}
                     </label>
                     {mode === 'login' && (
@@ -381,7 +385,7 @@ export function CustomerAuthView({
                           setError(null);
                           setNotice(null);
                         }}
-                        className="text-xs text-muted-foreground hover:text-brand-accent cursor-pointer py-1"
+                        className="text-xs text-oz-muted hover:text-oz-indigo cursor-pointer py-1"
                       >
                         Forgot password?
                       </button>
@@ -397,13 +401,13 @@ export function CustomerAuthView({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={mode === 'login' ? 'Enter password' : 'Minimum 8 characters'}
-                      className="min-h-[44px] w-full rounded-lg border border-border bg-card pl-3.5 pr-12 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                      className="min-h-[44px] w-full rounded-none border border-oz-line bg-oz-white pl-3.5 pr-12 py-2.5 text-sm text-oz-ink placeholder:text-oz-muted focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none"
                     />
                     <button
                       type="button"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute inset-y-0 right-1 flex min-w-[40px] items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="absolute inset-y-0 right-1 flex min-w-[40px] items-center justify-center text-oz-muted hover:text-oz-ink cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                     </button>
@@ -433,18 +437,18 @@ export function CustomerAuthView({
             </form>
 
             {mode === 'verify' && authenticated && user && !user.emailVerified && (
-              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5 text-xs">
-                <div className="font-medium text-foreground">
+              <div className="mt-4 rounded-none border border-amber-300 bg-amber-50 p-3.5 text-xs">
+                <div className="font-medium text-oz-ink">
                   Signed in as <span className="font-mono">{user.email}</span>
                 </div>
-                <p className="mt-1 text-muted-foreground">
+                <p className="mt-1 text-oz-muted">
                   Need a new link? Request a fresh verification token for this workspace email.
                 </p>
                 <button
                   type="button"
                   disabled={resendLoading}
                   onClick={() => void handleResendVerification()}
-                  className="mt-2.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50 cursor-pointer"
+                  className="mt-2.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3 py-1.5 text-xs font-semibold text-oz-ink transition-colors hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white disabled:opacity-50 cursor-pointer"
                 >
                   {resendLoading ? (
                     <RefreshCw className="size-3.5 animate-spin" />
@@ -456,7 +460,7 @@ export function CustomerAuthView({
               </div>
             )}
 
-            <div className="mt-6 border-t border-border pt-5 text-center text-xs text-muted-foreground">
+            <div className="mt-6 border-t border-oz-line pt-5 text-center text-xs text-oz-muted">
               {mode === 'login' ? (
                 <span>
                   New to OriginZero?{' '}
@@ -466,7 +470,7 @@ export function CustomerAuthView({
                       setMode('register');
                       navigate(productIntent ? `/register?product=${productIntent}` : '/register');
                     }}
-                    className="font-medium text-brand-accent hover:underline cursor-pointer py-1"
+                    className="font-semibold text-oz-indigo hover:underline cursor-pointer py-1"
                   >
                     Create workspace account
                   </button>
@@ -480,7 +484,7 @@ export function CustomerAuthView({
                       setMode('login');
                       navigate(productIntent ? `/login?product=${productIntent}` : '/login');
                     }}
-                    className="font-medium text-brand-accent hover:underline cursor-pointer py-1"
+                    className="font-semibold text-oz-indigo hover:underline cursor-pointer py-1"
                   >
                     Sign in
                   </button>

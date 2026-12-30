@@ -1,9 +1,10 @@
-import { ArrowRight, Code, Copy, ExternalLink, Play, Terminal } from 'lucide-react';
+import { Copy, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { cn } from '@/src/lib/utils';
+import { PageHero, PageSection, SectionReveal } from '@/src/components/shared/page';
 
 interface Endpoint {
   method: 'GET' | 'POST' | 'DELETE' | 'PUT';
@@ -103,141 +104,137 @@ export function ApiExplorerPage() {
   };
 
   return (
-    <div className="oz-marketing min-h-screen bg-[#FAFAFA] text-[#101116]">
+    <div className="oz-marketing min-h-screen bg-oz-white text-oz-ink">
       <SiteHeader />
-      <main id="main-content" className="py-12 sm:py-16">
-        <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-          <div className="flex items-center gap-2 text-xs font-mono text-[#56585D]">
-            <a href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }} className="hover:text-[#101116]">Home</a>
-            <span>/</span>
-            <span className="text-[#101116] font-medium">Developers</span>
-            <span>/</span>
-            <span className="text-blue-600 font-medium">API Explorer</span>
-          </div>
+      <main id="main-content">
+        <PageHero
+          eyebrow="OPENAPI 3.1 & REST REFERENCE"
+          variant="violet"
+          onNavigate={navigate}
+          breadcrumbs={[
+            { label: 'Home', href: '/' },
+            { label: 'Developers' },
+            { label: 'API Explorer' },
+          ]}
+          title="Interactive API Explorer"
+          subline="Explore live request schemas, parameters, and responses for Web Intelligence, Raw Vault, Knowledge Spaces, Hybrid Retrieval, BYOM, and Billing."
+        >
+          <a
+            href="/openapi.json"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-none border border-oz-ink bg-oz-white px-5 text-xs font-semibold text-oz-ink transition-colors duration-150 hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+          >
+            <span>Download OpenAPI Spec</span>
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+          </a>
+        </PageHero>
 
-          <div className="mt-8 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-            <div className="max-w-[760px]">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-blue-600">
-                OpenAPI 3.1 & REST Reference
-              </p>
-              <h1 className="mt-3 text-[clamp(2.2rem,4vw,3.4rem)] leading-[1.08] font-semibold tracking-[-0.035em] text-[#101116]">
-                Interactive API Explorer
-              </h1>
-              <p className="mt-4 text-base text-[#56585D]">
-                Explore live request schemas, parameters, and responses for Web Intelligence, Raw Vault, Knowledge Spaces, Hybrid Retrieval, BYOM, and Billing.
-              </p>
-            </div>
-            <a
-              href="/openapi.json"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#101116]/20 bg-white px-4 py-2.5 text-xs font-semibold text-[#101116] hover:bg-neutral-50"
-            >
-              <span>Download OpenAPI Spec</span>
-              <ExternalLink className="size-3.5" />
-            </a>
-          </div>
-
-          <div className="mt-12 grid gap-8 lg:grid-cols-12">
-            {/* Endpoints Sidebar */}
-            <div className="lg:col-span-4 space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#56585D] px-2 pb-1">
-                Endpoints ({ENDPOINTS.length})
-              </p>
-              <div className="space-y-1">
-                {ENDPOINTS.map((ep) => {
-                  const isSelected = ep.path === selectedEndpoint.path && ep.method === selectedEndpoint.method;
-                  return (
-                    <button
-                      key={ep.method + ep.path}
-                      type="button"
-                      onClick={() => setSelectedEndpoint(ep)}
-                      className={cn(
-                        'w-full flex items-center justify-between rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer',
-                        isSelected
-                          ? 'bg-[#101116] text-white shadow-sm'
-                          : 'text-[#56585D] hover:bg-white hover:text-[#101116]'
-                      )}
-                    >
-                      <div className="truncate">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={cn(
-                              'font-mono text-[11px] font-bold',
-                              ep.method === 'POST' ? 'text-blue-400' : 'text-emerald-400'
-                            )}
-                          >
-                            {ep.method}
-                          </span>
-                          <span className="text-xs font-medium truncate">{ep.path}</span>
+        <PageSection tone="white">
+          <SectionReveal>
+            <div className="grid gap-8 lg:grid-cols-12">
+              {/* Endpoints Sidebar */}
+              <div className="lg:col-span-4 space-y-2 min-w-0">
+                <p className="m-0 px-2 pb-1 text-xs font-semibold uppercase tracking-[0.12em] text-oz-muted">
+                  Endpoints ({ENDPOINTS.length})
+                </p>
+                <div className="space-y-1">
+                  {ENDPOINTS.map((ep) => {
+                    const isSelected = ep.path === selectedEndpoint.path && ep.method === selectedEndpoint.method;
+                    return (
+                      <button
+                        key={ep.method + ep.path}
+                        type="button"
+                        onClick={() => setSelectedEndpoint(ep)}
+                        className={cn(
+                          'w-full flex items-center justify-between rounded-none px-3 py-2.5 text-left transition-colors cursor-pointer border',
+                          isSelected
+                            ? 'bg-oz-indigo text-oz-white border-oz-indigo'
+                            : 'border-transparent text-oz-muted hover:bg-oz-stone hover:text-oz-ink'
+                        )}
+                      >
+                        <div className="min-w-0 truncate">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={cn(
+                                'font-mono text-[11px] font-bold',
+                                isSelected
+                                  ? 'text-oz-lime'
+                                  : ep.method === 'POST' ? 'text-oz-indigo' : 'text-success'
+                              )}
+                            >
+                              {ep.method}
+                            </span>
+                            <span className="text-xs font-medium truncate">{ep.path}</span>
+                          </div>
+                          <p className={cn('m-0 mt-0.5 text-[11px] truncate', isSelected ? 'text-oz-white/80' : 'text-oz-muted/80')}>
+                            {ep.title}
+                          </p>
                         </div>
-                        <p className={cn('text-[11px] truncate mt-0.5', isSelected ? 'text-white/70' : 'text-[#56585D]/80')}>
-                          {ep.title}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
-            {/* Selected Endpoint Viewer */}
-            <div className="lg:col-span-8 rounded-2xl border border-[#101116]/10 bg-white p-6 sm:p-8 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#101116]/10 pb-5">
-                <div>
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={cn(
-                        'font-mono text-xs font-bold rounded px-2 py-0.5',
-                        selectedEndpoint.method === 'POST'
-                          ? 'bg-blue-50 text-blue-700'
-                          : 'bg-emerald-50 text-emerald-700'
-                      )}
-                    >
-                      {selectedEndpoint.method}
-                    </span>
-                    <span className="font-mono text-sm font-semibold text-[#101116]">
-                      {selectedEndpoint.path}
-                    </span>
+              {/* Selected Endpoint Viewer */}
+              <div className="min-w-0 lg:col-span-8 rounded-none border border-oz-line bg-oz-white p-6 sm:p-8">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-oz-line pb-5">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span
+                        className={cn(
+                          'font-mono text-xs font-bold rounded-none px-2 py-0.5 border',
+                          selectedEndpoint.method === 'POST'
+                            ? 'border-oz-violet-soft bg-oz-stone text-oz-indigo'
+                            : 'border-success/30 bg-success/10 text-success'
+                        )}
+                      >
+                        {selectedEndpoint.method}
+                      </span>
+                      <span className="font-mono text-sm font-semibold text-oz-ink break-all">
+                        {selectedEndpoint.path}
+                      </span>
+                    </div>
+                    <h2 className="m-0 mt-2 text-lg font-semibold text-oz-ink">{selectedEndpoint.title}</h2>
+                    <p className="m-0 mt-1 text-xs text-oz-muted">{selectedEndpoint.description}</p>
                   </div>
-                  <h3 className="mt-2 text-lg font-bold text-[#101116]">{selectedEndpoint.title}</h3>
-                  <p className="mt-1 text-xs text-[#56585D]">{selectedEndpoint.description}</p>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyCurl}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3 text-xs font-semibold text-oz-ink transition-colors duration-150 hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white cursor-pointer"
+                  >
+                    <Copy className="size-3.5" aria-hidden="true" />
+                    <span>{copied ? 'Copied cURL' : 'Copy cURL'}</span>
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleCopyCurl}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#101116]/20 bg-white px-3 py-2 text-xs font-medium text-[#101116] hover:bg-neutral-50 cursor-pointer"
-                >
-                  <Copy className="size-3.5" />
-                  <span>{copied ? 'Copied cURL' : 'Copy cURL'}</span>
-                </button>
-              </div>
+                <div className="mt-6 space-y-6">
+                  {selectedEndpoint.requestBody && (
+                    <div>
+                      <p className="m-0 text-xs font-semibold uppercase tracking-[0.1em] text-oz-ink">
+                        Request Body
+                      </p>
+                      <pre className="m-0 mt-2 overflow-x-auto rounded-none border border-oz-ink bg-oz-ink p-4 font-mono text-xs text-oz-stone">
+                        <code>{selectedEndpoint.requestBody}</code>
+                      </pre>
+                    </div>
+                  )}
 
-              <div className="mt-6 space-y-6">
-                {selectedEndpoint.requestBody && (
                   <div>
-                    <p className="text-xs font-semibold text-[#101116] uppercase tracking-wider">
-                      Request Body
+                    <p className="m-0 text-xs font-semibold uppercase tracking-[0.1em] text-success">
+                      Response Payload (200 OK)
                     </p>
-                    <pre className="mt-2 overflow-x-auto rounded-xl bg-[#161618] p-4 font-mono text-xs text-[#F2F2F4]">
-                      <code>{selectedEndpoint.requestBody}</code>
+                    <pre className="m-0 mt-2 overflow-x-auto rounded-none border border-oz-ink bg-oz-ink p-4 font-mono text-xs text-oz-stone">
+                      <code>{selectedEndpoint.responseBody}</code>
                     </pre>
                   </div>
-                )}
-
-                <div>
-                  <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">
-                    Response Payload (200 OK)
-                  </p>
-                  <pre className="mt-2 overflow-x-auto rounded-xl bg-[#161618] p-4 font-mono text-xs text-[#F2F2F4]">
-                    <code>{selectedEndpoint.responseBody}</code>
-                  </pre>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
+          </SectionReveal>
+        </PageSection>
       </main>
       <SiteFooter />
     </div>

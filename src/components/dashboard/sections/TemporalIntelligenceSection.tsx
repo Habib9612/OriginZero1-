@@ -448,7 +448,7 @@ export function TemporalIntelligenceSection({
           <button
             type="button"
             onClick={() => void loadAll()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
           >
             <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
             <span>Refresh</span>
@@ -459,7 +459,7 @@ export function TemporalIntelligenceSection({
               setActiveTab('monitors');
               setShowAddMonitor(true);
             }}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer"
           >
             <Plus className="size-3.5" />
             <span>Monitor URL</span>
@@ -470,7 +470,7 @@ export function TemporalIntelligenceSection({
       {/* Quick Capture Bar */}
       <form
         onSubmit={(e) => void handleCapture(e)}
-        className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center"
+        className="flex flex-col gap-2 rounded-none border border-border bg-card p-3 sm:flex-row sm:items-center"
       >
         <input
           type="url"
@@ -478,12 +478,12 @@ export function TemporalIntelligenceSection({
           value={captureUrl}
           onChange={(e) => setCaptureUrl(e.target.value)}
           placeholder="https://example.com/pricing — capture an immutable snapshot now"
-          className="h-9 flex-1 rounded-lg border border-border bg-background px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:outline-none"
+          className="h-9 flex-1 rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:outline-none"
         />
         <button
           type="submit"
           disabled={capturing}
-          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-none bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
         >
           {capturing ? <RefreshCw className="size-3.5 animate-spin" /> : <Camera className="size-3.5" />}
           <span>Capture Snapshot</span>
@@ -494,7 +494,7 @@ export function TemporalIntelligenceSection({
         <div
           role="status"
           className={cn(
-            'flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs',
+            'flex items-center justify-between gap-3 rounded-none border px-4 py-2.5 text-xs',
             notice.kind === 'ok'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
               : 'border-rose-200 bg-rose-50 text-rose-900'
@@ -514,25 +514,25 @@ export function TemporalIntelligenceSection({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-border bg-card p-4">
+        <div className="rounded-none border border-border bg-card p-4">
           <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             Monitored URLs
           </div>
           <div className="mt-1.5 text-2xl font-semibold text-foreground">{monitors.length}</div>
         </div>
-        <div className="rounded-xl border border-border bg-card p-4">
+        <div className="rounded-none border border-border bg-card p-4">
           <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             Snapshots
           </div>
           <div className="mt-1.5 text-2xl font-semibold text-foreground">{snapshots.length}</div>
         </div>
-        <div className="rounded-xl border border-border bg-card p-4">
+        <div className="rounded-none border border-border bg-card p-4">
           <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             Recorded Changes
           </div>
           <div className="mt-1.5 text-2xl font-semibold text-foreground">{changes.length}</div>
         </div>
-        <div className="rounded-xl border border-border bg-card p-4">
+        <div className="rounded-none border border-border bg-card p-4">
           <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             Deduplicated Blobs
           </div>
@@ -555,7 +555,7 @@ export function TemporalIntelligenceSection({
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex items-center gap-1.5 rounded-none px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer',
                 active
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
@@ -574,7 +574,7 @@ export function TemporalIntelligenceSection({
           {showAddMonitor && (
             <form
               onSubmit={(e) => void handleAddMonitor(e)}
-              className="rounded-xl border border-border bg-card p-5 space-y-3"
+              className="rounded-none border border-border bg-card p-5 space-y-3"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-foreground">Add Monitored Website</h2>
@@ -593,19 +593,19 @@ export function TemporalIntelligenceSection({
                   value={newMonUrl}
                   onChange={(e) => setNewMonUrl(e.target.value)}
                   placeholder="https://example.com/pricing"
-                  className="h-9 rounded-lg border border-border bg-background px-3 font-mono text-xs sm:col-span-2"
+                  className="h-9 rounded-none border border-border bg-background px-3 font-mono text-xs sm:col-span-2"
                 />
                 <input
                   type="text"
                   value={newMonLabel}
                   onChange={(e) => setNewMonLabel(e.target.value)}
                   placeholder="Label (optional)"
-                  className="h-9 rounded-lg border border-border bg-background px-3 text-xs"
+                  className="h-9 rounded-none border border-border bg-background px-3 text-xs"
                 />
                 <select
                   value={newMonInterval}
                   onChange={(e) => setNewMonInterval(Number(e.target.value))}
-                  className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs"
+                  className="h-9 rounded-none border border-border bg-background px-2.5 text-xs"
                 >
                   <option value={900}>Every 15 minutes</option>
                   <option value={3600}>Every 1 hour</option>
@@ -619,7 +619,7 @@ export function TemporalIntelligenceSection({
                   <select
                     value={newMonSeverity}
                     onChange={(e) => setNewMonSeverity(e.target.value as Severity)}
-                    className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                    className="h-8 rounded-none border border-border bg-background px-2 text-xs text-foreground"
                   >
                     <option value="critical">Critical</option>
                     <option value="high">High+</option>
@@ -631,7 +631,7 @@ export function TemporalIntelligenceSection({
                 <button
                   type="submit"
                   disabled={addingMonitor}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-none bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
                 >
                   {addingMonitor ? <RefreshCw className="size-3.5 animate-spin" /> : null}
                   <span>Start Monitoring</span>
@@ -641,7 +641,7 @@ export function TemporalIntelligenceSection({
           )}
 
           {monitors.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
+            <div className="rounded-none border border-dashed border-border bg-card p-10 text-center">
               <Clock className="mx-auto size-6 text-muted-foreground" />
               <div className="mt-2 text-sm font-medium text-foreground">No monitored websites yet</div>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -654,7 +654,7 @@ export function TemporalIntelligenceSection({
               {monitors.map((m) => (
                 <div
                   key={m.monitorId}
-                  className="rounded-xl border border-border bg-card p-4 space-y-3"
+                  className="rounded-none border border-border bg-card p-4 space-y-3"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
@@ -687,7 +687,7 @@ export function TemporalIntelligenceSection({
                           setCurrId('');
                           setActiveTab('timeline');
                         }}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+                        className="inline-flex h-8 items-center gap-1 rounded-none border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
                       >
                         <History className="size-3.5" />
                         <span>Timeline</span>
@@ -696,7 +696,7 @@ export function TemporalIntelligenceSection({
                         type="button"
                         disabled={busyMonitorId === m.monitorId}
                         onClick={() => void handleRefreshMonitor(m.monitorId)}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-secondary disabled:opacity-50 cursor-pointer"
+                        className="inline-flex h-8 items-center gap-1 rounded-none border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-secondary disabled:opacity-50 cursor-pointer"
                       >
                         <RefreshCw
                           className={cn(
@@ -711,7 +711,7 @@ export function TemporalIntelligenceSection({
                         aria-label={`Delete monitor ${m.label || m.canonicalUrl}`}
                         disabled={busyMonitorId === m.monitorId}
                         onClick={() => void handleDeleteMonitor(m.monitorId)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground hover:border-rose-300 hover:text-rose-700 cursor-pointer"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-none border border-border bg-background text-muted-foreground hover:border-rose-300 hover:text-rose-700 cursor-pointer"
                       >
                         <Trash2 className="size-3.5" />
                       </button>
@@ -738,7 +738,7 @@ export function TemporalIntelligenceSection({
                     </div>
                   </div>
                   {m.lastError && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+                    <div className="rounded-none border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
                       {m.lastError}
                     </div>
                   )}
@@ -769,7 +769,7 @@ export function TemporalIntelligenceSection({
             <select
               value={severityFilter}
               onChange={(e) => setSeverityFilter(e.target.value)}
-              className="h-9 rounded-lg border border-border bg-card px-3 text-xs text-foreground"
+              className="h-9 rounded-none border border-border bg-card px-3 text-xs text-foreground"
             >
               <option value="">All Severities</option>
               <option value="critical">Critical</option>
@@ -783,7 +783,7 @@ export function TemporalIntelligenceSection({
           </div>
 
           {changes.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
+            <div className="rounded-none border border-dashed border-border bg-card p-10 text-center">
               <CheckCircle2 className="mx-auto size-6 text-emerald-600" />
               <div className="mt-2 text-sm font-medium text-foreground">No substantive changes recorded</div>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -799,7 +799,7 @@ export function TemporalIntelligenceSection({
                     type="button"
                     onClick={() => setSelectedEvidence(c)}
                     className={cn(
-                      'w-full rounded-xl border p-4 text-left transition-colors cursor-pointer',
+                      'w-full rounded-none border p-4 text-left transition-colors cursor-pointer',
                       selectedEvidence?.changeId === c.changeId
                         ? 'border-brand-accent bg-indigo-50/40'
                         : 'border-border bg-card hover:bg-secondary/50'
@@ -831,7 +831,7 @@ export function TemporalIntelligenceSection({
 
               <div className="lg:col-span-2">
                 {selectedEvidence ? (
-                  <div className="sticky top-20 rounded-xl border border-border bg-card p-4 space-y-3">
+                  <div className="sticky top-20 rounded-none border border-border bg-card p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-foreground">
                         Evidence Record
@@ -840,7 +840,7 @@ export function TemporalIntelligenceSection({
                         {selectedEvidence.evidence.detectionMethod}
                       </span>
                     </div>
-                    <div className="rounded-lg border border-border bg-secondary/50 p-2.5 font-mono text-[10px] space-y-1 text-muted-foreground">
+                    <div className="rounded-none border border-border bg-secondary/50 p-2.5 font-mono text-[10px] space-y-1 text-muted-foreground">
                       <div>prev: {selectedEvidence.evidence.previousSnapshotId}</div>
                       <div>curr: {selectedEvidence.evidence.currentSnapshotId}</div>
                       <div className="truncate">
@@ -853,7 +853,7 @@ export function TemporalIntelligenceSection({
                         <div className="font-mono text-[10px] uppercase text-rose-700">
                           Previous Text
                         </div>
-                        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-rose-200 bg-rose-50/60 p-2.5 font-mono text-[11px] text-rose-950">
+                        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded-none border border-rose-200 bg-rose-50/60 p-2.5 font-mono text-[11px] text-rose-950">
                           {selectedEvidence.evidence.previousText}
                         </pre>
                       </div>
@@ -863,12 +863,12 @@ export function TemporalIntelligenceSection({
                         <div className="font-mono text-[10px] uppercase text-emerald-700">
                           Current Text
                         </div>
-                        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5 font-mono text-[11px] text-emerald-950">
+                        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded-none border border-emerald-200 bg-emerald-50/60 p-2.5 font-mono text-[11px] text-emerald-950">
                           {selectedEvidence.evidence.currentText}
                         </pre>
                       </div>
                     )}
-                    <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-[11px] text-amber-950">
+                    <div className="rounded-none border border-amber-200 bg-amber-50/70 p-2.5 text-[11px] text-amber-950">
                       <div>
                         <strong>First observed:</strong> {formatDate(selectedEvidence.firstObservedAt)}
                       </div>
@@ -884,21 +884,21 @@ export function TemporalIntelligenceSection({
                       <button
                         type="button"
                         onClick={() => void handleInspectSnapshot(selectedEvidence.previousSnapshotId)}
-                        className="flex-1 rounded-lg border border-border bg-background py-1.5 text-[11px] font-medium hover:bg-secondary cursor-pointer"
+                        className="flex-1 rounded-none border border-border bg-background py-1.5 text-[11px] font-medium hover:bg-secondary cursor-pointer"
                       >
                         Inspect Previous
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleInspectSnapshot(selectedEvidence.currentSnapshotId)}
-                        className="flex-1 rounded-lg border border-border bg-background py-1.5 text-[11px] font-medium hover:bg-secondary cursor-pointer"
+                        className="flex-1 rounded-none border border-border bg-background py-1.5 text-[11px] font-medium hover:bg-secondary cursor-pointer"
                       >
                         Inspect Current
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-xs text-muted-foreground">
+                  <div className="rounded-none border border-dashed border-border bg-card p-8 text-center text-xs text-muted-foreground">
                     Select a change record to inspect its exact evidence and hashes.
                   </div>
                 )}
@@ -911,19 +911,19 @@ export function TemporalIntelligenceSection({
       {/* TAB 3: Timeline & Version Comparison */}
       {activeTab === 'timeline' && (
         <div className="space-y-4">
-          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-col gap-3 rounded-none border border-border bg-card p-4">
             <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 type="text"
                 value={timelineUrl}
                 onChange={(e) => setTimelineUrl(e.target.value)}
                 placeholder="Filter by URL (optional)"
-                className="h-9 flex-1 rounded-lg border border-border bg-background px-3 font-mono text-xs"
+                className="h-9 flex-1 rounded-none border border-border bg-background px-3 font-mono text-xs"
               />
               <button
                 type="button"
                 onClick={() => void loadAll()}
-                className="h-9 rounded-lg border border-border bg-background px-4 text-xs font-medium hover:bg-secondary cursor-pointer"
+                className="h-9 rounded-none border border-border bg-background px-4 text-xs font-medium hover:bg-secondary cursor-pointer"
               >
                 Load Timeline
               </button>
@@ -932,7 +932,7 @@ export function TemporalIntelligenceSection({
               <select
                 value={prevId}
                 onChange={(e) => setPrevId(e.target.value)}
-                className="h-9 rounded-lg border border-border bg-background px-2.5 font-mono text-xs"
+                className="h-9 rounded-none border border-border bg-background px-2.5 font-mono text-xs"
               >
                 <option value="">Select older snapshot...</option>
                 {snapshots.map((s) => (
@@ -945,7 +945,7 @@ export function TemporalIntelligenceSection({
               <select
                 value={currId}
                 onChange={(e) => setCurrId(e.target.value)}
-                className="h-9 rounded-lg border border-border bg-background px-2.5 font-mono text-xs"
+                className="h-9 rounded-none border border-border bg-background px-2.5 font-mono text-xs"
               >
                 <option value="">Select newer snapshot...</option>
                 {snapshots.map((s) => (
@@ -958,7 +958,7 @@ export function TemporalIntelligenceSection({
                 type="button"
                 disabled={!prevId || !currId || comparing}
                 onClick={() => void handleCompare('json')}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-none bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 <GitCompare className="size-3.5" />
                 <span>{comparing ? 'Comparing...' : 'Compare'}</span>
@@ -967,7 +967,7 @@ export function TemporalIntelligenceSection({
           </div>
 
           {comparison && (
-            <div className="rounded-xl border border-border bg-card p-5 space-y-4">
+            <div className="rounded-none border border-border bg-card p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
@@ -992,7 +992,7 @@ export function TemporalIntelligenceSection({
                         'application/json'
                       )
                     }
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs hover:bg-secondary cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1 rounded-none border border-border px-2.5 text-xs hover:bg-secondary cursor-pointer"
                   >
                     <Download className="size-3.5" />
                     <span>JSON</span>
@@ -1000,7 +1000,7 @@ export function TemporalIntelligenceSection({
                   <button
                     type="button"
                     onClick={() => void handleCompare('markdown')}
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs hover:bg-secondary cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1 rounded-none border border-border px-2.5 text-xs hover:bg-secondary cursor-pointer"
                   >
                     <Download className="size-3.5" />
                     <span>Markdown</span>
@@ -1008,7 +1008,7 @@ export function TemporalIntelligenceSection({
                 </div>
               </div>
 
-              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950">
+              <div className="flex items-start gap-2 rounded-none border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" />
                 <div>{comparison.observationWindow.estimatedChangeInterval.note}</div>
               </div>
@@ -1060,7 +1060,7 @@ export function TemporalIntelligenceSection({
                     {comparison.removedPassages.map((r, i) => (
                       <div
                         key={i}
-                        className="rounded-lg border border-rose-200 bg-rose-50/70 p-2.5 font-mono text-[11px] text-rose-950"
+                        className="rounded-none border border-rose-200 bg-rose-50/70 p-2.5 font-mono text-[11px] text-rose-950"
                       >
                         - {r.previousText}
                       </div>
@@ -1078,7 +1078,7 @@ export function TemporalIntelligenceSection({
                     {comparison.addedPassages.map((a, i) => (
                       <div
                         key={i}
-                        className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5 font-mono text-[11px] text-emerald-950"
+                        className="rounded-none border border-emerald-200 bg-emerald-50/70 p-2.5 font-mono text-[11px] text-emerald-950"
                       >
                         + {a.currentText}
                       </div>
@@ -1094,7 +1094,7 @@ export function TemporalIntelligenceSection({
                   </h3>
                   <div className="mt-1.5 space-y-2">
                     {comparison.modifiedPassages.map((mod, i) => (
-                      <div key={i} className="grid gap-2 rounded-lg border border-border p-2.5 md:grid-cols-2">
+                      <div key={i} className="grid gap-2 rounded-none border border-border p-2.5 md:grid-cols-2">
                         <div className="rounded bg-rose-50 p-2 font-mono text-[11px] text-rose-950">
                           {mod.previousText}
                         </div>
@@ -1110,7 +1110,7 @@ export function TemporalIntelligenceSection({
           )}
 
           {/* Snapshot List */}
-          <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="overflow-hidden rounded-none border border-border bg-card">
             <div className="border-b border-border bg-secondary/40 px-4 py-2.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
               Historical Snapshots ({snapshots.length})
             </div>
@@ -1153,7 +1153,7 @@ export function TemporalIntelligenceSection({
                     <button
                       type="button"
                       onClick={() => void handleInspectSnapshot(s.snapshotId)}
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-none border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
                     >
                       <Eye className="size-3.5" />
                       <span>Details</span>
@@ -1172,9 +1172,9 @@ export function TemporalIntelligenceSection({
           role="dialog"
           aria-modal="true"
           aria-label="Snapshot Details"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#090D16]/45 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink p-4 backdrop-blur-xs"
         >
-          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-float">
+          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-none border border-border bg-card shadow-float">
             <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
               <div>
                 <div className="font-mono text-xs font-semibold text-foreground">
@@ -1188,7 +1188,7 @@ export function TemporalIntelligenceSection({
                 type="button"
                 aria-label="Close snapshot details"
                 onClick={() => setInspectedSnapshot(null)}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+                className="rounded-none p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -1197,7 +1197,7 @@ export function TemporalIntelligenceSection({
               <div className="p-10 text-center text-xs text-muted-foreground">Loading...</div>
             ) : inspectedSnapshot ? (
               <div className="overflow-y-auto p-5 space-y-4">
-                <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-secondary/40 p-3 font-mono text-[11px] sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 rounded-none border border-border bg-secondary/40 p-3 font-mono text-[11px] sm:grid-cols-3">
                   <div>
                     <div className="text-[10px] uppercase text-muted-foreground">Captured</div>
                     <div>{formatDate(inspectedSnapshot.capturedAt)}</div>
@@ -1232,7 +1232,7 @@ export function TemporalIntelligenceSection({
                   <div className="font-mono text-[10px] uppercase text-muted-foreground">
                     Extracted Content (Immutable)
                   </div>
-                  <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3 font-mono text-xs text-foreground">
+                  <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded-none border border-border bg-background p-3 font-mono text-xs text-foreground">
                     {inspectedSnapshot.extractedContent}
                   </pre>
                 </div>

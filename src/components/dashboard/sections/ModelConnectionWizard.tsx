@@ -297,7 +297,7 @@ export function ModelConnectionWizard({
   const reachableServers = discoveryState?.servers.filter((s) => s.reachable) ?? [];
 
   return (
-    <div className="min-w-0 space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5">
+    <div className="min-w-0 space-y-4 rounded-none border border-border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-foreground">Connect a model</h2>
@@ -326,7 +326,7 @@ export function ModelConnectionWizard({
             <button
               type="button"
               onClick={() => void handleScanLocal()}
-              className="flex min-w-0 flex-col items-start rounded-lg border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
+              className="flex min-w-0 flex-col items-start rounded-none border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
             >
               <div className="flex w-full items-center justify-between gap-2">
                 <Radar className="size-4 shrink-0 text-emerald-400" />
@@ -345,7 +345,7 @@ export function ModelConnectionWizard({
             <button
               type="button"
               onClick={() => handleChooseManual('openai_compatible')}
-              className="flex min-w-0 flex-col items-start rounded-lg border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
+              className="flex min-w-0 flex-col items-start rounded-none border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
             >
               <Server className="size-4 shrink-0 text-sky-400" />
               <span className="mt-3 text-sm font-medium text-foreground">
@@ -359,7 +359,7 @@ export function ModelConnectionWizard({
             <button
               type="button"
               onClick={() => handleChooseManual('custom_http')}
-              className="flex min-w-0 flex-col items-start rounded-lg border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
+              className="flex min-w-0 flex-col items-start rounded-none border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
             >
               <div className="flex w-full items-center justify-between gap-2">
                 <Wrench className="size-4 shrink-0 text-violet-400" />
@@ -377,21 +377,21 @@ export function ModelConnectionWizard({
           </div>
 
           {scanning && (
-            <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3.5 py-3 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2 rounded-none border border-border bg-background px-3.5 py-3 text-xs text-muted-foreground">
               <Loader2 className="size-3.5 shrink-0 animate-spin" />
               <span>Scanning local model servers...</span>
             </div>
           )}
 
           {discoveryError && (
-            <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+            <div className="flex items-center gap-2 rounded-none border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
               <AlertCircle className="size-4 shrink-0" />
               <span className="min-w-0 break-words">{discoveryError}</span>
             </div>
           )}
 
           {discoveryState && !discoveryState.discoveryEnabled && (
-            <div className="flex items-start gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-amber-200">
+            <div className="flex items-start gap-2.5 rounded-none border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-amber-200">
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-400" />
               <div className="min-w-0 space-y-1">
                 <p>
@@ -405,7 +405,7 @@ export function ModelConnectionWizard({
           )}
 
           {discoveryState && discoveryState.discoveryEnabled && (
-            <div className="space-y-2 rounded-md border border-border bg-background p-3.5">
+            <div className="space-y-2 rounded-none border border-border bg-background p-3.5">
               <div className="text-xs font-medium text-foreground">
                 {reachableServers.length > 0
                   ? `Found ${reachableServers.length} local model server${reachableServers.length === 1 ? '' : 's'}`
@@ -422,7 +422,7 @@ export function ModelConnectionWizard({
                       key={`${srv.providerId}:${srv.endpointUrl}`}
                       type="button"
                       onClick={() => handleChooseDiscovered(srv)}
-                      className="flex min-w-0 flex-col items-start rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-left transition-colors hover:bg-emerald-500/10"
+                      className="flex min-w-0 flex-col items-start rounded-none border border-emerald-500/30 bg-emerald-500/5 p-3 text-left transition-colors hover:bg-emerald-500/10"
                     >
                       <div className="flex w-full items-center justify-between gap-2">
                         <span className="truncate text-xs font-semibold text-foreground">
@@ -491,7 +491,7 @@ export function ModelConnectionWizard({
                       disabled={isDisabled}
                       onClick={() => handleChooseManual(p.id)}
                       className={cn(
-                        'flex min-w-0 flex-col items-start rounded-md border border-border bg-background p-3 text-left transition-colors',
+                        'flex min-w-0 flex-col items-start rounded-none border border-border bg-background p-3 text-left transition-colors',
                         isDisabled
                           ? 'cursor-not-allowed opacity-55'
                           : 'hover:border-primary/50 hover:bg-muted/40'
@@ -521,7 +521,7 @@ export function ModelConnectionWizard({
       {step === 2 && (
         <form onSubmit={(e) => void handleProceedToTest(e)} className="space-y-4">
           {formError && (
-            <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <div className="flex items-center gap-2 rounded-none border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
               <AlertCircle className="size-4 shrink-0" />
               <span className="min-w-0 break-words">{formError}</span>
             </div>
@@ -557,7 +557,7 @@ export function ModelConnectionWizard({
                     }
                   }}
                   aria-label="Discovered model"
-                  className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                  className="h-9 w-full rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground"
                 >
                   {discoveredModels.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -575,7 +575,7 @@ export function ModelConnectionWizard({
                   value={modelName}
                   onChange={(e) => setModelName(e.target.value)}
                   placeholder={selectedProviderMeta?.suggestedModels[0] || 'my-model'}
-                  className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                  className="h-9 w-full rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground"
                 />
               </label>
             )}
@@ -587,7 +587,7 @@ export function ModelConnectionWizard({
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Local Assistant"
-                className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
+                className="h-9 w-full rounded-none border border-border bg-background px-3 text-xs text-foreground"
               />
             </label>
 
@@ -606,7 +606,7 @@ export function ModelConnectionWizard({
                     ? 'https://your-model.example.com/predict'
                     : selectedProviderMeta?.defaultEndpointUrl || 'https://api.example.com/v1'
                 }
-                className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                className="h-9 w-full rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground"
               />
             </label>
 
@@ -618,7 +618,7 @@ export function ModelConnectionWizard({
                     aria-label="Authentication header"
                     value={customAuthType}
                     onChange={(e) => setCustomAuthType(e.target.value as CustomAuthType)}
-                    className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
+                    className="h-9 w-full rounded-none border border-border bg-background px-3 text-xs text-foreground"
                   >
                     <option value="bearer">Bearer (Authorization: Bearer ...)</option>
                     <option value="custom_header">Custom header name</option>
@@ -635,7 +635,7 @@ export function ModelConnectionWizard({
                       value={customAuthHeaderName}
                       onChange={(e) => setCustomAuthHeaderName(e.target.value)}
                       placeholder="X-API-Key"
-                      className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                      className="h-9 w-full rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground"
                     />
                   </label>
                 ) : (
@@ -659,7 +659,7 @@ export function ModelConnectionWizard({
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
                   placeholder="Stored encrypted; never shown again after saving"
-                  className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                  className="h-9 w-full rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground"
                 />
               </label>
             )}
@@ -699,7 +699,7 @@ export function ModelConnectionWizard({
                     required
                     value={requestTemplate}
                     onChange={(e) => setRequestTemplate(e.target.value)}
-                    className="w-full rounded-md border border-border bg-background p-2.5 font-mono text-xs text-foreground"
+                    className="w-full rounded-none border border-border bg-background p-2.5 font-mono text-xs text-foreground"
                   />
                 </div>
 
@@ -711,7 +711,7 @@ export function ModelConnectionWizard({
                     value={responsePath}
                     onChange={(e) => setResponsePath(e.target.value)}
                     placeholder="output.text"
-                    className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                    className="h-9 w-full rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground"
                   />
                 </label>
 
@@ -722,7 +722,7 @@ export function ModelConnectionWizard({
                     value={customHeadersText}
                     onChange={(e) => setCustomHeadersText(e.target.value)}
                     placeholder='{"X-Custom": "value"}'
-                    className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                    className="h-9 w-full rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground"
                   />
                 </label>
               </>
@@ -737,7 +737,7 @@ export function ModelConnectionWizard({
                 value={inputPrice}
                 onChange={(e) => setInputPrice(e.target.value)}
                 placeholder="Leave blank if unknown"
-                className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                className="h-9 w-full rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground"
               />
             </label>
 
@@ -750,7 +750,7 @@ export function ModelConnectionWizard({
                 value={outputPrice}
                 onChange={(e) => setOutputPrice(e.target.value)}
                 placeholder="Leave blank if unknown"
-                className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                className="h-9 w-full rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground"
               />
             </label>
           </div>
@@ -766,7 +766,7 @@ export function ModelConnectionWizard({
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs text-foreground hover:bg-muted/60"
+                className="inline-flex h-9 items-center gap-1.5 rounded-none border border-border bg-background px-3 text-xs text-foreground hover:bg-muted/60"
               >
                 <ArrowLeft className="size-3.5" />
                 Back
@@ -783,7 +783,7 @@ export function ModelConnectionWizard({
             </div>
             <button
               type="submit"
-              className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
+              className="inline-flex h-9 items-center gap-2 rounded-none bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
             >
               <Sparkles className="size-3.5" />
               Test &amp; connect
@@ -796,12 +796,12 @@ export function ModelConnectionWizard({
       {step === 3 && (
         <div className="space-y-4">
           {saving ? (
-            <div className="flex items-center gap-2.5 rounded-md border border-border bg-background p-4 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2.5 rounded-none border border-border bg-background p-4 text-xs text-muted-foreground">
               <Loader2 className="size-4 shrink-0 animate-spin text-primary" />
               <span>Saving connection and running live test...</span>
             </div>
           ) : testResult?.ok ? (
-            <div className="space-y-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs">
+            <div className="space-y-2 rounded-none border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs">
               <div className="flex items-center gap-2 font-medium text-emerald-300">
                 <CheckCircle2 className="size-4 shrink-0" />
                 <span className="tabular-nums">Connection passed in {testResult.latencyMs} ms</span>
@@ -818,7 +818,7 @@ export function ModelConnectionWizard({
               )}
             </div>
           ) : (
-            <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive">
+            <div className="space-y-2 rounded-none border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive">
               <div className="flex items-center gap-2 font-medium">
                 <AlertCircle className="size-4 shrink-0" />
                 <span>Connection test failed</span>
@@ -832,7 +832,7 @@ export function ModelConnectionWizard({
               type="button"
               onClick={() => setStep(2)}
               disabled={saving}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs text-foreground hover:bg-muted/60 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-none border border-border bg-background px-3 text-xs text-foreground hover:bg-muted/60 disabled:opacity-50"
             >
               <ArrowLeft className="size-3.5" />
               Back
@@ -844,14 +844,14 @@ export function ModelConnectionWizard({
                   <button
                     type="button"
                     onClick={() => void handleRetryTest()}
-                    className="inline-flex h-9 items-center rounded-md border border-border bg-background px-3 text-xs text-foreground hover:bg-muted/60"
+                    className="inline-flex h-9 items-center rounded-none border border-border bg-background px-3 text-xs text-foreground hover:bg-muted/60"
                   >
                     Retry test
                   </button>
                   <button
                     type="button"
                     onClick={() => void onSaved('Model saved (connection test did not pass yet).')}
-                    className="inline-flex h-9 items-center rounded-md border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-medium text-amber-200 hover:bg-amber-500/20"
+                    className="inline-flex h-9 items-center rounded-none border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-medium text-amber-200 hover:bg-amber-500/20"
                   >
                     Save anyway
                   </button>
@@ -863,7 +863,7 @@ export function ModelConnectionWizard({
                 disabled={saving || !testResult?.ok}
                 onClick={() => void onSaved(`Model connected and verified in ${testResult?.latencyMs ?? 0} ms.`)}
                 className={cn(
-                  'inline-flex h-9 items-center rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap disabled:opacity-50'
+                  'inline-flex h-9 items-center rounded-none bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap disabled:opacity-50'
                 )}
               >
                 Finish

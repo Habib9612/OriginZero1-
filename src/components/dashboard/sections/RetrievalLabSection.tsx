@@ -338,7 +338,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
           )}
         </div>
 
-        <div className="flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5 self-start sm:self-auto">
+        <div className="flex items-center gap-1 rounded-none border border-border bg-muted/40 p-0.5 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setTab('search')}
@@ -369,7 +369,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
 
       {/* Embedding Availability Banner */}
       {capabilities && !capabilities.semanticEngine.available && (
-        <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
+        <div className="flex items-start gap-2.5 rounded-none border border-border bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
           <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-500" />
           <div className="space-y-0.5">
             <p className="font-medium text-foreground">Semantic vector search is currently unavailable</p>
@@ -381,7 +381,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
       )}
 
       {error && (
-        <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive">
+        <div className="flex items-center gap-2 rounded-none border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive">
           <AlertCircle className="size-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -392,7 +392,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
           {/* Search Form */}
           <form
             onSubmit={runSearch}
-            className="space-y-3 rounded-lg border border-border bg-card p-4"
+            className="space-y-3 rounded-none border border-border bg-card p-4"
           >
             <div className="flex flex-col gap-2.5 md:flex-row">
               <div className="relative flex-1">
@@ -402,14 +402,14 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder='Query authorized knowledge (supports "exact phrases" and prefix*)'
-                  className="h-9 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                  className="h-9 w-full rounded-none border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={searching}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-none bg-primary px-4 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
               >
                 {searching ? (
                   <>
@@ -506,7 +506,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
           {response && (
             <div className="space-y-4">
               {response.warnings.length > 0 && (
-                <div className="space-y-1 rounded-md border border-border bg-muted/30 px-3.5 py-2 text-xs text-muted-foreground">
+                <div className="space-y-1 rounded-none border border-border bg-muted/30 px-3.5 py-2 text-xs text-muted-foreground">
                   {response.warnings.map((w, i) => (
                     <div key={i} className="flex items-start gap-2">
                       <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
@@ -547,7 +547,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
 
               {/* Ranked Results */}
               {response.results.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border bg-card/50 px-6 py-12 text-center">
+                <div className="rounded-none border border-dashed border-border bg-card/50 px-6 py-12 text-center">
                   <FileText className="mx-auto size-7 text-muted-foreground/60" />
                   <p className="mt-2.5 text-sm font-medium text-foreground">No authorized matches</p>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -561,7 +561,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
                     return (
                       <article
                         key={`${item.chunkId}-${item.spaceId}`}
-                        className="rounded-lg border border-border bg-card p-4 transition-colors"
+                        className="rounded-none border border-border bg-card p-4 transition-colors"
                       >
                         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                           <div className="min-w-0 space-y-1">
@@ -646,7 +646,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
                         </div>
 
                         {isExpanded && (
-                          <div className="mt-3 space-y-3 rounded-md border border-border bg-muted/20 p-3 text-xs">
+                          <div className="mt-3 space-y-3 rounded-none border border-border bg-muted/20 p-3 text-xs">
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 font-mono">
                               <LineageField label="Evidence ID" value={item.evidence.evidenceId} />
                               <LineageField label="Artifact ID" value={item.evidence.artifactId} />
@@ -730,7 +730,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
           )}
 
           {!response && !searching && (
-            <div className="rounded-lg border border-dashed border-border bg-card/40 px-6 py-12 text-center">
+            <div className="rounded-none border border-dashed border-border bg-card/40 px-6 py-12 text-center">
               <ShieldCheck className="mx-auto size-7 text-muted-foreground/60" />
               <p className="mt-2.5 text-sm font-medium text-foreground">Ready to run governed retrieval</p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -757,7 +757,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="overflow-hidden rounded-lg border border-border bg-card lg:col-span-2">
+            <div className="overflow-hidden rounded-none border border-border bg-card lg:col-span-2">
               {history.length === 0 ? (
                 <div className="px-6 py-10 text-center text-xs text-muted-foreground">
                   No retrieval runs recorded yet.
@@ -808,7 +808,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
               )}
             </div>
 
-            <div className="rounded-lg border border-border bg-card p-4">
+            <div className="rounded-none border border-border bg-card p-4">
               <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                 <Clock className="size-3.5 text-muted-foreground" />
                 <span>Run Summary</span>
@@ -865,7 +865,7 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
 
 function MetricCell({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="rounded-md border border-border bg-card px-3 py-2">
+    <div className="rounded-none border border-border bg-card px-3 py-2">
       <div className="text-[11px] text-muted-foreground">{label}</div>
       <div className={cn('mt-0.5 truncate text-sm font-medium text-foreground tabular-nums', mono && 'font-mono text-xs')}>
         {value}

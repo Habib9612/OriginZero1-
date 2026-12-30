@@ -231,8 +231,8 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
 
   return (
     <div className="mx-auto max-w-3xl py-4 px-2 sm:py-8 sm:px-4">
-      <div className="overflow-hidden rounded-xl border border-border bg-white shadow-card">
-        <div className="border-b border-border bg-[#F8FAFC] px-5 py-6 text-foreground sm:px-10 sm:py-8">
+      <div className="overflow-hidden rounded-none border border-border bg-white shadow-card">
+        <div className="border-b border-border bg-oz-mist px-5 py-6 text-foreground sm:px-10 sm:py-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="font-mono text-[11px] font-semibold tracking-[0.14em] text-brand-accent uppercase">
@@ -249,7 +249,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
               <button
                 type="button"
                 onClick={onDismissToDashboard}
-                className="min-h-[40px] rounded-lg border border-border bg-white px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary cursor-pointer whitespace-nowrap shadow-subtle"
+                className="min-h-[40px] rounded-none border border-border bg-white px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary cursor-pointer whitespace-nowrap shadow-subtle"
               >
                 Explore Console
               </button>
@@ -278,7 +278,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                     setStep(item.num);
                   }}
                   className={cn(
-                    'flex items-center gap-3 rounded-lg border p-3.5 text-left transition-colors cursor-pointer disabled:cursor-default',
+                    'flex items-center gap-3 rounded-none border p-3.5 text-left transition-colors cursor-pointer disabled:cursor-default',
                     active
                       ? 'border-brand-accent bg-indigo-50/60'
                       : done
@@ -288,7 +288,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                 >
                   <div
                     className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-md border text-xs font-mono font-semibold',
+                      'flex size-8 shrink-0 items-center justify-center rounded-none border text-xs font-mono font-semibold',
                       done
                         ? 'border-emerald-600 bg-emerald-600 text-white'
                         : active
@@ -310,7 +310,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
           </div>
 
           {user && !user.emailVerified && (
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/75 p-4 text-xs text-amber-950">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-none border border-amber-200 bg-amber-50/75 p-4 text-xs text-amber-950">
               <div>
                 <span className="font-semibold">Verify your email before creating resources:</span>{' '}
                 <span className="text-amber-800">
@@ -324,14 +324,14 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                 <button
                   type="button"
                   onClick={() => void handleResendVerification()}
-                  className="min-h-[38px] rounded-lg border border-amber-300 bg-card px-3 py-1.5 text-xs font-medium text-amber-950 transition-colors hover:bg-amber-100 cursor-pointer"
+                  className="min-h-[38px] rounded-none border border-amber-300 bg-card px-3 py-1.5 text-xs font-medium text-amber-950 transition-colors hover:bg-amber-100 cursor-pointer"
                 >
                   Resend Verification
                 </button>
                 <button
                   type="button"
                   onClick={() => void refreshAuth()}
-                  className="min-h-[38px] rounded-lg border border-amber-200 bg-card px-3 py-1.5 text-xs font-medium text-amber-800 hover:text-amber-950 cursor-pointer"
+                  className="min-h-[38px] rounded-none border border-amber-200 bg-card px-3 py-1.5 text-xs font-medium text-amber-800 hover:text-amber-950 cursor-pointer"
                 >
                   Refresh
                 </button>
@@ -342,7 +342,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
           {error && (
             <div
               role="alert"
-              className="mt-6 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs text-red-900"
+              className="mt-6 flex items-start gap-2.5 rounded-none border border-red-200 bg-red-50 p-3.5 text-xs text-red-900"
             >
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
               <span>{error}</span>
@@ -353,7 +353,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
           {step === 1 && (
             <form onSubmit={handleCreateProject} className="mt-8 space-y-5">
               {createdProject && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-secondary/80 p-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-none bg-secondary/80 p-4 text-xs">
                   <div>
                     <span className="font-semibold text-foreground">
                       Existing Project Ready: {createdProject.name}
@@ -386,7 +386,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
                   placeholder="e.g. Production Research Agent"
-                  className="min-h-[44px] w-full rounded-lg border border-border bg-card px-4 py-2.5 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                  className="min-h-[44px] w-full rounded-none border border-border bg-card px-4 py-2.5 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                 />
               </div>
 
@@ -399,7 +399,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                       type="button"
                       onClick={() => setEnvironment(env)}
                       className={cn(
-                        'rounded-lg border p-4 text-left transition-all cursor-pointer',
+                        'rounded-none border p-4 text-left transition-all cursor-pointer',
                         environment === env
                           ? 'border-brand-accent bg-indigo-50/45 ring-1 ring-brand-accent/20'
                           : 'border-border bg-card hover:border-foreground/30'
@@ -431,7 +431,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
           {/* STEP 2 */}
           {step === 2 && createdProject && (
             <div className="mt-8 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-secondary/80 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-none bg-secondary/80 p-4">
                 <div>
                   <div className="text-xs font-semibold text-foreground">
                     Project Selected: {createdProject.name}
@@ -443,7 +443,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                 <button
                   type="button"
                   onClick={() => void handleCopy(createdProject.projectId, setCopiedProjectId)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1 text-xs font-medium text-foreground hover:border-foreground/30 cursor-pointer"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3 py-1 text-xs font-medium text-foreground hover:border-foreground/30 cursor-pointer"
                 >
                   {copiedProjectId ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
                   <span>{copiedProjectId ? 'Copied ID' : 'Copy Project ID'}</span>
@@ -468,7 +468,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                         value={keyLabel}
                         onChange={(e) => setKeyLabel(e.target.value)}
                         placeholder="e.g. Agent CLI Key"
-                        className="min-h-[44px] w-full rounded-lg border border-border bg-card px-4 py-2.5 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                        className="min-h-[44px] w-full rounded-none border border-border bg-card px-4 py-2.5 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                       />
                     </div>
                     <div className="sm:col-span-4">
@@ -482,7 +482,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                         id="onb-key-env"
                         value={keyEnv}
                         onChange={(e) => setKeyEnv(e.target.value as 'development' | 'production')}
-                        className="min-h-[44px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                        className="min-h-[44px] w-full rounded-none border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                       >
                         <option value="development">Test (oz_test_)</option>
                         <option value="production">Live (oz_live_)</option>
@@ -516,7 +516,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                 </form>
               ) : (
                 <div className="space-y-5">
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-4">
+                  <div className="rounded-none border border-emerald-200 bg-emerald-50/70 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-emerald-950">
                         Copy your API key now — it is hashed at rest and will not be shown in full again.
@@ -524,27 +524,27 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                       <button
                         type="button"
                         onClick={() => void handleCopy(issuedKey.apiKey, setCopiedKey)}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-emerald-300 bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-emerald-50 cursor-pointer"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-emerald-300 bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-emerald-50 cursor-pointer"
                       >
                         {copiedKey ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
                         <span>{copiedKey ? 'Copied Key' : 'Copy API Key'}</span>
                       </button>
                     </div>
-                    <div className="mt-2.5 select-all break-all rounded-lg border border-[#1B2438] bg-[#060913] p-3 font-mono text-xs text-emerald-300">
+                    <div className="mt-2.5 select-all break-all rounded-none border border-oz-white/15 bg-oz-ink p-3 font-mono text-xs text-emerald-300">
                       {issuedKey.apiKey}
                     </div>
                   </div>
 
                   <div>
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1 rounded-lg border border-border bg-secondary p-1">
+                      <div className="flex items-center gap-1 rounded-none border border-border bg-secondary p-1">
                         {(['curl', 'typescript', 'python'] as const).map((lang) => (
                           <button
                             key={lang}
                             type="button"
                             onClick={() => setSnippetLang(lang)}
                             className={cn(
-                              'rounded-md px-2.5 py-1 font-mono text-[11px] font-medium cursor-pointer transition-colors',
+                              'rounded-none px-2.5 py-1 font-mono text-[11px] font-medium cursor-pointer transition-colors',
                               snippetLang === lang
                                 ? 'bg-primary text-primary-foreground'
                                 : 'text-muted-foreground hover:text-foreground'
@@ -563,7 +563,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                         <span>{copiedSnippet ? 'Copied' : `Copy ${snippetLang}`}</span>
                       </button>
                     </div>
-                    <pre className="overflow-x-auto rounded-lg border border-[#1B2438] bg-[#060913] p-4 font-mono text-xs leading-relaxed text-slate-100">
+                    <pre className="overflow-x-auto rounded-none border border-oz-white/15 bg-oz-ink p-4 font-mono text-xs leading-relaxed text-slate-100">
                       {snippets[snippetLang]}
                     </pre>
                   </div>
@@ -603,7 +603,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                       value={targetUrl}
                       onChange={(e) => setTargetUrl(e.target.value)}
                       placeholder="https://example.com"
-                      className="min-h-[44px] w-full rounded-lg border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                      className="min-h-[44px] w-full rounded-none border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                     />
                   </div>
                   <div className="sm:col-span-3">
@@ -614,7 +614,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                       id="onb-policy"
                       value={policy}
                       onChange={(e) => setPolicy(e.target.value as any)}
-                      className="min-h-[44px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                      className="min-h-[44px] w-full rounded-none border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                     >
                       <option value="balanced">balanced</option>
                       <option value="lowest_cost">lowest_cost</option>
@@ -634,7 +634,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                       value={maxAgeSeconds}
                       onChange={(e) => setMaxAgeSeconds(e.target.value)}
                       placeholder="Default"
-                      className="min-h-[44px] w-full rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                      className="min-h-[44px] w-full rounded-none border border-border bg-card px-3 py-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -670,7 +670,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border rounded-lg bg-secondary/75 font-mono text-xs sm:grid-cols-4">
+                  <div className="grid grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border rounded-none bg-secondary/75 font-mono text-xs sm:grid-cols-4">
                     <div className="p-3">
                       <div className="text-muted-foreground">Layer</div>
                       <div className="mt-1">
@@ -711,7 +711,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                         type="button"
                         onClick={() => setResponseTab(tab.id)}
                         className={cn(
-                          'rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors',
+                          'rounded-none px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors',
                           responseTab === tab.id
                             ? 'bg-primary text-primary-foreground'
                             : 'bg-secondary/60 text-muted-foreground hover:text-foreground'
@@ -723,13 +723,13 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                   </div>
 
                   {responseTab === 'markdown' && (
-                    <pre className="max-h-56 overflow-y-auto rounded-lg border border-[#1B2438] bg-[#060913] p-3.5 font-mono text-xs leading-relaxed text-slate-200 whitespace-pre-wrap">
+                    <pre className="max-h-56 overflow-y-auto rounded-none border border-oz-white/15 bg-oz-ink p-3.5 font-mono text-xs leading-relaxed text-slate-200 whitespace-pre-wrap">
                       {retrievalResult.markdown || '(No markdown returned)'}
                     </pre>
                   )}
 
                   {responseTab === 'json' && (
-                    <pre className="max-h-56 overflow-y-auto rounded-lg border border-[#1B2438] bg-[#060913] p-3.5 font-mono text-xs leading-relaxed text-slate-200">
+                    <pre className="max-h-56 overflow-y-auto rounded-none border border-oz-white/15 bg-oz-ink p-3.5 font-mono text-xs leading-relaxed text-slate-200">
                       {JSON.stringify(
                         {
                           requestId: retrievalResult.requestId,
@@ -748,7 +748,7 @@ print(data.get("selectedLayer"), data.get("qualityScore"))`,
                   )}
 
                   {responseTab === 'trace' && Array.isArray(retrievalResult.steps) && (
-                    <div className="divide-y divide-border rounded-lg border border-border bg-secondary/40">
+                    <div className="divide-y divide-border rounded-none border border-border bg-secondary/40">
                       {retrievalResult.steps.map((s: any, idx: number) => (
                         <div
                           key={idx}

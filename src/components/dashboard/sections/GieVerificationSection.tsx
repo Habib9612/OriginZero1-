@@ -172,7 +172,7 @@ export function GieVerificationSection() {
           type="button"
           onClick={() => void loadData()}
           disabled={loading}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer self-start sm:self-auto"
+          className="inline-flex h-9 items-center gap-1.5 rounded-none border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer self-start sm:self-auto"
         >
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
           <span>Refresh</span>
@@ -180,12 +180,12 @@ export function GieVerificationSection() {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+        <div className="rounded-none border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+        <div className="rounded-none border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
           {notice}
         </div>
       )}
@@ -247,7 +247,7 @@ export function GieVerificationSection() {
       {loading ? (
         <GieLoadingCard label="Loading verification records..." />
       ) : tab === 'claims' ? (
-        <div className="rounded-xl border border-border bg-card shadow-subtle overflow-hidden">
+        <div className="rounded-none border border-border bg-card shadow-subtle overflow-hidden">
           {claims.length === 0 ? (
             <div className="p-8 text-center text-xs text-muted-foreground">
               No claims submitted for verification yet.
@@ -297,12 +297,12 @@ export function GieVerificationSection() {
       ) : tab === 'contradictions' ? (
         <div className="space-y-3">
           {contradictions.length === 0 ? (
-            <div className="rounded-xl border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-subtle">
+            <div className="rounded-none border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-subtle">
               No contradictions detected.
             </div>
           ) : (
             contradictions.map((c) => (
-              <div key={c.contradictionId} className="rounded-xl border border-border bg-card p-4 shadow-subtle space-y-1.5">
+              <div key={c.contradictionId} className="rounded-none border border-border bg-card p-4 shadow-subtle space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                     {c.contradictionType}
@@ -330,7 +330,7 @@ export function GieVerificationSection() {
           )}
         </div>
       ) : tab === 'sources' ? (
-        <div className="rounded-xl border border-border bg-card shadow-subtle overflow-hidden">
+        <div className="rounded-none border border-border bg-card shadow-subtle overflow-hidden">
           {sources.length === 0 ? (
             <div className="p-8 text-center text-xs text-muted-foreground">
               No source reliability assessments recorded yet.
@@ -369,14 +369,14 @@ export function GieVerificationSection() {
       ) : (
         <div className="space-y-3">
           {reviews.length === 0 ? (
-            <div className="rounded-xl border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-subtle">
+            <div className="rounded-none border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-subtle">
               No verification reviews in the queue.
             </div>
           ) : (
             reviews.map((rev) => (
               <div
                 key={rev.reviewId}
-                className="rounded-xl border border-border bg-card p-4 shadow-subtle flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                className="rounded-none border border-border bg-card p-4 shadow-subtle flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -402,7 +402,7 @@ export function GieVerificationSection() {
                       type="button"
                       disabled={actionBusyId === rev.reviewId}
                       onClick={() => void handleDecideReview(rev.reviewId, 'approved')}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-700 px-2.5 text-xs font-medium text-white hover:bg-emerald-800 cursor-pointer disabled:opacity-50"
+                      className="inline-flex h-8 items-center gap-1 rounded-none bg-emerald-700 px-2.5 text-xs font-medium text-white hover:bg-emerald-800 cursor-pointer disabled:opacity-50"
                     >
                       <Check className="size-3.5" />
                       <span>Approve</span>
@@ -411,7 +411,7 @@ export function GieVerificationSection() {
                       type="button"
                       disabled={actionBusyId === rev.reviewId}
                       onClick={() => void handleDecideReview(rev.reviewId, 'deferred')}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer disabled:opacity-50"
+                      className="inline-flex h-8 items-center gap-1 rounded-none border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer disabled:opacity-50"
                     >
                       <span>Defer</span>
                     </button>
@@ -419,7 +419,7 @@ export function GieVerificationSection() {
                       type="button"
                       disabled={actionBusyId === rev.reviewId}
                       onClick={() => void handleDecideReview(rev.reviewId, 'rejected')}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-medium text-rose-800 hover:bg-rose-100 cursor-pointer disabled:opacity-50"
+                      className="inline-flex h-8 items-center gap-1 rounded-none border border-rose-200 bg-rose-50 px-2.5 text-xs font-medium text-rose-800 hover:bg-rose-100 cursor-pointer disabled:opacity-50"
                     >
                       <X className="size-3.5" />
                       <span>Reject</span>

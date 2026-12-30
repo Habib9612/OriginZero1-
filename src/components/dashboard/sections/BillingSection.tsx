@@ -296,7 +296,7 @@ export function BillingSection() {
             type="button"
             disabled={busyAction === 'portal'}
             onClick={() => void handlePortal()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-brand-accent/40 hover:bg-secondary cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-brand-accent/40 hover:bg-secondary cursor-pointer"
           >
             <ExternalLink className="size-3.5 text-brand-accent" />
             <span>Customer Portal</span>
@@ -304,7 +304,7 @@ export function BillingSection() {
           <button
             type="button"
             onClick={() => void loadBilling()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
           >
             <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
             <span>Refresh</span>
@@ -313,10 +313,10 @@ export function BillingSection() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">{error}</div>
+        <div className="rounded-none border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">{error}</div>
       )}
       {notice && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950">
+        <div className="flex items-start gap-2.5 rounded-none border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-700" />
           <span>{notice}</span>
         </div>
@@ -325,7 +325,7 @@ export function BillingSection() {
       {/* Subscription & Estimated Unbilled Charges vs Finalized Invoices */}
       {subData && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="rounded-xl border border-border bg-card p-6 lg:col-span-4 space-y-4">
+          <div className="rounded-none border border-border bg-card p-6 lg:col-span-4 space-y-4">
             <div className="flex items-baseline justify-between border-b border-border pb-3">
               <div>
                 <div className="font-mono text-[11px] uppercase text-muted-foreground">Active Subscription</div>
@@ -377,7 +377,7 @@ export function BillingSection() {
             )}
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-6 lg:col-span-8 space-y-5">
+          <div className="rounded-none border border-border bg-card p-6 lg:col-span-8 space-y-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
               <div>
                 <div className="font-mono text-[11px] uppercase text-amber-700 font-semibold">
@@ -450,12 +450,12 @@ export function BillingSection() {
 
       {/* Multi-Dimensional Metered Usage Breakdown */}
       {subData && (
-        <div className="rounded-xl border border-border bg-card p-6 space-y-4">
+        <div className="rounded-none border border-border bg-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-sm font-semibold text-foreground">
               Multi-Dimensional Usage Breakdown
             </h3>
-            <div className="flex items-center gap-1 rounded-lg border border-border bg-secondary/40 p-1 font-mono text-xs">
+            <div className="flex items-center gap-1 rounded-none border border-border bg-secondary/40 p-1 font-mono text-xs">
               {(
                 [
                   { id: 'category', label: 'By Category' },
@@ -597,7 +597,7 @@ export function BillingSection() {
               Initial tier templates stored in database; plans upgrade/downgrade non-destructively.
             </p>
           </div>
-          <div className="inline-flex items-center rounded-lg border border-border bg-secondary/40 p-1 font-mono text-xs">
+          <div className="inline-flex items-center rounded-none border border-border bg-secondary/40 p-1 font-mono text-xs">
             <button
               type="button"
               onClick={() => setInterval('monthly')}
@@ -631,7 +631,7 @@ export function BillingSection() {
               <div
                 key={plan.planCode}
                 className={cn(
-                  'flex flex-col justify-between rounded-xl border p-5',
+                  'flex flex-col justify-between rounded-none border p-5',
                   subData?.subscription.planCode === plan.planCode
                     ? 'border-brand-accent bg-indigo-50/20'
                     : 'border-border bg-card'
@@ -684,7 +684,7 @@ export function BillingSection() {
       </div>
 
       {/* Spending Controls & Payment Provider Profile */}
-      <form onSubmit={handleSaveAccountControls} className="rounded-xl border border-border bg-card p-6 space-y-4">
+      <form onSubmit={handleSaveAccountControls} className="rounded-none border border-border bg-card p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div>
             <h3 className="font-display text-sm font-semibold text-foreground">
@@ -705,7 +705,7 @@ export function BillingSection() {
               value={billingEmail}
               onChange={(e) => setBillingEmail(e.target.value)}
               placeholder="finance@company.com"
-              className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground"
+              className="w-full rounded-none border border-border bg-card px-3 py-2 text-foreground"
             />
           </div>
           <div>
@@ -713,7 +713,7 @@ export function BillingSection() {
             <select
               value={preferredProvider}
               onChange={(e) => setPreferredProvider(e.target.value as any)}
-              className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground"
+              className="w-full rounded-none border border-border bg-card px-3 py-2 text-foreground"
             >
               <option value="stripe">Stripe (Global Cards/ACH)</option>
               <option value="paddle">Paddle (Global MoR / Tax)</option>
@@ -729,7 +729,7 @@ export function BillingSection() {
               value={spendingCapDollars}
               onChange={(e) => setSpendingCapDollars(e.target.value)}
               placeholder="Unbounded"
-              className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground tabular-nums"
+              className="w-full rounded-none border border-border bg-card px-3 py-2 text-foreground tabular-nums"
             />
           </div>
           <div>
@@ -740,14 +740,14 @@ export function BillingSection() {
                 maxLength={4}
                 value={countryCode}
                 onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
-                className="w-16 rounded-lg border border-border bg-card px-2 py-2 text-foreground"
+                className="w-16 rounded-none border border-border bg-card px-2 py-2 text-foreground"
               />
               <input
                 type="text"
                 value={taxId}
                 onChange={(e) => setTaxId(e.target.value)}
                 placeholder="VAT / EIN"
-                className="flex-1 rounded-lg border border-border bg-card px-2 py-2 text-foreground"
+                className="flex-1 rounded-none border border-border bg-card px-2 py-2 text-foreground"
               />
             </div>
           </div>
@@ -783,7 +783,7 @@ export function BillingSection() {
       </form>
 
       {/* Finalized Invoices & Receipts */}
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-none border border-border bg-card p-6">
         <h3 className="font-display text-sm font-semibold text-foreground">
           Finalized Invoices &amp; Receipts
         </h3>

@@ -386,7 +386,7 @@ export function AiWorkspaceSection() {
         <button
           type="button"
           onClick={() => setShowCreate((v) => !v)}
-          className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
+          className="inline-flex h-9 items-center gap-2 rounded-none bg-primary px-3.5 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
         >
           <Plus className="size-3.5" />
           New workspace
@@ -394,7 +394,7 @@ export function AiWorkspaceSection() {
       </div>
 
       {error && (
-        <div className="flex items-center gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+        <div className="flex items-center gap-2.5 rounded-none border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
           <AlertCircle className="size-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -403,7 +403,7 @@ export function AiWorkspaceSection() {
       {showCreate && (
         <form
           onSubmit={handleCreateWorkspace}
-          className="space-y-4 rounded-lg border border-border bg-card p-5"
+          className="space-y-4 rounded-none border border-border bg-card p-5"
         >
           <h2 className="text-sm font-semibold text-foreground">Create AI Workspace</h2>
           <div className="grid gap-4 md:grid-cols-2">
@@ -415,7 +415,7 @@ export function AiWorkspaceSection() {
                 value={wsName}
                 onChange={(e) => setWsName(e.target.value)}
                 placeholder="Finance Policy Analyst"
-                className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
+                className="h-9 w-full rounded-none border border-border bg-background px-3 text-xs text-foreground"
               />
             </label>
             <label className="space-y-1.5 text-xs">
@@ -423,7 +423,7 @@ export function AiWorkspaceSection() {
               <select
                 value={wsModelId}
                 onChange={(e) => setWsModelId(e.target.value)}
-                className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
+                className="h-9 w-full rounded-none border border-border bg-background px-3 text-xs text-foreground"
               >
                 <option value="">Use tenant default model</option>
                 {models.map((m) => (
@@ -438,7 +438,7 @@ export function AiWorkspaceSection() {
               <select
                 value={wsBehavior}
                 onChange={(e) => setWsBehavior(e.target.value as BehaviorMode)}
-                className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
+                className="h-9 w-full rounded-none border border-border bg-background px-3 text-xs text-foreground"
               >
                 <option value="grounded_only">Grounded only (default)</option>
                 <option value="abstain_if_insufficient">Abstain if insufficient</option>
@@ -451,7 +451,7 @@ export function AiWorkspaceSection() {
                 <select
                   value={wsMode}
                   onChange={(e) => setWsMode(e.target.value as RetrievalMode)}
-                  className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
+                  className="h-9 w-full rounded-none border border-border bg-background px-3 text-xs text-foreground"
                 >
                   <option value="hybrid">Hybrid</option>
                   <option value="keyword">Keyword (BM25)</option>
@@ -466,7 +466,7 @@ export function AiWorkspaceSection() {
                   max={25}
                   value={wsTopK}
                   onChange={(e) => setWsTopK(Number(e.target.value) || 8)}
-                  className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                  className="h-9 w-full rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground"
                 />
               </label>
             </div>
@@ -484,7 +484,7 @@ export function AiWorkspaceSection() {
                   <label
                     key={sp.spaceId}
                     className={cn(
-                      'inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-xs',
+                      'inline-flex cursor-pointer items-center gap-2 rounded-none border px-3 py-1.5 text-xs',
                       wsSpaceIds.includes(sp.spaceId)
                         ? 'border-primary bg-primary/10 text-foreground'
                         : 'border-border bg-background text-muted-foreground'
@@ -512,7 +512,7 @@ export function AiWorkspaceSection() {
             </button>
             <button
               type="submit"
-              className="h-9 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap"
+              className="h-9 rounded-none bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap"
             >
               Create workspace
             </button>
@@ -521,11 +521,11 @@ export function AiWorkspaceSection() {
       )}
 
       {loading ? (
-        <div className="rounded-lg border border-border bg-card p-10 text-center text-xs text-muted-foreground">
+        <div className="rounded-none border border-border bg-card p-10 text-center text-xs text-muted-foreground">
           Loading AI Workspaces...
         </div>
       ) : workspaces.length === 0 ? (
-        <div className="rounded-lg border border-border bg-card p-12 text-center">
+        <div className="rounded-none border border-border bg-card p-12 text-center">
           <MessageSquare className="mx-auto size-6 text-muted-foreground" />
           <p className="mt-2 text-sm font-medium text-foreground">No AI Workspaces configured</p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -536,7 +536,7 @@ export function AiWorkspaceSection() {
         <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
           {/* Sidebar: workspace switcher & conversations */}
           <div className="space-y-4">
-            <div className="rounded-lg border border-border bg-card p-3 space-y-2">
+            <div className="rounded-none border border-border bg-card p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                   Workspace
@@ -555,7 +555,7 @@ export function AiWorkspaceSection() {
               <select
                 value={selectedWsId}
                 onChange={(e) => setSelectedWsId(e.target.value)}
-                className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
+                className="h-9 w-full rounded-none border border-border bg-background px-2.5 text-xs text-foreground"
               >
                 {workspaces.map((w) => (
                   <option key={w.workspaceId} value={w.workspaceId}>
@@ -580,7 +580,7 @@ export function AiWorkspaceSection() {
               )}
             </div>
 
-            <div className="rounded-lg border border-border bg-card p-3 space-y-2">
+            <div className="rounded-none border border-border bg-card p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                   Conversations
@@ -605,7 +605,7 @@ export function AiWorkspaceSection() {
                     <div
                       key={c.conversationId}
                       className={cn(
-                        'group flex items-center justify-between rounded-md px-2 py-1.5 text-xs',
+                        'group flex items-center justify-between rounded-none px-2 py-1.5 text-xs',
                         activeConvId === c.conversationId
                           ? 'bg-primary/10 text-foreground'
                           : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
@@ -634,7 +634,7 @@ export function AiWorkspaceSection() {
           </div>
 
           {/* Main chat area */}
-          <div className="flex min-h-[540px] flex-col rounded-lg border border-border bg-card">
+          <div className="flex min-h-[540px] flex-col rounded-none border border-border bg-card">
             {revokedNotice > 0 && (
               <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
                 {revokedNotice} historical citation(s) were removed during live re-authorization because access changed or documents were excluded.
@@ -658,7 +658,7 @@ export function AiWorkspaceSection() {
                 <div
                   key={m.messageId}
                   className={cn(
-                    'rounded-lg border p-3.5 text-sm',
+                    'rounded-none border p-3.5 text-sm',
                     m.role === 'user'
                       ? 'ml-auto max-w-[85%] border-primary/30 bg-primary/10 text-foreground'
                       : 'border-border bg-background text-foreground'
@@ -705,7 +705,7 @@ export function AiWorkspaceSection() {
                             return (
                               <div
                                 key={cit.evidenceId}
-                                className="rounded-md border border-border bg-card"
+                                className="rounded-none border border-border bg-card"
                               >
                                 <button
                                   type="button"
@@ -767,7 +767,7 @@ export function AiWorkspaceSection() {
               ))}
 
               {provisionalText && (
-                <div className="rounded-lg border border-dashed border-amber-500/40 bg-background p-3.5 text-sm">
+                <div className="rounded-none border border-dashed border-amber-500/40 bg-background p-3.5 text-sm">
                   <div className="mb-1.5 font-mono text-[11px] text-amber-300">
                     Provisional stream — verifying citations on completion...
                   </div>
@@ -788,13 +788,13 @@ export function AiWorkspaceSection() {
                 onChange={(e) => setQuestion(e.target.value)}
                 disabled={streaming}
                 placeholder="Ask a question about your authorized Knowledge Spaces..."
-                className="h-10 flex-1 rounded-md border border-border bg-background px-3 text-sm text-foreground disabled:opacity-60"
+                className="h-10 flex-1 rounded-none border border-border bg-background px-3 text-sm text-foreground disabled:opacity-60"
               />
               {streaming ? (
                 <button
                   type="button"
                   onClick={() => abortRef.current?.abort()}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground whitespace-nowrap"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-none border border-border bg-background px-3 text-xs font-medium text-foreground whitespace-nowrap"
                 >
                   <Square className="size-3.5" />
                   Stop
@@ -803,7 +803,7 @@ export function AiWorkspaceSection() {
                 <button
                   type="submit"
                   disabled={!question.trim()}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap disabled:opacity-50"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-none bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap disabled:opacity-50"
                 >
                   <Send className="size-3.5" />
                   Ask

@@ -184,7 +184,7 @@ export function GieGraphSection() {
           type="button"
           onClick={() => void loadData()}
           disabled={loading}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer self-start sm:self-auto"
+          className="inline-flex h-9 items-center gap-1.5 rounded-none border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer self-start sm:self-auto"
         >
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
           <span>Refresh</span>
@@ -192,7 +192,7 @@ export function GieGraphSection() {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+        <div className="rounded-none border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
           {error}
         </div>
       )}
@@ -242,7 +242,7 @@ export function GieGraphSection() {
         <GieLoadingCard label="Loading knowledge graph..." />
       ) : tab === 'explore' ? (
         <div className="space-y-4">
-          <div className="rounded-xl border border-border bg-card p-4 shadow-subtle flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="rounded-none border border-border bg-card p-4 shadow-subtle flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1 space-y-1">
               <label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                 Start Entity
@@ -250,7 +250,7 @@ export function GieGraphSection() {
               <select
                 value={selectedEntityId}
                 onChange={(e) => setSelectedEntityId(e.target.value)}
-                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+                className="h-9 w-full rounded-none border border-border bg-background px-3 text-xs text-foreground"
               >
                 {entities.length === 0 ? (
                   <option value="">No entities available</option>
@@ -268,7 +268,7 @@ export function GieGraphSection() {
                 type="button"
                 disabled={!selectedEntityId || exploreBusy}
                 onClick={() => void handleInspectEntity(selectedEntityId)}
-                className="inline-flex h-9 items-center rounded-lg border border-border bg-card px-3.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer disabled:opacity-50"
+                className="inline-flex h-9 items-center rounded-none border border-border bg-card px-3.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer disabled:opacity-50"
               >
                 Load Relationships
               </button>
@@ -276,14 +276,14 @@ export function GieGraphSection() {
                 type="button"
                 disabled={!selectedEntityId || exploreBusy}
                 onClick={() => void handleTraverse()}
-                className="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer disabled:opacity-50"
+                className="inline-flex h-9 items-center rounded-none bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer disabled:opacity-50"
               >
                 Traverse (depth 2)
               </button>
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-card shadow-subtle overflow-hidden">
+          <div className="rounded-none border border-border bg-card shadow-subtle overflow-hidden">
             <div className="border-b border-border px-4 py-2.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               Relationships ({relationships.length})
             </div>
@@ -326,7 +326,7 @@ export function GieGraphSection() {
           </div>
 
           {traversal && (
-            <div className="rounded-xl border border-border bg-card p-4 shadow-subtle space-y-2">
+            <div className="rounded-none border border-border bg-card p-4 shadow-subtle space-y-2">
               <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                 <span>Traversal Result</span>
                 <span>
@@ -335,14 +335,14 @@ export function GieGraphSection() {
                   {traversal.truncated ? ' (truncated)' : ''}
                 </span>
               </div>
-              <pre className="max-h-64 overflow-auto rounded-lg border border-border bg-secondary/40 p-3 font-mono text-[11px] text-foreground">
+              <pre className="max-h-64 overflow-auto rounded-none border border-border bg-secondary/40 p-3 font-mono text-[11px] text-foreground">
                 {JSON.stringify(traversal, null, 2)}
               </pre>
             </div>
           )}
         </div>
       ) : tab === 'candidates' ? (
-        <div className="rounded-xl border border-border bg-card shadow-subtle overflow-hidden">
+        <div className="rounded-none border border-border bg-card shadow-subtle overflow-hidden">
           {candidates.length === 0 ? (
             <div className="p-8 text-center text-xs text-muted-foreground">
               No extracted relationship candidates yet.
@@ -385,12 +385,12 @@ export function GieGraphSection() {
       ) : (
         <div className="space-y-3">
           {reviews.length === 0 ? (
-            <div className="rounded-xl border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-subtle">
+            <div className="rounded-none border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-subtle">
               No relationship reviews pending.
             </div>
           ) : (
             reviews.map((rev) => (
-              <div key={rev.reviewId} className="rounded-xl border border-border bg-card p-4 shadow-subtle space-y-1">
+              <div key={rev.reviewId} className="rounded-none border border-border bg-card p-4 shadow-subtle space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                     {rev.reviewKind}

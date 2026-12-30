@@ -149,7 +149,7 @@ export function CommercialAdminSection() {
         <button
           type="button"
           onClick={() => void loadAdminConsole()}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
         >
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
           <span>Refresh</span>
@@ -157,19 +157,19 @@ export function CommercialAdminSection() {
       </div>
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">
+        <div className="flex items-start gap-2.5 rounded-none border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">
           <ShieldAlert className="mt-0.5 size-4 shrink-0 text-red-700" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950">
+        <div className="rounded-none border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950">
           {notice}
         </div>
       )}
 
       {/* Payment Providers Config Matrix (Zero Secrets) */}
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-none border border-border bg-card p-6">
         <h3 className="font-display text-sm font-semibold text-foreground mb-3">
           Payment Provider Configuration Status
         </h3>
@@ -202,7 +202,7 @@ export function CommercialAdminSection() {
       </div>
 
       {/* Organizations & Subscription Lifecycle */}
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-none border border-border bg-card p-6">
         <h3 className="font-display text-sm font-semibold text-foreground mb-3">
           Customer Organizations &amp; Quotas
         </h3>
@@ -271,7 +271,7 @@ export function CommercialAdminSection() {
 
       {/* Audited Quota Override & Adjustments */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <form onSubmit={handleSaveOverride} className="rounded-xl border border-border bg-card p-6 space-y-3">
+        <form onSubmit={handleSaveOverride} className="rounded-none border border-border bg-card p-6 space-y-3">
           <h3 className="font-display text-sm font-semibold text-foreground">
             Quota &amp; Spending Limit Override
           </h3>
@@ -282,21 +282,21 @@ export function CommercialAdminSection() {
               value={overrideOrgId}
               onChange={(e) => setOverrideOrgId(e.target.value)}
               placeholder="org_..."
-              className="rounded-lg border border-border bg-card px-3 py-2"
+              className="rounded-none border border-border bg-card px-3 py-2"
             />
             <input
               type="number"
               value={overrideReqLimit}
               onChange={(e) => setOverrideReqLimit(e.target.value)}
               placeholder="Monthly Request Limit"
-              className="rounded-lg border border-border bg-card px-3 py-2 tabular-nums"
+              className="rounded-none border border-border bg-card px-3 py-2 tabular-nums"
             />
             <input
               type="number"
               value={overrideSpendCapCents}
               onChange={(e) => setOverrideSpendCapCents(e.target.value)}
               placeholder="Spend Cap (cents)"
-              className="rounded-lg border border-border bg-card px-3 py-2 tabular-nums"
+              className="rounded-none border border-border bg-card px-3 py-2 tabular-nums"
             />
             <input
               type="text"
@@ -304,7 +304,7 @@ export function CommercialAdminSection() {
               value={overrideReason}
               onChange={(e) => setOverrideReason(e.target.value)}
               placeholder="Required audit reason"
-              className="rounded-lg border border-border bg-card px-3 py-2"
+              className="rounded-none border border-border bg-card px-3 py-2"
             />
           </div>
           <Button type="submit" className="cursor-pointer">
@@ -312,7 +312,7 @@ export function CommercialAdminSection() {
           </Button>
         </form>
 
-        <form onSubmit={handleCreateAdjustment} className="rounded-xl border border-border bg-card p-6 space-y-3">
+        <form onSubmit={handleCreateAdjustment} className="rounded-none border border-border bg-card p-6 space-y-3">
           <h3 className="font-display text-sm font-semibold text-foreground">
             Credits, Waivers &amp; Refund Adjustments
           </h3>
@@ -323,12 +323,12 @@ export function CommercialAdminSection() {
               value={adjOrgId}
               onChange={(e) => setAdjOrgId(e.target.value)}
               placeholder="org_..."
-              className="rounded-lg border border-border bg-card px-3 py-2"
+              className="rounded-none border border-border bg-card px-3 py-2"
             />
             <select
               value={adjType}
               onChange={(e) => setAdjType(e.target.value as any)}
-              className="rounded-lg border border-border bg-card px-3 py-2"
+              className="rounded-none border border-border bg-card px-3 py-2"
             >
               <option value="credit">credit</option>
               <option value="waiver">waiver</option>
@@ -341,7 +341,7 @@ export function CommercialAdminSection() {
               value={adjAmountCents}
               onChange={(e) => setAdjAmountCents(e.target.value)}
               placeholder="Amount (cents)"
-              className="rounded-lg border border-border bg-card px-3 py-2 tabular-nums"
+              className="rounded-none border border-border bg-card px-3 py-2 tabular-nums"
             />
             <input
               type="text"
@@ -349,7 +349,7 @@ export function CommercialAdminSection() {
               value={adjReason}
               onChange={(e) => setAdjReason(e.target.value)}
               placeholder="Required adjustment reason"
-              className="rounded-lg border border-border bg-card px-3 py-2"
+              className="rounded-none border border-border bg-card px-3 py-2"
             />
           </div>
           <Button type="submit" className="cursor-pointer">
@@ -359,7 +359,7 @@ export function CommercialAdminSection() {
       </div>
 
       {/* Configurable Plans Summary */}
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-none border border-border bg-card p-6">
         <h3 className="font-display text-sm font-semibold text-foreground mb-3">
           Database-Driven Plan Templates ({plans.length})
         </h3>
@@ -394,7 +394,7 @@ export function CommercialAdminSection() {
 
       {/* Payment Webhook Events & Tenant Support Diagnostics */}
       {paymentEvents.length > 0 && (
-        <div className="rounded-xl border border-border bg-card p-6">
+        <div className="rounded-none border border-border bg-card p-6">
           <h3 className="font-display text-sm font-semibold text-foreground mb-3">
             Payment &amp; Failed Webhook Events
           </h3>
@@ -428,7 +428,7 @@ export function CommercialAdminSection() {
       )}
 
       {(consoleFunnel || studioFunnel || errorBudget) && (
-        <div className="rounded-xl border border-border bg-card p-6 space-y-4">
+        <div className="rounded-none border border-border bg-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-sm font-semibold text-foreground">
               Activation &amp; Error Budget
@@ -443,7 +443,7 @@ export function CommercialAdminSection() {
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {consoleFunnel && (
-              <div className="rounded-lg border border-border/70 bg-secondary/20 p-4">
+              <div className="rounded-none border border-border/70 bg-secondary/20 p-4">
                 <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Agent Console Funnel
                 </div>
@@ -458,7 +458,7 @@ export function CommercialAdminSection() {
               </div>
             )}
             {studioFunnel && (
-              <div className="rounded-lg border border-border/70 bg-secondary/20 p-4">
+              <div className="rounded-none border border-border/70 bg-secondary/20 p-4">
                 <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Model Studio Funnel
                 </div>
@@ -477,7 +477,7 @@ export function CommercialAdminSection() {
       )}
 
       {selectedOrgDiag && (
-        <div className="rounded-xl border border-border bg-card p-6 space-y-2">
+        <div className="rounded-none border border-border bg-card p-6 space-y-2">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-sm font-semibold text-foreground">
               Secret-Free Tenant Diagnostics ({selectedOrgDiag.orgId})
@@ -490,7 +490,7 @@ export function CommercialAdminSection() {
               Close
             </button>
           </div>
-          <pre className="max-h-80 overflow-auto rounded-lg border border-[#1B2438] bg-[#060913] p-4 font-mono text-[11px] text-slate-100">
+          <pre className="max-h-80 overflow-auto rounded-none border border-oz-white/15 bg-oz-ink p-4 font-mono text-[11px] text-slate-100">
             {JSON.stringify(selectedOrgDiag, null, 2)}
           </pre>
         </div>

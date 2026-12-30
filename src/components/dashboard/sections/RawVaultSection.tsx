@@ -410,7 +410,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
       </div>
 
       {/* Upload Dropzone & Version Lineage Controls */}
-      <div className="rounded-xl border border-border bg-card p-5 shadow-subtle space-y-4">
+      <div className="rounded-none border border-border bg-card p-5 shadow-subtle space-y-4">
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -432,7 +432,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
             }
           }}
           className={cn(
-            'flex flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-8 text-center transition-colors cursor-pointer',
+            'flex flex-col items-center justify-center rounded-none border-2 border-dashed px-6 py-8 text-center transition-colors cursor-pointer',
             dragActive
               ? 'border-brand-accent bg-indigo-50/40'
               : 'border-border bg-secondary/25 hover:border-slate-400 hover:bg-secondary/45',
@@ -448,7 +448,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
               capabilities?.supportedExtensions?.map((ext) => `.${ext}`).join(',') || undefined
             }
           />
-          <div className="flex size-10 items-center justify-center rounded-lg border border-border bg-card shadow-subtle">
+          <div className="flex size-10 items-center justify-center rounded-none border border-border bg-card shadow-subtle">
             {uploading ? (
               <RefreshCw className="size-4 animate-spin text-brand-accent" />
             ) : (
@@ -474,7 +474,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
               value={sourceTypeInput}
               onChange={(e) => setSourceTypeInput(e.target.value)}
               placeholder="upload"
-              className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+              className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
             />
           </div>
           <div className="sm:col-span-2">
@@ -486,7 +486,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
               value={sourceIdInput}
               onChange={(e) => setSourceIdInput(e.target.value)}
               placeholder="e.g. policy-handbook-q4 (leave blank for standalone upload)"
-              className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+              className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
             />
           </div>
         </div>
@@ -495,7 +495,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
           <div
             role="status"
             className={cn(
-              'flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-xs',
+              'flex items-start justify-between gap-3 rounded-none border px-4 py-3 text-xs',
               uploadNotice.kind === 'success'
                 ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
                 : 'border-rose-200 bg-rose-50/70 text-rose-950'
@@ -523,7 +523,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
 
       {/* Async Ingestion Jobs (visible when async ingest is enabled or jobs exist) */}
       {(jobsEnabled || jobs.length > 0) && (
-        <div className="rounded-xl border border-border bg-card shadow-subtle overflow-hidden">
+        <div className="rounded-none border border-border bg-card shadow-subtle overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3">
             <div className="flex items-center gap-2">
               <Clock className="size-4 text-brand-accent" />
@@ -540,7 +540,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
               type="button"
               onClick={() => void loadJobs(false)}
               disabled={jobsLoading}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-none border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={cn('size-3', jobsLoading && 'animate-spin')} />
               <span>Refresh</span>
@@ -616,7 +616,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search filename or source ID..."
-            className="h-9 w-full rounded-lg border border-border bg-card pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:outline-none"
+            className="h-9 w-full rounded-none border border-border bg-card pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:outline-none"
           />
         </div>
 
@@ -625,7 +625,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
             aria-label="Filter by format category"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="h-9 rounded-lg border border-border bg-card px-2.5 text-xs text-foreground focus:border-brand-accent focus:outline-none"
+            className="h-9 rounded-none border border-border bg-card px-2.5 text-xs text-foreground focus:border-brand-accent focus:outline-none"
           >
             {CATEGORY_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -640,7 +640,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
             onChange={(e) =>
               setStatusFilter(e.target.value as 'active' | 'archived' | 'all')
             }
-            className="h-9 rounded-lg border border-border bg-card px-2.5 text-xs text-foreground focus:border-brand-accent focus:outline-none"
+            className="h-9 rounded-none border border-border bg-card px-2.5 text-xs text-foreground focus:border-brand-accent focus:outline-none"
           >
             <option value="active">Active</option>
             <option value="archived">Archived</option>
@@ -651,7 +651,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
             type="button"
             onClick={() => void loadArtifacts()}
             disabled={loading}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-none border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
             <span>Refresh</span>
@@ -660,7 +660,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+        <div className="flex items-center gap-2 rounded-none border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
           <AlertTriangle className="size-4 shrink-0 text-rose-600" />
           <span>{error}</span>
         </div>
@@ -670,7 +670,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
       <div className={cn('grid gap-6', selectedArtifact ? 'lg:grid-cols-12' : 'grid-cols-1')}>
         <div
           className={cn(
-            'rounded-xl border border-border bg-card shadow-subtle overflow-hidden',
+            'rounded-none border border-border bg-card shadow-subtle overflow-hidden',
             selectedArtifact ? 'lg:col-span-7' : 'col-span-1'
           )}
         >
@@ -766,7 +766,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
 
         {/* Right Inspector Drawer */}
         {selectedArtifact && (
-          <div className="lg:col-span-5 rounded-xl border border-border bg-card p-5 shadow-subtle space-y-5 self-start">
+          <div className="lg:col-span-5 rounded-none border border-border bg-card p-5 shadow-subtle space-y-5 self-start">
             <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
               <div className="min-w-0">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -788,7 +788,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
                   setPendingAction(null);
                 }}
                 aria-label="Close inspector"
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+                className="rounded-none p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -860,7 +860,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
                   Loading versions…
                 </div>
               ) : (
-                <div className="divide-y divide-border rounded-lg border border-border">
+                <div className="divide-y divide-border rounded-none border border-border">
                   {versions.map((ver) => (
                     <div
                       key={ver.versionId}
@@ -899,7 +899,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
             {/* Archive / Delete Controls */}
             <div className="border-t border-border pt-4 space-y-3">
               {pendingAction && pendingAction.artifactId === selectedArtifact.artifactId ? (
-                <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs space-y-2.5">
+                <div className="rounded-none border border-rose-200 bg-rose-50/70 p-3 text-xs space-y-2.5">
                   <p className="font-medium text-rose-950">
                     {pendingAction.mode === 'archive'
                       ? 'Archive this artifact? All immutable versions and blobs remain intact.'
@@ -910,7 +910,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
                       type="button"
                       disabled={actionBusy}
                       onClick={() => void handleConfirmDeleteOrArchive()}
-                      className="inline-flex h-8 items-center rounded-lg bg-rose-700 px-3 text-xs font-medium text-white hover:bg-rose-800 cursor-pointer disabled:opacity-50"
+                      className="inline-flex h-8 items-center rounded-none bg-rose-700 px-3 text-xs font-medium text-white hover:bg-rose-800 cursor-pointer disabled:opacity-50"
                     >
                       {actionBusy ? 'Working…' : 'Confirm'}
                     </button>
@@ -918,7 +918,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
                       type="button"
                       disabled={actionBusy}
                       onClick={() => setPendingAction(null)}
-                      className="inline-flex h-8 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+                      className="inline-flex h-8 items-center rounded-none border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -935,7 +935,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
                           mode: 'archive',
                         })
                       }
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-none border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
                     >
                       <Archive className="size-3.5" />
                       <span>Archive</span>
@@ -954,7 +954,7 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
                         mode: 'delete',
                       })
                     }
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-3 text-xs font-medium text-rose-800 hover:bg-rose-100 cursor-pointer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-none border border-rose-200 bg-rose-50/70 px-3 text-xs font-medium text-rose-800 hover:bg-rose-100 cursor-pointer"
                   >
                     <Trash2 className="size-3.5" />
                     <span>Delete</span>

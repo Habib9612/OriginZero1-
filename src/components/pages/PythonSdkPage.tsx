@@ -1,8 +1,9 @@
-import { ArrowRight, Check, Copy, Terminal } from 'lucide-react';
+import { Terminal } from 'lucide-react';
 import { useState } from 'react';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
+import { PageHero, PageSection, SectionReveal } from '@/src/components/shared/page';
 
 export function PythonSdkPage() {
   const { navigate } = useCustomerAuth();
@@ -17,51 +18,47 @@ export function PythonSdkPage() {
   };
 
   return (
-    <div className="oz-marketing min-h-screen bg-[#FAFAFA] text-[#101116]">
+    <div className="oz-marketing min-h-screen bg-oz-white text-oz-ink">
       <SiteHeader />
-      <main id="main-content" className="py-12 sm:py-16">
-        <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-          <div className="flex items-center gap-2 text-xs font-mono text-[#56585D]">
-            <a href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }} className="hover:text-[#101116]">Home</a>
-            <span>/</span>
-            <span className="text-[#101116] font-medium">Developers</span>
-            <span>/</span>
-            <span className="text-blue-600 font-medium">Python SDK</span>
-          </div>
-
-          <div className="mt-8 max-w-[800px]">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-blue-600">
-              Official Python 3 Client
-            </p>
-            <h1 className="mt-3 text-[clamp(2.4rem,4.5vw,3.8rem)] leading-[1.08] font-semibold tracking-[-0.035em] text-[#101116] [text-wrap:balance]">
-              OriginZero Python SDK
-            </h1>
-            <p className="mt-6 text-lg leading-relaxed text-[#56585D]">
-              A lightweight, zero-dependency Python 3.9+ library built for autonomous agents, PyTorch/HuggingFace fine-tuning workflows, LangChain, and synthetic dataset generation.
-            </p>
-
-            <div className="mt-8 flex items-center gap-3">
-              <div className="flex items-center gap-2 rounded-lg bg-[#161618] px-4 py-2.5 font-mono text-xs text-white">
-                <Terminal className="size-4 text-[#A4A4A5]" />
-                <span>{installCmd}</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="rounded-lg border border-[#101116]/20 bg-white px-3 py-2 text-xs font-medium text-[#101116] hover:bg-neutral-50 cursor-pointer"
-              >
-                {copied ? 'Copied' : 'Copy'}
-              </button>
+      <main id="main-content">
+        <PageHero
+          eyebrow="OFFICIAL PYTHON 3 CLIENT"
+          variant="violet"
+          onNavigate={navigate}
+          breadcrumbs={[
+            { label: 'Home', href: '/' },
+            { label: 'Developers' },
+            { label: 'Python SDK' },
+          ]}
+          title="OriginZero Python SDK"
+          subline="A lightweight, zero-dependency Python 3.9+ library built for autonomous agents, PyTorch/HuggingFace fine-tuning workflows, LangChain, and synthetic dataset generation."
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-h-11 items-center gap-2 rounded-none border border-oz-ink bg-oz-ink px-4 font-mono text-xs text-oz-stone">
+              <Terminal className="size-4 text-oz-lime" aria-hidden="true" />
+              <span>{installCmd}</span>
             </div>
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="min-h-11 rounded-none border border-oz-ink bg-oz-white px-4 text-xs font-semibold text-oz-ink transition-colors duration-150 hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white cursor-pointer"
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </button>
           </div>
+        </PageHero>
 
-          <div className="mt-14 space-y-10">
-            <div className="rounded-2xl border border-[#101116]/10 bg-white p-8 shadow-sm">
-              <h2 className="text-xl font-bold text-[#101116]">1. Ingest Documents into Raw Vault</h2>
-              <p className="mt-2 text-xs text-[#56585D]">
-                Upload documents directly with SHA-256 deduplication and automatic Tesseract OCR for scanned PDFs.
-              </p>
-              <pre className="mt-4 overflow-x-auto rounded-xl bg-[#161618] p-5 font-mono text-xs text-[#F2F2F4]">
+        <PageSection tone="white">
+          <div className="max-w-[920px] space-y-8">
+            <SectionReveal>
+              <div className="rounded-none border border-oz-line bg-oz-white p-6 md:p-8">
+                <h2 className="m-0 text-xl font-semibold tracking-tight text-oz-ink">
+                  1. Ingest Documents into Raw Vault
+                </h2>
+                <p className="mt-2 mb-0 text-sm text-oz-muted">
+                  Upload documents directly with SHA-256 deduplication and automatic Tesseract OCR for scanned PDFs.
+                </p>
+                <pre className="mt-4 mb-0 overflow-x-auto rounded-none border border-oz-ink bg-oz-ink p-5 font-mono text-xs leading-relaxed text-oz-stone">
 {`import os
 from originzero import OriginZeroClient
 
@@ -77,15 +74,19 @@ artifact = client.vault.upload(
 print(f"Artifact ID: {artifact.id}")
 print(f"SHA-256 Checksum: {artifact.sha256}")
 print(f"Extracted Chunks: {len(artifact.chunks)}")`}
-              </pre>
-            </div>
+                </pre>
+              </div>
+            </SectionReveal>
 
-            <div className="rounded-2xl border border-[#101116]/10 bg-white p-8 shadow-sm">
-              <h2 className="text-xl font-bold text-[#101116]">2. Generate Synthetic Datasets for Fine-Tuning</h2>
-              <p className="mt-2 text-xs text-[#56585D]">
-                Produce gold-standard multi-turn question-answer pairs and download in JSONL or Parquet for LoRA training.
-              </p>
-              <pre className="mt-4 overflow-x-auto rounded-xl bg-[#161618] p-5 font-mono text-xs text-[#F2F2F4]">
+            <SectionReveal delay={0.06}>
+              <div className="rounded-none border border-oz-line bg-oz-white p-6 md:p-8">
+                <h2 className="m-0 text-xl font-semibold tracking-tight text-oz-ink">
+                  2. Generate Synthetic Datasets for Fine-Tuning
+                </h2>
+                <p className="mt-2 mb-0 text-sm text-oz-muted">
+                  Produce gold-standard multi-turn question-answer pairs and download in JSONL or Parquet for LoRA training.
+                </p>
+                <pre className="mt-4 mb-0 overflow-x-auto rounded-none border border-oz-ink bg-oz-ink p-5 font-mono text-xs leading-relaxed text-oz-stone">
 {`# Export 1,000 synthetic reasoning pairs from a private space
 dataset = client.datasets.generate(
     space_id="spc_engineering_specs",
@@ -97,10 +98,11 @@ dataset = client.datasets.generate(
 # Download fine-tuning dataset locally
 dataset.download("./finetuning_data/domain_expert.jsonl")
 print(f"Dataset generated: {dataset.id} with {dataset.total_pairs} pairs.")`}
-              </pre>
-            </div>
+                </pre>
+              </div>
+            </SectionReveal>
           </div>
-        </div>
+        </PageSection>
       </main>
       <SiteFooter />
     </div>

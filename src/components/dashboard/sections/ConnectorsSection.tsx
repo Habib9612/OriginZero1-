@@ -440,7 +440,7 @@ export function ConnectorsSection() {
           <button
             type="button"
             onClick={() => void loadAll()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50"
           >
             <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
             Refresh
@@ -448,7 +448,7 @@ export function ConnectorsSection() {
           <button
             type="button"
             onClick={() => setShowAdd((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90"
+            className="inline-flex items-center gap-1.5 rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Connector
@@ -457,20 +457,20 @@ export function ConnectorsSection() {
       </div>
 
       {error && (
-        <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+        <div className="flex items-start gap-2 rounded-none border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
+        <div className="flex items-start gap-2 rounded-none border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{notice}</span>
         </div>
       )}
 
       {deadLetterJobs.length > 0 && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+        <div className="flex items-start gap-2 rounded-none border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
             {deadLetterJobs.length} sync job{deadLetterJobs.length === 1 ? '' : 's'} moved to dead-letter queue after exhausting retries.
@@ -480,7 +480,7 @@ export function ConnectorsSection() {
 
       {/* Add Connector Form */}
       {showAdd && selectedManifest && (
-        <form onSubmit={handleCreate} className="space-y-4 rounded-xl border border-border bg-[#F8FAFC] p-5">
+        <form onSubmit={handleCreate} className="space-y-4 rounded-none border border-border bg-oz-mist p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">Configure {selectedManifest.displayName}</h2>
             <button type="button" onClick={() => setShowAdd(false)} className="text-xs text-muted-foreground hover:text-foreground">
@@ -501,7 +501,7 @@ export function ConnectorsSection() {
                     setConfigDraft({});
                   }
                 }}
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
               >
                 {implementedCatalog.map((m) => (
                   <option key={m.provider} value={m.provider}>
@@ -519,7 +519,7 @@ export function ConnectorsSection() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Engineering Docs Sync"
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
               />
             </label>
 
@@ -528,7 +528,7 @@ export function ConnectorsSection() {
               <select
                 value={authType}
                 onChange={(e) => setAuthType(e.target.value)}
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
               >
                 {selectedManifest.authTypes.map((a) => (
                   <option key={a} value={a}>
@@ -559,7 +559,7 @@ export function ConnectorsSection() {
                     <select
                       value={String(configDraft[field.key] ?? field.options[0] ?? '')}
                       onChange={(e) => setConfigDraft((d) => ({ ...d, [field.key]: e.target.value }))}
-                      className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                      className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                     >
                       {field.options.map((opt) => (
                         <option key={opt} value={opt}>{opt}</option>
@@ -577,7 +577,7 @@ export function ConnectorsSection() {
                           [field.key]: field.type === 'number' ? Number(e.target.value) : e.target.value,
                         }))
                       }
-                      className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                      className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
                     />
                   )}
                 </label>
@@ -594,7 +594,7 @@ export function ConnectorsSection() {
                   value={dbConnStr}
                   onChange={(e) => setDbConnStr(e.target.value)}
                   placeholder="postgresql://readonly:••••@db.example.com:5432/app"
-                  className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs font-mono"
+                  className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs font-mono"
                 />
               </label>
             ) : authType !== 'none' ? (
@@ -605,7 +605,7 @@ export function ConnectorsSection() {
                   value={secretToken}
                   onChange={(e) => setSecretToken(e.target.value)}
                   placeholder="Enter credential — never displayed after save"
-                  className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs font-mono"
+                  className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs font-mono"
                 />
               </label>
             ) : null}
@@ -618,7 +618,7 @@ export function ConnectorsSection() {
                   value={webhookSecret}
                   onChange={(e) => setWebhookSecret(e.target.value)}
                   placeholder="Used to verify signed webhook deliveries"
-                  className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs font-mono"
+                  className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs font-mono"
                 />
               </label>
             )}
@@ -630,7 +630,7 @@ export function ConnectorsSection() {
               <select
                 value={syncMode}
                 onChange={(e) => setSyncMode(e.target.value as 'full' | 'incremental')}
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
               >
                 <option value="incremental">Incremental</option>
                 <option value="full">Full Sync</option>
@@ -643,7 +643,7 @@ export function ConnectorsSection() {
                 min={0}
                 value={syncIntervalSeconds}
                 onChange={(e) => setSyncIntervalSeconds(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
               />
             </label>
             <label className="space-y-1 text-xs">
@@ -651,7 +651,7 @@ export function ConnectorsSection() {
               <select
                 value={deletionPolicy}
                 onChange={(e) => setDeletionPolicy(e.target.value as ConnectorRecord['deletionPolicy'])}
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
               >
                 <option value="remove_from_spaces">Remove from Spaces (keep Vault)</option>
                 <option value="archive">Archive / Exclude</option>
@@ -664,7 +664,7 @@ export function ConnectorsSection() {
               <select
                 value={permissionPolicy}
                 onChange={(e) => setPermissionPolicy(e.target.value as ConnectorRecord['permissionPolicy'])}
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
               >
                 <option value="admin_only_if_unknown">Admin-only if ACL unknown</option>
                 <option value="sync_strict">Strict source ACL sync</option>
@@ -683,7 +683,7 @@ export function ConnectorsSection() {
                     <label
                       key={s.spaceId}
                       className={cn(
-                        'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5',
+                        'inline-flex cursor-pointer items-center gap-1.5 rounded-none border px-2.5 py-1.5',
                         checked ? 'border-indigo-300 bg-indigo-50 text-indigo-800' : 'border-border bg-white text-foreground'
                       )}
                     >
@@ -712,7 +712,7 @@ export function ConnectorsSection() {
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-lg bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
+              className="rounded-none bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50"
             >
               {submitting ? 'Saving...' : 'Save Connector'}
             </button>
@@ -724,13 +724,13 @@ export function ConnectorsSection() {
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-foreground">Configured Connections ({connectors.length})</h2>
         {connectors.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-[#F8FAFC] p-6 text-center text-xs text-muted-foreground">
+          <div className="rounded-none border border-dashed border-border bg-oz-mist p-6 text-center text-xs text-muted-foreground">
             No connectors configured yet. Select a provider from the catalog below to connect a source.
           </div>
         ) : (
           <div className="grid gap-3">
             {connectors.map((c) => (
-              <div key={c.connectorId} className="rounded-xl border border-border bg-white p-4">
+              <div key={c.connectorId} className="rounded-none border border-border bg-white p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -759,7 +759,7 @@ export function ConnectorsSection() {
                       type="button"
                       disabled={busyId === c.connectorId}
                       onClick={() => void handleTest(c.connectorId)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2.5 py-1.5 text-[11px] font-medium hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 rounded-none border border-border bg-white px-2.5 py-1.5 text-[11px] font-medium hover:bg-slate-50"
                     >
                       <Zap className="h-3 w-3" /> Test
                     </button>
@@ -767,14 +767,14 @@ export function ConnectorsSection() {
                       type="button"
                       disabled={busyId === c.connectorId || c.status === 'disconnected'}
                       onClick={() => void handleSync(c.connectorId, c.syncMode)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2.5 py-1.5 text-[11px] font-medium hover:bg-slate-50 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-none border border-border bg-white px-2.5 py-1.5 text-[11px] font-medium hover:bg-slate-50 disabled:opacity-50"
                     >
                       <RefreshCw className={cn('h-3 w-3', busyId === c.connectorId && 'animate-spin')} /> Sync Now
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveConnectorId(activeConnectorId === c.connectorId ? null : c.connectorId)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2.5 py-1.5 text-[11px] font-medium hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 rounded-none border border-border bg-white px-2.5 py-1.5 text-[11px] font-medium hover:bg-slate-50"
                     >
                       <History className="h-3 w-3" /> Inspect
                     </button>
@@ -782,7 +782,7 @@ export function ConnectorsSection() {
                       type="button"
                       disabled={busyId === c.connectorId}
                       onClick={() => void handleDisconnect(c.connectorId)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2.5 py-1.5 text-[11px] font-medium text-amber-700 hover:bg-amber-50"
+                      className="inline-flex items-center gap-1 rounded-none border border-border bg-white px-2.5 py-1.5 text-[11px] font-medium text-amber-700 hover:bg-amber-50"
                     >
                       <Unplug className="h-3 w-3" /> Disconnect
                     </button>
@@ -790,7 +790,7 @@ export function ConnectorsSection() {
                       type="button"
                       disabled={busyId === c.connectorId}
                       onClick={() => void handleDelete(c.connectorId)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2.5 py-1.5 text-[11px] font-medium text-red-600 hover:bg-red-50"
+                      className="inline-flex items-center gap-1 rounded-none border border-border bg-white px-2.5 py-1.5 text-[11px] font-medium text-red-600 hover:bg-red-50"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -806,7 +806,7 @@ export function ConnectorsSection() {
                           type="button"
                           onClick={() => setInspectorTab(tab)}
                           className={cn(
-                            'rounded-lg px-2.5 py-1 text-xs font-medium capitalize',
+                            'rounded-none px-2.5 py-1 text-xs font-medium capitalize',
                             inspectorTab === tab ? 'bg-foreground text-white' : 'bg-slate-100 text-muted-foreground hover:text-foreground'
                           )}
                         >
@@ -821,7 +821,7 @@ export function ConnectorsSection() {
                           <div className="text-muted-foreground">No sync jobs yet.</div>
                         ) : (
                           historyJobs.map((j) => (
-                            <div key={j.jobId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-[#F8FAFC] px-3 py-2">
+                            <div key={j.jobId} className="flex flex-wrap items-center justify-between gap-2 rounded-none border border-border bg-oz-mist px-3 py-2">
                               <div className="flex items-center gap-2">
                                 <span className="font-mono text-[10px] uppercase font-semibold">{j.status}</span>
                                 <span className="text-muted-foreground">
@@ -850,7 +850,7 @@ export function ConnectorsSection() {
                           <div className="text-muted-foreground">No imported resources tracked yet.</div>
                         ) : (
                           resources.map((r) => (
-                            <div key={r.id} className="flex items-center justify-between rounded-lg border border-border bg-[#F8FAFC] px-3 py-2">
+                            <div key={r.id} className="flex items-center justify-between rounded-none border border-border bg-oz-mist px-3 py-2">
                               <div className="min-w-0">
                                 <span className="font-medium text-foreground">{r.name}</span>
                                 <span className="ml-2 font-mono text-[10px] text-muted-foreground">{r.externalResourceId}</span>
@@ -868,7 +868,7 @@ export function ConnectorsSection() {
                           <div className="text-muted-foreground">No source ACL entries synced yet. Unknown ACLs fail closed under admin_only_if_unknown.</div>
                         ) : (
                           permissions.map((p) => (
-                            <div key={p.permissionId} className="flex items-center justify-between rounded-lg border border-border bg-[#F8FAFC] px-3 py-2">
+                            <div key={p.permissionId} className="flex items-center justify-between rounded-none border border-border bg-oz-mist px-3 py-2">
                               <span>{p.principalType}:{p.principalId} ({p.externalResourceId})</span>
                               <span className="font-mono text-[10px]">{p.sourceRole} → {p.mappedAccessLevel}</span>
                             </div>
@@ -895,7 +895,7 @@ export function ConnectorsSection() {
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
                 className={cn(
-                  'rounded-lg border px-2.5 py-1 text-[11px] font-medium',
+                  'rounded-none border px-2.5 py-1 text-[11px] font-medium',
                   categoryFilter === cat
                     ? 'border-foreground bg-foreground text-white'
                     : 'border-border bg-white text-muted-foreground hover:text-foreground'
@@ -928,7 +928,7 @@ export function ConnectorsSection() {
                 {items.length === 0 ? (
                   <div
                     data-testid={`connector-category-empty-${cat}`}
-                    className="rounded-xl border border-dashed border-border bg-[#F8FAFC] p-4 text-center text-xs text-muted-foreground"
+                    className="rounded-none border border-dashed border-border bg-oz-mist p-4 text-center text-xs text-muted-foreground"
                   >
                     No connectors available in {CATEGORY_LABELS[cat]} yet.
                   </div>
@@ -939,8 +939,8 @@ export function ConnectorsSection() {
                         key={item.provider}
                         data-testid={`connector-card-${item.provider}`}
                         className={cn(
-                          'flex flex-col justify-between rounded-xl border p-4',
-                          item.implemented ? 'border-border bg-white' : 'border-dashed border-border bg-[#F8FAFC]'
+                          'flex flex-col justify-between rounded-none border p-4',
+                          item.implemented ? 'border-border bg-white' : 'border-dashed border-border bg-oz-mist'
                         )}
                       >
                         <div>
@@ -984,7 +984,7 @@ export function ConnectorsSection() {
                             <button
                               type="button"
                               onClick={() => handleOpenAddFor(item)}
-                              className="rounded-lg border border-border bg-white px-2.5 py-1 font-medium text-foreground hover:bg-slate-50"
+                              className="rounded-none border border-border bg-white px-2.5 py-1 font-medium text-foreground hover:bg-slate-50"
                             >
                               Configure
                             </button>

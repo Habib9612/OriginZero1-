@@ -2,6 +2,14 @@ import { CheckCircle2, Clock, FileText, Lock, Server, ShieldCheck } from 'lucide
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
+import {
+  BentoGrid,
+  BentoItem,
+  FeatureCard,
+  PageHero,
+  PageSection,
+  SectionReveal,
+} from '@/src/components/shared/page';
 
 export function TrustPage() {
   const { navigate } = useCustomerAuth();
@@ -63,142 +71,123 @@ export function TrustPage() {
   ];
 
   return (
-    <div className="oz-marketing min-h-screen bg-[#FAFAFA] text-[#101116]">
+    <div className="oz-marketing min-h-screen bg-oz-white text-oz-ink">
       <SiteHeader />
-      <main id="main-content" className="py-12 sm:py-16">
-        <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
-          <div className="flex items-center gap-2 text-xs font-mono text-[#56585D]">
-            <a
-              href="/"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/');
-              }}
-              className="hover:text-[#101116]"
-            >
-              Home
-            </a>
-            <span>/</span>
-            <span className="font-medium text-blue-600">Trust Center</span>
-          </div>
+      <main id="main-content">
+        <PageHero
+          eyebrow="TRUST CENTER"
+          variant="violet"
+          onNavigate={navigate}
+          breadcrumbs={[
+            { label: 'Home', href: '/' },
+            { label: 'Trust Center' },
+          ]}
+          title="Plain-English security, data handling, and honest compliance status."
+          subline="Every control listed on this page maps directly to active code in the OriginZero repository. We do not claim certifications we do not hold."
+        />
 
-          <div className="mt-8 max-w-[760px]">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-blue-600">
-              Trust Center
-            </p>
-            <h1 className="mt-3 text-[clamp(2.2rem,4vw,3.4rem)] leading-[1.08] font-semibold tracking-[-0.03em] text-[#101116]">
-              Plain-English security, data handling, and honest compliance status.
-            </h1>
-            <p className="mt-4 text-base leading-relaxed text-[#56585D]">
-              Every control listed on this page maps directly to active code in the OriginZero repository. We do not claim certifications we do not hold.
-            </p>
-          </div>
+        <PageSection tone="white" eyebrow="Active Controls" title="Implemented and verified in code.">
+          <BentoGrid columns={2}>
+            {controls.map((c, idx) => (
+              <BentoItem key={c.title} span="half">
+                <SectionReveal delay={idx * 0.06} className="h-full">
+                  <FeatureCard icon={c.icon} title={c.title} description={c.summary} />
+                </SectionReveal>
+              </BentoItem>
+            ))}
+          </BentoGrid>
+        </PageSection>
 
-          <div className="mt-12 grid gap-6 sm:grid-cols-2">
-            {controls.map((c) => {
-              const Icon = c.icon;
-              return (
-                <section
-                  key={c.title}
-                  className="rounded-2xl border border-[#101116]/10 bg-white p-7 shadow-sm"
-                >
-                  <div className="flex size-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                    <Icon className="size-5" />
-                  </div>
-                  <h2 className="mt-4 text-lg font-bold text-[#101116]">{c.title}</h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[#56585D]">{c.summary}</p>
-                </section>
-              );
-            })}
-          </div>
-
-          <section className="mt-12 rounded-2xl border border-[#101116]/10 bg-white p-8 shadow-sm">
-            <h2 className="text-xl font-bold text-[#101116]">Data Retention by Plan</h2>
-            <p className="mt-1.5 text-sm text-[#56585D]">
-              Configured per subscription tier in our billing store. Sensitive query parameters and authentication headers are redacted before retrieval history is persisted.
-            </p>
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <PageSection tone="stone" eyebrow="Data Retention" title="Data Retention by Plan" description="Configured per subscription tier in our billing store. Sensitive query parameters and authentication headers are redacted before retrieval history is persisted.">
+          <SectionReveal>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               {retentionTiers.map((tier) => (
                 <div
                   key={tier.plan}
-                  className="rounded-xl border border-[#101116]/10 bg-[#FAFAFA] p-4"
+                  className="border border-oz-line bg-oz-white p-5"
                 >
-                  <div className="text-xs font-medium text-[#56585D]">{tier.plan}</div>
-                  <div className="mt-1 font-mono text-base font-semibold text-[#101116]">
+                  <div className="text-xs font-medium text-oz-muted">{tier.plan}</div>
+                  <div className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-oz-ink">
                     {tier.days}
                   </div>
                 </div>
               ))}
             </div>
-            <p className="mt-4 text-xs text-[#56585D]">
+            <p className="mt-5 mb-0 text-xs leading-relaxed text-oz-muted">
               Self-serve deletion exists today for cache invalidation (<code>POST /api/cache/invalidate</code>), session revocation, and API key revocation. Automated one-click full account export/erasure APIs are on our roadmap.
             </p>
-          </section>
+          </SectionReveal>
+        </PageSection>
 
-          <section className="mt-12 rounded-2xl border border-[#101116]/10 bg-white p-8 shadow-sm">
-            <h2 className="text-xl font-bold text-[#101116]">Compliance Roadmap</h2>
-            <p className="mt-1.5 text-sm text-[#56585D]">
-              Transparent status of security attestations and privacy programs.
-            </p>
-            <div className="mt-6 divide-y divide-[#101116]/10">
-              {roadmap.map((item) => (
-                <div key={item.label} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="max-w-[680px]">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#101116]">
-                      {item.done ? (
-                        <CheckCircle2 className="size-4 text-emerald-600" />
-                      ) : (
-                        <Clock className="size-4 text-amber-600" />
-                      )}
-                      <span>{item.label}</span>
+        <PageSection tone="white" eyebrow="Compliance Roadmap" title="Transparent status of security attestations and privacy programs.">
+          <SectionReveal>
+            <div className="border border-oz-line bg-oz-white px-6 md:px-8">
+              <div className="divide-y divide-oz-line">
+                {roadmap.map((item) => (
+                  <div key={item.label} className="flex flex-col gap-2 py-5 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="max-w-[680px]">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-oz-ink">
+                        {item.done ? (
+                          <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
+                        ) : (
+                          <Clock className="size-4 text-warning" aria-hidden="true" />
+                        )}
+                        <span>{item.label}</span>
+                      </div>
+                      <p className="mt-1.5 mb-0 text-xs leading-relaxed text-oz-muted">{item.detail}</p>
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[#56585D]">{item.detail}</p>
+                    <span className="shrink-0 font-mono text-xs font-semibold text-oz-indigo">
+                      {item.status}
+                    </span>
                   </div>
-                  <span className="shrink-0 font-mono text-xs font-medium text-[#56585D]">
-                    {item.status}
-                  </span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </section>
+          </SectionReveal>
+        </PageSection>
 
-          <section className="mt-12 rounded-2xl border border-[#101116]/10 bg-white p-8 shadow-sm">
-            <h2 className="text-xl font-bold text-[#101116]">Responsible Disclosure & DSR Contact</h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#56585D]">
-              Report security vulnerabilities or submit GDPR data subject requests to{' '}
-              <a
-                href="mailto:engineering@originzero.dev"
-                className="font-medium text-blue-600 hover:underline"
-              >
-                engineering@originzero.dev
-              </a>
-              . Detailed technical references are published in <code>docs/SECURITY.md</code>,{' '}
-              <code>docs/DATA_HANDLING.md</code>, and <code>docs/COMPLIANCE_ROADMAP.md</code>.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <a
-                href="/resources/security"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('/resources/security');
-                }}
-                className="inline-flex items-center rounded-lg border border-[#101116]/15 bg-white px-4 py-2 text-xs font-semibold text-[#101116] hover:bg-neutral-50"
-              >
-                View Security Overview
-              </a>
-              <a
-                href="/privacy"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('/privacy');
-                }}
-                className="inline-flex items-center rounded-lg border border-[#101116]/15 bg-white px-4 py-2 text-xs font-semibold text-[#101116] hover:bg-neutral-50"
-              >
-                Privacy Policy
-              </a>
+        <PageSection tone="stone" innerClassName="py-12 md:py-16">
+          <SectionReveal>
+            <div className="border border-oz-line bg-oz-white p-6 md:p-8">
+              <h2 className="m-0 text-xl font-semibold tracking-tight text-oz-ink">
+                Responsible Disclosure &amp; DSR Contact
+              </h2>
+              <p className="mt-2 mb-0 text-sm leading-relaxed text-oz-muted">
+                Report security vulnerabilities or submit GDPR data subject requests to{' '}
+                <a
+                  href="mailto:engineering@originzero.dev"
+                  className="font-semibold text-oz-indigo hover:underline"
+                >
+                  engineering@originzero.dev
+                </a>
+                . Detailed technical references are published in <code>docs/SECURITY.md</code>,{' '}
+                <code>docs/DATA_HANDLING.md</code>, and <code>docs/COMPLIANCE_ROADMAP.md</code>.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <a
+                  href="/resources/security"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/resources/security');
+                  }}
+                  className="inline-flex min-h-11 items-center rounded-none border border-oz-ink bg-oz-white px-5 text-xs font-semibold text-oz-ink transition-colors duration-150 hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+                >
+                  View Security Overview
+                </a>
+                <a
+                  href="/privacy"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/privacy');
+                  }}
+                  className="inline-flex min-h-11 items-center rounded-none border border-oz-ink bg-oz-white px-5 text-xs font-semibold text-oz-ink transition-colors duration-150 hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+                >
+                  Privacy Policy
+                </a>
+              </div>
             </div>
-          </section>
-        </div>
+          </SectionReveal>
+        </PageSection>
       </main>
       <SiteFooter />
     </div>

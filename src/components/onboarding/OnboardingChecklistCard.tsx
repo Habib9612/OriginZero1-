@@ -51,15 +51,15 @@ export function OnboardingChecklistCard({
   return (
     <section
       aria-label="Workspace Onboarding Progress"
-      className="rounded-xl border border-border bg-card p-5"
+      className="rounded-none border border-oz-line bg-oz-white p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-oz-line">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-3">
-            <h3 className="font-display text-sm font-semibold text-foreground">
+            <h3 className="font-display text-sm font-semibold text-oz-ink">
               Customer Onboarding &amp; Activation
             </h3>
-            <span className="font-mono text-xs tabular-nums text-brand-accent font-semibold">
+            <span className="font-mono text-xs tabular-nums text-oz-indigo font-semibold">
               {state.completedCount}/{state.totalSteps} steps ({state.progressPct}%)
             </span>
             <span
@@ -71,9 +71,9 @@ export function OnboardingChecklistCard({
               {state.activated ? 'Activated (first API request completed)' : 'Awaiting first successful API request'}
             </span>
           </div>
-          <div className="h-1.5 w-full max-w-md overflow-hidden rounded-full bg-secondary">
+          <div className="h-1.5 w-full max-w-md overflow-hidden bg-oz-stone">
             <div
-              className="h-full bg-brand-accent transition-all"
+              className="h-full bg-oz-indigo transition-all"
               style={{ width: `${Math.max(4, state.progressPct)}%` }}
             />
           </div>
@@ -84,7 +84,7 @@ export function OnboardingChecklistCard({
             <button
               type="button"
               onClick={onResumeWizard}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-primary px-3 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-none bg-oz-indigo px-3.5 py-1 text-xs font-semibold text-oz-white hover:bg-oz-indigo-hover cursor-pointer whitespace-nowrap transition-colors"
             >
               <span>Guided Wizard</span>
               <ArrowRight className="size-3.5" />
@@ -93,7 +93,7 @@ export function OnboardingChecklistCard({
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="inline-flex min-h-[34px] items-center rounded-lg border border-border bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+            className="inline-flex min-h-[36px] items-center rounded-none border border-oz-ink bg-oz-white px-3.5 py-1 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white cursor-pointer transition-colors"
           >
             {collapsed ? 'Show Steps' : 'Hide Steps'}
           </button>

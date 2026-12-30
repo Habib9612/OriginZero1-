@@ -185,24 +185,24 @@ export function ModelIntelligenceOverviewSection({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-blue-600">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-oz-indigo">
               AI Infrastructure Hub
             </span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#101116]">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-oz-ink">
             AI Model Intelligence Hub
           </h1>
-          <p className="mt-1 text-xs text-[#56585D]">
+          <p className="mt-1 text-xs text-oz-muted">
             Manage private data ingestion, Knowledge Spaces, hybrid retrieval, BYOM inference, and model fine-tuning datasets.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => void fetchData()}
             disabled={loading}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#101116]/15 bg-white px-3.5 text-xs font-medium text-[#101116] hover:bg-neutral-50 disabled:opacity-50 cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3.5 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white disabled:opacity-50 cursor-pointer transition-colors"
           >
             <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
             <span>Refresh Telemetry</span>
@@ -210,7 +210,7 @@ export function ModelIntelligenceOverviewSection({
           <button
             type="button"
             onClick={() => onNavigateSection('workspace')}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#101116] px-4 text-xs font-medium text-white hover:opacity-90 cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none bg-oz-ink px-4 text-xs font-semibold text-oz-lime hover:bg-oz-indigo hover:text-oz-white cursor-pointer transition-colors"
           >
             <MessageSquare className="size-3.5" />
             <span>Open Grounded Workspace</span>
@@ -219,74 +219,82 @@ export function ModelIntelligenceOverviewSection({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-900">
+        <div className="rounded-none border border-red-300 bg-red-50 p-4 text-xs text-red-900">
           {error}
         </div>
       )}
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-[#101116]/10 bg-white p-5 shadow-sm">
+        <div className="rounded-none border border-oz-line bg-oz-white p-5 transition-colors hover:border-oz-indigo">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#56585D]">Connected Sources</span>
-            <Plug className="size-4 text-blue-600" />
+            <span className="text-xs font-medium text-oz-muted">Connected Sources</span>
+            <span className="flex size-7 items-center justify-center rounded-none border border-oz-violet bg-oz-stone text-oz-indigo">
+              <Plug className="size-4" />
+            </span>
           </div>
-          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-[#101116]">
+          <div className="mt-3 font-mono text-2xl font-semibold tabular-nums text-oz-ink">
             {live.connectedDataSources}
           </div>
-          <p className="mt-1 text-[11px] text-[#56585D]">
+          <p className="mt-1 text-[11px] text-oz-muted">
             Notion, Slack, Drive, GitHub &amp; Postgres
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#101116]/10 bg-white p-5 shadow-sm">
+        <div className="rounded-none border border-oz-line bg-oz-white p-5 transition-colors hover:border-oz-indigo">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#56585D]">Vault Artifacts</span>
-            <Archive className="size-4 text-emerald-600" />
+            <span className="text-xs font-medium text-oz-muted">Vault Artifacts</span>
+            <span className="flex size-7 items-center justify-center rounded-none border border-oz-violet bg-oz-stone text-oz-indigo">
+              <Archive className="size-4" />
+            </span>
           </div>
-          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-[#101116]">
+          <div className="mt-3 font-mono text-2xl font-semibold tabular-nums text-oz-ink">
             {live.indexedVaultArtifacts}
           </div>
-          <p className="mt-1 text-[11px] text-[#56585D]">
+          <p className="mt-1 text-[11px] text-oz-muted">
             Storage: <span className="font-mono">{formatStorage(live.vaultStorageBytes)}</span> (SHA-256)
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#101116]/10 bg-white p-5 shadow-sm">
+        <div className="rounded-none border border-oz-line bg-oz-white p-5 transition-colors hover:border-oz-indigo">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#56585D]">Governed Spaces</span>
-            <FolderLock className="size-4 text-purple-600" />
+            <span className="text-xs font-medium text-oz-muted">Governed Spaces</span>
+            <span className="flex size-7 items-center justify-center rounded-none border border-oz-violet bg-oz-stone text-oz-indigo">
+              <FolderLock className="size-4" />
+            </span>
           </div>
-          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-[#101116]">
+          <div className="mt-3 font-mono text-2xl font-semibold tabular-nums text-oz-ink">
             {live.knowledgeSpaces}
           </div>
-          <p className="mt-1 text-[11px] text-[#56585D]">
+          <p className="mt-1 text-[11px] text-oz-muted">
             RBAC + automated PII redaction
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#101116]/10 bg-white p-5 shadow-sm">
+        <div className="rounded-none border border-oz-line bg-oz-white p-5 transition-colors hover:border-oz-indigo">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#56585D]">Grounded Inferences</span>
-            <CheckCircle2 className="size-4 text-emerald-600" />
+            <span className="text-xs font-medium text-oz-muted">Grounded Inferences</span>
+            <span className="flex size-7 items-center justify-center rounded-none border border-oz-lime bg-oz-ink text-oz-lime">
+              <CheckCircle2 className="size-4" />
+            </span>
           </div>
-          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-[#101116]">
+          <div className="mt-3 font-mono text-2xl font-semibold tabular-nums text-oz-ink">
             {live.groundedMessages || observability.totalGroundedInferences}
           </div>
-          <p className="mt-1 text-[11px] text-[#56585D]">
+          <p className="mt-1 text-[11px] text-oz-muted">
             Pass rate: <span className="font-mono text-emerald-700">{(observability.evalPassRate * 100).toFixed(1)}%</span>
           </p>
         </div>
       </div>
 
       {/* End-to-End Visual Pipeline */}
-      <div className="rounded-2xl border border-[#101116]/10 bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between border-b border-[#101116]/8 pb-4">
+      <div className="rounded-none border border-oz-line bg-oz-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-oz-line pb-4">
           <div>
-            <h2 className="text-base font-bold text-[#101116]">
+            <h2 className="text-base font-semibold text-oz-ink">
               Continuous Model Intelligence Pipeline
             </h2>
-            <p className="mt-0.5 text-xs text-[#56585D]">
+            <p className="mt-0.5 text-xs text-oz-muted">
               Click on any stage to inspect or manage its live configuration.
             </p>
           </div>
@@ -304,34 +312,34 @@ export function ModelIntelligenceOverviewSection({
                 key={stage.id}
                 type="button"
                 onClick={() => onNavigateSection(stage.id)}
-                className="group flex flex-col justify-between rounded-xl border border-[#101116]/10 bg-[#FAFAFA] p-4 text-left transition-all hover:border-[#101116]/30 hover:bg-white hover:shadow-md cursor-pointer"
+                className="group flex flex-col justify-between rounded-none border border-oz-line bg-oz-mist p-4 text-left transition-all hover:-translate-y-0.5 hover:border-oz-indigo hover:bg-oz-white cursor-pointer"
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <div className="flex size-7 items-center justify-center rounded-lg bg-white border border-[#101116]/10 text-blue-600">
+                    <div className="flex size-7 items-center justify-center rounded-none bg-oz-stone border border-oz-violet text-oz-indigo">
                       <Icon className="size-3.5" />
                     </div>
-                    <ArrowRight className="size-3 text-[#56585D] opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <ArrowRight className="size-3 text-oz-indigo opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
-                  <h3 className="mt-3 text-xs font-bold text-[#101116] group-hover:text-blue-600">
+                  <h3 className="mt-3 text-xs font-semibold text-oz-ink group-hover:text-oz-indigo">
                     {stage.label}
                   </h3>
-                  <div className="mt-1 font-mono text-[11px] font-semibold text-[#101116]">
+                  <div className="mt-1 font-mono text-[11px] font-semibold text-oz-ink">
                     {stage.count}
                   </div>
-                  <p className="mt-1 text-[10px] leading-tight text-[#56585D]">
+                  <p className="mt-1 text-[10px] leading-tight text-oz-muted">
                     {stage.desc}
                   </p>
                 </div>
 
-                <div className="mt-4 pt-2 border-t border-[#101116]/5 flex items-center gap-1.5">
+                <div className="mt-4 pt-2 border-t border-oz-line flex items-center gap-1.5">
                   <span
                     className={cn(
                       'size-1.5 rounded-full',
                       stage.status === 'warning' ? 'bg-amber-500' : 'bg-emerald-500'
                     )}
                   />
-                  <span className="text-[10px] font-mono capitalize text-[#56585D]">
+                  <span className="text-[10px] font-mono capitalize text-oz-muted">
                     {stage.status}
                   </span>
                 </div>
@@ -343,24 +351,24 @@ export function ModelIntelligenceOverviewSection({
 
       {/* Operational Highlights & Shortcuts */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-[#101116]/10 bg-white p-6 shadow-sm">
+        <div className="rounded-none border border-oz-line bg-oz-white p-6">
           <div className="flex items-center gap-2">
-            <Layers className="size-4 text-blue-600" />
-            <h3 className="text-sm font-bold text-[#101116]">Hybrid Retrieval Performance</h3>
+            <Layers className="size-4 text-oz-indigo" />
+            <h3 className="text-sm font-semibold text-oz-ink">Hybrid Retrieval Performance</h3>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#56585D]">
+          <p className="mt-2 text-xs leading-relaxed text-oz-muted">
             Reciprocal Rank Fusion merges BM25 keyword rankings with dense semantic vectors for 38% higher domain precision.
           </p>
-          <dl className="mt-4 space-y-2 border-t border-[#101116]/8 pt-3 text-xs">
+          <dl className="mt-4 space-y-2 border-t border-oz-line pt-3 text-xs">
             <div className="flex justify-between">
-              <dt className="text-[#56585D]">Average Latency:</dt>
-              <dd className="font-mono font-medium text-[#101116] tabular-nums">
+              <dt className="text-oz-muted">Average Latency:</dt>
+              <dd className="font-mono font-medium text-oz-ink tabular-nums">
                 {observability.avgLatencyMs.toFixed(1)} ms
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-[#56585D]">p95 Latency:</dt>
-              <dd className="font-mono font-medium text-[#101116] tabular-nums">
+              <dt className="text-oz-muted">p95 Latency:</dt>
+              <dd className="font-mono font-medium text-oz-ink tabular-nums">
                 {observability.p95LatencyMs.toFixed(1)} ms
               </dd>
             </div>
@@ -368,63 +376,63 @@ export function ModelIntelligenceOverviewSection({
           <button
             type="button"
             onClick={() => onNavigateSection('retrieval')}
-            className="mt-5 w-full rounded-lg border border-[#101116]/15 bg-white py-2 text-xs font-semibold text-[#101116] hover:bg-neutral-50 cursor-pointer"
+            className="mt-5 w-full min-h-[38px] rounded-none border border-oz-ink bg-oz-white py-2 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white cursor-pointer transition-colors"
           >
             Launch Retrieval Lab
           </button>
         </div>
 
-        <div className="rounded-xl border border-[#101116]/10 bg-white p-6 shadow-sm">
+        <div className="rounded-none border border-oz-line bg-oz-white p-6">
           <div className="flex items-center gap-2">
-            <Cpu className="size-4 text-purple-600" />
-            <h3 className="text-sm font-bold text-[#101116]">BYOM Model Gateway</h3>
+            <Cpu className="size-4 text-oz-indigo" />
+            <h3 className="text-sm font-semibold text-oz-ink">BYOM Model Gateway</h3>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#56585D]">
+          <p className="mt-2 text-xs leading-relaxed text-oz-muted">
             Route inferences to OpenAI, Claude, Gemini, or local Ollama instances with mandatory citation footnotes and confidence thresholds.
           </p>
-          <dl className="mt-4 space-y-2 border-t border-[#101116]/8 pt-3 text-xs">
+          <dl className="mt-4 space-y-2 border-t border-oz-line pt-3 text-xs">
             <div className="flex justify-between">
-              <dt className="text-[#56585D]">Connected Models:</dt>
-              <dd className="font-mono font-medium text-[#101116] tabular-nums">
+              <dt className="text-oz-muted">Connected Models:</dt>
+              <dd className="font-mono font-medium text-oz-ink tabular-nums">
                 {live.connectedAiModels} registered
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-[#56585D]">Abstention Filter:</dt>
+              <dt className="text-oz-muted">Abstention Filter:</dt>
               <dd className="font-mono font-medium text-emerald-700">Active (threshold: 0.70)</dd>
             </div>
           </dl>
           <button
             type="button"
             onClick={() => onNavigateSection('models')}
-            className="mt-5 w-full rounded-lg border border-[#101116]/15 bg-white py-2 text-xs font-semibold text-[#101116] hover:bg-neutral-50 cursor-pointer"
+            className="mt-5 w-full min-h-[38px] rounded-none border border-oz-ink bg-oz-white py-2 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white cursor-pointer transition-colors"
           >
             Configure AI Models
           </button>
         </div>
 
-        <div className="rounded-xl border border-[#101116]/10 bg-white p-6 shadow-sm">
+        <div className="rounded-none border border-oz-line bg-oz-white p-6">
           <div className="flex items-center gap-2">
-            <GraduationCap className="size-4 text-amber-600" />
-            <h3 className="text-sm font-bold text-[#101116]">Training Studio Datasets</h3>
+            <GraduationCap className="size-4 text-oz-indigo" />
+            <h3 className="text-sm font-semibold text-oz-ink">Training Studio Datasets</h3>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#56585D]">
+          <p className="mt-2 text-xs leading-relaxed text-oz-muted">
             Generate synthetic domain reasoning Q&amp;A datasets directly from governed Knowledge Spaces for LoRA fine-tuning.
           </p>
-          <dl className="mt-4 space-y-2 border-t border-[#101116]/8 pt-3 text-xs">
+          <dl className="mt-4 space-y-2 border-t border-oz-line pt-3 text-xs">
             <div className="flex justify-between">
-              <dt className="text-[#56585D]">Export Formats:</dt>
-              <dd className="font-mono font-medium text-[#101116]">JSONL, Parquet, ChatML</dd>
+              <dt className="text-oz-muted">Export Formats:</dt>
+              <dd className="font-mono font-medium text-oz-ink">JSONL, Parquet, ChatML</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-[#56585D]">Training Consent:</dt>
+              <dt className="text-oz-muted">Training Consent:</dt>
               <dd className="font-mono font-medium text-emerald-700">Cryptographically Enforced</dd>
             </div>
           </dl>
           <button
             type="button"
             onClick={() => onNavigateSection('training')}
-            className="mt-5 w-full rounded-lg border border-[#101116]/15 bg-white py-2 text-xs font-semibold text-[#101116] hover:bg-neutral-50 cursor-pointer"
+            className="mt-5 w-full min-h-[38px] rounded-none border border-oz-ink bg-oz-white py-2 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white cursor-pointer transition-colors"
           >
             Open Training Studio
           </button>

@@ -639,7 +639,7 @@ console.log(result.content[0].text);`;
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-lg border border-[#1B2438] bg-[#060913] text-indigo-400">
+            <div className="flex size-10 items-center justify-center rounded-none border border-oz-white/15 bg-oz-ink text-indigo-400">
               <Bot className="size-5" />
             </div>
             <div>
@@ -655,7 +655,7 @@ console.log(result.content[0].text);`;
 
         {/* Quick Endpoint Copy */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 font-mono text-xs text-foreground shadow-subtle">
+          <div className="flex items-center gap-2 rounded-none border border-border bg-card px-3 py-1.5 font-mono text-xs text-foreground shadow-subtle">
             <span className="size-2 rounded-full bg-emerald-500" />
             <span className="font-semibold text-emerald-700">POST</span>
             <span className="truncate max-w-[200px] text-muted-foreground">{mcpEndpointUrl}</span>
@@ -672,7 +672,7 @@ console.log(result.content[0].text);`;
       </div>
 
       {/* Stats Strip */}
-      <div className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-xl border border-border bg-card shadow-card">
+      <div className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-none border border-border bg-card shadow-card">
         <div className="p-4">
           <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Status</div>
           <div className="mt-1 flex items-center gap-2">
@@ -745,7 +745,7 @@ console.log(result.content[0].text);`;
       {activeTab === 'setup' && (
         <div className="space-y-6">
           {/* Key Injector Selector */}
-          <div className="rounded-xl border border-border bg-card p-4 shadow-card">
+          <div className="rounded-none border border-border bg-card p-4 shadow-card">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="text-xs font-semibold text-foreground">Active API Key Selection</div>
@@ -763,7 +763,7 @@ console.log(result.content[0].text);`;
                       setSelectedKeyId(e.target.value);
                       setCustomKeyText('');
                     }}
-                    className="h-9 rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="h-9 rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   >
                     {keys.map((k) => (
                       <option key={k.keyId} value={k.keyId}>
@@ -784,7 +784,7 @@ console.log(result.content[0].text);`;
                     setNewKeyLabel('MCP Desktop Client');
                     setShowCreateKeyModal(true);
                   }}
-                  className="rounded-lg border-brand-accent/40 text-xs font-medium text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
+                  className="rounded-none border-brand-accent/40 text-xs font-medium text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
                 >
                   <Plus className="mr-1 size-3.5" />
                   Generate MCP Key
@@ -800,7 +800,7 @@ console.log(result.content[0].text);`;
                 placeholder="oz_live_..."
                 value={customKeyText}
                 onChange={(e) => setCustomKeyText(e.target.value)}
-                className="h-8 w-64 rounded-lg border border-border bg-secondary/40 px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:bg-card focus:outline-none"
+                className="h-8 w-64 rounded-none border border-border bg-secondary/40 px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:bg-card focus:outline-none"
               />
               {customKeyText && (
                 <button
@@ -815,7 +815,7 @@ console.log(result.content[0].text);`;
           </div>
 
           {/* Client Selection Sub-Tabs */}
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+          <div className="overflow-hidden rounded-none border border-border bg-card shadow-card">
             <div className="flex overflow-x-auto border-b border-border bg-secondary/60 px-4">
               {[
                 { id: 'claude', label: 'Claude Desktop' },
@@ -855,7 +855,7 @@ console.log(result.content[0].text);`;
                       variant="outline"
                       size="sm"
                       onClick={() => copyToClipboard(claudeDesktopConfig, setCopiedConfig)}
-                      className="rounded-lg border-border text-xs font-mono cursor-pointer"
+                      className="rounded-none border-border text-xs font-mono cursor-pointer"
                     >
                       {copiedConfig ? (
                         <>
@@ -872,25 +872,25 @@ console.log(result.content[0].text);`;
                   </div>
 
                   {/* Code block */}
-                  <div className="relative rounded-lg border border-[#1B2438] bg-[#060913] p-4 text-slate-100">
+                  <div className="relative rounded-none border border-oz-white/15 bg-oz-ink p-4 text-slate-100">
                     <pre className="font-mono text-xs overflow-x-auto text-slate-100">{claudeDesktopConfig}</pre>
                   </div>
 
                   {/* File paths card */}
-                  <div className="rounded-lg bg-secondary/65 p-4 space-y-2">
+                  <div className="rounded-none bg-secondary/65 p-4 space-y-2">
                     <div className="font-mono text-[11px] font-semibold text-foreground uppercase tracking-wider">
                       Configuration File Locations
                     </div>
                     <div className="space-y-1.5 font-mono text-xs text-muted-foreground">
                       <div className="flex items-start gap-2">
                         <span className="font-semibold text-foreground min-w-[70px]">macOS:</span>
-                        <code className="bg-card px-2 py-0.5 rounded-md text-foreground break-all select-all">
+                        <code className="bg-card px-2 py-0.5 rounded-none text-foreground break-all select-all">
                           ~/Library/Application Support/Claude/claude_desktop_config.json
                         </code>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="font-semibold text-foreground min-w-[70px]">Windows:</span>
-                        <code className="bg-card px-2 py-0.5 rounded-md text-foreground break-all select-all">
+                        <code className="bg-card px-2 py-0.5 rounded-none text-foreground break-all select-all">
                           %APPDATA%\Claude\claude_desktop_config.json
                         </code>
                       </div>
@@ -915,7 +915,7 @@ console.log(result.content[0].text);`;
                       variant="outline"
                       size="sm"
                       onClick={() => copyToClipboard(cursorConfig, setCopiedConfig)}
-                      className="rounded-lg border-border text-xs font-mono cursor-pointer"
+                      className="rounded-none border-border text-xs font-mono cursor-pointer"
                     >
                       {copiedConfig ? (
                         <>
@@ -931,11 +931,11 @@ console.log(result.content[0].text);`;
                     </Button>
                   </div>
 
-                  <div className="relative rounded-lg border border-[#1B2438] bg-[#060913] p-4 text-slate-100">
+                  <div className="relative rounded-none border border-oz-white/15 bg-oz-ink p-4 text-slate-100">
                     <pre className="font-mono text-xs overflow-x-auto text-slate-100">{cursorConfig}</pre>
                   </div>
 
-                  <div className="rounded-lg bg-secondary/65 p-4 space-y-2">
+                  <div className="rounded-none bg-secondary/65 p-4 space-y-2">
                     <div className="font-mono text-[11px] font-semibold text-foreground uppercase tracking-wider">
                       Quick Setup Steps
                     </div>
@@ -963,7 +963,7 @@ console.log(result.content[0].text);`;
                     <div className="font-mono text-xs font-semibold text-foreground mb-1.5">
                       1. Session Initialization Request
                     </div>
-                    <div className="relative rounded-lg border border-[#1B2438] bg-[#060913] p-4 text-slate-100">
+                    <div className="relative rounded-none border border-oz-white/15 bg-oz-ink p-4 text-slate-100">
                       <pre className="font-mono text-xs overflow-x-auto text-slate-100">{curlInitialize}</pre>
                     </div>
                   </div>
@@ -972,7 +972,7 @@ console.log(result.content[0].text);`;
                     <div className="font-mono text-xs font-semibold text-foreground mb-1.5">
                       2. Tool Invocation Request (tools/call)
                     </div>
-                    <div className="relative rounded-lg border border-[#1B2438] bg-[#060913] p-4 text-slate-100">
+                    <div className="relative rounded-none border border-oz-white/15 bg-oz-ink p-4 text-slate-100">
                       <pre className="font-mono text-xs overflow-x-auto text-slate-100">{curlToolCall}</pre>
                     </div>
                   </div>
@@ -988,7 +988,7 @@ console.log(result.content[0].text);`;
                     </div>
                   </div>
 
-                  <div className="relative rounded-lg border border-[#1B2438] bg-[#060913] p-4 text-slate-100">
+                  <div className="relative rounded-none border border-oz-white/15 bg-oz-ink p-4 text-slate-100">
                     <pre className="font-mono text-xs overflow-x-auto text-slate-100">{typescriptSnippet}</pre>
                   </div>
                 </div>
@@ -1014,7 +1014,7 @@ console.log(result.content[0].text);`;
             {MCP_TOOLS.map((tool) => (
               <div
                 key={tool.name}
-                className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-card"
+                className="rounded-none border border-border bg-card p-5 space-y-4 shadow-card"
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
@@ -1022,7 +1022,7 @@ console.log(result.content[0].text);`;
                       <span className="font-mono text-sm font-bold text-foreground">{tool.name}</span>
                       <span
                         className={cn(
-                          'rounded-md px-2 py-0.5 font-mono text-[10px] uppercase font-semibold',
+                          'rounded-none px-2 py-0.5 font-mono text-[10px] uppercase font-semibold',
                           tool.category === 'retrieval' && 'bg-indigo-50 text-indigo-700 border border-indigo-200',
                           tool.category === 'extraction' && 'bg-violet-50 text-violet-700 border border-violet-200',
                           tool.category === 'intelligence' && 'bg-amber-50 text-amber-700 border border-amber-200',
@@ -1040,7 +1040,7 @@ console.log(result.content[0].text);`;
                     size="sm"
                     variant="outline"
                     onClick={() => handleSelectToolForPlayground(tool)}
-                    className="shrink-0 rounded-lg border-brand-accent/40 text-xs text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
+                    className="shrink-0 rounded-none border-brand-accent/40 text-xs text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
                   >
                     <Play className="mr-1.5 size-3" />
                     Try in Playground
@@ -1083,24 +1083,24 @@ console.log(result.content[0].text);`;
           </div>
 
           {/* Resources & Prompts Card */}
-          <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-card">
+          <div className="rounded-none border border-border bg-card p-5 space-y-4 shadow-card">
             <div className="font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               MCP Resources & Prompts
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-lg bg-secondary/65 p-3.5 space-y-1">
+              <div className="rounded-none bg-secondary/65 p-3.5 space-y-1">
                 <div className="font-mono text-xs font-bold text-foreground">originzero://capabilities</div>
                 <div className="text-xs text-muted-foreground">
                   Dynamic resource detailing active pipeline engines, GHOST cache status, browser modes, and supported features.
                 </div>
               </div>
-              <div className="rounded-lg bg-secondary/65 p-3.5 space-y-1">
+              <div className="rounded-none bg-secondary/65 p-3.5 space-y-1">
                 <div className="font-mono text-xs font-bold text-foreground">originzero://documentation</div>
                 <div className="text-xs text-muted-foreground">
                   Comprehensive guide on tool parameters, policies, cache headers, and error codes.
                 </div>
               </div>
-              <div className="rounded-lg bg-secondary/65 p-3.5 space-y-1 sm:col-span-2">
+              <div className="rounded-none bg-secondary/65 p-3.5 space-y-1 sm:col-span-2">
                 <div className="font-mono text-xs font-bold text-foreground">Prompt: research_url</div>
                 <div className="text-xs text-muted-foreground">
                   Pre-configured agent prompt template that chains <code className="font-mono text-foreground">inspect_source</code>, <code className="font-mono text-foreground">retrieve_url</code>, and <code className="font-mono text-foreground">extract_structured_data</code> to produce a synthesized research dossier.
@@ -1114,7 +1114,7 @@ console.log(result.content[0].text);`;
       {/* TAB 3: MCP PLAYGROUND */}
       {activeTab === 'playground' && (
         <div className="space-y-6">
-          <div className="rounded-xl border border-border bg-card p-6 space-y-5 shadow-card">
+          <div className="rounded-none border border-border bg-card p-6 space-y-5 shadow-card">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="text-sm font-semibold text-foreground">Interactive Tool Tester</div>
@@ -1146,7 +1146,7 @@ console.log(result.content[0].text);`;
                     id="mcp-tool-select"
                     value={selectedTool}
                     onChange={(e) => handleToolChange(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   >
                     {MCP_TOOLS.map((t) => (
                       <option key={t.name} value={t.name}>
@@ -1164,7 +1164,7 @@ console.log(result.content[0].text);`;
                     id="mcp-project-scope"
                     value={playgroundProjectId}
                     onChange={(e) => setPlaygroundProjectId(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
                   >
                     <option value="">Default Workspace Scope</option>
                     {projects.map((p) => (
@@ -1187,11 +1187,11 @@ console.log(result.content[0].text);`;
                     rows={6}
                     value={rawArgsJson}
                     onChange={(e) => setRawArgsJson(e.target.value)}
-                    className="w-full rounded-lg border border-[#1B2438] bg-[#060913] p-3 font-mono text-xs text-slate-100 focus:border-brand-accent focus:outline-none"
+                    className="w-full rounded-none border border-oz-white/15 bg-oz-ink p-3 font-mono text-xs text-slate-100 focus:border-brand-accent focus:outline-none"
                   />
                 </div>
               ) : (
-                <div className="rounded-lg bg-secondary/65 p-4 space-y-3">
+                <div className="rounded-none bg-secondary/65 p-4 space-y-3">
                   <div className="font-mono text-[11px] font-semibold text-foreground uppercase tracking-wider">
                     Parameters for {selectedTool}
                   </div>
@@ -1222,7 +1222,7 @@ console.log(result.content[0].text);`;
                                 [param.name]: e.target.value === 'true',
                               })
                             }
-                            className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                           >
                             <option value="true">true</option>
                             <option value="false">false</option>
@@ -1237,7 +1237,7 @@ console.log(result.content[0].text);`;
                                 [param.name]: e.target.value || undefined,
                               })
                             }
-                            className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                           >
                             {!param.required && <option value="">(unset)</option>}
                             {param.options.map((opt) => (
@@ -1259,7 +1259,7 @@ console.log(result.content[0].text);`;
                               });
                             }}
                             placeholder={param.default || param.name}
-                            className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                           />
                         ) : (
                           <input
@@ -1273,7 +1273,7 @@ console.log(result.content[0].text);`;
                               })
                             }
                             placeholder={param.default || param.name}
-                            className="h-9 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                           />
                         )}
                       </div>
@@ -1286,7 +1286,7 @@ console.log(result.content[0].text);`;
                 <Button
                   type="submit"
                   disabled={executing}
-                  className="rounded-lg px-5 py-2.5 text-xs font-semibold cursor-pointer"
+                  className="rounded-none px-5 py-2.5 text-xs font-semibold cursor-pointer"
                 >
                   {executing ? (
                     <>
@@ -1311,7 +1311,7 @@ console.log(result.content[0].text);`;
 
             {/* Error view */}
             {playgroundError && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">
+              <div className="flex items-start gap-2.5 rounded-none border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">
                 <AlertCircle className="size-4 shrink-0 mt-0.5 text-red-600" />
                 <div>
                   <div className="font-semibold">Execution Failed</div>
@@ -1322,7 +1322,7 @@ console.log(result.content[0].text);`;
 
             {/* Result view */}
             {playgroundResult && (
-              <div className="rounded-xl border border-border bg-card overflow-hidden space-y-0">
+              <div className="rounded-none border border-border bg-card overflow-hidden space-y-0">
                 <div className="flex items-center justify-between border-b border-border bg-secondary/60 px-4 py-2.5">
                   <div className="flex items-center gap-3">
                     <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-emerald-700">
@@ -1345,7 +1345,7 @@ console.log(result.content[0].text);`;
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <div className="flex rounded-lg border border-border bg-card p-0.5">
+                    <div className="flex rounded-none border border-border bg-card p-0.5">
                       {(['preview', 'json', 'metadata'] as const).map((tab) => (
                         <button
                           key={tab}
@@ -1369,13 +1369,13 @@ console.log(result.content[0].text);`;
                   {resultTab === 'preview' && (
                     <div className="space-y-3">
                       {playgroundResult.result?.markdown || playgroundResult.result?.content ? (
-                        <div className="rounded-lg border border-[#1B2438] bg-[#060913] p-4 max-h-96 overflow-y-auto">
+                        <div className="rounded-none border border-oz-white/15 bg-oz-ink p-4 max-h-96 overflow-y-auto">
                           <pre className="font-mono text-xs whitespace-pre-wrap text-slate-100">
                             {playgroundResult.result.markdown || playgroundResult.result.content}
                           </pre>
                         </div>
                       ) : (
-                        <div className="rounded-lg border border-[#1B2438] bg-[#060913] p-4 max-h-96 overflow-y-auto">
+                        <div className="rounded-none border border-oz-white/15 bg-oz-ink p-4 max-h-96 overflow-y-auto">
                           <pre className="font-mono text-xs whitespace-pre-wrap text-emerald-300">
                             {JSON.stringify(playgroundResult.result, null, 2)}
                           </pre>
@@ -1385,7 +1385,7 @@ console.log(result.content[0].text);`;
                   )}
 
                   {resultTab === 'json' && (
-                    <div className="rounded-lg border border-[#1B2438] bg-[#060913] p-4 max-h-96 overflow-y-auto">
+                    <div className="rounded-none border border-oz-white/15 bg-oz-ink p-4 max-h-96 overflow-y-auto">
                       <pre className="font-mono text-xs text-emerald-300">
                         {JSON.stringify(playgroundResult, null, 2)}
                       </pre>
@@ -1413,7 +1413,7 @@ console.log(result.content[0].text);`;
                     const latency = playgroundResult.durationMs ?? r.latencyMs ?? 0;
 
                     return (
-                      <div className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-lg bg-secondary/65 font-mono text-xs">
+                      <div className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-none bg-secondary/65 font-mono text-xs">
                         <div className="p-3">
                           <div className="text-muted-foreground">
                             {pipelineLayer ? 'Selected Layer' : tierOrFormat ? 'Recommended Tier' : 'Tool'}
@@ -1468,14 +1468,14 @@ console.log(result.content[0].text);`;
               size="sm"
               onClick={() => void loadHistory()}
               disabled={historyLoading}
-              className="rounded-lg text-xs cursor-pointer"
+              className="rounded-none text-xs cursor-pointer"
             >
               <RefreshCw className={cn('mr-1.5 size-3', historyLoading && 'animate-spin')} />
               Refresh
             </Button>
           </div>
 
-          <div className="rounded-xl border border-border bg-card overflow-hidden shadow-card">
+          <div className="rounded-none border border-border bg-card overflow-hidden shadow-card">
             <div className="overflow-x-auto">
               <table className="w-full text-left font-mono text-xs">
                 <thead>
@@ -1535,7 +1535,7 @@ console.log(result.content[0].text);`;
       {/* TAB 5: PROTOCOL GUIDES */}
       {activeTab === 'guides' && (
         <div className="space-y-6">
-          <div className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-card">
+          <div className="rounded-none border border-border bg-card p-6 space-y-4 shadow-card">
             <h2 className="font-display text-base font-semibold text-foreground">Model Context Protocol Architecture</h2>
             <p className="text-xs text-muted-foreground leading-relaxed">
               OriginZero implements the Model Context Protocol specification (2024-11-05) via Streamable HTTP transports.
@@ -1545,7 +1545,7 @@ console.log(result.content[0].text);`;
             </p>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 pt-2">
-              <div className="rounded-lg bg-secondary/65 p-4 space-y-1.5">
+              <div className="rounded-none bg-secondary/65 p-4 space-y-1.5">
                 <div className="font-semibold text-xs text-foreground">1. Authentication & Security</div>
                 <div className="text-xs text-muted-foreground">
                   Every MCP request must provide your OriginZero API key via <code className="font-mono text-foreground">Authorization: Bearer oz_live_...</code>.
@@ -1553,7 +1553,7 @@ console.log(result.content[0].text);`;
                 </div>
               </div>
 
-              <div className="rounded-lg bg-secondary/65 p-4 space-y-1.5">
+              <div className="rounded-none bg-secondary/65 p-4 space-y-1.5">
                 <div className="font-semibold text-xs text-foreground">2. Private-Address Blocking</div>
                 <div className="text-xs text-muted-foreground">
                   All destination URLs provided to tools are checked to block private and internal IP ranges (127.0.0.1, 10.0.0.0/8, 169.254.169.254, localhost)
@@ -1561,7 +1561,7 @@ console.log(result.content[0].text);`;
                 </div>
               </div>
 
-              <div className="rounded-lg bg-secondary/65 p-4 space-y-1.5">
+              <div className="rounded-none bg-secondary/65 p-4 space-y-1.5">
                 <div className="font-semibold text-xs text-foreground">3. Session State Management</div>
                 <div className="text-xs text-muted-foreground">
                   Streamable HTTP transports maintain persistent state through the <code className="font-mono text-foreground">Mcp-Session-Id</code> header,
@@ -1576,7 +1576,7 @@ console.log(result.content[0].text);`;
       {/* MODAL: Generate MCP API Key */}
       {showCreateKeyModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060913]/55 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="mcp-create-key-title"
@@ -1588,7 +1588,7 @@ console.log(result.content[0].text);`;
             }
           }}
         >
-          <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-float space-y-4">
+          <div className="w-full max-w-md rounded-none border border-border bg-card p-6 shadow-float space-y-4">
             <div>
               <h2 id="mcp-create-key-title" className="font-display text-base font-semibold text-foreground">
                 Generate MCP API Key
@@ -1600,7 +1600,7 @@ console.log(result.content[0].text);`;
 
             {createdSecret ? (
               <div className="space-y-4">
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/75 p-4 space-y-2">
+                <div className="rounded-none border border-emerald-200 bg-emerald-50/75 p-4 space-y-2">
                   <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800">
                     <Check className="size-4" />
                     Key Generated Successfully
@@ -1608,7 +1608,7 @@ console.log(result.content[0].text);`;
                   <div className="text-xs text-emerald-900/80">
                     Copy this key now. For security, it will not be displayed again:
                   </div>
-                  <div className="rounded-lg border border-[#1B2438] bg-[#060913] p-2.5 font-mono text-xs text-emerald-300 break-all select-all">
+                  <div className="rounded-none border border-oz-white/15 bg-oz-ink p-2.5 font-mono text-xs text-emerald-300 break-all select-all">
                     {createdSecret}
                   </div>
                 </div>
@@ -1618,7 +1618,7 @@ console.log(result.content[0].text);`;
                     setShowCreateKeyModal(false);
                     setCreatedSecret(null);
                   }}
-                  className="w-full rounded-lg text-xs font-semibold cursor-pointer"
+                  className="w-full rounded-none text-xs font-semibold cursor-pointer"
                 >
                   Done (Key Injected)
                 </Button>
@@ -1635,7 +1635,7 @@ console.log(result.content[0].text);`;
                     value={newKeyLabel}
                     onChange={(e) => setNewKeyLabel(e.target.value)}
                     placeholder="Claude Desktop"
-                    className="h-10 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                   />
                 </div>
 
@@ -1647,7 +1647,7 @@ console.log(result.content[0].text);`;
                     id="mcp-key-project"
                     value={newKeyProjectId}
                     onChange={(e) => setNewKeyProjectId(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                   >
                     <option value="">Workspace-wide (no project scope)</option>
                     {projects.map((p) => (
@@ -1666,7 +1666,7 @@ console.log(result.content[0].text);`;
                     id="mcp-key-env"
                     value={newKeyEnvironment}
                     onChange={(e) => setNewKeyEnvironment(e.target.value as 'development' | 'production')}
-                    className="h-10 w-full rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                   >
                     <option value="production">Production (oz_live_)</option>
                     <option value="development">Development (oz_test_)</option>
@@ -1674,7 +1674,7 @@ console.log(result.content[0].text);`;
                 </div>
 
                 {createKeyError && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                  <div className="rounded-none border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
                     {createKeyError}
                   </div>
                 )}
@@ -1687,7 +1687,7 @@ console.log(result.content[0].text);`;
                       setShowCreateKeyModal(false);
                       setCreateKeyError(null);
                     }}
-                    className="rounded-lg text-xs cursor-pointer"
+                    className="rounded-none text-xs cursor-pointer"
                   >
                     Cancel
                   </Button>
@@ -1695,7 +1695,7 @@ console.log(result.content[0].text);`;
                     size="sm"
                     disabled={createKeyBusy}
                     onClick={handleCreateNewMcpKey}
-                    className="rounded-lg text-xs font-semibold cursor-pointer"
+                    className="rounded-none text-xs font-semibold cursor-pointer"
                   >
                     {createKeyBusy ? 'Creating...' : 'Create Key'}
                   </Button>
