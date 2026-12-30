@@ -7,8 +7,15 @@
 import express, {type NextFunction, type Request, type Response} from 'express';
 import type {TenantContext} from '../../types.ts';
 import type {ModelsService} from './modelsService.ts';
-import {discoverLocalModelServers} from './discovery.ts';
+import {
+  DEFAULT_DISCOVERY_TIMEOUT_MS,
+  discoverLocalModelServers,
+  type DiscoverModelsOptions,
+  type DiscoveryResult,
+} from './discovery.ts';
 import {ModelGatewayError, type ProviderId} from './types.ts';
+
+const DEFAULT_DISCOVERY_CACHE_TTL_MS = 30_000;
 
 interface RequestWithTenant extends Request {
   tenant?: TenantContext;
@@ -45,11 +52,19 @@ function sendSafeError(res: Response, err: unknown, fallbackCode: string, fallba
 
 export function createModelsRouter(
   service: ModelsService,
-  guards: {beforeRead?: Middleware; beforeMutate?: Middleware} = {}
+  guards: {
+    beforeRead?: Middleware;
+    beforeMutate?: Middleware;
+    discoverFn?: (options?: DiscoverModelsOptions) => Promise<DiscoveryResult>;
+    discoveryCacheTtlMs?: number;
+  } = {}
 ) {
   const router = express.Router();
   const readGuard: Middleware = guards.beforeRead ?? ((_req, _res, next) => next());
   const mutateGuard: Middleware = guards.beforeMutate ?? ((_req, _res, next) => next());
+  const runDiscovery = guards.discoverFn ?? discoverLocalModelServers;
+  const discoveryCacheTtlMs = Math.max(0, guards.discoveryCacheTtlMs ?? DEFAULT_DISCOVERY_CACHE_TTL_MS);
+  const discoveryCache = new Map<string, {result: DiscoveryResult; expiresAt: number}>();
 
   // GET /api/model-intelligence/models/providers
   router.get('/providers', readGuard, (req: RequestWithTenant, res: Response) => {
@@ -61,13 +76,28 @@ export function createModelsRouter(
     }
   });
 
-  // GET /api/model-intelligence/models/discover (read-only, fixed allowlist, SSRF-guarded)
+  // GET /api/model-intelligence/models/discover (read-only, fixed allowlist, SSRF-guarded, 30s per-tenant cache)
   router.get('/discover', readGuard, async (req: RequestWithTenant, res: Response) => {
     try {
-      resolveTenant(req);
-      const result = await discoverLocalModelServers({
+      const tenant = resolveTenant(req);
+      const flagSignature = `${process.env.ORIGINZERO_MODEL_DISCOVERY ?? ''}:${process.env.ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS ?? ''}:${process.env.LLAMAFACTORY_URL ?? ''}:${process.env.LLAMAFACTORY_API_URL ?? ''}:${process.env.LITELLM_PROXY_URL ?? ''}`;
+      const cacheKey = `${tenant.tenantId}:${flagSignature}`;
+      const now = Date.now();
+      const cached = discoveryCache.get(cacheKey);
+      if (cached && cached.expiresAt > now) {
+        return res.json(cached.result);
+      }
+
+      const result = await runDiscovery({
+        requireDiscoveryFlag: true,
+        includeDefaultLlamaFactory: true,
+        timeoutMs: DEFAULT_DISCOVERY_TIMEOUT_MS,
         guardOptions: service.guardOptions,
       });
+
+      if (discoveryCacheTtlMs > 0) {
+        discoveryCache.set(cacheKey, {result, expiresAt: now + discoveryCacheTtlMs});
+      }
       return res.json(result);
     } catch (err) {
       return sendSafeError(res, err, 'DISCOVERY_ERROR', 'Unable to discover local model servers.');

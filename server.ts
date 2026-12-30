@@ -510,6 +510,9 @@ export async function createOriginZeroApp(options: {
     datasetFreshness: process.env.ORIGINZERO_DATASET_FRESHNESS?.trim().toLowerCase() === 'true',
     licenseTracking: process.env.ORIGINZERO_LICENSE_TRACKING?.trim().toLowerCase() === 'true',
     verifiedDatasets: process.env.ORIGINZERO_VERIFIED_DATASETS?.trim().toLowerCase() === 'true',
+    modelDiscovery:
+      process.env.ORIGINZERO_MODEL_DISCOVERY?.trim().toLowerCase() === 'true' &&
+      process.env.ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS?.trim().toLowerCase() === 'true',
     noProviderMode: isNoProviderMode(),
     mcpExtendedTools: isMcpExtendedToolsEnabled(),
     degradedFeatures: getNoProviderModeDegradedFeatures(),

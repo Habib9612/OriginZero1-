@@ -1,15 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { Logo } from '@/src/components/shared/logo';
 import { MobileNav } from '@/src/components/layout/mobile-nav';
-import { headerNavGroups } from '@/src/config/navigation';
-import { siteConfig } from '@/src/config/site';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { cn } from '@/src/lib/utils';
 
+const PRODUCT_LINKS = [
+  { label: 'Web Intelligence', href: '/product/web-intelligence' },
+  { label: 'AI Model Intelligence', href: '/product/model-intelligence' },
+  { label: 'Training Studio', href: '/product/training-studio' },
+  { label: 'Temporal Intelligence', href: '/product/temporal-intelligence' },
+  { label: 'Universal Connectors', href: '/product/connectors' },
+  { label: 'Knowledge Spaces', href: '/product/knowledge-spaces' },
+];
+
+const DEVELOPER_LINKS = [
+  { label: 'REST API', href: '/api' },
+  { label: 'MCP server', href: '/mcp' },
+  { label: 'TypeScript SDK', href: '/developers/typescript-sdk' },
+  { label: 'Python SDK', href: '/developers/python-sdk' },
+  { label: 'Documentation', href: '/docs' },
+];
+
 export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<'product' | 'developers' | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { authenticated, navigate, routePath } = useCustomerAuth();
 
@@ -44,212 +58,205 @@ export function SiteHeader() {
     navigate(href);
   };
 
-  const productGroup = headerNavGroups.find((g) => g.label === 'Product');
-  const developerGroup = headerNavGroups.find((g) => g.label === 'Developers');
-
   return (
     <header
+      data-scrolled={scrolled ? 'true' : 'false'}
       className={cn(
-        'sticky top-0 z-40 w-full transition-[background-color,border-color,backdrop-filter] duration-200 border-b',
-        scrolled
-          ? 'border-[#101116]/10 bg-[#FAFAFA]/95 backdrop-blur-md'
-          : 'border-transparent bg-[#FAFAFA]'
+        'sticky top-0 z-50 w-full bg-white transition-colors duration-300',
+        scrolled && 'border-b border-[#d8d2e2]'
       )}
     >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-[#101116] focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-medium focus:text-[#0e0d14] focus:outline-2 focus:outline-offset-2 focus:outline-[#4b04d3]"
       >
-        Skip to content
+        Skip to main content
       </a>
 
-      <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-3 px-4 sm:gap-6 sm:px-8 lg:gap-8">
-        {/* Zone 1: Brand Wordmark */}
-        <Logo
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            setOpenDropdown(null);
-            navigate('/');
-          }}
-        />
-
-        {/* Zone 2: Navigation Links (4 items with structured dropdowns) */}
-        <nav
-          ref={dropdownRef}
-          aria-label="Main navigation"
-          className="hidden lg:flex items-center gap-6"
-        >
-          {/* Product Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              aria-haspopup="true"
-              aria-expanded={openDropdown === 'product'}
-              onClick={() => setOpenDropdown(openDropdown === 'product' ? null : 'product')}
-              className={cn(
-                'flex items-center gap-1.5 py-2 text-[14px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                routePath.startsWith('/product') || openDropdown === 'product'
-                  ? 'text-[#101116]'
-                  : 'text-[#56585D] hover:text-[#101116]'
-              )}
-            >
-              <span>Product</span>
-              <ChevronDown
-                className={cn(
-                  'size-3.5 transition-transform duration-150',
-                  openDropdown === 'product' && 'rotate-180'
-                )}
-                aria-hidden="true"
-              />
-            </button>
-
-            {openDropdown === 'product' && productGroup && (
-              <div className="absolute top-full left-0 mt-2.5 w-[560px] max-w-[calc(100vw-2rem)] max-h-[75dvh] overflow-y-auto rounded-xl border border-[#101116]/12 bg-white p-3.5 shadow-[0_24px_56px_-24px_rgba(16,17,22,0.28)] grid grid-cols-2 gap-1.5 z-50">
-                {productGroup.items.map((item) => (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleNavClick(item.href);
-                    }}
-                    className="group block rounded-lg p-2.5 transition-colors hover:bg-[#F6F4FB]"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-[13px] font-semibold text-[#101116] group-hover:text-[#4A54B8]">
-                        {item.label}
-                      </span>
-                      {item.badge && (
-                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#01654C]">
-                          {item.badge}
-                        </span>
-                      )}
-                    </div>
-                    {item.description && (
-                      <p className="mt-0.5 text-[12px] leading-snug text-[#56585D] line-clamp-2">
-                        {item.description}
-                      </p>
-                    )}
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Developers Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              aria-haspopup="true"
-              aria-expanded={openDropdown === 'developers'}
-              onClick={() => setOpenDropdown(openDropdown === 'developers' ? null : 'developers')}
-              className={cn(
-                'flex items-center gap-1.5 py-2 text-[14px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                routePath.startsWith('/developers') || routePath === '/api' || routePath === '/mcp' || openDropdown === 'developers'
-                  ? 'text-[#101116]'
-                  : 'text-[#56585D] hover:text-[#101116]'
-              )}
-            >
-              <span>Developers</span>
-              <ChevronDown
-                className={cn(
-                  'size-3.5 transition-transform duration-150',
-                  openDropdown === 'developers' && 'rotate-180'
-                )}
-                aria-hidden="true"
-              />
-            </button>
-
-            {openDropdown === 'developers' && developerGroup && (
-              <div className="absolute top-full left-0 mt-2.5 w-[460px] max-w-[calc(100vw-2rem)] max-h-[75dvh] overflow-y-auto rounded-xl border border-[#101116]/12 bg-white p-3.5 shadow-[0_24px_56px_-24px_rgba(16,17,22,0.28)] grid grid-cols-2 gap-1.5 z-50">
-                {developerGroup.items.map((item) => (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleNavClick(item.href);
-                    }}
-                    className="group block rounded-lg p-2.5 transition-colors hover:bg-[#F6F4FB]"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-[13px] font-semibold text-[#101116] group-hover:text-[#4A54B8]">
-                        {item.label}
-                      </span>
-                    </div>
-                    {item.description && (
-                      <p className="mt-0.5 text-[12px] leading-snug text-[#56585D] line-clamp-2">
-                        {item.description}
-                      </p>
-                    )}
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Direct Links */}
-          <a
-            href="/pricing"
-            onClick={(e) => {
-              e.preventDefault();
-              handleNavClick('/pricing');
-            }}
-            className={cn(
-              'py-2 text-[14px] font-medium transition-colors whitespace-nowrap shrink-0',
-              routePath === '/pricing'
-                ? 'text-[#101116]'
-                : 'text-[#56585D] hover:text-[#101116]'
-            )}
-          >
-            Pricing
-          </a>
-
-          <a
-            href="/docs"
-            onClick={(e) => {
-              e.preventDefault();
-              handleNavClick('/docs');
-            }}
-            className={cn(
-              'py-2 text-[14px] font-medium transition-colors whitespace-nowrap shrink-0',
-              routePath.startsWith('/docs')
-                ? 'text-[#101116]'
-                : 'text-[#56585D] hover:text-[#101116]'
-            )}
-          >
-            Docs
-          </a>
-        </nav>
-
-        {/* Zone 3: Primary Action & Auth */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {!authenticated && (
-            <a
-              href="/login"
+      <nav aria-label="Main" className="w-full">
+        <div className="relative mx-auto flex h-[68px] w-full max-w-[1552px] items-center justify-between gap-6 px-[20px] md:px-[32px]">
+          <div className="flex-none">
+            <Logo
+              href="/"
               onClick={(e) => {
                 e.preventDefault();
-                navigate('/login');
+                setOpenDropdown(null);
+                navigate('/');
               }}
-              className="hidden sm:inline-flex items-center px-2.5 py-2 text-[14px] font-medium text-[#56585D] transition-colors hover:text-[#101116] whitespace-nowrap"
+            />
+          </div>
+
+          <div ref={dropdownRef} className="hidden min-w-0 flex-1 lg:block">
+            <ul className="m-0 flex list-none items-center gap-6 p-0">
+              <li className="relative list-none">
+                <button
+                  type="button"
+                  aria-haspopup="true"
+                  aria-expanded={openDropdown === 'product'}
+                  data-state={openDropdown === 'product' ? 'open' : 'closed'}
+                  onClick={() =>
+                    setOpenDropdown(openDropdown === 'product' ? null : 'product')
+                  }
+                  className={cn(
+                    'group/trigger inline-flex items-center gap-1 whitespace-nowrap no-underline bg-transparent border-0 cursor-pointer transition-colors duration-[180ms] text-sm font-medium focus-visible:outline-none focus-visible:underline',
+                    routePath.startsWith('/product') || openDropdown === 'product'
+                      ? 'text-[#4b04d3]'
+                      : 'text-[#0e0d14] hover:text-[#4b04d3]'
+                  )}
+                >
+                  <span>Product</span>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    className={cn(
+                      'h-3.5 w-3.5 shrink-0 transition-transform duration-[180ms]',
+                      openDropdown === 'product' && 'rotate-180'
+                    )}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M4 6l4 4 4-4" />
+                  </svg>
+                </button>
+
+                {openDropdown === 'product' && (
+                  <div className="absolute top-full left-0 z-50 pt-2">
+                    <div className="min-w-[240px] bg-white p-[15px] text-[#0e0d14] shadow-[0_30px_80px_-45px_rgba(0,0,0,0.44)] md:p-[21px]">
+                      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                        {PRODUCT_LINKS.map((item) => (
+                          <li key={item.href}>
+                            <a
+                              href={item.href}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                handleNavClick(item.href);
+                              }}
+                              className="block whitespace-nowrap px-3 py-2 text-sm text-[#4d4a57] no-underline transition-colors duration-[180ms] hover:bg-[#f4ebfd] hover:text-[#0e0d14]"
+                            >
+                              {item.label}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </li>
+
+              <li className="relative list-none">
+                <button
+                  type="button"
+                  aria-haspopup="true"
+                  aria-expanded={openDropdown === 'developers'}
+                  data-state={openDropdown === 'developers' ? 'open' : 'closed'}
+                  onClick={() =>
+                    setOpenDropdown(openDropdown === 'developers' ? null : 'developers')
+                  }
+                  className={cn(
+                    'group/trigger inline-flex items-center gap-1 whitespace-nowrap no-underline bg-transparent border-0 cursor-pointer transition-colors duration-[180ms] text-sm font-medium focus-visible:outline-none focus-visible:underline',
+                    routePath.startsWith('/developers') ||
+                      routePath === '/api' ||
+                      routePath === '/mcp' ||
+                      routePath === '/docs' ||
+                      openDropdown === 'developers'
+                      ? 'text-[#4b04d3]'
+                      : 'text-[#0e0d14] hover:text-[#4b04d3]'
+                  )}
+                >
+                  <span>Developers</span>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    className={cn(
+                      'h-3.5 w-3.5 shrink-0 transition-transform duration-[180ms]',
+                      openDropdown === 'developers' && 'rotate-180'
+                    )}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M4 6l4 4 4-4" />
+                  </svg>
+                </button>
+
+                {openDropdown === 'developers' && (
+                  <div className="absolute top-full left-0 z-50 pt-2">
+                    <div className="min-w-[220px] bg-white p-[15px] text-[#0e0d14] shadow-[0_30px_80px_-45px_rgba(0,0,0,0.44)] md:p-[21px]">
+                      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                        {DEVELOPER_LINKS.map((item) => (
+                          <li key={item.href}>
+                            <a
+                              href={item.href}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                handleNavClick(item.href);
+                              }}
+                              className="block whitespace-nowrap px-3 py-2 text-sm text-[#4d4a57] no-underline transition-colors duration-[180ms] hover:bg-[#f4ebfd] hover:text-[#0e0d14]"
+                            >
+                              {item.label}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </li>
+
+              <li className="list-none">
+                <a
+                  href="/pricing"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick('/pricing');
+                  }}
+                  className={cn(
+                    'inline-flex items-center gap-1 whitespace-nowrap no-underline bg-transparent border-0 cursor-pointer transition-colors duration-[180ms] text-sm font-medium focus-visible:outline-none focus-visible:underline',
+                    routePath === '/pricing'
+                      ? 'text-[#4b04d3]'
+                      : 'text-[#0e0d14] hover:text-[#4b04d3]'
+                  )}
+                >
+                  Pricing
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="flex flex-none items-center gap-3">
+            {!authenticated && (
+              <span className="mr-3 hidden lg:block">
+                <a
+                  href="/login"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/login');
+                  }}
+                  className="inline-flex items-center gap-1 whitespace-nowrap no-underline transition-colors duration-[180ms] text-sm font-medium text-[#0e0d14] hover:text-[#4b04d3] focus-visible:outline-none focus-visible:underline"
+                >
+                  Sign in
+                </a>
+              </span>
+            )}
+            <a
+              href={authenticated ? '/console' : '/register'}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(authenticated ? '/console' : '/register');
+              }}
+              className="hidden sm:inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap no-underline box-border border h-11 px-5 py-2 text-sm font-semibold bg-[#0e0d14] text-white border-[#0e0d14] transition-[background-color,border-color,color] duration-[180ms] hover:bg-[#4b04d3] hover:border-[#4b04d3] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4b04d3]"
             >
-              Sign in
+              {authenticated ? 'Open console' : 'Get API access'}
             </a>
-          )}
-          <a
-            href={authenticated ? '/console' : '/register'}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate(authenticated ? '/console' : '/register');
-            }}
-            className="hidden sm:inline-flex h-10 items-center justify-center rounded-lg bg-[#101116] px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-85 whitespace-nowrap"
-          >
-            {authenticated ? 'Open Console' : siteConfig.cta.primary.label}
-          </a>
-          <MobileNav />
+            <MobileNav />
+          </div>
         </div>
-      </div>
+      </nav>
     </header>
   );
 }

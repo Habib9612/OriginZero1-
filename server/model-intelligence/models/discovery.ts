@@ -3,10 +3,10 @@
  *
  * Security invariants:
  *  - Fixed allowlist ONLY (no port scanning, no arbitrary user-supplied hosts).
- *  - Short-circuits without probing when ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS != 'true'.
+ *  - Short-circuits without probing unless discovery & loopback flags are enabled.
  *  - Every probe validates via `endpointGuard` (`validateModelEndpointUrl` / `safeProviderFetch`).
  *  - Read-only GET list endpoints only (never invokes a model).
- *  - 3-second timeout per probe, executed in parallel via Promise.allSettled.
+ *  - 2-second default timeout per probe (max 3s), executed in parallel via Promise.allSettled.
  */
 import {
   readBoundedText,
@@ -16,8 +16,13 @@ import {
 } from './endpointGuard.ts';
 import type {ProviderId} from './types.ts';
 
+export const DEFAULT_DISCOVERY_TIMEOUT_MS = 2_000;
 export const DISCOVERY_TIMEOUT_MS = 3_000;
 const DISCOVERY_MAX_BYTES = 512 * 1024; // 512 KB
+
+export const LOCAL_DISCOVERY_DISABLED_REASON = 'local_discovery_disabled';
+export const LOCAL_DISCOVERY_DISABLED_HINT =
+  'Use manual endpoint configuration or run OriginZero on the same host as your model server.';
 
 export interface DiscoveredModelEntry {
   id: string;
@@ -28,6 +33,7 @@ export interface DiscoveredModelEntry {
 export type DiscoveryProviderId = 'ollama' | 'openai_compatible' | 'llamafactory' | 'litellm';
 
 export interface DiscoveredModelServer {
+  slug?: string;
   providerId: DiscoveryProviderId;
   displayName: string;
   endpointUrl: string;
@@ -37,12 +43,24 @@ export interface DiscoveredModelServer {
   notes?: string;
 }
 
+export interface DiscoveryFoundEntry {
+  provider: DiscoveryProviderId;
+  displayName: string;
+  endpoint: string;
+  models: string[];
+}
+
 export interface DiscoveryResult {
   servers: DiscoveredModelServer[];
   discoveryEnabled: boolean;
+  found: DiscoveryFoundEntry[];
+  notFound: string[];
+  reason?: string;
+  hint?: string;
 }
 
 interface AllowlistedServerSpec {
+  slug: string;
   providerId: DiscoveryProviderId;
   displayName: string;
   endpointUrl: string;
@@ -51,9 +69,13 @@ interface AllowlistedServerSpec {
   suggestedAuth: 'none' | 'bearer' | 'optional_bearer';
 }
 
-export function buildDiscoveryAllowlist(env: NodeJS.ProcessEnv = process.env): AllowlistedServerSpec[] {
+export function buildDiscoveryAllowlist(
+  env: NodeJS.ProcessEnv = process.env,
+  options: {includeDefaultLlamaFactory?: boolean} = {}
+): AllowlistedServerSpec[] {
   const list: AllowlistedServerSpec[] = [
     {
+      slug: 'ollama',
       providerId: 'ollama',
       displayName: 'Ollama',
       endpointUrl: 'http://127.0.0.1:11434',
@@ -62,6 +84,7 @@ export function buildDiscoveryAllowlist(env: NodeJS.ProcessEnv = process.env): A
       suggestedAuth: 'none',
     },
     {
+      slug: 'lmstudio',
       providerId: 'openai_compatible',
       displayName: 'LM Studio',
       endpointUrl: 'http://127.0.0.1:1234',
@@ -70,6 +93,7 @@ export function buildDiscoveryAllowlist(env: NodeJS.ProcessEnv = process.env): A
       suggestedAuth: 'optional_bearer',
     },
     {
+      slug: 'vllm',
       providerId: 'openai_compatible',
       displayName: 'vLLM',
       endpointUrl: 'http://127.0.0.1:8000',
@@ -78,6 +102,7 @@ export function buildDiscoveryAllowlist(env: NodeJS.ProcessEnv = process.env): A
       suggestedAuth: 'optional_bearer',
     },
     {
+      slug: 'llamacpp',
       providerId: 'openai_compatible',
       displayName: 'llama.cpp',
       endpointUrl: 'http://127.0.0.1:8080',
@@ -88,11 +113,15 @@ export function buildDiscoveryAllowlist(env: NodeJS.ProcessEnv = process.env): A
   ];
 
   const llamaFactoryUrl = (env.LLAMAFACTORY_URL || env.LLAMAFACTORY_API_URL || '').trim();
-  if (llamaFactoryUrl) {
+  const shouldIncludeDefaultLlamaFactory =
+    Boolean(options.includeDefaultLlamaFactory) || env.ORIGINZERO_MODEL_DISCOVERY === 'true';
+  if (llamaFactoryUrl || shouldIncludeDefaultLlamaFactory) {
+    const resolvedLlamaFactoryUrl = llamaFactoryUrl || 'http://127.0.0.1:8001';
     list.push({
+      slug: 'llamafactory',
       providerId: 'llamafactory',
       displayName: 'LLaMA-Factory',
-      endpointUrl: llamaFactoryUrl.replace(/\/+$/, ''),
+      endpointUrl: resolvedLlamaFactoryUrl.replace(/\/+$/, ''),
       probePath: '/v1/models',
       protocol: 'openai_models',
       suggestedAuth: 'optional_bearer',
@@ -102,6 +131,7 @@ export function buildDiscoveryAllowlist(env: NodeJS.ProcessEnv = process.env): A
   const litellmUrl = (env.LITELLM_PROXY_URL || '').trim();
   if (litellmUrl) {
     list.push({
+      slug: 'litellm',
       providerId: 'litellm',
       displayName: 'LiteLLM proxy',
       endpointUrl: litellmUrl.replace(/\/+$/, ''),
@@ -158,6 +188,12 @@ export type SafeProbeFetch = typeof safeProviderFetch;
 export interface DiscoverModelsOptions {
   env?: NodeJS.ProcessEnv;
   allowLocalEndpoints?: boolean;
+  /**
+   * When true (default for HTTP /discover route), strictly requires
+   * ORIGINZERO_MODEL_DISCOVERY === 'true' in addition to loopback opt-in.
+   */
+  requireDiscoveryFlag?: boolean;
+  includeDefaultLlamaFactory?: boolean;
   timeoutMs?: number;
   guardOptions?: EndpointGuardOptions;
   /**
@@ -169,10 +205,16 @@ export interface DiscoverModelsOptions {
 }
 
 export function isLocalDiscoveryEnabled(options?: DiscoverModelsOptions): boolean {
+  const env = options?.env ?? process.env;
+  if (env.ORIGINZERO_MODEL_DISCOVERY === 'false') {
+    return false;
+  }
+  if (options?.requireDiscoveryFlag && env.ORIGINZERO_MODEL_DISCOVERY !== 'true') {
+    return false;
+  }
   if (typeof options?.allowLocalEndpoints === 'boolean') {
     return options.allowLocalEndpoints;
   }
-  const env = options?.env ?? process.env;
   return env.ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS === 'true';
 }
 
@@ -183,12 +225,21 @@ export async function discoverLocalModelServers(
     return {
       servers: [],
       discoveryEnabled: false,
+      found: [],
+      notFound: [],
+      reason: LOCAL_DISCOVERY_DISABLED_REASON,
+      hint: LOCAL_DISCOVERY_DISABLED_HINT,
     };
   }
 
   const env = options.env ?? process.env;
-  const allowlist = buildDiscoveryAllowlist(env);
-  const timeoutMs = Math.max(200, Math.min(DISCOVERY_TIMEOUT_MS, options.timeoutMs ?? DISCOVERY_TIMEOUT_MS));
+  const allowlist = buildDiscoveryAllowlist(env, {
+    includeDefaultLlamaFactory: options.includeDefaultLlamaFactory,
+  });
+  const timeoutMs = Math.max(
+    200,
+    Math.min(DISCOVERY_TIMEOUT_MS, options.timeoutMs ?? DEFAULT_DISCOVERY_TIMEOUT_MS)
+  );
   const guardOpts: EndpointGuardOptions = {
     ...(options.guardOptions ?? {}),
     allowLocalEndpoints: true,
@@ -215,6 +266,7 @@ export async function discoverLocalModelServers(
       try {
         if (!response.ok) {
           return {
+            slug: spec.slug,
             providerId: spec.providerId,
             displayName: spec.displayName,
             endpointUrl: spec.endpointUrl,
@@ -230,6 +282,7 @@ export async function discoverLocalModelServers(
         );
         const models = parseDiscoveredModels(spec.protocol, text);
         return {
+          slug: spec.slug,
           providerId: spec.providerId,
           displayName: spec.displayName,
           endpointUrl: spec.endpointUrl,
@@ -250,13 +303,14 @@ export async function discoverLocalModelServers(
   );
 
   const servers: DiscoveredModelServer[] = settled.map((result, idx) => {
+    const spec = allowlist[idx]!;
     if (result.status === 'fulfilled') {
       return result.value;
     }
-    const spec = allowlist[idx]!;
     const reason =
       result.reason instanceof Error ? result.reason.message : 'Unable to reach server';
     return {
+      slug: spec.slug,
       providerId: spec.providerId,
       displayName: spec.displayName,
       endpointUrl: spec.endpointUrl,
@@ -267,8 +321,23 @@ export async function discoverLocalModelServers(
     };
   });
 
+  const found: DiscoveryFoundEntry[] = servers
+    .filter((s) => s.reachable)
+    .map((s) => ({
+      provider: s.providerId,
+      displayName: s.displayName,
+      endpoint: s.endpointUrl,
+      models: s.models.map((m) => m.id),
+    }));
+
+  const notFound: string[] = servers
+    .filter((s) => !s.reachable)
+    .map((s, idx) => s.slug || allowlist[idx]?.slug || s.providerId);
+
   return {
     servers,
     discoveryEnabled: true,
+    found,
+    notFound,
   };
 }

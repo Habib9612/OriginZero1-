@@ -279,7 +279,14 @@ Invoke any connected model registered in **Model Studio → Models** (including 
 | `prompt` | `string` | **Yes** | — | Prompt text to send to the model (max 16,000 chars) |
 | `maxTokens` | `number` | No | model limit | Optional max output tokens (`1`–`8192`) |
 
-**Output**: JSON payload containing `{ text, modelId, latencyMs, provider }`.
+**Output**: JSON payload containing `{ text, model, modelId, provider, latencyMs, usage? }`.
+
+**Error Codes** (`isError: true` with JSON `{ error, code }`):
+- `MODEL_NOT_FOUND` — `modelId` does not exist or belongs to a different workspace/tenant.
+- `PROVIDER_DISABLED` — Model is disabled or provider adapter is turned off by server flag.
+- `ENDPOINT_UNREACHABLE` — Configured model endpoint timed out, refused connection, or was blocked by SSRF policy.
+- `MODEL_NOT_TESTED` — Model must pass `POST /api/model-intelligence/models/:modelId/test` before MCP invocation.
+- `QUOTA_EXCEEDED` / `RATE_LIMITED` — Tenant quota or per-minute limit reached.
 
 *Sovereign Mode (`ORIGINZERO_NO_PROVIDER_MODE=true`)*: Calling `invoke_model` against a frontier provider (`openai`, `anthropic`, `gemini`, `litellm`) returns `{ error: "NO_PROVIDER_MODE", code: "NO_PROVIDER_MODE", message }` with `isError: true`. Local and self-hosted providers (`ollama`, `llamafactory`, `openai_compatible`, `custom_http`) continue to execute normally.
 

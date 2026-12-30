@@ -382,12 +382,22 @@ export function ModelsSection() {
         {loading ? (
           <div className="p-8 text-center text-xs text-muted-foreground">Loading models...</div>
         ) : models.length === 0 ? (
-          <div className="p-10 text-center">
+          <div className="p-8 text-center sm:p-10">
             <KeyRound className="mx-auto size-6 text-muted-foreground" />
             <p className="mt-2 text-sm font-medium text-foreground">No models connected yet</p>
             <p className="mt-1 text-xs text-muted-foreground">
               No models connected yet — scan for local models or add an endpoint to get started.
             </p>
+            {!showAdd && (
+              <button
+                type="button"
+                onClick={() => setShowAdd(true)}
+                className="mt-4 inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
+              >
+                <Plus className="size-3.5" />
+                Connect a model
+              </button>
+            )}
           </div>
         ) : (
           <div className="divide-y divide-border">

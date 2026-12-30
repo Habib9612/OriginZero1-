@@ -120,20 +120,27 @@
 }
 
 .oz-marketing {
-  --oz-paper: #fafafa;
-  --oz-soft: #f1f3f7;
+  --oz-bg: #ffffff;
+  --oz-bg-secondary: #f4ebfd;
+  --oz-surface-soft: #f6f4fb;
+  --oz-dark: #0e0d14;
+  --oz-light: #ffffff;
+  --oz-accent-primary: #4b04d3;
+  --oz-accent-secondary: #c2ee3a;
+  --oz-accent-tertiary: #dec8f8;
+  --oz-text-primary: #0e0d14;
+  --oz-text-secondary: #4d4a57;
+  --oz-text-inverse-secondary: #cfc9dc;
+  --oz-border: #d8d2e2;
+  --oz-paper: #ffffff;
+  --oz-soft: #f4ebfd;
   --oz-mist: #f6f4fb;
-  --oz-window-bar: #f3eff8;
-  --oz-window-border: #d2c8df;
-  --oz-ink: #101116;
-  --oz-muted: #56585d;
-  --oz-line: rgba(16, 17, 22, 0.1);
-  --oz-mint: #01654c;
-  --oz-mint-bg: #c7eddc;
-  --oz-slate-accent: #4a54b8;
+  --oz-ink: #0e0d14;
+  --oz-muted: #4d4a57;
+  --oz-line: #d8d2e2;
   font-family: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  background-color: var(--oz-paper);
-  color: var(--oz-ink);
+  background-color: var(--oz-bg);
+  color: var(--oz-text-primary);
   overflow-x: clip;
 }
 
@@ -143,6 +150,44 @@
 .oz-marketing h4 {
   font-family: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
   letter-spacing: -0.03em;
+}
+
+@keyframes oz-hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes oz-swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.oz-hero-in {
+  animation: oz-hero-in 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--hero-at, 0s);
+}
+
+.oz-swap-in {
+  animation: oz-swap-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oz-hero-in,
+  .oz-swap-in {
+    animation: none;
+  }
 }
 
 @utility bg-grid-architecture {

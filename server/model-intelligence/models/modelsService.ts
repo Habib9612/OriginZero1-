@@ -230,6 +230,10 @@ export class ModelsService {
         requestTemplate: input.customHttp!.requestTemplate.trim(),
         responsePath: input.customHttp!.responsePath.trim(),
         headers: input.customHttp!.headers,
+        ...(input.customHttp!.authType ? {authType: input.customHttp!.authType} : {}),
+        ...(input.customHttp!.authHeaderName?.trim()
+          ? {authHeaderName: input.customHttp!.authHeaderName.trim()}
+          : {}),
         method: 'POST',
       };
     }

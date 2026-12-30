@@ -64,7 +64,7 @@ describe('OriginZeroRouter smoke tests', () => {
     );
     expect(
       screen.getByRole('heading', {
-        name: /The web data layer for AI agents and models\./i,
+        name: /One platform\.\s*Live web data for your AI agents\.\s*Governed training data for your AI models\./i,
       })
     ).toBeInTheDocument();
   });

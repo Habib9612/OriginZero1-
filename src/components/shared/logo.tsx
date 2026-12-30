@@ -6,12 +6,51 @@ export function Logo({
   href = '/',
   onClick,
   dark = false,
+  variant = 'mark',
 }: {
   className?: string;
   href?: string;
   onClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
   dark?: boolean;
+  variant?: 'default' | 'mark';
 }) {
+  if (variant === 'mark') {
+    return (
+      <a
+        href={href}
+        onClick={onClick}
+        aria-label="OriginZero home"
+        className={cn(
+          'inline-flex items-center gap-2 text-current no-underline whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current',
+          dark ? 'text-white' : 'text-[#0e0d14]',
+          className
+        )}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+          className="size-8 shrink-0"
+        >
+          <path
+            d="M12 2V5.2M12 18.8V22M2 12H5.2M18.8 12H22"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <circle cx="12" cy="12" r="6.25" stroke="currentColor" strokeWidth="1.85" />
+          <circle cx="12" cy="12" r="2.4" fill="#4b04d3" />
+        </svg>
+        <span className="font-heading text-xl font-semibold tracking-[-0.03em]">
+          OriginZero
+        </span>
+      </a>
+    );
+  }
+
   return (
     <a
       href={href}
@@ -37,7 +76,6 @@ export function Logo({
           className="size-4.5"
           aria-hidden="true"
         >
-          {/* Coordinate grid crosshair lines */}
           <path
             d="M12 2V5.2M12 18.8V22M2 12H5.2M18.8 12H22"
             stroke="currentColor"
@@ -45,7 +83,6 @@ export function Logo({
             strokeLinecap="round"
             className="text-slate-400"
           />
-          {/* Outer Origin Aperture */}
           <circle
             cx="12"
             cy="12"
@@ -54,22 +91,11 @@ export function Logo({
             strokeWidth="1.85"
             className="text-white"
           />
-          {/* Electric Core Origin (0,0) */}
-          <circle
-            cx="12"
-            cy="12"
-            r="2.4"
-            fill="#6366F1"
-          />
+          <circle cx="12" cy="12" r="2.4" fill="#6366F1" />
         </svg>
       </div>
       <div className="flex items-baseline tracking-[-0.03em] font-display font-bold text-[17px] leading-none">
-        <span
-          className={cn(
-            'transition-colors',
-            dark ? 'text-white' : 'text-foreground'
-          )}
-        >
+        <span className={cn('transition-colors', dark ? 'text-white' : 'text-foreground')}>
           Origin
         </span>
         <span className={cn(dark ? 'text-indigo-400' : 'text-brand-accent')}>Zero</span>

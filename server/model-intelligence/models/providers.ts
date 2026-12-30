@@ -1113,6 +1113,20 @@ export function validateCustomHttpConfig(config: CustomHttpConfig | null | undef
       }
     }
   }
+  if (config.authType !== undefined) {
+    if (config.authType !== 'none' && config.authType !== 'bearer' && config.authType !== 'custom_header') {
+      return {valid: false, error: 'authType must be none, bearer, or custom_header.'};
+    }
+    if (config.authType === 'custom_header') {
+      const headerName = typeof config.authHeaderName === 'string' ? config.authHeaderName.trim() : '';
+      if (!headerName || !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(headerName)) {
+        return {valid: false, error: 'authHeaderName must be a valid HTTP header name when authType is custom_header.'};
+      }
+      if (FORBIDDEN_HEADER_NAMES.has(headerName.toLowerCase())) {
+        return {valid: false, error: `Header "${headerName}" is not allowed as authHeaderName.`};
+      }
+    }
+  }
   return {valid: true};
 }
 
@@ -1291,8 +1305,13 @@ export class CustomHttpProvider implements ModelProvider {
       }
     }
     headers['content-type'] = 'application/json';
-    if (request.apiKey?.trim()) {
-      headers.authorization = `Bearer ${request.apiKey.trim()}`;
+    const authType = cfg.authType ?? 'bearer';
+    if (request.apiKey?.trim() && authType !== 'none') {
+      if (authType === 'custom_header' && cfg.authHeaderName?.trim()) {
+        headers[cfg.authHeaderName.trim().toLowerCase()] = request.apiKey.trim();
+      } else {
+        headers.authorization = `Bearer ${request.apiKey.trim()}`;
+      }
     }
 
     const {response, cleanup} = await safeProviderFetch({
@@ -1325,12 +1344,25 @@ export class CustomHttpProvider implements ModelProvider {
         );
       }
       const content = extractByDotPath(data, cfg.responsePath.trim());
+      const rawUsage = (data as any)?.usage;
+      const inTokens =
+        typeof rawUsage?.input_tokens === 'number' && Number.isFinite(rawUsage.input_tokens)
+          ? rawUsage.input_tokens
+          : typeof rawUsage?.prompt_tokens === 'number' && Number.isFinite(rawUsage.prompt_tokens)
+            ? rawUsage.prompt_tokens
+            : null;
+      const outTokens =
+        typeof rawUsage?.output_tokens === 'number' && Number.isFinite(rawUsage.output_tokens)
+          ? rawUsage.output_tokens
+          : typeof rawUsage?.completion_tokens === 'number' && Number.isFinite(rawUsage.completion_tokens)
+            ? rawUsage.completion_tokens
+            : null;
       return {
         provider: 'custom_http',
         modelName: request.modelName,
         content,
         finishReason: 'stop',
-        usage: {inputTokens: null, outputTokens: null},
+        usage: {inputTokens: inTokens, outputTokens: outTokens},
         latencyMs: Math.round(performance.now() - start),
         estimatedCostUsd: null,
       };

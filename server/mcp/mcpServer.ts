@@ -1200,21 +1200,71 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
         maxTokens: z.number().int().min(1).max(8192).optional().describe('Optional maximum output tokens.'),
       },
       async ({modelId, prompt, maxTokens}) => {
+        const formatInvokeError = (error: string, code: string) => ({
+          isError: true as const,
+          content: [{type: 'text' as const, text: JSON.stringify({error, code}, null, 2)}],
+        });
+
         try {
           if (!modelsService) {
-            throw new Error('Model Gateway service is not enabled on this deployment.');
+            return formatInvokeError(
+              'Model Gateway service is not enabled on this deployment.',
+              'PROVIDER_DISABLED'
+            );
           }
           if (rateLimiter) {
             const rl = await rateLimiter.checkAsync(`invoke_model:${tenantId}`);
             if (!rl.allowed) {
-              throw new Error('Rate limit exceeded for this workspace.');
+              return formatInvokeError('Rate limit exceeded for this workspace.', 'RATE_LIMITED');
             }
           }
+          const quota = await checkRetrievalAllowance(authContext.orgId || tenantId);
+          if (!quota.allowed) {
+            return formatInvokeError(quota.reason || 'Monthly quota reached.', 'QUOTA_EXCEEDED');
+          }
+
           const model = await modelsService.getModel(tenantId, modelId);
           if (!model) {
-            throw new Error('Model not found or access denied for this workspace.');
+            return formatInvokeError(
+              'Model not found or access denied for this workspace.',
+              'MODEL_NOT_FOUND'
+            );
+          }
+
+          const writeInvokeAudit = async (
+            outcome: 'ALLOWED' | 'DENIED' | 'ERROR',
+            metadata: Record<string, unknown>
+          ) => {
+            if (!modelsService.store || typeof modelsService.store.logAudit !== 'function') {
+              return;
+            }
+            await modelsService.store
+              .logAudit({
+                tenantId,
+                resourceType: 'model',
+                resourceId: model.modelId,
+                action: 'mcp_invoke_model',
+                actorType: 'api_key',
+                actorId: apiKeyId || 'mcp',
+                outcome,
+                metadata: {
+                  provider: model.provider,
+                  modelName: model.modelName,
+                  ...metadata,
+                },
+              })
+              .catch(() => {});
+          };
+
+          if (model.isEnabled === false) {
+            await writeInvokeAudit('DENIED', {errorCode: 'PROVIDER_DISABLED'});
+            return formatInvokeError(
+              `Provider "${model.provider}" for model "${model.displayName}" is disabled.`,
+              'PROVIDER_DISABLED'
+            );
           }
           if (isNoProviderMode() && !isLocalModelProvider(model.provider)) {
+            await writeInvokeAudit('DENIED', {errorCode: 'NO_PROVIDER_MODE'});
             const errPayload = formatNoProviderModeError(`invoke_model on provider "${model.provider}"`);
             return {
               isError: true,
@@ -1222,35 +1272,67 @@ export function createOriginZeroMcpServer(options: McpServerOptions) {
             };
           }
           if (model.lastTestStatus !== 'ok') {
-            throw new Error(
-              `Model "${model.displayName}" has not passed a connection test yet. Run test-connection before invoking via MCP.`
+            await writeInvokeAudit('DENIED', {errorCode: 'MODEL_NOT_TESTED'});
+            return formatInvokeError(
+              `Model "${model.displayName}" has not passed a connection test yet. Run test-connection before invoking via MCP.`,
+              'MODEL_NOT_TESTED'
             );
           }
-          const {response} = await modelsService.complete({
-            tenantId,
-            modelId,
-            messages: [{role: 'user', content: prompt}],
-            maxOutputTokens: maxTokens,
-          });
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(
-                  {
-                    text: response.content,
-                    modelId: model.modelId,
-                    latencyMs: response.latencyMs,
-                    provider: response.provider,
-                  },
-                  null,
-                  2
-                ),
-              },
-            ],
-          };
+
+          try {
+            const {response} = await modelsService.complete({
+              tenantId,
+              modelId,
+              messages: [{role: 'user', content: prompt}],
+              maxOutputTokens: maxTokens,
+            });
+            await writeInvokeAudit('ALLOWED', {
+              latencyMs: response.latencyMs,
+              inputTokens: response.usage?.inputTokens ?? null,
+              outputTokens: response.usage?.outputTokens ?? null,
+            });
+            const hasUsage =
+              response.usage &&
+              (response.usage.inputTokens !== null || response.usage.outputTokens !== null);
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify(
+                    {
+                      text: response.content,
+                      model: model.modelName,
+                      modelId: model.modelId,
+                      provider: response.provider,
+                      latencyMs: response.latencyMs,
+                      ...(hasUsage ? {usage: response.usage} : {}),
+                    },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            };
+          } catch (err) {
+            const rawCode =
+              err && typeof err === 'object' && 'code' in err && typeof (err as any).code === 'string'
+                ? (err as any).code
+                : 'INVOKE_MODEL_FAILED';
+            const mappedCode =
+              rawCode === 'LITELLM_DISABLED' ||
+              rawCode === 'LLAMAFACTORY_DISABLED' ||
+              rawCode === 'MODEL_DISABLED'
+                ? 'PROVIDER_DISABLED'
+                : rawCode === 'PROVIDER_UNREACHABLE' ||
+                    rawCode === 'PROVIDER_TIMEOUT' ||
+                    rawCode === 'SSRF_BLOCKED'
+                  ? 'ENDPOINT_UNREACHABLE'
+                  : rawCode;
+            await writeInvokeAudit('ERROR', {errorCode: mappedCode});
+            return formatInvokeError(toSafeToolErrorMessage(err), mappedCode);
+          }
         } catch (err) {
-          throw new Error(toSafeToolErrorMessage(err));
+          return formatInvokeError(toSafeToolErrorMessage(err), 'INVOKE_MODEL_FAILED');
         }
       }
     );

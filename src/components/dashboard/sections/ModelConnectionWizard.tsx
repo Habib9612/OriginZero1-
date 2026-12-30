@@ -45,6 +45,7 @@ interface DiscoveredModelEntry {
 }
 
 interface DiscoveredModelServer {
+  slug?: string;
   providerId: 'ollama' | 'openai_compatible' | 'llamafactory' | 'litellm';
   displayName: string;
   endpointUrl: string;
@@ -57,6 +58,8 @@ interface DiscoveredModelServer {
 interface DiscoveryResponse {
   servers: DiscoveredModelServer[];
   discoveryEnabled: boolean;
+  reason?: string;
+  hint?: string;
 }
 
 interface TestResult {
@@ -73,8 +76,13 @@ interface ModelConnectionWizardProps {
   onSaved: (message: string) => Promise<void> | void;
 }
 
+type CustomAuthType = 'none' | 'bearer' | 'custom_header';
+
 const DEFAULT_CUSTOM_TEMPLATE = '{"prompt": "{{prompt}}"}';
 const DEFAULT_CUSTOM_RESPONSE_PATH = 'response';
+const OPENAI_SHIM_TEMPLATE =
+  '{"model": "local-model", "messages": [{"role": "user", "content": "{{prompt}}"}]}';
+const OPENAI_SHIM_RESPONSE_PATH = 'choices.0.message.content';
 
 export function ModelConnectionWizard({
   providers,
@@ -84,8 +92,9 @@ export function ModelConnectionWizard({
 }: ModelConnectionWizardProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
-  // Step 1 — discovery state
+  // Step 1 — discovery & provider picker state
   const [scanning, setScanning] = useState(false);
+  const [showManualProviders, setShowManualProviders] = useState(false);
   const [discoveryState, setDiscoveryState] = useState<DiscoveryResponse | null>(null);
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
   const [selectedDiscovered, setSelectedDiscovered] = useState<DiscoveredModelServer | null>(null);
@@ -98,6 +107,8 @@ export function ModelConnectionWizard({
   const [apiKey, setApiKey] = useState('');
   const [requestTemplate, setRequestTemplate] = useState(DEFAULT_CUSTOM_TEMPLATE);
   const [responsePath, setResponsePath] = useState(DEFAULT_CUSTOM_RESPONSE_PATH);
+  const [customAuthType, setCustomAuthType] = useState<CustomAuthType>('bearer');
+  const [customAuthHeaderName, setCustomAuthHeaderName] = useState('X-API-Key');
   const [customHeadersText, setCustomHeadersText] = useState('');
   const [inputPrice, setInputPrice] = useState('');
   const [outputPrice, setOutputPrice] = useState('');
@@ -152,6 +163,8 @@ export function ModelConnectionWizard({
     if (nextProvider === 'custom_http') {
       setRequestTemplate(DEFAULT_CUSTOM_TEMPLATE);
       setResponsePath(DEFAULT_CUSTOM_RESPONSE_PATH);
+      setCustomAuthType('bearer');
+      setCustomAuthHeaderName('X-API-Key');
       setCustomHeadersText('');
     }
     setStep(2);
@@ -169,6 +182,10 @@ export function ModelConnectionWizard({
       }
       if (!responsePath.trim()) {
         setFormError('Response path is required (for example: response or output.text).');
+        return;
+      }
+      if (customAuthType === 'custom_header' && !customAuthHeaderName.trim()) {
+        setFormError('Custom auth header name is required (for example: X-API-Key).');
         return;
       }
       if (customHeadersText.trim()) {
@@ -202,6 +219,11 @@ export function ModelConnectionWizard({
             }
           : undefined;
 
+      const effectiveApiKey =
+        provider === 'custom_http' && customAuthType === 'none'
+          ? null
+          : apiKey.trim() || null;
+
       const createRes = await apiRequest<{ model: { modelId: string } }>(
         '/api/model-intelligence/models',
         {
@@ -211,7 +233,7 @@ export function ModelConnectionWizard({
             modelName: modelName.trim(),
             displayName: displayName.trim() || modelName.trim(),
             endpointUrl: endpointUrl.trim() || null,
-            apiKey: apiKey.trim() || null,
+            apiKey: effectiveApiKey,
             isDefault,
             pricing: pricingPayload,
             ...(provider === 'custom_http'
@@ -219,6 +241,10 @@ export function ModelConnectionWizard({
                   customHttp: {
                     requestTemplate: requestTemplate.trim(),
                     responsePath: responsePath.trim(),
+                    authType: customAuthType,
+                    ...(customAuthType === 'custom_header'
+                      ? { authHeaderName: customAuthHeaderName.trim() }
+                      : {}),
                     headers: parsedHeaders,
                     method: 'POST',
                   },
@@ -271,9 +297,9 @@ export function ModelConnectionWizard({
   const reachableServers = discoveryState?.servers.filter((s) => s.reachable) ?? [];
 
   return (
-    <div className="space-y-4 rounded-lg border border-border bg-card p-5">
+    <div className="min-w-0 space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-sm font-semibold text-foreground">Connect a model</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Step {step} of 3 —{' '}
@@ -287,7 +313,7 @@ export function ModelConnectionWizard({
         <button
           type="button"
           onClick={onCancel}
-          className="text-xs text-muted-foreground hover:text-foreground"
+          className="inline-flex h-8 items-center px-2 text-xs text-muted-foreground hover:text-foreground"
         >
           Cancel
         </button>
@@ -300,28 +326,28 @@ export function ModelConnectionWizard({
             <button
               type="button"
               onClick={() => void handleScanLocal()}
-              className="flex flex-col items-start rounded-lg border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
+              className="flex min-w-0 flex-col items-start rounded-lg border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <Radar className="size-4 text-emerald-400" />
+                <Radar className="size-4 shrink-0 text-emerald-400" />
                 <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-                  Detected
+                  Local
                 </span>
               </div>
               <span className="mt-3 text-sm font-medium text-foreground">
-                Auto-detect on this network
+                Scan for local models
               </span>
               <span className="mt-1 text-xs text-muted-foreground">
-                Check Ollama, LM Studio, vLLM, and llama.cpp on localhost.
+                Auto-detect on this network (Ollama, LM Studio, vLLM, llama.cpp, LLaMA-Factory).
               </span>
             </button>
 
             <button
               type="button"
               onClick={() => handleChooseManual('openai_compatible')}
-              className="flex flex-col items-start rounded-lg border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
+              className="flex min-w-0 flex-col items-start rounded-lg border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
             >
-              <Server className="size-4 text-sky-400" />
+              <Server className="size-4 shrink-0 text-sky-400" />
               <span className="mt-3 text-sm font-medium text-foreground">
                 OpenAI-compatible endpoint
               </span>
@@ -333,10 +359,10 @@ export function ModelConnectionWizard({
             <button
               type="button"
               onClick={() => handleChooseManual('custom_http')}
-              className="flex flex-col items-start rounded-lg border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
+              className="flex min-w-0 flex-col items-start rounded-lg border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <Wrench className="size-4 text-violet-400" />
+                <Wrench className="size-4 shrink-0 text-violet-400" />
                 <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">
                   Universal
                 </span>
@@ -352,7 +378,7 @@ export function ModelConnectionWizard({
 
           {scanning && (
             <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3.5 py-3 text-xs text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" />
+              <Loader2 className="size-3.5 shrink-0 animate-spin" />
               <span>Scanning local model servers...</span>
             </div>
           )}
@@ -360,16 +386,21 @@ export function ModelConnectionWizard({
           {discoveryError && (
             <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
               <AlertCircle className="size-4 shrink-0" />
-              <span>{discoveryError}</span>
+              <span className="min-w-0 break-words">{discoveryError}</span>
             </div>
           )}
 
           {discoveryState && !discoveryState.discoveryEnabled && (
             <div className="flex items-start gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-amber-200">
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-400" />
-              <span>
-                Auto-discovery requires OriginZero to run on the same network as your model server. Use manual setup below.
-              </span>
+              <div className="min-w-0 space-y-1">
+                <p>
+                  Auto-discovery requires OriginZero to run on the same network as your model server. Use manual setup below.
+                </p>
+                {discoveryState.hint && (
+                  <p className="text-[11px] text-amber-200/80">{discoveryState.hint}</p>
+                )}
+              </div>
             </div>
           )}
 
@@ -382,7 +413,7 @@ export function ModelConnectionWizard({
               </div>
               {reachableServers.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  Make sure Ollama, LM Studio, vLLM, or llama.cpp is running locally, or choose manual setup above.
+                  Make sure Ollama, LM Studio, vLLM, llama.cpp, or LLaMA-Factory is running locally, or configure manually below.
                 </p>
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -391,24 +422,30 @@ export function ModelConnectionWizard({
                       key={`${srv.providerId}:${srv.endpointUrl}`}
                       type="button"
                       onClick={() => handleChooseDiscovered(srv)}
-                      className="flex flex-col items-start rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-left transition-colors hover:bg-emerald-500/10"
+                      className="flex min-w-0 flex-col items-start rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-left transition-colors hover:bg-emerald-500/10"
                     >
                       <div className="flex w-full items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-foreground">
+                        <span className="truncate text-xs font-semibold text-foreground">
                           {srv.displayName}
                         </span>
-                        <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-                          Detected
+                        <span className="shrink-0 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                          Detected · <span className="tabular-nums">{srv.models.length}</span>{' '}
+                          {srv.models.length === 1 ? 'model' : 'models'}
                         </span>
                       </div>
-                      <span className="mt-1 font-mono text-[11px] text-muted-foreground">
+                      <span className="mt-1 w-full truncate font-mono text-[11px] text-muted-foreground">
                         {srv.endpointUrl}
                       </span>
-                      <span className="mt-1.5 text-[11px] text-muted-foreground">
-                        {srv.models.length > 0
-                          ? `Models: ${srv.models.map((m) => m.id).join(', ')}`
-                          : srv.notes || 'No models pulled yet'}
-                      </span>
+                      <div className="mt-2 flex w-full items-center justify-between gap-2">
+                        <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+                          {srv.models.length > 0
+                            ? `Models: ${srv.models.map((m) => m.id).join(', ')}`
+                            : srv.notes || 'No models pulled yet'}
+                        </span>
+                        <span className="shrink-0 rounded bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
+                          Connect
+                        </span>
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -416,21 +453,66 @@ export function ModelConnectionWizard({
             </div>
           )}
 
-          {/* Direct shortcut for cloud providers */}
-          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-            <span>Or connect a cloud provider:</span>
-            {providers
-              .filter((p) => p.id === 'openai' || p.id === 'anthropic' || p.id === 'gemini')
-              .map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handleChooseManual(p.id)}
-                  className="rounded border border-border bg-background px-2 py-1 text-xs text-foreground hover:bg-muted/60"
-                >
-                  {p.displayName}
-                </button>
-              ))}
+          {/* Direct shortcut & full manual provider picker */}
+          <div className="space-y-3 border-t border-border pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2">
+                <span>Cloud providers:</span>
+                {providers
+                  .filter((p) => p.id === 'openai' || p.id === 'anthropic' || p.id === 'gemini')
+                  .map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => handleChooseManual(p.id)}
+                      className="rounded border border-border bg-background px-2.5 py-1.5 text-xs text-foreground hover:bg-muted/60"
+                    >
+                      {p.displayName}
+                    </button>
+                  ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowManualProviders((v) => !v)}
+                className="rounded border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60"
+              >
+                {showManualProviders ? 'Hide all providers' : 'Configure manually'}
+              </button>
+            </div>
+
+            {showManualProviders && (
+              <div data-testid="manual-provider-picker" className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                {providers.map((p) => {
+                  const isDisabled = p.enabled === false;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      disabled={isDisabled}
+                      onClick={() => handleChooseManual(p.id)}
+                      className={cn(
+                        'flex min-w-0 flex-col items-start rounded-md border border-border bg-background p-3 text-left transition-colors',
+                        isDisabled
+                          ? 'cursor-not-allowed opacity-55'
+                          : 'hover:border-primary/50 hover:bg-muted/40'
+                      )}
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span className="truncate text-xs font-medium text-foreground">
+                          {p.displayName}
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                          {p.authHeaderType}
+                        </span>
+                      </div>
+                      <span className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">
+                        {isDisabled && p.disabledReason ? p.disabledReason : p.notes}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -441,7 +523,7 @@ export function ModelConnectionWizard({
           {formError && (
             <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
               <AlertCircle className="size-4 shrink-0" />
-              <span>{formError}</span>
+              <span className="min-w-0 break-words">{formError}</span>
             </div>
           )}
 
@@ -528,30 +610,90 @@ export function ModelConnectionWizard({
               />
             </label>
 
-            <label className="space-y-1.5 text-xs md:col-span-2">
-              <span className="text-muted-foreground">
-                API Key{' '}
-                {selectedProviderMeta?.requiresApiKey
-                  ? '(encrypted with AES-256-GCM)'
-                  : '(optional)'}
-              </span>
-              <input
-                type="password"
-                autoComplete="new-password"
-                required={Boolean(selectedProviderMeta?.requiresApiKey)}
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="Stored encrypted; never shown again after saving"
-                className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
-              />
-            </label>
+            {provider === 'custom_http' && (
+              <>
+                <label className="space-y-1.5 text-xs">
+                  <span className="text-muted-foreground">Authentication header</span>
+                  <select
+                    aria-label="Authentication header"
+                    value={customAuthType}
+                    onChange={(e) => setCustomAuthType(e.target.value as CustomAuthType)}
+                    className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground"
+                  >
+                    <option value="bearer">Bearer (Authorization: Bearer ...)</option>
+                    <option value="custom_header">Custom header name</option>
+                    <option value="none">None (no auth header)</option>
+                  </select>
+                </label>
+
+                {customAuthType === 'custom_header' ? (
+                  <label className="space-y-1.5 text-xs">
+                    <span className="text-muted-foreground">Custom auth header name</span>
+                    <input
+                      type="text"
+                      required
+                      value={customAuthHeaderName}
+                      onChange={(e) => setCustomAuthHeaderName(e.target.value)}
+                      placeholder="X-API-Key"
+                      className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                    />
+                  </label>
+                ) : (
+                  <div className="hidden md:block" />
+                )}
+              </>
+            )}
+
+            {(provider !== 'custom_http' || customAuthType !== 'none') && (
+              <label className="space-y-1.5 text-xs md:col-span-2">
+                <span className="text-muted-foreground">
+                  API Key{' '}
+                  {selectedProviderMeta?.requiresApiKey
+                    ? '(encrypted with AES-256-GCM)'
+                    : '(optional)'}
+                </span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  required={Boolean(selectedProviderMeta?.requiresApiKey)}
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder="Stored encrypted; never shown again after saving"
+                  className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
+                />
+              </label>
+            )}
 
             {provider === 'custom_http' && (
               <>
-                <label className="space-y-1.5 text-xs md:col-span-2">
-                  <span className="text-muted-foreground">
-                    Request template (JSON with {'{{prompt}}'})
-                  </span>
+                <div className="space-y-1.5 text-xs md:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-muted-foreground">
+                      Request template (JSON with {'{{prompt}}'})
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRequestTemplate(DEFAULT_CUSTOM_TEMPLATE);
+                          setResponsePath(DEFAULT_CUSTOM_RESPONSE_PATH);
+                        }}
+                        className="rounded border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                      >
+                        Simple prompt
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRequestTemplate(OPENAI_SHIM_TEMPLATE);
+                          setResponsePath(OPENAI_SHIM_RESPONSE_PATH);
+                        }}
+                        className="rounded border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                      >
+                        OpenAI chat preset
+                      </button>
+                    </div>
+                  </div>
                   <textarea
                     rows={3}
                     required
@@ -559,7 +701,7 @@ export function ModelConnectionWizard({
                     onChange={(e) => setRequestTemplate(e.target.value)}
                     className="w-full rounded-md border border-border bg-background p-2.5 font-mono text-xs text-foreground"
                   />
-                </label>
+                </div>
 
                 <label className="space-y-1.5 text-xs">
                   <span className="text-muted-foreground">Response path (dot-notation)</span>
@@ -620,7 +762,7 @@ export function ModelConnectionWizard({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
               <button
                 type="button"
                 onClick={() => setStep(1)}
@@ -655,22 +797,22 @@ export function ModelConnectionWizard({
         <div className="space-y-4">
           {saving ? (
             <div className="flex items-center gap-2.5 rounded-md border border-border bg-background p-4 text-xs text-muted-foreground">
-              <Loader2 className="size-4 animate-spin text-primary" />
+              <Loader2 className="size-4 shrink-0 animate-spin text-primary" />
               <span>Saving connection and running live test...</span>
             </div>
           ) : testResult?.ok ? (
             <div className="space-y-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs">
               <div className="flex items-center gap-2 font-medium text-emerald-300">
                 <CheckCircle2 className="size-4 shrink-0" />
-                <span>Connection passed in {testResult.latencyMs} ms</span>
+                <span className="tabular-nums">Connection passed in {testResult.latencyMs} ms</span>
               </div>
               {testResult.preview && (
-                <p className="font-mono text-[11px] text-foreground">
+                <p className="break-words font-mono text-[11px] text-foreground">
                   Response preview: {testResult.preview}
                 </p>
               )}
               {discoveredModels.length > 0 && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="break-words text-[11px] text-muted-foreground">
                   Available models: {discoveredModels.map((m) => m.id).join(', ')}
                 </p>
               )}
@@ -681,7 +823,7 @@ export function ModelConnectionWizard({
                 <AlertCircle className="size-4 shrink-0" />
                 <span>Connection test failed</span>
               </div>
-              <p className="text-foreground/90">{testResult?.error || 'Unknown error.'}</p>
+              <p className="break-words text-foreground/90">{testResult?.error || 'Unknown error.'}</p>
             </div>
           )}
 

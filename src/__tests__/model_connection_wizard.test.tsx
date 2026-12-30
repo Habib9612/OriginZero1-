@@ -203,4 +203,36 @@ describe('ModelConnectionWizard (Phase 9)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
+
+  it('reveals all catalog provider cards under Configure manually and supports custom auth header mode', async () => {
+    mockApiRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/model-intelligence/models') {
+        return { model: { modelId: 'mdl_custom_hdr' } };
+      }
+      if (url === '/api/model-intelligence/models/mdl_custom_hdr/test') {
+        return { ok: true, latencyMs: 14, preview: 'ok' };
+      }
+      return {};
+    });
+
+    render(
+      <ModelConnectionWizard
+        providers={PROVIDERS}
+        localEndpointsAllowed={true}
+        onCancel={vi.fn()}
+        onSaved={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Configure manually/i }));
+    const picker = screen.getByTestId('manual-provider-picker');
+    expect(picker).toHaveTextContent('OpenAI-Compatible');
+    expect(picker).toHaveTextContent('Custom HTTP Endpoint');
+
+    const customCards = screen.getAllByRole('button', { name: /Custom HTTP Endpoint/i });
+    fireEvent.click(customCards[customCards.length - 1]!);
+    const authSelect = await screen.findByLabelText(/Authentication header/i);
+    fireEvent.change(authSelect, { target: { value: 'custom_header' } });
+    expect(screen.getByPlaceholderText('X-API-Key')).toBeInTheDocument();
+  });
 });

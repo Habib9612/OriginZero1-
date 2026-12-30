@@ -16,6 +16,8 @@ export interface CustomHttpConfig {
   requestTemplate: string;
   responsePath: string;
   headers?: Record<string, string>;
+  authType?: 'none' | 'bearer' | 'custom_header';
+  authHeaderName?: string;
   method?: 'POST';
 }
 

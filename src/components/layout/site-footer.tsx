@@ -1,78 +1,84 @@
 import { CurrentYear } from '@/src/components/shared/current-year';
 import { Logo } from '@/src/components/shared/logo';
-import { footerNav } from '@/src/config/navigation';
-import { siteConfig } from '@/src/config/site';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 
-const MACHINE_READABLE_PATHS = new Set([
-  '/llms.txt',
-  '/llms-full.txt',
-  '/openapi.json',
-  '/agents.json',
-  '/.well-known/mcp.json',
-  '/sitemap.xml',
-  '/robots.txt',
-]);
+const FOOTER_COLUMNS = [
+  {
+    title: 'Product',
+    items: [
+      { label: 'Web Intelligence', href: '/product/web-intelligence' },
+      { label: 'AI Model Intelligence', href: '/product/model-intelligence' },
+      { label: 'Training Studio', href: '/product/training-studio' },
+      { label: 'Temporal Intelligence', href: '/product/temporal-intelligence' },
+      { label: 'Universal Connectors', href: '/product/connectors' },
+      { label: 'Knowledge Spaces', href: '/product/knowledge-spaces' },
+    ],
+  },
+  {
+    title: 'Developers',
+    items: [
+      { label: 'REST API', href: '/api' },
+      { label: 'MCP server', href: '/mcp' },
+      { label: 'TypeScript SDK', href: '/developers/typescript-sdk' },
+      { label: 'Python SDK', href: '/developers/python-sdk' },
+      { label: 'Documentation', href: '/docs' },
+    ],
+  },
+  {
+    title: 'Company',
+    items: [
+      { label: 'Pricing', href: '/pricing' },
+      { label: 'Sign in', href: '/login' },
+      { label: 'Privacy', href: '/privacy' },
+      { label: 'Terms', href: '/terms' },
+      { label: 'Acceptable use', href: '/acceptable-use' },
+    ],
+  },
+];
 
 export function SiteFooter() {
   const { navigate } = useCustomerAuth();
 
   return (
-    <footer className="border-t border-[#101116]/10 bg-[#FAFAFA] text-[#101116]">
-      <div className="mx-auto max-w-[1240px] px-4 pt-14 pb-10 sm:px-8 sm:pt-16">
-        <div className="grid grid-cols-1 gap-x-8 gap-y-10 pb-12 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-[1.35fr_repeat(5,minmax(0,1fr))] sm:pb-14">
-          <div className="flex max-w-[280px] flex-col items-start gap-4">
-            <Logo
-              href="/"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/');
-              }}
-            />
-            <p className="text-[14px] leading-[1.6] text-[#56585D]">
-              {siteConfig.tagline}
-            </p>
-          </div>
-
-          {footerNav.map((group) => (
-            <div key={group.title} className="min-w-0">
-              <h2 className="text-[13px] font-semibold text-[#101116]">
-                {group.title}
-              </h2>
-              <ul className="mt-3.5 flex flex-col gap-1.5">
-                {group.items.map((item) => {
-                  const isAsset = MACHINE_READABLE_PATHS.has(item.href);
-                  const isInternal = item.href.startsWith('/') && !isAsset;
-                  return (
-                    <li key={item.label}>
-                      <a
-                        href={item.href}
-                        onClick={
-                          isInternal
-                            ? (e) => {
-                                e.preventDefault();
-                                navigate(item.href);
-                              }
-                            : undefined
-                        }
-                        className="inline-flex py-1 text-[14px] leading-snug text-[#56585D] transition-colors hover:text-[#101116]"
-                      >
-                        {item.label}
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex flex-col items-start justify-between gap-2.5 border-t border-[#101116]/10 pt-6 text-[13px] text-[#56585D] sm:flex-row sm:items-center">
-          <p>© <CurrentYear /> {siteConfig.name}.</p>
-          <p className="font-mono text-[12px] leading-relaxed">
-            GHOST · LITE · EDGE · Feed-of-Feeds · LIVE
+    <footer className="bg-[#0e0d14] py-14 text-white md:py-20">
+      <div className="mx-auto grid w-full max-w-[1552px] grid-cols-2 gap-x-6 gap-y-12 px-[20px] md:grid-cols-6 md:px-[32px]">
+        <div className="col-span-2 flex flex-col justify-between gap-8 md:col-span-3">
+          <Logo
+            dark
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/');
+            }}
+          />
+          <p className="text-sm leading-5 text-[#cfc9dc]">
+            © <CurrentYear /> OriginZero
           </p>
         </div>
+
+        {FOOTER_COLUMNS.map((group) => (
+          <nav key={group.title} aria-label={group.title}>
+            <p className="text-base leading-[1.5938rem] font-semibold text-white">
+              {group.title}
+            </p>
+            <ul className="m-0 mt-3 list-none p-0">
+              {group.items.map((item) => (
+                <li key={item.href}>
+                  <a
+                    href={item.href}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(item.href);
+                    }}
+                    className="inline-block py-1.5 text-sm text-[#cfc9dc] no-underline underline-offset-4 transition-colors hover:text-white hover:underline"
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
     </footer>
   );

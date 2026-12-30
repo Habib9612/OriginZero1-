@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { ThemeProvider } from '@/src/components/providers/theme-provider';
 import { CustomerAuthProvider, useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { CustomerAuthView } from '@/src/components/auth/CustomerAuthView';
@@ -8,17 +8,14 @@ import { resolvePostAuthPath } from '@/src/components/shared/productRouting';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { Hero } from '@/src/components/sections/hero';
-import { TwoTrackSection } from '@/src/components/sections/two-track';
-import { LogoCloud } from '@/src/components/sections/logo-cloud';
-import { IntelligencePillars } from '@/src/components/sections/intelligence-pillars';
-import { Features } from '@/src/components/sections/features';
-import { ModelIntelligenceWorkflow } from '@/src/components/sections/model-intelligence-workflow';
-import { PlatformPathways } from '@/src/components/sections/platform-pathways';
-import { ConsoleShowcase } from '@/src/components/sections/console-showcase';
-import { SdkSection } from '@/src/components/sections/sdk-section';
-import { Testimonials } from '@/src/components/sections/testimonials';
-import { Faq } from '@/src/components/sections/faq';
-import { Cta } from '@/src/components/sections/cta';
+import { ProblemGrid } from '@/src/components/sections/problem-grid';
+import { EngineTiers } from '@/src/components/sections/engine-tiers';
+import { AgentsBento } from '@/src/components/sections/agents-bento';
+import { TrainingBento } from '@/src/components/sections/training-bento';
+import { DeltaPush } from '@/src/components/sections/delta-push';
+import { MeasuredProof } from '@/src/components/sections/measured-proof';
+import { YourWalls } from '@/src/components/sections/your-walls';
+import { FinalCta } from '@/src/components/sections/final-cta';
 
 // Dedicated multi-page components
 import { PricingPage } from '@/src/components/pages/PricingPage';
@@ -38,24 +35,19 @@ import { SecurityPage } from '@/src/components/pages/SecurityPage';
 import { TrustPage } from '@/src/pages/TrustPage';
 
 function LandingPage() {
-  const [volume, setVolume] = useState('100k – 1M requests / mo');
-
   return (
-    <div id="top" className="oz-marketing min-h-screen bg-[#FAFAFA] text-[#101116]">
+    <div id="top" className="oz-marketing min-h-screen bg-white text-[#0e0d14]">
       <SiteHeader />
-      <main id="main-content" tabIndex={-1} className="outline-none">
+      <main id="main-content" tabIndex={-1} className="bg-white text-[#0e0d14] outline-none">
         <Hero />
-        <TwoTrackSection />
-        <LogoCloud />
-        <IntelligencePillars />
-        <Features />
-        <ModelIntelligenceWorkflow />
-        <PlatformPathways />
-        <ConsoleShowcase />
-        <SdkSection />
-        <Testimonials />
-        <Faq />
-        <Cta volume={volume} setVolume={setVolume} />
+        <ProblemGrid />
+        <EngineTiers />
+        <AgentsBento />
+        <TrainingBento />
+        <DeltaPush />
+        <MeasuredProof />
+        <YourWalls />
+        <FinalCta />
       </main>
       <SiteFooter />
     </div>

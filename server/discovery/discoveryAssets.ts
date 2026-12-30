@@ -213,6 +213,23 @@ export const MCP_TOOL_CATALOG = [
   },
 ] as const;
 
+export const MODEL_STUDIO_MCP_TOOLS = [
+  {
+    name: 'invoke_model',
+    description:
+      'Invoke any connected model registered in Model Studio (OpenAI, Anthropic, Gemini, Ollama, OpenAI-compatible, or custom_http). Requires passing test-connection.',
+    inputSchema: {
+      type: 'object',
+      required: ['modelId', 'prompt'],
+      properties: {
+        modelId: {type: 'string', description: 'Connected model ID (mdl_...).', maxLength: 128},
+        prompt: {type: 'string', description: 'Prompt text to send to the model.', maxLength: 16000},
+        maxTokens: {type: 'number', description: 'Optional max output tokens (1-8192).'},
+      },
+    },
+  },
+] as const;
+
 export const PUBLIC_PAGES = [
   {path: '/', priority: '1.0', changefreq: 'weekly', title: 'OriginZero Home'},
   {path: '/api', priority: '0.9', changefreq: 'weekly', title: 'Unified Retrieval API'},
@@ -389,9 +406,12 @@ OriginZero is web access infrastructure designed for AI agents and automated res
 - **Session Isolation**: Stateful sessions generated during \`initialize\` are bound to the owning tenant, organization, project, and API key ID. Cross-tenant or cross-key session reuse returns HTTP 403.
 - **Public Status**: \`GET ${b}/api/mcp/status\` (returns transport metadata, active session count, and tool catalog).
 
-### Registered MCP Tools (6)
+### Registered MCP Tools
 
 ${toolSections}
+
+### Model Studio MCP Tool (\`invoke_model\`)
+- \`invoke_model\`: Invoke a connected BYOM, local auto-discovered, or \`custom_http\` model registered in Model Studio. Parameters: \`modelId\` (string, required), \`prompt\` (string, required), \`maxTokens\` (number, optional). Returns \`{ text, model, modelId, provider, latencyMs, usage? }\` or structured errors (\`MODEL_NOT_FOUND\`, \`PROVIDER_DISABLED\`, \`ENDPOINT_UNREACHABLE\`).
 
 ### Registered MCP Resources (2)
 - \`originzero://capabilities\` (\`application/json\`): Pipeline capabilities and layer descriptions.
