@@ -115,6 +115,15 @@ export interface QualityReport {
   reasons: string[];
 }
 
+export interface SirRoutingHintTrace {
+  recommendedStartLayer: RetrievalLayer;
+  confidence: number;
+  applied: boolean;
+  mode?: 'shadow' | 'advisory' | 'enforce';
+  sampleSize?: number;
+  reason?: string;
+}
+
 export interface DecisionRecord {
   selectedLayer: RetrievalLayer;
   reason: string;
@@ -126,6 +135,7 @@ export interface DecisionRecord {
   beforeEscalationQualityScore?: number;
   afterEscalationQualityScore?: number;
   resourceCostPer1k: string;
+  sirHint?: SirRoutingHintTrace;
 }
 
 export interface RetrievalResult {
@@ -156,6 +166,7 @@ export interface RetrievalResult {
   screenshots?: string[];
   steps: TraceStep[];
   decision: DecisionRecord;
+  sirHint?: SirRoutingHintTrace;
   markdown: string;
   structuredJson: Record<string, unknown>;
 }

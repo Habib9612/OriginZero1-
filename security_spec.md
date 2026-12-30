@@ -7,7 +7,8 @@
 3. **Retrieval Record Invariant**: A retrieval log at `/users/{userId}/retrievals/{retrievalId}` must belong to `request.auth.uid == userId`.
 4. **Waitlist Invariant**: Anyone (including unauthenticated developers) can submit a waitlist entry to `/waitlist/{waitlistId}` with strict string limits, but waitlist records can never be read, listed, modified, or deleted by arbitrary clients (read/list restricted to admin or server).
 5. **No Shadow Fields**: All documents must strictly validate keys and reject arbitrary injection of extra properties (`hasOnly`).
-6. **Path Variable Hardening**: All `{userId}`, `{keyId}`, `{retrievalId}`, and `{waitlistId}` parameters must pass `isValidId()` regex `^[a-zA-Z0-9_-]+$` and size constraints.
+6. **Path Variable Hardening**: All `{userId}`, `{keyId}`, `{projectId}`, `{retrievalId}`, `{spaceId}`, `{datasetId}`, `{connectorId}`, and `{waitlistId}` parameters must pass `isValidId()` regex `^[a-zA-Z0-9_-]+$` and size constraints.
+7. **Workspace Subcollection Isolation**: Documents under `/users/{userId}/projects/{projectId}`, `/users/{userId}/spaces/{spaceId}`, `/users/{userId}/datasets/{datasetId}`, and `/users/{userId}/connectors/{connectorId}` require verified owner identity, parent `/users/{userId}` existence on creation, and immutable IDs/ownership on updates.
 
 ---
 

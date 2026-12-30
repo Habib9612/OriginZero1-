@@ -37,6 +37,55 @@
       },
       "required": ["uid", "email", "displayName", "plan", "createdAt", "updatedAt"]
     },
+    "ProjectRecord": {
+      "title": "Project Record",
+      "description": "Workspace project configuration owned by a developer.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "environment": {
+          "type": "string",
+          "enum": ["development", "production"]
+        },
+        "keyCount": {
+          "type": "integer"
+        },
+        "requestCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["projectId", "userId", "orgId", "name", "environment", "keyCount", "requestCount", "createdAt", "updatedAt"]
+    },
     "ApiKey": {
       "title": "API Key Metadata",
       "description": "Non-secret API key metadata owned by a specific developer.",
@@ -117,6 +166,128 @@
       },
       "required": ["retrievalId", "userId", "url", "layer", "status", "createdAt"]
     },
+    "KnowledgeSpaceRecord": {
+      "title": "Knowledge Space Record",
+      "description": "Model Studio knowledge space metadata stored under the owning user.",
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["private", "workspace", "org", "public"]
+        },
+        "artifactCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["spaceId", "userId", "name", "visibility", "artifactCount", "createdAt", "updatedAt"]
+    },
+    "DatasetRecord": {
+      "title": "Training Dataset Record",
+      "description": "Model Studio dataset summary and verification status stored under the owning user.",
+      "type": "object",
+      "properties": {
+        "datasetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "ready", "archived", "active"]
+        },
+        "recordCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["datasetId", "userId", "name", "status", "recordCount", "createdAt", "updatedAt"]
+    },
+    "ConnectorConfigRecord": {
+      "title": "Connector Summary Record",
+      "description": "Model Studio connector configuration metadata (without secrets) owned by the user.",
+      "type": "object",
+      "properties": {
+        "connectorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "configured", "connected", "synchronizing", "failed", "disconnected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["connectorId", "userId", "provider", "displayName", "status", "createdAt", "updatedAt"]
+    },
     "WaitlistEntry": {
       "title": "Waitlist Entry",
       "description": "Public lead submission restricted to create-only for non-admin clients.",
@@ -158,6 +329,10 @@
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Private user profile documents readable and writable only by the owning user or verified admin."
     },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectRecord" },
+      "description": "Per-user workspace projects guarded by parent user ownership."
+    },
     "/users/{userId}/api_keys/{keyId}": {
       "schema": { "$ref": "#/entities/ApiKey" },
       "description": "Per-user non-secret API key metadata guarded by parent user ownership."
@@ -165,6 +340,18 @@
     "/users/{userId}/retrievals/{retrievalId}": {
       "schema": { "$ref": "#/entities/RetrievalRecord" },
       "description": "Per-user retrieval audit logs guarded by parent user ownership."
+    },
+    "/users/{userId}/spaces/{spaceId}": {
+      "schema": { "$ref": "#/entities/KnowledgeSpaceRecord" },
+      "description": "Per-user Model Studio knowledge spaces guarded by parent user ownership."
+    },
+    "/users/{userId}/datasets/{datasetId}": {
+      "schema": { "$ref": "#/entities/DatasetRecord" },
+      "description": "Per-user Model Studio training datasets guarded by parent user ownership."
+    },
+    "/users/{userId}/connectors/{connectorId}": {
+      "schema": { "$ref": "#/entities/ConnectorConfigRecord" },
+      "description": "Per-user Model Studio connector metadata guarded by parent user ownership."
     },
     "/waitlist/{waitlistId}": {
       "schema": { "$ref": "#/entities/WaitlistEntry" },

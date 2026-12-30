@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Cloud,
   Eye,
   EyeOff,
   Lock,
@@ -11,8 +12,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
+import { useFirebase } from '@/src/components/FirebaseProvider';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
+import { firebaseProjectInfo } from '@/src/lib/firebase';
+import { ensureUserProfileInFirestore } from '@/src/lib/firestoreSync';
 import {
   DEFAULT_STUDIO_CAPABILITIES,
   fetchStudioCapabilities,
@@ -61,6 +65,20 @@ interface SettingsResponse {
 
 export function SettingsSection() {
   const { refreshAuth, logout } = useCustomerAuth();
+  const {
+    user: firebaseUser,
+    connected: firebaseConnected,
+    signingIn: firebaseSigningIn,
+    syncing: firebaseSyncing,
+    lastSyncedAt,
+    lastUpdatedCount,
+    syncError: firebaseSyncError,
+    snapshot: firebaseSnapshot,
+    connectGoogleAccount,
+    disconnectGoogleAccount,
+    refreshFromFirebase,
+    syncAllToFirebase,
+  } = useFirebase();
   const [data, setData] = useState<SettingsResponse | null>(null);
   const [capabilities, setCapabilities] = useState<StudioCapabilities>(DEFAULT_STUDIO_CAPABILITIES);
   const [name, setName] = useState('');
@@ -110,6 +128,9 @@ export function SettingsSection() {
         method: 'PATCH',
         body: { name, organizationName: orgName },
       });
+      if (firebaseUser?.emailVerified) {
+        await ensureUserProfileInFirestore(firebaseUser, { displayName: name });
+      }
       await refreshAuth();
       await loadSettings();
       setMsg('Workspace settings saved.');
@@ -233,6 +254,136 @@ export function SettingsSection() {
           <span>{msg}</span>
         </div>
       )}
+
+      {/* Firebase Cloud Sync & Existing Data */}
+      <div className="rounded-xl border border-border bg-card p-6 space-y-4 shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-display text-sm font-semibold text-foreground flex items-center gap-2">
+              <Cloud className="size-4 text-brand-accent" />
+              <span>Firebase Cloud Sync</span>
+            </h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Project <span className="font-mono">{firebaseProjectInfo.projectId}</span> · Database{' '}
+              <span className="font-mono">{firebaseProjectInfo.firestoreDatabaseId}</span>
+            </p>
+          </div>
+          <span
+            className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-medium ${
+              firebaseConnected === true
+                ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                : firebaseConnected === false
+                  ? 'border border-red-200 bg-red-50 text-red-700'
+                  : 'border border-border bg-secondary text-muted-foreground'
+            }`}
+          >
+            {firebaseConnected === true
+              ? 'Firestore Connected'
+              : firebaseConnected === false
+                ? 'Firestore Offline'
+                : 'Checking Firestore...'}
+          </span>
+        </div>
+
+        {firebaseSyncError && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50/80 p-3 text-xs text-red-900">
+            {firebaseSyncError}
+          </div>
+        )}
+
+        {!firebaseUser ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-secondary/50 p-4">
+            <div className="text-xs text-muted-foreground">
+              Connect your Google account to load existing Firestore records and push workspace updates to Firebase.
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={firebaseSigningIn}
+              onClick={() => void connectGoogleAccount()}
+              className="min-h-[38px] rounded-lg cursor-pointer"
+            >
+              {firebaseSigningIn ? <RefreshCw className="size-3.5 animate-spin" /> : <Cloud className="size-3.5" />}
+              <span>{firebaseSigningIn ? 'Connecting...' : 'Connect Google Account'}</span>
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-secondary/50 p-4">
+              <div className="text-xs">
+                <div className="font-medium text-foreground">
+                  Signed in as <span className="font-mono">{firebaseUser.email}</span>
+                  {firebaseUser.emailVerified ? ' (verified)' : ' (unverified)'}
+                </div>
+                {lastSyncedAt && (
+                  <div className="mt-0.5 text-muted-foreground">
+                    Last updated {new Date(lastSyncedAt).toLocaleString()}
+                    {lastUpdatedCount !== null ? ` · ${lastUpdatedCount} record(s) written` : ''}
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={firebaseSyncing || !firebaseUser.emailVerified}
+                  onClick={async () => {
+                    const summary = await syncAllToFirebase();
+                    if (summary) {
+                      setMsg(`Updated Firebase: ${summary.updatedCount} change(s) pushed.`);
+                    }
+                  }}
+                  className="min-h-[36px] rounded-lg cursor-pointer"
+                >
+                  {firebaseSyncing ? <RefreshCw className="size-3.5 animate-spin" /> : <Cloud className="size-3.5" />}
+                  <span>{firebaseSyncing ? 'Updating...' : 'Update All in Firebase'}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={firebaseSyncing || !firebaseUser.emailVerified}
+                  onClick={() => void refreshFromFirebase()}
+                  className="min-h-[36px] rounded-lg cursor-pointer"
+                >
+                  <RefreshCw className="size-3.5" />
+                  <span>Reload</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void disconnectGoogleAccount()}
+                  className="min-h-[36px] rounded-lg cursor-pointer"
+                >
+                  <LogOut className="size-3.5" />
+                  <span>Disconnect</span>
+                </Button>
+              </div>
+            </div>
+
+            {firebaseSnapshot && (
+              <div className="grid grid-cols-2 gap-3 font-mono text-xs sm:grid-cols-3 lg:grid-cols-6">
+                {[
+                  { label: 'Projects', count: firebaseSnapshot.projects.length },
+                  { label: 'API Keys', count: firebaseSnapshot.apiKeys.length },
+                  { label: 'Retrievals', count: firebaseSnapshot.retrievals.length },
+                  { label: 'Spaces', count: firebaseSnapshot.spaces.length },
+                  { label: 'Datasets', count: firebaseSnapshot.datasets.length },
+                  { label: 'Connectors', count: firebaseSnapshot.connectors.length },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-lg bg-secondary/65 p-3">
+                    <div className="text-muted-foreground">{item.label}</div>
+                    <div className="mt-1 text-base font-semibold text-foreground tabular-nums">
+                      {item.count}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Profile, Organization & Password */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

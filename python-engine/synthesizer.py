@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import os
 import re
 from typing import Any, Dict, List, Literal, Optional
 
@@ -29,6 +30,20 @@ SUPPORTED_MODES: List[str] = [
     "hard_negative_mining",
     "claim_backed_qa",
 ]
+
+
+def is_distilabel_flag_enabled() -> bool:
+    return os.environ.get("ORIGINZERO_DISTILABEL", "").strip().lower() == "true"
+
+
+def try_import_distilabel() -> Optional[Any]:
+    if not is_distilabel_flag_enabled():
+        return None
+    try:
+        import distilabel  # type: ignore[import-not-found]
+        return distilabel
+    except ImportError:
+        return None
 
 
 def is_distilabel_installed() -> bool:
@@ -216,7 +231,8 @@ def synthesize_dataset(
     else:
         records = _synthesize_claim_backed_qa(valid_seeds, clamped_count, injected)
 
-    engine_name = "distilabel" if is_distilabel_installed() else "distilabel-local-deterministic"
+    distilabel_mod = try_import_distilabel()
+    engine_name = "distilabel" if distilabel_mod is not None else "distilabel-local-deterministic"
     return {
         "engine": engine_name,
         "mode": mode,

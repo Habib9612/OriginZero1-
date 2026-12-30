@@ -74,6 +74,26 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidProjectRecord(data, expectedUserId, expectedProjectId) {
+      return data.keys().hasAll(['projectId', 'userId', 'orgId', 'name', 'environment', 'keyCount', 'requestCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['projectId', 'userId', 'orgId', 'name', 'environment', 'keyCount', 'requestCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.projectId)
+        && data.projectId == expectedProjectId
+        && isValidId(data.userId)
+        && data.userId == expectedUserId
+        && isValidId(data.orgId)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.environment in ['development', 'production']
+        && data.keyCount is int
+        && data.keyCount >= 0
+        && data.requestCount is int
+        && data.requestCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidApiKey(data, expectedUserId, expectedKeyId) {
       return data.keys().hasAll(['keyId', 'userId', 'label', 'prefix', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['keyId', 'userId', 'label', 'prefix', 'status', 'createdAt', 'updatedAt'])
@@ -106,6 +126,58 @@ service cloud.firestore {
         && data.layer in ['ghost', 'lite_http', 'edge', 'live_browser']
         && data.status in ['ok', 'error', 'blocked']
         && data.createdAt is timestamp;
+    }
+
+    function isValidKnowledgeSpaceRecord(data, expectedUserId, expectedSpaceId) {
+      return data.keys().hasAll(['spaceId', 'userId', 'name', 'visibility', 'artifactCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['spaceId', 'userId', 'name', 'visibility', 'artifactCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.spaceId)
+        && data.spaceId == expectedSpaceId
+        && isValidId(data.userId)
+        && data.userId == expectedUserId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.visibility in ['private', 'workspace', 'org', 'public']
+        && data.artifactCount is int
+        && data.artifactCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDatasetRecord(data, expectedUserId, expectedDatasetId) {
+      return data.keys().hasAll(['datasetId', 'userId', 'name', 'status', 'recordCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['datasetId', 'userId', 'name', 'status', 'recordCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.datasetId)
+        && data.datasetId == expectedDatasetId
+        && isValidId(data.userId)
+        && data.userId == expectedUserId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 140
+        && data.status in ['draft', 'ready', 'archived', 'active']
+        && data.recordCount is int
+        && data.recordCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConnectorConfigRecord(data, expectedUserId, expectedConnectorId) {
+      return data.keys().hasAll(['connectorId', 'userId', 'provider', 'displayName', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['connectorId', 'userId', 'provider', 'displayName', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.connectorId)
+        && data.connectorId == expectedConnectorId
+        && isValidId(data.userId)
+        && data.userId == expectedUserId
+        && data.provider is string
+        && data.provider.size() >= 1
+        && data.provider.size() <= 64
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.status in ['available', 'configured', 'connected', 'synchronizing', 'failed', 'disconnected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     function isValidWaitlistEntry(data, expectedWaitlistId) {
@@ -161,6 +233,50 @@ service cloud.firestore {
         );
 
       allow delete: if isValidId(userId) && isAdmin();
+
+      // ----------------------------------------------------------------
+      // /users/{userId}/projects/{projectId} — Master Gate to parent user
+      // ----------------------------------------------------------------
+      match /projects/{projectId} {
+        function parentUserExists() {
+          return exists(/databases/$(database)/documents/users/$(userId));
+        }
+
+        allow get: if isValidId(userId)
+          && isValidId(projectId)
+          && (isOwner(userId) || isAdmin());
+
+        allow list: if isSignedIn()
+          && (existing().userId == request.auth.uid || isAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(projectId)
+          && isOwner(userId)
+          && isValidProjectRecord(incoming(), userId, projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists();
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(projectId)
+          && isValidProjectRecord(incoming(), userId, projectId)
+          && incoming().projectId == existing().projectId
+          && incoming().userId == existing().userId
+          && incoming().orgId == existing().orgId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'environment', 'keyCount', 'requestCount', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(projectId) && (isOwner(userId) || isAdmin());
+      }
 
       // ----------------------------------------------------------------
       // /users/{userId}/api_keys/{keyId} — Master Gate to parent user
@@ -241,6 +357,136 @@ service cloud.firestore {
           && parentUserExists();
 
         allow update, delete: if isValidId(userId) && isValidId(retrievalId) && isAdmin();
+      }
+
+      // ----------------------------------------------------------------
+      // /users/{userId}/spaces/{spaceId} — Master Gate to parent user
+      // ----------------------------------------------------------------
+      match /spaces/{spaceId} {
+        function parentUserExists() {
+          return exists(/databases/$(database)/documents/users/$(userId));
+        }
+
+        allow get: if isValidId(userId)
+          && isValidId(spaceId)
+          && (isOwner(userId) || isAdmin());
+
+        allow list: if isSignedIn()
+          && (existing().userId == request.auth.uid || isAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(spaceId)
+          && isOwner(userId)
+          && isValidKnowledgeSpaceRecord(incoming(), userId, spaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists();
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(spaceId)
+          && isValidKnowledgeSpaceRecord(incoming(), userId, spaceId)
+          && incoming().spaceId == existing().spaceId
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'visibility', 'artifactCount', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(spaceId) && (isOwner(userId) || isAdmin());
+      }
+
+      // ----------------------------------------------------------------
+      // /users/{userId}/datasets/{datasetId} — Master Gate to parent user
+      // ----------------------------------------------------------------
+      match /datasets/{datasetId} {
+        function parentUserExists() {
+          return exists(/databases/$(database)/documents/users/$(userId));
+        }
+
+        allow get: if isValidId(userId)
+          && isValidId(datasetId)
+          && (isOwner(userId) || isAdmin());
+
+        allow list: if isSignedIn()
+          && (existing().userId == request.auth.uid || isAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(datasetId)
+          && isOwner(userId)
+          && isValidDatasetRecord(incoming(), userId, datasetId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists();
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(datasetId)
+          && isValidDatasetRecord(incoming(), userId, datasetId)
+          && incoming().datasetId == existing().datasetId
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'status', 'recordCount', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(datasetId) && (isOwner(userId) || isAdmin());
+      }
+
+      // ----------------------------------------------------------------
+      // /users/{userId}/connectors/{connectorId} — Master Gate to parent user
+      // ----------------------------------------------------------------
+      match /connectors/{connectorId} {
+        function parentUserExists() {
+          return exists(/databases/$(database)/documents/users/$(userId));
+        }
+
+        allow get: if isValidId(userId)
+          && isValidId(connectorId)
+          && (isOwner(userId) || isAdmin());
+
+        allow list: if isSignedIn()
+          && (existing().userId == request.auth.uid || isAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(connectorId)
+          && isOwner(userId)
+          && isValidConnectorConfigRecord(incoming(), userId, connectorId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists();
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(connectorId)
+          && isValidConnectorConfigRecord(incoming(), userId, connectorId)
+          && incoming().connectorId == existing().connectorId
+          && incoming().userId == existing().userId
+          && incoming().provider == existing().provider
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'status', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(connectorId) && (isOwner(userId) || isAdmin());
       }
     }
 

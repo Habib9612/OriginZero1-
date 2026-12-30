@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Logo } from '@/src/components/shared/logo';
 import { siteConfig } from '@/src/config/site';
+import { submitWaitlistToFirestore } from '@/src/lib/firestoreSync';
 
 export function Cta({
   volume,
@@ -51,6 +52,11 @@ export function Cta({
         setFormError(data.error || 'Could not submit request. Please try again.');
         return;
       }
+      await submitWaitlistToFirestore({
+        email: email.trim(),
+        workload: `${workload} (${volume})`,
+        url: window.location.href,
+      }).catch(() => {});
       setSubmittedEmail(email.trim());
     } catch {
       setFormError('Network error while submitting request.');

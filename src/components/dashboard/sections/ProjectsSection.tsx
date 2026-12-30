@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import { TierBadge } from '@/src/components/shared/tier-badge';
 import { Button } from '@/src/components/ui/button';
+import { useFirebase } from '@/src/components/FirebaseProvider';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
+import { syncProjectsToFirestore } from '@/src/lib/firestoreSync';
 import { cn } from '@/src/lib/utils';
 import type {
   ApiKeySummary,
@@ -34,6 +36,7 @@ export function ProjectsSection({
   onSelectProjectScope,
 }: ProjectsSectionProps) {
   const { activeOrg } = useCustomerAuth();
+  const { user: firebaseUser } = useFirebase();
   const [name, setName] = useState('');
   const [environment, setEnvironment] = useState<'development' | 'production'>('development');
   const [creating, setCreating] = useState(false);
@@ -84,10 +87,13 @@ export function ProjectsSection({
     setError(null);
     setCreating(true);
     try {
-      await apiRequest('/api/projects', {
+      const created = await apiRequest<{ project?: ProjectSummary }>('/api/projects', {
         method: 'POST',
         body: { name, environment },
       });
+      if (firebaseUser?.emailVerified && created?.project) {
+        await syncProjectsToFirestore(firebaseUser, [created.project]).catch(() => {});
+      }
       setName('');
       await onRefreshProjects();
     } catch (err) {
@@ -101,10 +107,16 @@ export function ProjectsSection({
     if (!editName.trim()) return;
     setError(null);
     try {
-      await apiRequest(`/api/projects/${encodeURIComponent(projectId)}`, {
-        method: 'PATCH',
-        body: { name: editName.trim() },
-      });
+      const updated = await apiRequest<{ project?: ProjectSummary }>(
+        `/api/projects/${encodeURIComponent(projectId)}`,
+        {
+          method: 'PATCH',
+          body: { name: editName.trim() },
+        }
+      );
+      if (firebaseUser?.emailVerified && updated?.project) {
+        await syncProjectsToFirestore(firebaseUser, [updated.project]).catch(() => {});
+      }
       setEditingId(null);
       await onRefreshProjects();
     } catch (err) {

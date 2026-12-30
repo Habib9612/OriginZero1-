@@ -195,3 +195,24 @@ def test_synthesize_dataset_modes_return_records_with_zero_egress(monkeypatch):
         assert len(body["records"]) == 3
         assert all(r["prompt"] and r["completion"] for r in body["records"])
 
+
+def test_synthesizer_distilabel_flag_and_clean_fallback(monkeypatch):
+    import types
+    import synthesizer
+
+    monkeypatch.delenv("ORIGINZERO_DISTILABEL", raising=False)
+    res_off = synthesizer.synthesize_dataset(mode="instruction_augmentation", count=1)
+    assert res_off["engine"] == "distilabel-local-deterministic"
+    assert synthesizer.try_import_distilabel() is None
+
+    # Even with flag on, missing package falls back cleanly to local deterministic engine
+    monkeypatch.setenv("ORIGINZERO_DISTILABEL", "true")
+    monkeypatch.setitem(sys.modules, "distilabel", None)
+    res_absent = synthesizer.synthesize_dataset(mode="claim_backed_qa", count=1)
+    assert res_absent["engine"] == "distilabel-local-deterministic"
+
+    # When flag is true and package is importable, real distilabel engine is selected
+    monkeypatch.setitem(sys.modules, "distilabel", types.ModuleType("distilabel"))
+    res_present = synthesizer.synthesize_dataset(mode="hard_negative_mining", count=1)
+    assert res_present["engine"] == "distilabel"
+

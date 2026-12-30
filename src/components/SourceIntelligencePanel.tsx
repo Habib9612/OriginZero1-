@@ -300,6 +300,41 @@ export function SourceIntelligencePanel({
             </div>
           </div>
         </div>
+
+        {/* Read-only Active Routing status block */}
+        <div
+          data-testid="sir-active-routing-status"
+          className="mt-4 rounded-lg border border-border bg-secondary/40 p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h5 className="font-mono text-xs font-semibold uppercase tracking-wider text-foreground">
+              Active Routing
+            </h5>
+            <span className="font-mono text-[11px] text-muted-foreground">
+              Read-only runtime status
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-3 divide-x divide-border overflow-hidden rounded-md border border-border bg-card font-mono text-xs">
+            <div className="p-3">
+              <div className="text-muted-foreground">Mode</div>
+              <div className="mt-1 text-sm font-semibold uppercase text-foreground">
+                {shadowMetrics?.activeRouting?.mode ?? 'shadow'}
+              </div>
+            </div>
+            <div className="p-3">
+              <div className="text-muted-foreground">Hints Applied</div>
+              <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+                {shadowMetrics?.activeRouting?.hintsAppliedCount ?? 0}
+              </div>
+            </div>
+            <div className="p-3">
+              <div className="text-muted-foreground">Acceptance Rate</div>
+              <div className="mt-1 text-sm font-semibold tabular-nums text-emerald-700">
+                {shadowMetrics?.activeRouting?.acceptanceRatePct ?? 0}%
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Discovery Runner */}

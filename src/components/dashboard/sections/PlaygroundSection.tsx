@@ -12,7 +12,9 @@ import {
 } from 'lucide-react';
 import { TierBadge } from '@/src/components/shared/tier-badge';
 import { Button } from '@/src/components/ui/button';
+import { useFirebase } from '@/src/components/FirebaseProvider';
 import { ApiError, apiRequest } from '@/src/lib/apiClient';
+import { syncRetrievalsToFirestore } from '@/src/lib/firestoreSync';
 import { cn } from '@/src/lib/utils';
 import type { ProjectSummary } from '@/src/components/dashboard/types';
 
@@ -113,6 +115,7 @@ export function PlaygroundSection({
   selectedProjectId: string;
   initialShowDocs?: boolean;
 }) {
+  const { user: firebaseUser } = useFirebase();
   const [portalTab, setPortalTab] = useState<'playground' | 'reference' | 'guides'>(
     initialShowDocs ? 'reference' : 'playground'
   );
@@ -219,6 +222,18 @@ export function PlaygroundSection({
         body: bodyPayload,
       });
       setResult(res);
+      if (firebaseUser?.emailVerified && res?.requestId) {
+        void syncRetrievalsToFirestore(firebaseUser, [
+          {
+            requestId: String(res.requestId),
+            url: String(res.url || url),
+            selectedLayer: res.selectedLayer,
+            resultStatus: res.status || 'ok',
+            failed: Boolean(res.errorCode),
+            errorCode: res.errorCode || null,
+          },
+        ]).catch(() => {});
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorDetail({ message: err.message, status: err.status, code: err.code });

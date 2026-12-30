@@ -21,7 +21,9 @@ import {
   useTable,
 } from '@tanstack/react-table';
 import { Button } from '@/src/components/ui/button';
+import { useFirebase } from '@/src/components/FirebaseProvider';
 import { apiRequest } from '@/src/lib/apiClient';
+import { syncApiKeysToFirestore } from '@/src/lib/firestoreSync';
 import { cn } from '@/src/lib/utils';
 import type { ApiKeySummary, ProjectSummary } from '@/src/components/dashboard/types';
 
@@ -39,6 +41,7 @@ const features = tableFeatures({
 const columnHelper = createColumnHelper<typeof features, ApiKeySummary>();
 
 export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionProps) {
+  const { user: firebaseUser } = useFirebase();
   const [keys, setKeys] = useState<ApiKeySummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -79,13 +82,17 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
       const qs = new URLSearchParams();
       if (selectedProjectId) qs.set('projectId', selectedProjectId);
       const res = await apiRequest<{ keys: ApiKeySummary[] }>(`/api/keys?${qs.toString()}`);
-      setKeys(res.keys || []);
+      const nextKeys = res.keys || [];
+      setKeys(nextKeys);
+      if (firebaseUser?.emailVerified && nextKeys.length > 0) {
+        void syncApiKeysToFirestore(firebaseUser, nextKeys).catch(() => {});
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load API keys.');
     } finally {
       setLoading(false);
     }
-  }, [selectedProjectId]);
+  }, [selectedProjectId, firebaseUser]);
 
   useEffect(() => {
     void loadKeys();

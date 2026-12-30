@@ -8,7 +8,11 @@ export type ConnectorCategory =
   | 'knowledge_management'
   | 'software_development'
   | 'databases'
-  | 'business_systems';
+  | 'business_systems'
+  | 'research'
+  | 'regulatory'
+  | 'community'
+  | 'media';
 
 export type ConnectorAuthType =
   | 'oauth2'
@@ -81,7 +85,10 @@ export interface ConnectorManifest {
   rateLimitInfo: {
     requestsPerMinute: number;
     maxConcurrency: number;
+    requestsPerSecond?: number;
   };
+  license?: string;
+  featureFlag?: string;
   requiredConfigFields: ConnectorConfigField[];
   supportedWebhookEvents: string[];
 }

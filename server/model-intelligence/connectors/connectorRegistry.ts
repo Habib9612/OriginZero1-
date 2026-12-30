@@ -10,6 +10,16 @@ import {GitHubConnector} from './adapters/githubConnector.ts';
 import {SharePointConnector} from './adapters/sharepointConnector.ts';
 import {PostgresConnector} from './adapters/postgresConnector.ts';
 import {GenericRestConnector} from './adapters/genericRestConnector.ts';
+import {ArxivConnector} from './adapters/arxivConnector.ts';
+import {OpenAlexConnector} from './adapters/openalexConnector.ts';
+import {SecEdgarConnector} from './adapters/secEdgarConnector.ts';
+import {StackExchangeConnector} from './adapters/stackExchangeConnector.ts';
+import {RedditConnector} from './adapters/redditConnector.ts';
+import {YouTubeConnector} from './adapters/youtubeConnector.ts';
+
+function isConnectorFlagEnabled(flagName: string): boolean {
+  return process.env[flagName]?.trim().toLowerCase() === 'true';
+}
 
 const PLANNED_CONNECTORS: ConnectorManifest[] = [
   {
@@ -261,10 +271,18 @@ const PLANNED_CONNECTORS: ConnectorManifest[] = [
   },
 ];
 
+export interface ConnectorRegistryOptions {
+  guardOptions?: ConnectorGuardOptions;
+  allowLocalDbForTests?: boolean;
+  /** Optional test override to force-enable extended connectors without mutating process.env. */
+  enabledExtendedProviders?: string[] | boolean;
+}
+
 export class ConnectorRegistry {
   private readonly adapters = new Map<string, OriginZeroConnector>();
+  private readonly disabledExtendedManifests: ConnectorManifest[] = [];
 
-  constructor(options?: {guardOptions?: ConnectorGuardOptions; allowLocalDbForTests?: boolean}) {
+  constructor(options?: ConnectorRegistryOptions) {
     this.register(new GoogleDriveConnector({guardOptions: options?.guardOptions}));
     this.register(new NotionConnector({guardOptions: options?.guardOptions}));
     this.register(new SlackConnector({guardOptions: options?.guardOptions}));
@@ -272,6 +290,32 @@ export class ConnectorRegistry {
     this.register(new SharePointConnector({guardOptions: options?.guardOptions}));
     this.register(new PostgresConnector({allowLocalForTests: options?.allowLocalDbForTests}));
     this.register(new GenericRestConnector({guardOptions: options?.guardOptions}));
+
+    const extended: Array<{flag: string; adapter: OriginZeroConnector}> = [
+      {flag: 'ORIGINZERO_CONNECTOR_ARXIV_ENABLED', adapter: new ArxivConnector({guardOptions: options?.guardOptions})},
+      {flag: 'ORIGINZERO_CONNECTOR_OPENALEX_ENABLED', adapter: new OpenAlexConnector({guardOptions: options?.guardOptions})},
+      {flag: 'ORIGINZERO_CONNECTOR_SEC_EDGAR_ENABLED', adapter: new SecEdgarConnector({guardOptions: options?.guardOptions})},
+      {flag: 'ORIGINZERO_CONNECTOR_STACK_EXCHANGE_ENABLED', adapter: new StackExchangeConnector({guardOptions: options?.guardOptions})},
+      {flag: 'ORIGINZERO_CONNECTOR_REDDIT_ENABLED', adapter: new RedditConnector({guardOptions: options?.guardOptions})},
+      {flag: 'ORIGINZERO_CONNECTOR_YOUTUBE_ENABLED', adapter: new YouTubeConnector({guardOptions: options?.guardOptions})},
+    ];
+
+    for (const item of extended) {
+      const manifest = item.adapter.getManifest();
+      const forceEnabled =
+        options?.enabledExtendedProviders === true ||
+        (Array.isArray(options?.enabledExtendedProviders) &&
+          options.enabledExtendedProviders.map((p) => p.toLowerCase()).includes(manifest.provider.toLowerCase()));
+      if (forceEnabled || isConnectorFlagEnabled(item.flag)) {
+        this.register(item.adapter);
+      } else {
+        this.disabledExtendedManifests.push({
+          ...manifest,
+          implemented: false,
+          featureFlag: item.flag,
+        });
+      }
+    }
   }
 
   register(connector: OriginZeroConnector): void {
@@ -289,7 +333,10 @@ export class ConnectorRegistry {
 
   listCatalog(options?: {includePlanned?: boolean; category?: string}): ConnectorManifest[] {
     const implemented = this.listImplementedManifests();
-    const combined = options?.includePlanned === false ? implemented : [...implemented, ...PLANNED_CONNECTORS];
+    const combined =
+      options?.includePlanned === false
+        ? implemented
+        : [...implemented, ...this.disabledExtendedManifests, ...PLANNED_CONNECTORS];
     if (options?.category) {
       return combined.filter((m) => m.category === options.category);
     }

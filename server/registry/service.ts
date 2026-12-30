@@ -19,6 +19,7 @@ import {
   recommendRetrievalStrategy,
   summarizeFreshness,
 } from './strategyAdvisor.ts';
+import {getSirActiveRoutingMetrics} from './activeRouting.ts';
 import {
   GLOBAL_TENANT_SCOPE,
   type CapabilityRecord,
@@ -1370,6 +1371,7 @@ export class SourceIntelligenceRegistry {
       recommendedMethodCounts: this.recommendedMethodCounts,
       actualMethodCounts: this.actualMethodCounts,
       recentComparisons: filtered.slice(0, 25),
+      activeRouting: getSirActiveRoutingMetrics(tenantScope),
     };
   }
 

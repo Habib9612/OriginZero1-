@@ -111,6 +111,10 @@ export interface OriginZeroConfig {
     liveInteractiveAgentRatioPct: number;
     backgroundQueueLimit: number;
   };
+  sirActiveRouting: {
+    enabled: boolean;
+    mode: 'advisory' | 'enforce';
+  };
 }
 
 function clampInt(
@@ -444,6 +448,10 @@ export function loadOriginZeroConfig(
       backgroundMaxConcurrent: clampInt(env.ORIGINZERO_LANE_BACKGROUND_MAX, 8, 1, 128),
       liveInteractiveAgentRatioPct: clampInt(env.ORIGINZERO_LIVE_INTERACTIVE_AGENT_RATIO_PCT, 70, 50, 95),
       backgroundQueueLimit: clampInt(env.ORIGINZERO_LANE_BACKGROUND_QUEUE_LIMIT, 64, 1, 1024),
+    },
+    sirActiveRouting: {
+      enabled: parseBooleanFlag(env.ORIGINZERO_SIR_ACTIVE_ROUTING, false),
+      mode: env.ORIGINZERO_SIR_ACTIVE_ROUTING_MODE?.trim().toLowerCase() === 'enforce' ? 'enforce' : 'advisory',
     },
   };
 }

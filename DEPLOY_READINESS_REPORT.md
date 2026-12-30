@@ -56,7 +56,7 @@
 ### Task 4 — ESLint (additive, non-blocking)
 - Existing `eslint.config.mjs` (flat config) includes `typescript-eslint`, `eslint-plugin-react-hooks` (`rules-of-hooks: error`, `exhaustive-deps: warn`), `eslint-plugin-react-refresh` (`warn`), `@typescript-eslint/no-unused-vars: warn`, and `no-console` off.
 - `package.json` keeps `"lint": "tsc --noEmit"` unchanged and provides `"lint:eslint": "eslint ."`.
-- **Sandbox limitation:** Running `npm run lint:eslint` fails at parser load with `Error: typescript-eslint does not support TS 7.0` because this repository uses `typescript@7.0.2`. Per task constraints, `typescript` was **not** downgraded.
+- **Verified blocker:** Running `npm run lint:eslint` fails at parser load because `typescript-eslint` does not yet support TypeScript 7.0. Verification against npm registry (`npm view typescript-eslint dist-tags` & `peerDependencies`) confirmed that `typescript-eslint@latest` (`8.79.0`) and `typescript-eslint@canary` (`8.79.1-alpha.3`) both cap `peerDependencies.typescript` at `>=4.8.4 <6.1.0`, whereas this repository uses `typescript@7.0.2`. Per project rules, `typescript` was **not** downgraded and `npm run lint` remains `tsc --noEmit`.
 
 ### Task 5 — CI Workflow & Container Validation
 - **Sandbox binary availability:** `actionlint`, `hadolint`, `trivy`, `osv-scanner`, `docker`, and `act` are not installed in this environment, so native CLI runs (`actionlint`, `hadolint`, `docker compose config`) could not execute locally.

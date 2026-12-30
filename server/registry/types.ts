@@ -339,4 +339,12 @@ export interface ShadowMetricsSummary {
   recommendedMethodCounts: Record<string, number>;
   actualMethodCounts: Record<string, number>;
   recentComparisons: ShadowComparisonRecord[];
+  activeRouting?: {
+    mode: 'shadow' | 'advisory' | 'enforce';
+    enabled: boolean;
+    hintsEvaluatedCount: number;
+    hintsAppliedCount: number;
+    hintsAcceptedCount: number;
+    acceptanceRatePct: number;
+  };
 }

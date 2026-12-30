@@ -18,6 +18,12 @@ import {pythonServiceClient} from '../python/pythonClient.ts';
 import {logStructured, telemetryStore, withSpan} from '../observability/telemetry.ts';
 import type {SourceIntelligenceRegistry} from '../registry/service.ts';
 import {
+  getRoutingHint,
+  getSirActiveRoutingConfig,
+  recordSirHintOutcome,
+  type RoutingHint,
+} from '../registry/activeRouting.ts';
+import {
   CircuitOpenError,
   classifyRetryableError,
   ConcurrencyLimitError,
@@ -42,6 +48,7 @@ import {
   type QualityReport,
   type RetrievalLayer,
   type RetrievalResult,
+  type SirRoutingHintTrace,
   type TraceStep,
 } from '../types.ts';
 
@@ -533,6 +540,36 @@ export class IntelligenceEngine {
           // Circuit breaker gate before outbound upstream calls
           this.circuitBreaker.assertAllowed(hostname);
 
+          // STAGE 1b: Optional SIR Active Routing Hint (flag-gated: ORIGINZERO_SIR_ACTIVE_ROUTING=true)
+          const activeRoutingCfg = getSirActiveRoutingConfig();
+          let sirHintRaw: RoutingHint | null = null;
+          let sirHintTrace: SirRoutingHintTrace | undefined;
+          if (activeRoutingCfg.enabled) {
+            const hintStart = performance.now();
+            try {
+              sirHintRaw = await getRoutingHint(hostname, input.tenantId);
+            } catch {
+              sirHintRaw = null;
+            }
+            const hintMs = Math.max(0, Math.round(performance.now() - hintStart));
+            if (sirHintRaw) {
+              sirHintTrace = {
+                recommendedStartLayer: sirHintRaw.recommendedStartLayer,
+                confidence: sirHintRaw.confidence,
+                applied: true,
+                mode: activeRoutingCfg.mode,
+                sampleSize: sirHintRaw.sampleSize,
+                reason: sirHintRaw.reason,
+              };
+              steps.push({
+                stage: `SIR Active Routing Hint (${activeRoutingCfg.mode})`,
+                outcome: 'hit',
+                durationMs: hintMs,
+                detail: `Hint ${sirHintRaw.recommendedStartLayer} (confidence ${sirHintRaw.confidence}, n=${sirHintRaw.sampleSize}): ${sirHintRaw.reason}`,
+              });
+            }
+          }
+
           // STAGE 2: LITE Direct HTTP Retrieval with Tenacity-style retries & 304 conditional headers
           const conditionalHeaders =
             lookup.kind === 'stale_revalidate'
@@ -884,10 +921,17 @@ export class IntelligenceEngine {
           let afterEscalationQualityScore: number | undefined;
           let resultStatus: 'success' | 'access_restricted' | 'rate_limited' | 'failed' = 'success';
 
-          // STAGE 3b: EDGE Selective Alternate Feed Upgrade (when HTML has RSS/Atom alternate link)
-          if (edgeDecision.shouldTryFeedUpgrade && activeExtraction.alternateFeedUrl) {
+          // STAGE 3b: EDGE Selective Alternate Feed Upgrade (when HTML has RSS/Atom alternate link or SIR EDGE hint)
+          const hintFeedCandidate =
+            activeExtraction.alternateFeedUrl ??
+            (sirHintRaw?.recommendedStartLayer === 'edge_feed_upgrade' ? originProfile?.knownFeedUrl ?? null : null);
+          const shouldTryFeedWithHint =
+            Boolean(hintFeedCandidate) &&
+            (edgeDecision.shouldTryFeedUpgrade || sirHintRaw?.recommendedStartLayer === 'edge_feed_upgrade');
+
+          if (shouldTryFeedWithHint && hintFeedCandidate) {
             try {
-              const feedAttempt = await executeLiteHttp(activeExtraction.alternateFeedUrl, {
+              const feedAttempt = await executeLiteHttp(hintFeedCandidate, {
                 timeoutMs: 3500,
                 signal: input.signal,
                 ssrfOptions: input.ssrfOptions,
@@ -925,8 +969,13 @@ export class IntelligenceEngine {
             }
           }
 
+          const enforceSkipLive =
+            activeRoutingCfg.enabled &&
+            activeRoutingCfg.mode === 'enforce' &&
+            Boolean(sirHintRaw?.skipLive);
+
           // STAGE 4: Controlled LIVE Browser Escalation (ONLY when EDGE says LITE is insufficient & policy allows)
-          if (edgeDecision.shouldEscalateToLive && selectedLayer !== 'edge_feed_upgrade') {
+          if (edgeDecision.shouldEscalateToLive && selectedLayer !== 'edge_feed_upgrade' && !enforceSkipLive) {
             fallbackUsed = true;
             const liveRes = await withSpan(
               'originzero.live.render',
@@ -969,6 +1018,13 @@ export class IntelligenceEngine {
                 detail: `Browser execution unavailable (${liveRes.error || 'worker unavailable'}); returning LITE extraction without simulating browser success.`,
               });
             }
+          } else if (enforceSkipLive && edgeDecision.shouldEscalateToLive && selectedLayer !== 'edge_feed_upgrade') {
+            steps.push({
+              stage: 'LIVE Browser Execution (Skipped by SIR Enforce)',
+              outcome: 'skipped',
+              durationMs: 0,
+              detail: sirHintRaw?.reason || 'SIR active routing enforce policy skipped LIVE escalation.',
+            });
           } else if (selectedLayer !== 'edge_feed_upgrade') {
             steps.push({
               stage:
@@ -1062,6 +1118,18 @@ export class IntelligenceEngine {
                         ? `Origin exposed native structured ${activeContentType.split(';')[0]}; skipped HTML parsing and Chromium completely.`
                         : `Readability extracted ${finalQuality.wordCount} words (quality ${finalQuality.score}/100) in ${liteResult.durationMs} ms without spinning up Chromium.`;
 
+          if (sirHintTrace && sirHintRaw) {
+            const hintAccepted =
+              resultStatus === 'success' &&
+              finalQuality.sufficient &&
+              (!sirHintRaw.skipLive || selectedLayer !== 'live_browser');
+            recordSirHintOutcome({
+              tenantId: input.tenantId,
+              applied: sirHintTrace.applied,
+              accepted: hintAccepted,
+            });
+          }
+
           const decision: DecisionRecord = {
             selectedLayer,
             reason: explainableReason,
@@ -1074,6 +1142,7 @@ export class IntelligenceEngine {
               ? {beforeEscalationQualityScore, afterEscalationQualityScore}
               : {}),
             resourceCostPer1k: tierPricing.cost,
+            ...(sirHintTrace ? {sirHint: sirHintTrace} : {}),
           };
 
           await telemetryStore.recordRetrievalAsync({
@@ -1177,6 +1246,7 @@ export class IntelligenceEngine {
             cacheControl: activeCacheControl,
             steps,
             decision,
+            ...(sirHintTrace ? {sirHint: sirHintTrace} : {}),
             markdown: activeExtraction.markdown,
             structuredJson: {
               ...activeExtraction.structuredJson,

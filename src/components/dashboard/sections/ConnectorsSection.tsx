@@ -24,7 +24,17 @@ type ConnectorCategory =
   | 'knowledge_management'
   | 'software_development'
   | 'databases'
-  | 'business_systems';
+  | 'business_systems'
+  | 'research'
+  | 'regulatory'
+  | 'community'
+  | 'media';
+
+interface ConnectorRateLimitInfo {
+  requestsPerMinute: number;
+  maxConcurrency: number;
+  requestsPerSecond?: number;
+}
 
 interface ConnectorConfigField {
   key: string;
@@ -48,6 +58,9 @@ interface ConnectorManifest {
   defaultAuthType: string;
   supportsPermissionsSync: boolean;
   permissionNotes: string;
+  rateLimitInfo?: ConnectorRateLimitInfo;
+  license?: string;
+  featureFlag?: string;
   requiredConfigFields: ConnectorConfigField[];
   supportedWebhookEvents: string[];
 }
@@ -119,6 +132,19 @@ interface ConnectorPermissionRecord {
   mappedAccessLevel: string;
 }
 
+const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
+  'cloud_storage',
+  'communication',
+  'knowledge_management',
+  'software_development',
+  'databases',
+  'business_systems',
+  'research',
+  'regulatory',
+  'community',
+  'media',
+];
+
 const CATEGORY_LABELS: Record<ConnectorCategory | 'all', string> = {
   all: 'All Categories',
   cloud_storage: 'Cloud Storage',
@@ -127,7 +153,20 @@ const CATEGORY_LABELS: Record<ConnectorCategory | 'all', string> = {
   software_development: 'Dev & Code',
   databases: 'Databases',
   business_systems: 'APIs & Business',
+  research: 'Research & Academic',
+  regulatory: 'Regulatory & Filings',
+  community: 'Community & Q&A',
+  media: 'Media & Video',
 };
+
+function formatRateLimitBadge(info?: ConnectorRateLimitInfo): string {
+  if (!info) return 'Standard quota';
+  const base =
+    typeof info.requestsPerSecond === 'number'
+      ? `${info.requestsPerSecond} req/s (${info.requestsPerMinute} rpm)`
+      : `${info.requestsPerMinute} rpm`;
+  return `${base} · ${info.maxConcurrency} conc`;
+}
 
 function statusBadge(status: ConnectorRecord['status']) {
   switch (status) {
@@ -228,10 +267,26 @@ export function ConnectorsSection() {
     [implementedCatalog, selectedProvider]
   );
 
-  const filteredCatalog = useMemo(
-    () => catalog.filter((c) => categoryFilter === 'all' || c.category === categoryFilter),
-    [catalog, categoryFilter]
+  const visibleCategories = useMemo(
+    () => (categoryFilter === 'all' ? CONNECTOR_CATEGORIES : [categoryFilter]),
+    [categoryFilter]
   );
+
+  const groupedCatalog = useMemo(() => {
+    const map = new Map<ConnectorCategory, ConnectorManifest[]>();
+    for (const cat of CONNECTOR_CATEGORIES) {
+      map.set(cat, []);
+    }
+    for (const item of catalog) {
+      const bucket = map.get(item.category);
+      if (bucket) {
+        bucket.push(item);
+      } else {
+        map.set(item.category, [item]);
+      }
+    }
+    return map;
+  }, [catalog]);
 
   const handleOpenAddFor = (manifest: ConnectorManifest) => {
     if (!manifest.implemented) return;
@@ -830,7 +885,7 @@ export function ConnectorsSection() {
       </div>
 
       {/* Multi-Category Catalog */}
-      <div className="space-y-3">
+      <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-foreground">Connector Catalog</h2>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -852,52 +907,100 @@ export function ConnectorsSection() {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredCatalog.map((item) => (
-            <div
-              key={item.provider}
-              className={cn(
-                'flex flex-col justify-between rounded-xl border p-4',
-                item.implemented ? 'border-border bg-white' : 'border-dashed border-border bg-[#F8FAFC]'
-              )}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    {item.category === 'databases' ? (
-                      <Database className="h-4 w-4 text-muted-foreground" />
-                    ) : (
-                      <Search className="h-4 w-4 text-muted-foreground" />
-                    )}
-                    <span className="text-sm font-semibold text-foreground">{item.displayName}</span>
-                  </div>
-                  <span
-                    className={cn(
-                      'rounded px-1.5 py-0.5 font-mono text-[10px] uppercase',
-                      item.implemented ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'
-                    )}
-                  >
-                    {item.implemented ? 'Available' : 'Planned'}
+        <div className="space-y-5">
+          {visibleCategories.map((cat) => {
+            const items = groupedCatalog.get(cat) ?? [];
+            return (
+              <section
+                key={cat}
+                data-testid={`connector-category-group-${cat}`}
+                className="space-y-2.5"
+              >
+                <div className="flex items-center justify-between border-b border-border/70 pb-1.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                    {CATEGORY_LABELS[cat]}
+                  </h3>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {items.length} {items.length === 1 ? 'connector' : 'connectors'}
                   </span>
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">{item.description}</p>
-              </div>
-              <div className="mt-4 flex items-center justify-between text-[11px]">
-                <span className="font-mono text-muted-foreground">{CATEGORY_LABELS[item.category]}</span>
-                {item.implemented ? (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenAddFor(item)}
-                    className="rounded-lg border border-border bg-white px-2.5 py-1 font-medium text-foreground hover:bg-slate-50"
+
+                {items.length === 0 ? (
+                  <div
+                    data-testid={`connector-category-empty-${cat}`}
+                    className="rounded-xl border border-dashed border-border bg-[#F8FAFC] p-4 text-center text-xs text-muted-foreground"
                   >
-                    Configure
-                  </button>
+                    No connectors available in {CATEGORY_LABELS[cat]} yet.
+                  </div>
                 ) : (
-                  <span className="text-muted-foreground">Roadmap</span>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {items.map((item) => (
+                      <div
+                        key={item.provider}
+                        data-testid={`connector-card-${item.provider}`}
+                        className={cn(
+                          'flex flex-col justify-between rounded-xl border p-4',
+                          item.implemented ? 'border-border bg-white' : 'border-dashed border-border bg-[#F8FAFC]'
+                        )}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              {item.category === 'databases' ? (
+                                <Database className="h-4 w-4 text-muted-foreground" />
+                              ) : (
+                                <Search className="h-4 w-4 text-muted-foreground" />
+                              )}
+                              <span className="text-sm font-semibold text-foreground">{item.displayName}</span>
+                            </div>
+                            <span
+                              className={cn(
+                                'rounded px-1.5 py-0.5 font-mono text-[10px] uppercase',
+                                item.implemented ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'
+                              )}
+                            >
+                              {item.implemented ? 'Available' : item.featureFlag ? 'Flag Gated' : 'Planned'}
+                            </span>
+                          </div>
+                          <p className="mt-2 text-xs text-muted-foreground">{item.description}</p>
+                          <div className="mt-3 flex flex-wrap gap-1.5">
+                            <span
+                              data-testid={`connector-license-badge-${item.provider}`}
+                              className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-700"
+                            >
+                              License: {item.license ?? 'Provider Terms'}
+                            </span>
+                            <span
+                              data-testid={`connector-ratelimit-badge-${item.provider}`}
+                              className="rounded border border-indigo-100 bg-indigo-50/70 px-1.5 py-0.5 font-mono text-[10px] text-indigo-700"
+                            >
+                              {formatRateLimitBadge(item.rateLimitInfo)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="mt-4 flex items-center justify-between text-[11px]">
+                          <span className="font-mono text-muted-foreground">{CATEGORY_LABELS[item.category]}</span>
+                          {item.implemented ? (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenAddFor(item)}
+                              className="rounded-lg border border-border bg-white px-2.5 py-1 font-medium text-foreground hover:bg-slate-50"
+                            >
+                              Configure
+                            </button>
+                          ) : (
+                            <span className="font-mono text-[10px] text-muted-foreground">
+                              {item.featureFlag ? `Enable ${item.featureFlag}=true` : 'Roadmap'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
-              </div>
-            </div>
-          ))}
+              </section>
+            );
+          })}
         </div>
       </div>
     </div>
