@@ -1,6 +1,7 @@
 import express, {type Request, type Response, type RequestHandler} from 'express';
 import { runFullIntegrationAudit } from '../integrations/registry.ts';
 import { runApiBenchmark } from '../integrations/benchmarkRunner.ts';
+import {createOrcMountedRouter} from '../bootstrap/orc.ts';
 
 function extractForwardedAuthHeaders(req: Request): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -21,6 +22,14 @@ export function createIntegrationRoutes(options?: {
 
   if (options?.requireTenantAuth) {
     router.use('/api/integrations', options.requireTenantAuth);
+  }
+
+  // ORC: verification-first conductor (ORIGINZERO_ORC_ENABLED=false by default)
+  const {router: orcRouter} = createOrcMountedRouter();
+  if (options?.requireTenantAuth) {
+    router.use('/api/v1/orc', options.requireTenantAuth, orcRouter);
+  } else {
+    router.use('/api/v1/orc', orcRouter);
   }
 
   router.get('/api/integrations/status', async (_req: Request, res: Response) => {

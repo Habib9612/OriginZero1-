@@ -18,3 +18,4 @@ export {
   type OrcCycleResult,
 } from './types.ts';
 export {buildOrcSnapshot, resolveTrainingCapabilities} from './snapshotBuilder.ts';
+export {buildSnapshotFromGie, aggregateClaimsToSnapshotInput} from './gieSnapshotAdapter.ts';
