@@ -9,7 +9,7 @@ import {
   isClaimTrainingEligible,
   qualityFromClaim,
   summarizeClaimBackedEligibility,
-} from '../server/model-intelligence/datasets/claimBackedGenerator.ts';
+} from '../server/model-intelligence/datasets/gieClaimBackedGenerator.ts';
 import type {ClaimEvidenceRecord, ClaimRecord} from '../server/global-intelligence/verification/types.ts';
 
 function baseClaim(over: Partial<ClaimRecord> = {}): ClaimRecord {
