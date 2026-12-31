@@ -14,6 +14,7 @@ export interface StudioCapabilities {
   datasetFreshness: boolean;
   licenseTracking: boolean;
   verifiedDatasets: boolean;
+  gie: boolean;
   noProviderMode: boolean;
   mcpExtendedTools: boolean;
   degradedFeatures: string[];
@@ -33,6 +34,7 @@ export const DEFAULT_STUDIO_CAPABILITIES: StudioCapabilities = {
   datasetFreshness: false,
   licenseTracking: false,
   verifiedDatasets: false,
+  gie: false,
   noProviderMode: false,
   mcpExtendedTools: false,
   degradedFeatures: [],
@@ -55,6 +57,7 @@ export async function fetchStudioCapabilities(): Promise<StudioCapabilities> {
       datasetFreshness: Boolean(res?.datasetFreshness),
       licenseTracking: Boolean(res?.licenseTracking),
       verifiedDatasets: Boolean(res?.verifiedDatasets),
+      gie: Boolean(res?.gie),
       noProviderMode: Boolean(res?.noProviderMode),
       mcpExtendedTools: Boolean(res?.mcpExtendedTools),
       degradedFeatures: Array.isArray(res?.degradedFeatures)

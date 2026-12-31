@@ -15,6 +15,11 @@ import {DatasetQualityEngine} from './datasetQualityEngine.ts';
 import {DatasetExporter, normalizeSplitRatio, type ExportFormat} from './datasetExporter.ts';
 import {emitObservedTrace} from '../observability/telemetryHook.ts';
 import {
+  generateClaimBackedExamples,
+  summarizeClaimBackedEligibility,
+} from './claimBackedGenerator.ts';
+import type {ClaimEvidenceRecord, ClaimRecord} from '../../global-intelligence/verification/types.ts';
+import {
   computeDatasetFreshness,
   evaluateDatasetFreshness,
   isDatasetFreshnessEnabled,
@@ -586,6 +591,115 @@ export class DatasetService {
     });
 
     return {version, records: savedRecords, syntheticEngine};
+  }
+
+  async generateFromGieClaims(input: {
+    tenantId: string;
+    datasetId: string;
+    claims: ClaimRecord[];
+    evidenceByClaimId: Map<string, ClaimEvidenceRecord[]>;
+    maxRecords?: number;
+    domainLabel?: string | null;
+    spaceId?: string | null;
+    userId?: string | null;
+  }): Promise<{
+    version: DatasetVersionRecord;
+    records: DatasetRecordRecord[];
+    summary: {eligible: number; blocked: number; byStatus: Record<string, number>};
+    syntheticEngine: string;
+  }> {
+    const dataset = await this.store.getDatasetById(input.tenantId, input.datasetId);
+    if (!dataset) {
+      throw new DatasetError('Dataset not found.', 404, 'DATASET_NOT_FOUND');
+    }
+
+    const startedAtIso = new Date().toISOString();
+    const t0 = performance.now();
+    const summary = summarizeClaimBackedEligibility(input.claims, input.evidenceByClaimId);
+    const examples = generateClaimBackedExamples({
+      tenantId: input.tenantId,
+      claims: input.claims,
+      evidenceByClaimId: input.evidenceByClaimId,
+      maxRecords: input.maxRecords,
+      domainLabel: input.domainLabel,
+      spaceId: input.spaceId,
+    });
+
+    if (examples.length === 0) {
+      throw new DatasetError(
+        `No training-eligible verified GIE claims found (${summary.eligible} eligible, ${summary.blocked} blocked).`,
+        400,
+        'NO_ELIGIBLE_CLAIMS'
+      );
+    }
+
+    const syntheticEngine = 'originzero-gie-claim-backed-v1';
+    const versions = await this.store.listVersions(input.tenantId, input.datasetId);
+    const nextVersionNumber = versions.length > 0 ? versions[0].versionNumber + 1 : 1;
+
+    const version = await this.store.createVersion({
+      datasetId: input.datasetId,
+      tenantId: input.tenantId,
+      versionNumber: nextVersionNumber,
+      recordCount: examples.length,
+      manifest: {
+        generator: `OriginZero GIE Claim-Backed Bridge (${syntheticEngine})`,
+        generationSource: 'synthetic',
+        mode: 'claim_backed_qa',
+        syntheticEngine,
+        eligibleCount: summary.eligible,
+        blockedCount: summary.blocked,
+        byStatus: summary.byStatus,
+        autoApproved: false,
+        generatedAt: new Date().toISOString(),
+      },
+    });
+
+    const savedRecords: DatasetRecordRecord[] = [];
+    for (const ex of examples) {
+      // Claim-backed records ALWAYS enter the review queue as pending_review.
+      const saved = await this.store.saveRecord({
+        datasetId: input.datasetId,
+        versionId: version.versionId,
+        tenantId: input.tenantId,
+        externalId: ex.externalId,
+        prompt: ex.prompt,
+        completion: ex.completion,
+        context: ex.context,
+        sourceMetadata: {...ex.sourceMetadata},
+        qualityScores: ex.qualityScores,
+        validationStatus: 'pending_review',
+        generationSource: 'synthetic',
+        reviewNotes: `Generated from GIE claim ${ex.claimId} (${ex.verificationStatus}) — requires human approval before training export.`,
+      });
+      savedRecords.push(saved);
+    }
+
+    await this.store.updateDatasetStatus(input.tenantId, input.datasetId, 'ready');
+    void emitObservedTrace({
+      tenantId: input.tenantId,
+      projectId: dataset.projectId ?? null,
+      actorId: input.userId ?? 'system',
+      actorType: input.userId ? 'user' : 'system',
+      operationType: 'dataset_generation',
+      status: 'ok',
+      datasetId: input.datasetId,
+      datasetVersionId: version.versionId,
+      durationMs: performance.now() - t0,
+      startedAt: startedAtIso,
+      completedAt: new Date().toISOString(),
+      metadata: {
+        generationSource: 'synthetic',
+        mode: 'claim_backed_qa',
+        engine: syntheticEngine,
+        recordCount: savedRecords.length,
+        eligibleCount: summary.eligible,
+        blockedCount: summary.blocked,
+        autoApproved: false,
+      },
+    });
+
+    return {version, records: savedRecords, summary, syntheticEngine};
   }
 
   async exportDataset(

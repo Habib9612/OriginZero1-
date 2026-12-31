@@ -8,6 +8,11 @@ import {isLicenseTrackingEnabled} from './license.ts';
 import {DatasetError} from './types.ts';
 import type {DatasetService} from './datasetService.ts';
 import {isVerifiedDatasetsEnabled} from './verification.ts';
+import {isGieEnabled} from '../../global-intelligence/config.ts';
+import type {GieActor} from '../../global-intelligence/types.ts';
+import type {VerificationService} from '../../global-intelligence/verification/verificationService.ts';
+import type {ClaimEvidenceRecord, ClaimVerificationStatus} from '../../global-intelligence/verification/types.ts';
+import {CLAIM_BACKED_ELIGIBLE_STATUSES} from './claimBackedGenerator.ts';
 
 function getTenant(req: Request): {tenantId: string; projectId: string | null; userId: string | null} {
   const t = (req as any).tenant;
@@ -42,11 +47,14 @@ export function createDatasetsRouter(
     isDriftTriggersEnabled?: () => boolean;
     engine?: IntelligenceEngine;
     allowLoopbackForTests?: boolean;
+    gieVerificationService?: VerificationService;
+    isGieEnabled?: () => boolean;
   }
 ): Router {
   const router = Router();
   const readGuards = options?.beforeRead ?? [];
   const mutateGuards = options?.beforeMutate ?? [];
+  const checkGieEnabled = options?.isGieEnabled ?? (() => isGieEnabled());
   const isLineageEnabled =
     options?.isLineageEnabled ??
     (() => process.env.ORIGINZERO_DATASET_LINEAGE_ENABLED?.trim().toLowerCase() === 'true');
@@ -150,6 +158,101 @@ export function createDatasetsRouter(
         records: result.records,
         syntheticEngine: result.syntheticEngine,
         count: result.records.length,
+      });
+    })
+  );
+
+  router.post(
+    '/:datasetId/from-claims',
+    ...mutateGuards,
+    handle(async (req, res) => {
+      if (!checkGieEnabled()) {
+        res.status(503).json({
+          error: 'Global Intelligence Engine (GIE) is disabled. Set ORIGINZERO_GIE_ENABLED=true to enable claim-backed dataset generation.',
+          code: 'GIE_DISABLED',
+        });
+        return;
+      }
+      const gieService = options?.gieVerificationService;
+      if (!gieService) {
+        res.status(503).json({
+          error: 'GIE verification service is unavailable on this deployment.',
+          code: 'GIE_UNAVAILABLE',
+        });
+        return;
+      }
+      const {tenantId, userId} = getTenant(req);
+      const t = (req as any).tenant;
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const rawStatus = typeof body.status === 'string' && body.status.trim() ? body.status.trim().toUpperCase() : undefined;
+      if (rawStatus && !CLAIM_BACKED_ELIGIBLE_STATUSES.includes(rawStatus as ClaimVerificationStatus)) {
+        res.status(400).json({
+          error: `Invalid status filter "${rawStatus}". Allowed values: ${CLAIM_BACKED_ELIGIBLE_STATUSES.join(', ')}.`,
+          code: 'INVALID_STATUS_FILTER',
+        });
+        return;
+      }
+      const predicateKey =
+        typeof body.predicateKey === 'string' && body.predicateKey.trim()
+          ? body.predicateKey.trim().slice(0, 120)
+          : undefined;
+      const domainLabel =
+        typeof body.domainLabel === 'string' && body.domainLabel.trim()
+          ? body.domainLabel.trim().slice(0, 120)
+          : null;
+      const spaceId =
+        typeof body.spaceId === 'string' && body.spaceId.trim()
+          ? body.spaceId.trim().slice(0, 120)
+          : null;
+      const rawMax = body.maxRecords !== undefined ? Number(body.maxRecords) : 50;
+      const maxRecords = Number.isFinite(rawMax) ? Math.max(1, Math.min(200, Math.floor(rawMax))) : 50;
+
+      const actor: GieActor = {
+        tenantId,
+        userId,
+        apiKeyId: t?.apiKeyId ? String(t.apiKeyId) : null,
+        authMode:
+          t?.authMode === 'api_key' || t?.authMode === 'admin_key' || t?.authMode === 'preview_session'
+            ? t.authMode
+            : 'customer_session',
+        orgRole: t?.orgRole ? String(t.orgRole) : null,
+        isPlatformAdmin: Boolean(t?.isPlatformAdmin),
+      };
+
+      const claims = await gieService.listClaims(actor, {
+        status: rawStatus as ClaimVerificationStatus | undefined,
+        predicateKey,
+        limit: 200,
+      });
+
+      const evidenceByClaimId = new Map<string, ClaimEvidenceRecord[]>();
+      await Promise.all(
+        claims.map(async (claim) => {
+          const detail = await gieService.getClaimDetail(claim.claimId, actor);
+          evidenceByClaimId.set(claim.claimId, [
+            ...detail.supportingEvidence,
+            ...detail.contradictingEvidence,
+          ]);
+        })
+      );
+
+      const result = await service.generateFromGieClaims({
+        tenantId,
+        datasetId: String(req.params.datasetId),
+        claims,
+        evidenceByClaimId,
+        maxRecords,
+        domainLabel,
+        spaceId,
+        userId,
+      });
+
+      res.status(201).json({
+        version: result.version,
+        records: result.records,
+        count: result.records.length,
+        summary: result.summary,
+        syntheticEngine: result.syntheticEngine,
       });
     })
   );

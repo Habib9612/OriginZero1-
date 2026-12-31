@@ -154,6 +154,7 @@ import {ReadinessService} from './server/model-intelligence/operations/readiness
 import {createCommercialRouter} from './server/model-intelligence/commercial/routes.ts';
 import {createCommercialServices} from './server/bootstrap/commercial.ts';
 import {createGieMountedRouter} from './server/bootstrap/gie.ts';
+import {isGieEnabled} from './server/global-intelligence/config.ts';
 import {
   createIngestionJobsRouter,
   IngestionQueueService,
@@ -518,6 +519,7 @@ export async function createOriginZeroApp(options: {
     modelDiscovery:
       process.env.ORIGINZERO_MODEL_DISCOVERY?.trim().toLowerCase() === 'true' &&
       process.env.ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS?.trim().toLowerCase() === 'true',
+    gie: isGieEnabled(),
     noProviderMode: isNoProviderMode(),
     mcpExtendedTools: isMcpExtendedToolsEnabled(),
     degradedFeatures: getNoProviderModeDegradedFeatures(),
@@ -1988,12 +1990,17 @@ export async function createOriginZeroApp(options: {
     modelsService,
   });
 
+  // GIE-02/03/04/05: Additive, feature-flagged (ORIGINZERO_GIE_ENABLED=false by default)
+  const {services: gieServices, router: gieRouter} = createGieMountedRouter();
+
   app.use(
     '/api/model-intelligence/datasets',
     requireTenantAuth,
     createDatasetsRouter(datasetService, {
       engine,
       allowLoopbackForTests: options.allowLoopbackForTests,
+      gieVerificationService: gieServices.verificationService,
+      isGieEnabled,
       beforeRead: [(req, res, next) => enforceTenantRateLimit(req, res, next)],
       beforeMutate: [
         (req, res, next) =>
@@ -2318,8 +2325,6 @@ export async function createOriginZeroApp(options: {
     })
   );
 
-  // GIE-02/03/04/05: Additive, feature-flagged (ORIGINZERO_GIE_ENABLED=false by default)
-  const {router: gieRouter} = createGieMountedRouter();
   app.use('/api/v1/gie', requireTenantAuth, gieRouter);
 
   app.use(
