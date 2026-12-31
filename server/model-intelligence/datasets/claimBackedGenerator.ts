@@ -1,5 +1,5 @@
 /**
- * OriginZero Model Intelligence — Claim-Backed Q&A Generator (GIE ↔ Training Studio).
+ * OriginZero Model Intelligence — Claim-Backed Q&A Generator (GIE to Training Studio).
  *
  * Converts verified GIE claims + evidence into training records using ontology-aware
  * templates. Pure TypeScript, no network, no LLM required.
@@ -11,11 +11,11 @@
  * 4. External IDs are deterministic SHA-256 fingerprints (reproducible splits).
  * 5. Confidence components are treated as uncalibrated heuristics (never probabilities).
  *
- * Quality score maps ClaimConfidenceComponents → QualityScores (0–100):
- *   overall ≈ 100 * clamp01(
- *     0.25·extraction + 0.15·entityRes + 0.20·sourceQuality
- *   + 0.15·directness + 0.15·corroboration + 0.10·temporal
- *   − 0.50·contradictionSeverity
+ * Quality score maps ClaimConfidenceComponents to QualityScores (0-100):
+ *   overall ~= 100 * clamp01(
+ *     0.25*extraction + 0.15*entityRes + 0.20*sourceQuality
+ *   + 0.15*directness + 0.15*corroboration + 0.10*temporal
+ *   - 0.50*contradictionSeverity
  *   )
  */
 
@@ -71,14 +71,20 @@ function isTrainingEligibleEvidence(evidence: ClaimEvidenceRecord[]): boolean {
   if (evidence.length === 0) return false;
   for (const e of evidence) {
     if (e.sourceRights?.aiTrainingEligible === false) return false;
-    if (e.sourceRights?.commercialReuseAllowed === false && e.sourceRights?.aiTrainingEligible !== true) {
+    if (
+      e.sourceRights?.commercialReuseAllowed === false &&
+      e.sourceRights?.aiTrainingEligible !== true
+    ) {
       return false;
     }
   }
   return evidence.some((e) => e.polarity === 'supports' && e.exactQuote.trim().length > 0);
 }
 
-export function isClaimTrainingEligible(claim: ClaimRecord, evidence: ClaimEvidenceRecord[]): boolean {
+export function isClaimTrainingEligible(
+  claim: ClaimRecord,
+  evidence: ClaimEvidenceRecord[]
+): boolean {
   if (!CLAIM_BACKED_ELIGIBLE_STATUSES.includes(claim.verificationStatus)) return false;
   if (claim.reviewStatus === 'rejected') return false;
   if (claim.freshnessStatus === 'EXPIRED') return false;
@@ -109,7 +115,9 @@ export function qualityFromClaim(
   );
 
   const supporting = evidence.filter((e) => e.polarity === 'supports').length;
-  const evidenceCoverage = clamp100((supporting / Math.max(1, evidence.length)) * 100 * (0.5 + 0.5 * corr));
+  const evidenceCoverage = clamp100(
+    (supporting / Math.max(1, evidence.length)) * 100 * (0.5 + 0.5 * corr)
+  );
 
   const explanation = [
     `GIE status=${claim.verificationStatus}; freshness=${claim.freshnessStatus}`,
@@ -124,8 +132,14 @@ export function qualityFromClaim(
     evidenceCoverage,
     diversity: clamp100(55 + (claim.claimType === 'entity_to_entity' ? 15 : 5)),
     duplicationPenalty: 0,
-    governanceCompliance: claim.reviewStatus === 'approved' || claim.verificationStatus === 'VERIFIED' ? 95 : 80,
-    freshness: claim.freshnessStatus === 'CURRENT_RECENTLY_VERIFIED' ? 95 : claim.freshnessStatus === 'CURRENT_STALE_VERIFICATION' ? 70 : 45,
+    governanceCompliance:
+      claim.reviewStatus === 'approved' || claim.verificationStatus === 'VERIFIED' ? 95 : 80,
+    freshness:
+      claim.freshnessStatus === 'CURRENT_RECENTLY_VERIFIED'
+        ? 95
+        : claim.freshnessStatus === 'CURRENT_STALE_VERIFICATION'
+          ? 70
+          : 45,
     overallScore: clamp100(overall01 * 100),
     explanation,
   };
@@ -151,7 +165,12 @@ function buildCompletion(claim: ClaimRecord): string {
   if (claim.originalWording?.trim()) return claim.originalWording.trim();
   const object =
     claim.objectKind === 'literal'
-      ? [claim.literalValueText, claim.literalNumericValue != null ? String(claim.literalNumericValue) : null, claim.literalUnit, claim.literalCurrency]
+      ? [
+          claim.literalValueText,
+          claim.literalNumericValue != null ? String(claim.literalNumericValue) : null,
+          claim.literalUnit,
+          claim.literalCurrency,
+        ]
           .filter(Boolean)
           .join(' ')
       : (claim.objectLabel ?? '').trim();
