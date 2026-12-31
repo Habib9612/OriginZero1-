@@ -7,9 +7,8 @@ import {
   Download,
   Layers,
   Compass,
-  DollarSign,
   Clock,
-  Zap,
+  Activity,
 } from 'lucide-react';
 import {
   Bar,
@@ -21,6 +20,14 @@ import {
   YAxis,
 } from 'recharts';
 import { TierBadge, getTierColorClasses } from '@/src/components/shared/tier-badge';
+import {
+  BentoGrid,
+  BentoTile,
+  EmptyState,
+  SectionBand,
+  SignatureCard,
+  StatStrip,
+} from '@/src/components/shared/page';
 import { cn } from '@/src/lib/utils';
 
 interface BenchmarkDashboardProps {
@@ -135,211 +142,178 @@ export function BenchmarkDashboard({ getHeaders, initSession }: BenchmarkDashboa
   return (
     <div className="space-y-6">
       {/* Run Benchmark Header */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-card">
+      <SectionBand
+        surface="stone"
+        compact
+        eyebrow="Suite Runner"
+        title="Real-World Performance Validation Engine"
+        description="Execute live benchmark targets across OriginZero to measure retrieval success rate, latency percentiles (p50–p99), extraction quality, and cache efficiency."
+        actions={
+          <button
+            type="button"
+            onClick={handleRunBenchmark}
+            disabled={running}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-none border border-oz-ink bg-oz-ink px-5 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-white transition-colors hover:bg-oz-indigo hover:border-oz-indigo disabled:opacity-50 cursor-pointer"
+          >
+            <Play className="size-3.5" />
+            <span>{running ? 'Executing Benchmark Suite...' : 'Run Benchmark Suite'}</span>
+          </button>
+        }
+      >
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h4 className="font-display text-base font-semibold text-foreground">
-              Real-World Performance Validation Engine
-            </h4>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Execute live benchmark targets across OriginZero to measure retrieval success rate, latency percentiles (p50–p99), extraction quality, and cache efficiency.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includeCompetitors}
-                onChange={(e) => setIncludeCompetitors(e.target.checked)}
-                className="rounded border-border accent-brand-accent"
-              />
-              <span>Include Configured Adapter Comparison (Unconfigured external providers omitted)</span>
-            </label>
-            <button
-              type="button"
-              onClick={handleRunBenchmark}
-              disabled={running}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-primary px-5 py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
-            >
-              <Play className="size-3.5" />
-              <span>{running ? 'Executing Benchmark Suite...' : 'Run Benchmark Suite'}</span>
-            </button>
-          </div>
+          <label className="inline-flex items-center gap-2.5 text-xs text-muted-foreground cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeCompetitors}
+              onChange={(e) => setIncludeCompetitors(e.target.checked)}
+              className="size-4 rounded-none border border-oz-ink accent-oz-indigo"
+            />
+            <span>Include Configured Adapter Comparison (Unconfigured external providers omitted)</span>
+          </label>
         </div>
 
         {errorMsg && (
-          <div className="mt-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50/80 p-3 text-xs text-red-900">
+          <div className="mt-4 flex items-center gap-2 rounded-none border border-oz-ink border-l-4 border-l-red-600 bg-red-50 p-3 text-xs text-red-900">
             <AlertCircle className="size-4 shrink-0 text-red-600" />
             <span>{errorMsg}</span>
           </div>
         )}
-      </div>
+      </SectionBand>
+
+      {!activeRun && runs.length === 0 && (
+        <EmptyState
+          icon={Activity}
+          title="No benchmark runs recorded yet"
+          description="Execute the benchmark suite above to capture latency percentiles, extraction quality, and cost per 1k requests."
+        />
+      )}
 
       {activeRun && (
         <div className="space-y-6">
-          {/* Summary Metric Cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-border bg-card p-5 shadow-card">
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-medium uppercase tracking-wider">
-                  Retrieval Success
-                </span>
-                <span className="flex size-7 items-center justify-center rounded-md bg-emerald-50 text-emerald-600">
-                  <CheckCircle2 className="size-4" />
-                </span>
-              </div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="font-display text-2xl font-semibold tabular-nums text-foreground">
-                  {Math.round(
-                    (activeRun.successRate ?? activeRun.accessibleSuccessRate ?? 0) * 100
-                  )}
-                  %
-                </span>
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  ({activeRun.successfulRetrievals ?? 0}/
-                  {activeRun.expectedAccessibleCount ?? activeRun.totalUrls ?? 0} accessible)
-                </span>
-              </div>
+          {/* Asymmetric Hero Metric + StatStrip */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-4">
+              <SignatureCard
+                accent="lime"
+                eyebrow="Active Run KPI"
+                label="Retrieval Success"
+                value={`${Math.round(
+                  (activeRun.successRate ?? activeRun.accessibleSuccessRate ?? 0) * 100
+                )}%`}
+                detail={`(${activeRun.successfulRetrievals ?? 0}/${
+                  activeRun.expectedAccessibleCount ?? activeRun.totalUrls ?? 0
+                } accessible)`}
+                icon={CheckCircle2}
+                className="h-full"
+              />
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-5 shadow-card">
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-medium uppercase tracking-wider">p95 Latency</span>
-                <span className="flex size-7 items-center justify-center rounded-md bg-amber-50 text-amber-600">
-                  <Clock className="size-4" />
-                </span>
-              </div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="font-display text-2xl font-semibold tabular-nums text-foreground">
-                  {activeRun.p95LatencyMs ?? 0} ms
-                </span>
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  p50: {activeRun.p50LatencyMs ?? 0} ms
-                </span>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-5 shadow-card">
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-medium uppercase tracking-wider">
-                  Extraction Quality
-                </span>
-                <span className="flex size-7 items-center justify-center rounded-md bg-indigo-50 text-brand-accent">
-                  <Zap className="size-4" />
-                </span>
-              </div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="font-display text-2xl font-semibold tabular-nums text-foreground">
-                  {activeRun.qualityMetrics?.avgQualityScore ?? 0} / 100
-                </span>
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  Title:{' '}
-                  {Math.round(
-                    (activeRun.qualityMetrics?.titleExactMatchRate ??
-                      activeRun.qualityMetrics?.titleAccuracyRate ??
-                      0) * 100
-                  )}
-                  %
-                </span>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-5 shadow-card">
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-medium uppercase tracking-wider">
-                  Cost / 1k Success
-                </span>
-                <span className="flex size-7 items-center justify-center rounded-md bg-secondary text-foreground">
-                  <DollarSign className="size-4" />
-                </span>
-              </div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="font-display text-2xl font-semibold tabular-nums text-foreground">
-                  ${activeRun.costMetrics?.costPer1kSuccessUsd ?? 0}
-                </span>
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  Cache hit: {Math.round((activeRun.coldVsWarm?.cacheHitRate ?? 0) * 100)}%
-                </span>
-              </div>
+            <div className="lg:col-span-8 flex flex-col justify-stretch">
+              <StatStrip
+                compact
+                variant="light"
+                className="h-full border border-oz-ink"
+                stats={[
+                  {
+                    label: 'p95 Latency',
+                    value: `${activeRun.p95LatencyMs ?? 0} ms`,
+                    detail: `p50: ${activeRun.p50LatencyMs ?? 0} ms`,
+                  },
+                  {
+                    label: 'Extraction Quality',
+                    value: `${activeRun.qualityMetrics?.avgQualityScore ?? 0} / 100`,
+                    detail: `Title: ${Math.round(
+                      (activeRun.qualityMetrics?.titleExactMatchRate ??
+                        activeRun.qualityMetrics?.titleAccuracyRate ??
+                        0) * 100
+                    )}%`,
+                  },
+                  {
+                    label: 'Cost / 1k Success',
+                    value: `$${activeRun.costMetrics?.costPer1kSuccessUsd ?? 0}`,
+                    detail: `Cache hit: ${Math.round((activeRun.coldVsWarm?.cacheHitRate ?? 0) * 100)}%`,
+                  },
+                ]}
+              />
             </div>
           </div>
 
           {/* Latency Percentile Recharts Visualization + SIR Routing */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-border bg-card p-6 shadow-card">
-              <div className="flex items-center justify-between border-b border-border pb-3">
+          <BentoGrid columns={2}>
+            <BentoTile surface="white" className="p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <h4 className="font-display text-sm font-semibold text-foreground flex items-center gap-2">
-                  <Clock className="size-4 text-brand-accent" />
+                  <Clock className="size-4 text-oz-indigo" />
                   Latency Percentile Profile (ms)
                 </h4>
                 <button
                   type="button"
                   onClick={exportReport}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:border-brand-accent/40 hover:bg-secondary transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-none border border-oz-ink bg-white px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-oz-ink hover:bg-oz-lime transition-colors cursor-pointer"
                 >
                   <Download className="size-3" />
                   Export JSON
                 </button>
               </div>
-              <div className="mt-4 h-52 w-full">
+              <div className="mt-4 h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={latencyChartData}
                     margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
                   >
-                    <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
+                    <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" vertical={false} />
                     <XAxis
                       dataKey="percentile"
-                      tick={{ fill: '#64748b', fontSize: 11, fontFamily: 'JetBrains Mono' }}
-                      axisLine={{ stroke: '#e2e8f0' }}
+                      tick={{ fill: 'var(--color-muted-foreground)', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                      axisLine={{ stroke: 'var(--color-border)' }}
                       tickLine={false}
                     />
                     <YAxis
-                      tick={{ fill: '#64748b', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                      tick={{ fill: 'var(--color-muted-foreground)', fontSize: 11, fontFamily: 'JetBrains Mono' }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#FFFFFF',
-                        borderColor: '#dfe4ee',
-                        borderRadius: '8px',
-                        boxShadow: '0 8px 24px -4px rgba(15, 23, 42, 0.08)',
+                        backgroundColor: 'var(--color-card)',
+                        borderColor: 'var(--color-oz-ink)',
+                        borderRadius: '0px',
+                        boxShadow: 'none',
                         fontSize: '12px',
                         fontFamily: 'JetBrains Mono',
-                        color: '#060913',
+                        color: 'var(--color-oz-ink)',
                       }}
                     />
-                    <Bar dataKey="ms" name="Latency (ms)" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="ms" name="Latency (ms)" fill="var(--color-oz-indigo)" radius={[0, 0, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            </div>
+            </BentoTile>
 
-            <div className="rounded-xl border border-border bg-card p-6 shadow-card">
-              <div className="flex items-center justify-between border-b border-border pb-3">
+            <BentoTile surface="stone" className="p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <h4 className="font-display text-sm font-semibold text-foreground flex items-center gap-2">
-                  <Compass className="size-4 text-brand-accent" />
+                  <Compass className="size-4 text-oz-indigo" />
                   SIR Intelligence &amp; Layer Distribution
                 </h4>
-                <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums text-indigo-700">
+                <span className="rounded-none border border-oz-ink bg-oz-mist px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-oz-ink">
                   {Math.round((activeRun.expectedOutcomeAccuracy ?? 0) * 100)}% Outcome Accuracy
                 </span>
               </div>
               <div className="mt-4 space-y-4 font-mono text-xs">
-                <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-lg bg-secondary/65">
-                  <div className="p-3">
-                    <span className="text-muted-foreground">Browsers Avoided</span>
-                    <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
+                <div className="grid grid-cols-2 divide-x divide-oz-ink border border-oz-ink bg-white">
+                  <div className="p-3.5">
+                    <span className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground">Browsers Avoided</span>
+                    <div className="mt-1 font-display text-lg font-semibold tabular-nums text-foreground">
                       {activeRun.costMetrics?.browsersAvoidedCount ??
                         activeRun.sirComparison?.browsersAvoidedCount ??
                         0}{' '}
                       req
                     </div>
                   </div>
-                  <div className="p-3">
-                    <span className="text-muted-foreground">Cold vs Warm</span>
-                    <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
+                  <div className="p-3.5">
+                    <span className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground">Cold vs Warm</span>
+                    <div className="mt-1 font-display text-lg font-semibold tabular-nums text-foreground">
                       {activeRun.coldVsWarm?.warmAvgLatencyMs
                         ? `${activeRun.coldVsWarm.warmAvgLatencyMs} ms warm`
                         : `${activeRun.coldVsWarm?.coldAvgLatencyMs ?? activeRun.avgLatencyMs ?? 0} ms cold`}
@@ -348,7 +322,7 @@ export function BenchmarkDashboard({ getHeaders, initSession }: BenchmarkDashboa
                 </div>
 
                 <div className="space-y-2.5 pt-1">
-                  <div className="flex items-center gap-1.5 text-[11px] uppercase text-muted-foreground">
+                  <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
                     <Layers className="size-3.5" />
                     <span>Executed Layers</span>
                   </div>
@@ -369,9 +343,9 @@ export function BenchmarkDashboard({ getHeaders, initSession }: BenchmarkDashboa
                               {count} ({pct}%)
                             </span>
                           </div>
-                          <div className="h-2 w-full rounded-full bg-secondary overflow-hidden">
+                          <div className="h-2.5 w-full rounded-none border border-oz-ink/20 bg-white overflow-hidden">
                             <div
-                              className={cn('h-full rounded-full transition-all', tierColor.bar)}
+                              className={cn('h-full rounded-none transition-all', tierColor.bar)}
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -381,18 +355,15 @@ export function BenchmarkDashboard({ getHeaders, initSession }: BenchmarkDashboa
                   )}
                 </div>
               </div>
-            </div>
-          </div>
+            </BentoTile>
+          </BentoGrid>
 
           {/* Configured Provider Matrix (Only real adapters returned by backend) */}
           {activeRun.competitorComparison && activeRun.competitorComparison.length > 0 && (
-            <div className="rounded-xl border border-border bg-card p-6 shadow-card">
-              <h4 className="font-display text-sm font-semibold text-foreground mb-4">
-                Measured Provider Matrix
-              </h4>
-              <div className="overflow-x-auto">
+            <SectionBand surface="white" compact eyebrow="Comparison" title="Measured Provider Matrix">
+              <div className="overflow-x-auto border border-oz-ink">
                 <table className="w-full text-left font-mono text-xs">
-                  <thead className="border-b border-border bg-secondary/70 text-muted-foreground uppercase">
+                  <thead className="border-b border-oz-ink bg-oz-stone text-muted-foreground uppercase">
                     <tr>
                       <th className="p-3 font-medium">Provider</th>
                       <th className="p-3 font-medium">Success Rate</th>
@@ -405,12 +376,12 @@ export function BenchmarkDashboard({ getHeaders, initSession }: BenchmarkDashboa
                     {activeRun.competitorComparison.map((comp: any) => (
                       <tr
                         key={comp.name}
-                        className={comp.name === 'OriginZero' ? 'bg-indigo-50/50 font-semibold' : ''}
+                        className={comp.name === 'OriginZero' ? 'bg-oz-mist/60 font-semibold' : ''}
                       >
                         <td className="p-3 flex items-center gap-2">
                           <span>{comp.name}</span>
                           {comp.name === 'OriginZero' && (
-                            <span className="rounded-md bg-brand-accent px-2 py-0.5 text-[10px] text-white">
+                            <span className="rounded-none bg-oz-indigo px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-white">
                               Measured Run
                             </span>
                           )}
@@ -424,18 +395,20 @@ export function BenchmarkDashboard({ getHeaders, initSession }: BenchmarkDashboa
                   </tbody>
                 </table>
               </div>
-            </div>
+            </SectionBand>
           )}
 
           {/* Detailed Item Results Table */}
           {runDetails && runDetails.results && (
-            <div className="rounded-xl border border-border bg-card p-6 shadow-card">
-              <h4 className="font-display text-sm font-semibold text-foreground mb-4">
-                Dataset Test Item Execution Breakdown
-              </h4>
-              <div className="overflow-x-auto max-h-96">
+            <SectionBand
+              surface="white"
+              compact
+              eyebrow="Execution Log"
+              title="Dataset Test Item Execution Breakdown"
+            >
+              <div className="overflow-x-auto max-h-96 border border-oz-ink">
                 <table className="w-full text-left font-mono text-xs">
-                  <thead className="border-b border-border bg-secondary/90 text-muted-foreground uppercase sticky top-0">
+                  <thead className="border-b border-oz-ink bg-oz-stone text-muted-foreground uppercase sticky top-0">
                     <tr>
                       <th className="p-3 font-medium">Category</th>
                       <th className="p-3 font-medium">URL</th>
@@ -447,16 +420,16 @@ export function BenchmarkDashboard({ getHeaders, initSession }: BenchmarkDashboa
                   </thead>
                   <tbody className="divide-y divide-border text-foreground">
                     {runDetails.results.map((item: any, idx: number) => (
-                      <tr key={idx} className="hover:bg-secondary/40 transition-colors">
+                      <tr key={idx} className="hover:bg-oz-stone/60 transition-colors">
                         <td className="p-3 font-semibold text-muted-foreground">{item.category}</td>
                         <td className="p-3 max-w-[280px] truncate">{item.url}</td>
                         <td className="p-3">
                           {item.success ? (
-                            <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                            <span className="inline-flex items-center gap-1 rounded-none border border-emerald-700/30 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
                               <CheckCircle2 className="size-3.5" /> Success
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-700">
+                            <span className="inline-flex items-center gap-1 rounded-none border border-red-700/30 bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-800">
                               <AlertCircle className="size-3.5" /> Failed
                             </span>
                           )}
@@ -473,19 +446,20 @@ export function BenchmarkDashboard({ getHeaders, initSession }: BenchmarkDashboa
                   </tbody>
                 </table>
               </div>
-            </div>
+            </SectionBand>
           )}
         </div>
       )}
 
       {/* Historical Runs List */}
       {runs.length > 0 && (
-        <div className="rounded-xl border border-border bg-card p-6 shadow-card">
-          <h4 className="font-display text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-            <History className="size-4 text-brand-accent" />
-            Historical Benchmark Runs
-          </h4>
-          <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+        <SectionBand
+          surface="stone"
+          compact
+          eyebrow="Archive"
+          title="Historical Benchmark Runs"
+        >
+          <div className="divide-y divide-border overflow-hidden rounded-none border border-oz-ink bg-white">
             {runs.map((r) => (
               <div
                 key={r.runId}
@@ -496,12 +470,15 @@ export function BenchmarkDashboard({ getHeaders, initSession }: BenchmarkDashboa
                 className={cn(
                   'flex flex-wrap items-center justify-between gap-4 p-4 transition-colors cursor-pointer',
                   activeRun?.runId === r.runId
-                    ? 'bg-indigo-50/55 border-l-2 border-l-brand-accent'
-                    : 'bg-card hover:bg-secondary/60'
+                    ? 'bg-oz-mist/60 border-l-4 border-l-oz-indigo'
+                    : 'bg-white hover:bg-oz-stone/60'
                 )}
               >
                 <div className="flex items-center gap-3">
-                  <span className="font-mono text-xs font-semibold text-foreground">{r.runId}</span>
+                  <span className="font-mono text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <History className="size-3.5 text-oz-indigo" />
+                    {r.runId}
+                  </span>
                   <span className="font-mono text-xs tabular-nums text-muted-foreground">
                     {new Date(r.startedAt).toLocaleString()}
                   </span>
@@ -532,7 +509,7 @@ export function BenchmarkDashboard({ getHeaders, initSession }: BenchmarkDashboa
               </div>
             ))}
           </div>
-        </div>
+        </SectionBand>
       )}
     </div>
   );

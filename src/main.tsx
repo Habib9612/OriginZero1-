@@ -20,7 +20,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
     if (this.state.hasError) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-[#FFFFFF] p-6 text-[#111111]">
-          <div className="max-w-lg w-full rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] p-6">
+          <div className="max-w-lg w-full rounded-none border border-[#EAEAEA] bg-[#FFFFFF] p-6">
             <h1 className="font-display text-lg font-semibold text-[#111111]">
               OriginZero Execution Exception
             </h1>

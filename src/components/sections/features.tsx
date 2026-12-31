@@ -128,7 +128,7 @@ export function Features() {
                 aria-selected={isSelected}
                 onClick={() => setActiveId(layer.id)}
                 className={cn(
-                  'inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-lg border px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer',
+                  'inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-none border px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer',
                   isSelected
                     ? 'border-[#101116] bg-[#101116] text-white'
                     : 'border-[#101116]/15 bg-white text-[#56585D] hover:border-[#101116]/40 hover:text-[#101116]'
@@ -209,7 +209,7 @@ export function Features() {
                 <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#56585D]">
                   1. Input
                 </p>
-                <p className="mt-1.5 overflow-x-auto rounded-lg border border-[#101116]/8 bg-[#FAFAFA] px-3.5 py-3 font-mono text-[11.5px] text-[#101116] break-all sm:px-4 sm:text-[12px] sm:break-normal">
+                <p className="mt-1.5 overflow-x-auto rounded-none border border-[#101116]/8 bg-[#FAFAFA] px-3.5 py-3 font-mono text-[11.5px] text-[#101116] break-all sm:px-4 sm:text-[12px] sm:break-normal">
                   {current.input}
                 </p>
               </div>

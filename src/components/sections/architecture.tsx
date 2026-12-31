@@ -140,7 +140,7 @@ export function ArchitectureSection() {
           <div
             role="tablist"
             aria-label="Architecture view"
-            className="inline-flex items-center gap-1 rounded-lg border border-border bg-secondary p-1 shrink-0"
+            className="inline-flex items-center gap-1 rounded-none border border-border bg-secondary p-1 shrink-0"
           >
             <button
               type="button"
@@ -148,7 +148,7 @@ export function ArchitectureSection() {
               aria-selected={mode === 'pipeline'}
               onClick={() => setMode('pipeline')}
               className={cn(
-                'rounded-md px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                'rounded-none px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                 mode === 'pipeline'
                   ? 'bg-primary text-primary-foreground shadow-subtle'
                   : 'text-muted-foreground hover:text-foreground'
@@ -162,7 +162,7 @@ export function ArchitectureSection() {
               aria-selected={mode === 'savings'}
               onClick={() => setMode('savings')}
               className={cn(
-                'rounded-md px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                'rounded-none px-4 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                 mode === 'savings'
                   ? 'bg-primary text-primary-foreground shadow-subtle'
                   : 'text-muted-foreground hover:text-foreground'
@@ -186,7 +186,7 @@ export function ArchitectureSection() {
                     type="button"
                     onClick={() => setSelectedTierId(tier.id)}
                     className={cn(
-                      'rounded-xl border border-t-2 p-4 sm:p-5 text-left transition-all duration-150 cursor-pointer',
+                      'rounded-none border border-t-2 p-4 sm:p-5 text-left transition-all duration-150 cursor-pointer',
                       isSelected
                         ? cn('bg-white', colors.topBar, colors.activeBorder)
                         : 'border-border border-t-border bg-secondary/50 hover:bg-white hover:border-slate-300'
@@ -207,12 +207,12 @@ export function ArchitectureSection() {
             </div>
 
             {/* Tier Spotlight Panel */}
-            <div className="rounded-xl border border-border bg-white p-6 shadow-subtle sm:p-8 lg:p-10">
+            <div className="rounded-none border border-border bg-white p-6 shadow-subtle sm:p-8 lg:p-10">
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
                 <div className="space-y-4 lg:col-span-7">
                   <span
                     className={cn(
-                      'inline-flex items-center rounded-md border px-2.5 py-0.5 font-mono text-xs font-semibold',
+                      'inline-flex items-center rounded-none border px-2.5 py-0.5 font-mono text-xs font-semibold',
                       activeColor.badge
                     )}
                   >
@@ -229,7 +229,7 @@ export function ArchitectureSection() {
                     <h4 className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
                       Ideal Workloads
                     </h4>
-                    <ul className="mt-3 grid grid-cols-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-[#F8FAFC] text-xs text-foreground sm:grid-cols-2 sm:divide-x">
+                    <ul className="mt-3 grid grid-cols-1 divide-y divide-border overflow-hidden rounded-none border border-border bg-[#F8FAFC] text-xs text-foreground sm:grid-cols-2 sm:divide-x">
                       {activeTier.idealFor.map((item) => (
                         <li key={item} className="px-3.5 py-2.5">
                           {item}
@@ -239,7 +239,7 @@ export function ArchitectureSection() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-border bg-[#F8FAFC] p-6 text-foreground lg:col-span-5">
+                <div className="rounded-none border border-border bg-[#F8FAFC] p-6 text-foreground lg:col-span-5">
                   <p className="border-b border-border pb-3 font-mono text-xs uppercase tracking-wider text-muted-foreground">
                     Execution Specifications
                   </p>
@@ -258,7 +258,7 @@ export function ArchitectureSection() {
                     </div>
                     <div className="pt-1">
                       <dt className="text-muted-foreground">Runtime Stack</dt>
-                      <dd className="mt-2 rounded-lg border border-border bg-white px-3 py-2.5 text-[11px] leading-relaxed text-foreground">
+                      <dd className="mt-2 rounded-none border border-border bg-white px-3 py-2.5 text-[11px] leading-relaxed text-foreground">
                         {activeTier.techStack}
                       </dd>
                     </div>

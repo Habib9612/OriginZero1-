@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
+import { EmptyState, PageHero } from '@/src/components/shared/page';
 
 type SpaceStatus = 'active' | 'archived' | 'deleted';
 type GovernanceState = 'INCLUDED' | 'EXCLUDED';
@@ -661,32 +662,33 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Knowledge Spaces</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Govern what AI models can retrieve, what stays private, and what is excluded from training. Deleting a Space never deletes original Raw Vault files.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadSpaces()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-none border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted/60 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <RefreshCw className="size-3.5" />
-            <span>Refresh</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreateOpen((v) => !v)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-none bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Plus className="size-3.5" />
-            <span>New Space</span>
-          </button>
-        </div>
-      </div>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Governance · Zero-Trust RBAC"
+        title="Knowledge Spaces"
+        subline="Govern what AI models can retrieve, what stays private, and what is excluded from training. Deleting a Space never deletes original Raw Vault files."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => void loadSpaces()}
+              className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-none border border-oz-ink bg-oz-white px-3.5 text-xs font-semibold text-oz-ink transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+            >
+              <RefreshCw className="size-3.5" />
+              <span>Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreateOpen((v) => !v)}
+              className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-none border border-oz-ink bg-oz-ink px-4 text-xs font-semibold text-oz-lime transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+            >
+              <Plus className="size-3.5" />
+              <span>New Space</span>
+            </button>
+          </>
+        }
+      />
 
       {notice && (
         <div
@@ -761,7 +763,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                 type="checkbox"
                 checked={newTrainingBlocked}
                 onChange={(e) => setNewTrainingBlocked(e.target.checked)}
-                className="rounded border-border"
+                className="rounded-none border-border accent-oz-indigo"
               />
               <span>Block model training by default (retrieval still permitted)</span>
             </label>
@@ -770,7 +772,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                 type="checkbox"
                 checked={newAutoRedact}
                 onChange={(e) => setNewAutoRedact(e.target.checked)}
-                className="rounded border-border"
+                className="rounded-none border-border accent-oz-indigo"
               />
               <span>Auto-redact new documents on add</span>
             </label>
@@ -805,37 +807,28 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                 type="checkbox"
                 checked={includeArchived}
                 onChange={(e) => setIncludeArchived(e.target.checked)}
-                className="rounded border-border"
+                className="rounded-none border-border accent-oz-indigo"
               />
               <span>Show archived</span>
             </label>
           </div>
 
-          <div className="divide-y divide-border rounded-none border border-border bg-card overflow-hidden">
+          <div className="divide-y divide-oz-line overflow-hidden rounded-none border border-oz-ink bg-oz-white">
             {loadingSpaces ? (
-              <div className="p-4 space-y-3">
+              <div className="space-y-3 p-4">
                 {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-12 rounded bg-muted/60 animate-pulse" />
+                  <div key={i} className="h-12 animate-pulse rounded-none bg-oz-stone" />
                 ))}
               </div>
             ) : spaces.length === 0 ? (
-              <div className="p-6 text-center space-y-3">
-                <FolderLock className="mx-auto size-7 text-muted-foreground/60" />
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-foreground">No Knowledge Spaces yet</p>
-                  <p className="text-xs text-muted-foreground">
-                    Create a Space to organize extracted documents and enforce privacy rules.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCreateOpen(true)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-none bg-primary px-3 text-xs font-medium text-primary-foreground cursor-pointer"
-                >
-                  <Plus className="size-3.5" />
-                  <span>Create first Space</span>
-                </button>
-              </div>
+              <EmptyState
+                icon={FolderLock}
+                title="No Knowledge Spaces yet"
+                description="Create a Space to organize extracted documents and enforce privacy rules."
+                actionLabel="Create first Space"
+                onAction={() => setCreateOpen(true)}
+                className="border-0 bg-oz-white"
+              />
             ) : (
               spaces.map((space) => {
                 const active = space.spaceId === selectedSpaceId;
@@ -883,13 +876,13 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
           </div>
         </aside>
 
-        <section className="lg:col-span-8 min-w-0">
+        <section className="min-w-0 lg:col-span-8">
           {!selectedSpace ? (
-            <div className="rounded-none border border-border bg-card p-10 text-center text-sm text-muted-foreground">
+            <div className="rounded-none border border-oz-ink bg-oz-white p-10 text-center text-sm text-oz-muted">
               Select a Knowledge Space to manage documents, permissions, governance, redaction, and access history.
             </div>
           ) : (
-            <div className="rounded-none border border-border bg-card overflow-hidden">
+            <div className="overflow-hidden rounded-none border border-oz-ink bg-oz-white">
               <div className="border-b border-border px-5 py-4 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -975,7 +968,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                       <button
                         type="button"
                         onClick={() => setConfirmDelete(null)}
-                        className="h-7 rounded border border-border bg-background px-2.5 text-xs cursor-pointer"
+                        className="h-7 rounded-none border border-border bg-background px-2.5 text-xs cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -983,7 +976,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                         type="button"
                         disabled={busyKey === `space-${confirmDelete}`}
                         onClick={() => void handleDeleteOrArchiveSpace(confirmDelete)}
-                        className="h-7 rounded bg-destructive px-2.5 text-xs font-medium text-destructive-foreground cursor-pointer"
+                        className="h-7 rounded-none bg-destructive px-2.5 text-xs font-medium text-destructive-foreground cursor-pointer"
                       >
                         Confirm {confirmDelete}
                       </button>
@@ -1009,10 +1002,10 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                         type="button"
                         onClick={() => setActiveTab(t.id)}
                         className={cn(
-                          'inline-flex h-8 items-center gap-1.5 rounded-none px-3 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0',
+                          'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-none px-3 text-xs font-semibold transition-colors',
                           active
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                            ? 'bg-oz-ink text-oz-lime'
+                            : 'text-oz-muted hover:bg-oz-stone hover:text-oz-ink'
                         )}
                       >
                         <Icon className="size-3.5" />
@@ -1027,7 +1020,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                 {tabLoading ? (
                   <div className="space-y-3">
                     {[0, 1, 2].map((i) => (
-                      <div key={i} className="h-10 rounded bg-muted/60 animate-pulse" />
+                      <div key={i} className="h-10 rounded-none bg-muted/60 animate-pulse" />
                     ))}
                   </div>
                 ) : activeTab === 'documents' ? (
@@ -1122,7 +1115,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                                               : 'Included for retrieval via dashboard',
                                         })
                                       }
-                                      className="inline-flex h-7 items-center gap-1 rounded border border-border px-2 text-[11px] font-medium text-foreground hover:bg-muted/60 cursor-pointer whitespace-nowrap"
+                                      className="inline-flex h-7 items-center gap-1 rounded-none border border-border px-2 text-[11px] font-medium text-foreground hover:bg-muted/60 cursor-pointer whitespace-nowrap"
                                     >
                                       {doc.governanceState === 'INCLUDED' ? (
                                         <>
@@ -1150,7 +1143,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                                         })
                                       }
                                       className={cn(
-                                        'inline-flex h-7 items-center gap-1 rounded border px-2 text-[11px] font-medium cursor-pointer whitespace-nowrap',
+                                        'inline-flex h-7 items-center gap-1 rounded-none border px-2 text-[11px] font-medium cursor-pointer whitespace-nowrap',
                                         doc.isTrainingBlocked
                                           ? 'border-amber-500/40 text-amber-800 bg-amber-500/5'
                                           : 'border-border text-foreground hover:bg-muted/60'
@@ -1167,7 +1160,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                                             <select
                                               value={moveTargetSpaceId}
                                               onChange={(e) => setMoveTargetSpaceId(e.target.value)}
-                                              className="h-7 rounded border border-border bg-background px-1.5 text-[11px]"
+                                              className="h-7 rounded-none border border-border bg-background px-1.5 text-[11px]"
                                             >
                                               <option value="">Target Space</option>
                                               {otherActiveSpaces.map((s) => (
@@ -1180,7 +1173,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                                               type="button"
                                               disabled={!moveTargetSpaceId}
                                               onClick={() => void handleMoveDocument(doc.artifactVersionId)}
-                                              className="h-7 rounded bg-primary px-2 text-[11px] text-primary-foreground cursor-pointer disabled:opacity-50"
+                                              className="h-7 rounded-none bg-primary px-2 text-[11px] text-primary-foreground cursor-pointer disabled:opacity-50"
                                             >
                                               Move
                                             </button>
@@ -1200,7 +1193,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                                               setMoveTargetSpaceId(otherActiveSpaces[0]?.spaceId ?? '');
                                             }}
                                             title="Move to another Space"
-                                            className="inline-flex h-7 items-center justify-center rounded border border-border px-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                            className="inline-flex h-7 items-center justify-center rounded-none border border-border px-2 text-muted-foreground hover:text-foreground cursor-pointer"
                                           >
                                             <ArrowRightLeft className="size-3" />
                                           </button>
@@ -1216,7 +1209,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                                           )
                                         }
                                         title="Remove from Space"
-                                        className="inline-flex h-7 items-center justify-center rounded border border-border px-2 text-muted-foreground hover:text-destructive cursor-pointer"
+                                        className="inline-flex h-7 items-center justify-center rounded-none border border-border px-2 text-muted-foreground hover:text-destructive cursor-pointer"
                                       >
                                         <Trash2 className="size-3" />
                                       </button>
@@ -1498,7 +1491,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                                 type="button"
                                 disabled={busyKey === `rule-${r.ruleId}`}
                                 onClick={() => void handleToggleRule(r)}
-                                className="h-7 rounded border border-border px-2 text-[11px] hover:bg-muted/60 cursor-pointer"
+                                className="h-7 rounded-none border border-border px-2 text-[11px] hover:bg-muted/60 cursor-pointer"
                               >
                                 {r.isActive ? 'Disable' : 'Enable'}
                               </button>
@@ -1507,7 +1500,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                                   type="button"
                                   disabled={busyKey === `rule-del-${r.ruleId}`}
                                   onClick={() => void handleDeleteRule(r.ruleId)}
-                                  className="h-7 rounded border border-border px-2 text-[11px] text-muted-foreground hover:text-destructive cursor-pointer"
+                                  className="h-7 rounded-none border border-border px-2 text-[11px] text-muted-foreground hover:text-destructive cursor-pointer"
                                 >
                                   Delete
                                 </button>
@@ -1539,7 +1532,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                                 type="button"
                                 disabled={!doc.extractionId || busyKey === `redact-${doc.artifactVersionId}`}
                                 onClick={() => void handleRunRedaction(doc)}
-                                className="h-7 rounded bg-primary px-2.5 text-[11px] font-medium text-primary-foreground disabled:opacity-40 cursor-pointer"
+                                className="h-7 rounded-none bg-primary px-2.5 text-[11px] font-medium text-primary-foreground disabled:opacity-40 cursor-pointer"
                               >
                                 Run redaction
                               </button>
@@ -1547,7 +1540,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                                 type="button"
                                 disabled={!doc.isRedacted || busyKey === `preview-${doc.artifactVersionId}`}
                                 onClick={() => void handlePreviewRedaction(doc)}
-                                className="inline-flex h-7 items-center gap-1 rounded border border-border px-2.5 text-[11px] text-foreground disabled:opacity-40 cursor-pointer"
+                                className="inline-flex h-7 items-center gap-1 rounded-none border border-border px-2.5 text-[11px] text-foreground disabled:opacity-40 cursor-pointer"
                               >
                                 <Eye className="size-3" />
                                 <span>Preview</span>
@@ -1581,7 +1574,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
                           {previewDoc.data.redactedBlocks.map((b) => (
                             <div
                               key={b.blockId}
-                              className="rounded border border-border bg-card px-3 py-2 text-xs text-foreground whitespace-pre-wrap"
+                              className="rounded-none border border-border bg-card px-3 py-2 text-xs text-foreground whitespace-pre-wrap"
                             >
                               <div className="mb-1 font-mono text-[10px] text-muted-foreground">
                                 {b.blockType}
@@ -1658,7 +1651,7 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
 
       {addModalOpen && selectedSpace && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-2xl rounded-none border border-border bg-card shadow-lg overflow-hidden">
+          <div className="w-full max-w-2xl overflow-hidden rounded-none border border-oz-ink bg-oz-white">
             <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
               <div>
                 <h2 className="text-sm font-semibold text-foreground">Add documents to {selectedSpace.name}</h2>

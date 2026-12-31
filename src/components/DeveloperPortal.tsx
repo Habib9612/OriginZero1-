@@ -389,7 +389,7 @@ export function DeveloperPortal() {
   ];
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-soft">
+    <div className="overflow-hidden rounded-none border border-border bg-card text-foreground shadow-soft">
       {/* Console Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-secondary/80 px-5 py-4 sm:px-6">
         <div>
@@ -418,7 +418,7 @@ export function DeveloperPortal() {
           {backupMessage && (
             <span
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-mono',
+                'inline-flex items-center gap-1.5 rounded-none border px-2.5 py-1 text-xs font-mono',
                 backupMessage.ok
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                   : 'border-red-200 bg-red-50 text-red-800'
@@ -436,7 +436,7 @@ export function DeveloperPortal() {
           <button
             type="button"
             onClick={handleBackupDb}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-secondary whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-none border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-secondary whitespace-nowrap shrink-0 cursor-pointer"
           >
             Snapshot DB
           </button>
@@ -458,7 +458,7 @@ export function DeveloperPortal() {
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-none border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <LogOut className="size-3.5" />
                 <span>Sign out</span>
@@ -469,7 +469,7 @@ export function DeveloperPortal() {
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-secondary whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-secondary whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <LogIn className="size-3.5" />
                 <span>Sign In</span>
@@ -493,15 +493,15 @@ export function DeveloperPortal() {
           <Key className="size-3.5 text-brand-accent" />
           <span className="font-medium text-foreground">Credential Scope:</span>
           {connectedApiKey ? (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-800">
+            <span className="inline-flex items-center gap-1.5 rounded-none border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-800">
               Connected ({connectedApiKey.slice(0, 10)}...{connectedApiKey.slice(-4)})
             </span>
           ) : authenticated ? (
-            <span className="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-indigo-800">
+            <span className="inline-flex items-center rounded-none border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-indigo-800">
               Workspace Session ({activeOrg?.name || 'Customer'})
             </span>
           ) : (
-            <span className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center rounded-none border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
               {sessionToken ? 'Preview Session Active' : 'No API Key Connected'}
             </span>
           )}
@@ -513,7 +513,7 @@ export function DeveloperPortal() {
             <button
               type="button"
               onClick={handleDisconnectApiKey}
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-secondary cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-none border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-secondary cursor-pointer"
             >
               Disconnect Key
             </button>
@@ -528,12 +528,12 @@ export function DeveloperPortal() {
                 setInputApiKey(e.target.value);
                 if (keyAuthError) setKeyAuthError(null);
               }}
-              className="h-9 w-48 sm:w-64 rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+              className="h-9 w-48 sm:w-64 rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
             />
             <button
               type="submit"
               disabled={keyConnecting || !inputApiKey.trim()}
-              className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex h-9 items-center justify-center rounded-none bg-primary px-3.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
             >
               {keyConnecting ? 'Connecting...' : 'Connect'}
             </button>
@@ -584,7 +584,7 @@ export function DeveloperPortal() {
         {activeTab === 'keys' && (
           <div className="space-y-6">
             {!authenticated && (
-              <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-4 sm:flex-row sm:items-center">
+              <div className="flex flex-col items-start justify-between gap-4 rounded-none border border-indigo-200/80 bg-indigo-50/40 p-4 sm:flex-row sm:items-center">
                 <div>
                   <h4 className="text-sm font-semibold text-foreground">
                     Provision a Dedicated Customer Workspace
@@ -604,7 +604,7 @@ export function DeveloperPortal() {
               </div>
             )}
 
-            <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+            <div className="rounded-none border border-border bg-card p-6 shadow-subtle">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="font-display text-base font-semibold text-foreground">
                   Generate Developer API Key
@@ -630,7 +630,7 @@ export function DeveloperPortal() {
                   value={newKeyLabel}
                   onChange={(e) => setNewKeyLabel(e.target.value)}
                   placeholder="Key label (e.g. Production RAG Agent)"
-                  className="min-h-[44px] flex-1 rounded-xl border border-border bg-card px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                  className="min-h-[44px] flex-1 rounded-none border border-border bg-card px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -641,7 +641,7 @@ export function DeveloperPortal() {
               </form>
 
               {rawIssuedKey && (
-                <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+                <div className="mt-5 rounded-none border border-emerald-200 bg-emerald-50/70 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-medium text-emerald-950">
                       Save this credential immediately — it will not be displayed again.
@@ -649,13 +649,13 @@ export function DeveloperPortal() {
                     <button
                       type="button"
                       onClick={handleCopyRawKey}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-card px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-emerald-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-none border border-emerald-300 bg-card px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-emerald-50 cursor-pointer"
                     >
                       {copiedKey ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
                       <span>{copiedKey ? 'Copied' : 'Copy Key'}</span>
                     </button>
                   </div>
-                  <div className="mt-2.5 select-all break-all rounded-lg border border-slate-800 bg-[#0B0F19] p-3 font-mono text-xs text-emerald-300">
+                  <div className="mt-2.5 select-all break-all rounded-none border border-slate-800 bg-[#0B0F19] p-3 font-mono text-xs text-emerald-300">
                     {rawIssuedKey}
                   </div>
                 </div>
@@ -664,25 +664,25 @@ export function DeveloperPortal() {
 
             {tenantUsage && (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 font-mono text-xs">
-                <div className="rounded-xl border border-border bg-card p-4 shadow-subtle">
+                <div className="rounded-none border border-border bg-card p-4 shadow-subtle">
                   <span className="text-muted-foreground">Tenant Requests</span>
                   <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
                     {tenantUsage.requestsCount}
                   </div>
                 </div>
-                <div className="rounded-xl border border-border bg-card p-4 shadow-subtle">
+                <div className="rounded-none border border-border bg-card p-4 shadow-subtle">
                   <span className="text-muted-foreground">GHOST Cache Hits</span>
                   <div className="mt-1 text-base font-semibold tabular-nums text-emerald-600">
                     {tenantUsage.cacheHitsCount}
                   </div>
                 </div>
-                <div className="rounded-xl border border-border bg-card p-4 shadow-subtle">
+                <div className="rounded-none border border-border bg-card p-4 shadow-subtle">
                   <span className="text-muted-foreground">Usage Cost Units</span>
                   <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
                     {tenantUsage.costUnitsSum.toFixed(2)}
                   </div>
                 </div>
-                <div className="rounded-xl border border-border bg-card p-4 shadow-subtle">
+                <div className="rounded-none border border-border bg-card p-4 shadow-subtle">
                   <span className="text-muted-foreground">Failed Calls</span>
                   <div className="mt-1 text-base font-semibold tabular-nums text-foreground">
                     {tenantUsage.failedCount}
@@ -691,7 +691,7 @@ export function DeveloperPortal() {
               </div>
             )}
 
-            <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+            <div className="rounded-none border border-border bg-card p-6 shadow-subtle">
               <h4 className="font-display text-base font-semibold text-foreground">
                 Active Tenant Keys
               </h4>
@@ -718,7 +718,7 @@ export function DeveloperPortal() {
                           <td className="py-3 text-muted-foreground">preview</td>
                           <td className="py-3 text-muted-foreground">Session active</td>
                           <td className="py-3">
-                            <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                            <span className="inline-flex items-center rounded-none border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
                               active
                             </span>
                           </td>
@@ -736,7 +736,7 @@ export function DeveloperPortal() {
                           <td className="py-3">
                             <span
                               className={cn(
-                                'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
+                                'inline-flex items-center rounded-none border px-2 py-0.5 text-[11px] font-medium',
                                 k.isRevoked
                                   ? 'border-border bg-secondary text-muted-foreground'
                                   : 'border-emerald-200 bg-emerald-50 text-emerald-700'
@@ -781,7 +781,7 @@ export function DeveloperPortal() {
         {/* TAB 2: PLAYGROUND */}
         {activeTab === 'playground' && (
           <div className="space-y-6">
-            <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+            <div className="rounded-none border border-border bg-card p-6 shadow-subtle">
               <form onSubmit={handleRunPlayground} className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                   <div className="lg:col-span-7">
@@ -798,7 +798,7 @@ export function DeveloperPortal() {
                       value={pgUrl}
                       onChange={(e) => setPgUrl(e.target.value)}
                       placeholder="https://example.com/article"
-                      className="min-h-[44px] w-full rounded-xl border border-border bg-card px-4 py-2.5 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                      className="min-h-[44px] w-full rounded-none border border-border bg-card px-4 py-2.5 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                     />
                   </div>
 
@@ -813,7 +813,7 @@ export function DeveloperPortal() {
                       id="pg-policy"
                       value={pgPolicy}
                       onChange={(e) => setPgPolicy(e.target.value)}
-                      className="min-h-[44px] w-full rounded-xl border border-border bg-card px-3.5 py-2.5 font-mono text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
+                      className="min-h-[44px] w-full rounded-none border border-border bg-card px-3.5 py-2.5 font-mono text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none"
                     >
                       <option value="balanced">Balanced (Adaptive Auto)</option>
                       <option value="lowest_cost">Lowest Cost (No Chromium)</option>
@@ -824,7 +824,7 @@ export function DeveloperPortal() {
                 </div>
 
                 {pgError && (
-                  <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 font-mono text-xs text-red-800">
+                  <p role="alert" className="rounded-none border border-red-200 bg-red-50 px-3 py-2 font-mono text-xs text-red-800">
                     {pgError}
                   </p>
                 )}
@@ -846,42 +846,42 @@ export function DeveloperPortal() {
 
             {pgResult && (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+                <div className="rounded-none border border-border bg-card p-6 shadow-subtle">
                   <div className="flex items-center justify-between border-b border-border pb-3">
                     <h4 className="font-display text-sm font-semibold text-foreground">
                       Extracted Markdown
                     </h4>
                     <TierBadge label={pgResult.selectedTier || pgResult.selectedLayer || 'OriginZero'} />
                   </div>
-                  <pre className="mt-4 max-h-96 overflow-y-auto rounded-xl border border-slate-800 bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed text-slate-200 whitespace-pre-wrap">
+                  <pre className="mt-4 max-h-96 overflow-y-auto rounded-none border border-slate-800 bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed text-slate-200 whitespace-pre-wrap">
                     {pgResult.markdown}
                   </pre>
                 </div>
 
-                <div className="space-y-4 rounded-xl border border-border bg-card p-6 shadow-subtle">
+                <div className="space-y-4 rounded-none border border-border bg-card p-6 shadow-subtle">
                   <h4 className="border-b border-border pb-3 font-display text-sm font-semibold text-foreground">
                     Routing Diagnostics
                   </h4>
                   <div className="grid grid-cols-2 gap-3 font-mono text-xs">
-                    <div className="rounded-xl border border-border bg-secondary p-3.5">
+                    <div className="rounded-none border border-border bg-secondary p-3.5">
                       <span className="text-muted-foreground">Latency</span>
                       <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
                         {pgResult.latencyMs} ms
                       </div>
                     </div>
-                    <div className="rounded-xl border border-border bg-secondary p-3.5">
+                    <div className="rounded-none border border-border bg-secondary p-3.5">
                       <span className="text-muted-foreground">Quality Score</span>
                       <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
                         {pgResult.qualityScore} / 100
                       </div>
                     </div>
-                    <div className="rounded-xl border border-border bg-secondary p-3.5">
+                    <div className="rounded-none border border-border bg-secondary p-3.5">
                       <span className="text-muted-foreground">Cache Status</span>
                       <div className="mt-1 text-sm font-semibold text-foreground">
                         {pgResult.cacheStatus}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-border bg-secondary p-3.5">
+                    <div className="rounded-none border border-border bg-secondary p-3.5">
                       <span className="text-muted-foreground">Estimated Cost</span>
                       <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">
                         {pgResult.estimatedCostPer1k || '$0.28 / 1k'}
@@ -889,7 +889,7 @@ export function DeveloperPortal() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-border bg-secondary p-4 font-mono text-xs">
+                  <div className="rounded-none border border-border bg-secondary p-4 font-mono text-xs">
                     <span className="font-semibold text-foreground">Decision Trace</span>
                     <p className="mt-1 leading-relaxed text-muted-foreground">{pgResult.reason}</p>
                   </div>
@@ -901,7 +901,7 @@ export function DeveloperPortal() {
 
         {/* TAB 3: HISTORY */}
         {activeTab === 'history' && (
-          <div className="rounded-xl border border-border bg-card p-6 shadow-subtle">
+          <div className="rounded-none border border-border bg-card p-6 shadow-subtle">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h4 className="font-display text-base font-semibold text-foreground">
@@ -972,14 +972,14 @@ export function DeveloperPortal() {
 
         {/* TAB 6: API REFERENCE */}
         {activeTab === 'docs' && (
-          <div className="rounded-xl border border-border bg-card p-6 shadow-subtle space-y-4">
+          <div className="rounded-none border border-border bg-card p-6 shadow-subtle space-y-4">
             <h4 className="font-display text-base font-semibold text-foreground">
               REST API Quick Reference
             </h4>
             <p className="text-sm leading-relaxed text-muted-foreground">
               Pass any target URL and routing policy to the unified endpoint. OriginZero handles cache checks, DNS pinning, semantic Markdown extraction, and browser fallback automatically.
             </p>
-            <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed text-slate-100">
+            <pre className="overflow-x-auto rounded-none border border-slate-800 bg-[#0B0F19] p-4 font-mono text-xs leading-relaxed text-slate-100">
               {`POST /api/retrieve HTTP/1.1
 Authorization: Bearer oz_live_your_key_here
 Content-Type: application/json

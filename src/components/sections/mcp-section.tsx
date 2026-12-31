@@ -146,7 +146,7 @@ export function McpSection() {
           </div>
 
           {/* Compatibility Strip (Flat Architectural Cells) */}
-          <div className="mx-auto max-w-5xl grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-white shadow-subtle sm:grid-cols-3 lg:grid-cols-5 lg:divide-y-0">
+          <div className="mx-auto max-w-5xl grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-none border border-border bg-white shadow-subtle sm:grid-cols-3 lg:grid-cols-5 lg:divide-y-0">
             {COMPATIBILITY_BADGES.map((badge) => (
               <div key={badge.name} className="flex flex-col gap-1 p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
@@ -159,7 +159,7 @@ export function McpSection() {
           </div>
 
           {/* Architecture Flow Banner */}
-          <div className="rounded-xl border border-border bg-white p-6 shadow-subtle sm:p-8">
+          <div className="rounded-none border border-border bg-white p-6 shadow-subtle sm:p-8">
             <div className="text-center mb-6">
               <div className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-accent">
                 Intelligent Pipeline Architecture
@@ -169,7 +169,7 @@ export function McpSection() {
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-xl border border-border bg-[#F8FAFC] lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+            <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-none border border-border bg-[#F8FAFC] lg:grid-cols-5 lg:divide-x lg:divide-y-0">
               <div className="p-5 text-center space-y-1.5">
                 <Bot className="mx-auto size-4.5 text-foreground" aria-hidden="true" />
                 <div className="font-semibold text-xs text-foreground pt-1">AI Agent Client</div>
@@ -223,12 +223,12 @@ export function McpSection() {
               </h2>
             </div>
 
-            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-subtle">
+            <div className="divide-y divide-border overflow-hidden rounded-none border border-border bg-card shadow-subtle">
               {MCP_FEATURE_TOOLS.map((tool) => (
                 <div key={tool.name} className="p-5 space-y-2 hover:bg-secondary/40 transition-colors">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-foreground">{tool.name}</span>
-                    <span className="rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                    <span className="rounded-none border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
                       {tool.category}
                     </span>
                   </div>
@@ -252,7 +252,7 @@ export function McpSection() {
               </h2>
             </div>
 
-            <div className="rounded-xl border border-[#1B2438] bg-[#060913] overflow-hidden shadow-obsidian">
+            <div className="rounded-none border border-[#1B2438] bg-[#060913] overflow-hidden shadow-obsidian">
               <div className="flex items-center justify-between border-b border-[#1B2438] bg-[#0B101E] px-4">
                 <div className="flex" role="tablist" aria-label="MCP client configuration examples">
                   {[
@@ -324,7 +324,7 @@ export function McpSection() {
             </div>
 
             {/* Quick CTA Box */}
-            <div className="rounded-xl border border-border bg-card p-6 space-y-3 shadow-subtle">
+            <div className="rounded-none border border-border bg-card p-6 space-y-3 shadow-subtle">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-4 text-emerald-600" />
                 <span className="font-semibold text-xs text-foreground">

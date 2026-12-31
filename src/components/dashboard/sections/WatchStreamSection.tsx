@@ -16,6 +16,14 @@ import {
   fetchStudioCapabilities,
   type StudioCapabilities,
 } from '@/src/lib/studioCapabilities';
+import {
+  DataTable,
+  EmptyState,
+  PageHero,
+  SectionBand,
+  StatCard,
+  Timeline,
+} from '@/src/components/shared/page';
 import { cn } from '@/src/lib/utils';
 
 type WatchType = 'url' | 'topic';
@@ -338,37 +346,37 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">Watch Stream</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Monitor web sources on a cost-tiered detection ladder and stream HMAC-signed fact deltas to agents and training datasets.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => void loadWatches()}
-            className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-            Refresh
-          </button>
-          <button
-            type="button"
-            disabled={!capabilities.factStream}
-            onClick={() => setShowCreateForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Watch
-          </button>
-        </div>
-      </div>
+      <PageHero
+        compact
+        variant="light"
+        eyebrow="Change Detection · HMAC"
+        title="Watch Stream"
+        subline="Monitor web sources on a cost-tiered detection ladder and stream HMAC-signed fact deltas to agents and training datasets."
+        actions={
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void loadWatches()}
+              className="inline-flex items-center gap-1.5 rounded-none border border-oz-ink bg-white px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-oz-ink hover:bg-oz-stone transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+              Refresh
+            </button>
+            <button
+              type="button"
+              disabled={!capabilities.factStream}
+              onClick={() => setShowCreateForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-none border border-oz-ink bg-oz-ink px-3.5 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-white hover:bg-oz-indigo hover:border-oz-indigo disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Watch
+            </button>
+          </div>
+        }
+      />
 
       {!loading && !capabilities.factStream && (
-        <div className="rounded-none border border-border bg-oz-mist p-6 space-y-2">
+        <div className="rounded-none border border-oz-ink bg-oz-mist p-6 space-y-2">
           <div className="text-sm font-semibold text-foreground">Fact-Delta Stream is disabled on this environment</div>
           <p className="text-xs text-muted-foreground">
             Set <code className="font-mono text-foreground">ORIGINZERO_FACT_STREAM_ENABLED=true</code> to enable source watches, signed fact-deltas, and retrieval piggyback updates. Set <code className="font-mono text-foreground">ORIGINZERO_WATCH_SCHEDULER_ENABLED=true</code> to run background scheduled checks.
@@ -377,15 +385,15 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
       )}
 
       {error && (
-        <div className="flex items-start gap-2 rounded-none border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+        <div className="flex items-start gap-2 rounded-none border border-oz-ink border-l-4 border-l-red-600 bg-red-50 px-3.5 py-2.5 text-xs text-red-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
           <span>{error}</span>
         </div>
       )}
 
       {notice && (
-        <div className="flex items-start gap-2 rounded-none border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+        <div className="flex items-start gap-2 rounded-none border border-oz-ink border-l-4 border-l-emerald-700 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
           <span>{notice}</span>
         </div>
       )}
@@ -393,210 +401,217 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
       {capabilities.factStream && (
         <>
           {/* Cost Savings KPI Summary */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-none border border-border bg-white p-4 space-y-1">
-              <div className="text-xs text-muted-foreground">Active Watches</div>
-              <div className="font-mono text-2xl font-semibold tabular-nums text-foreground">
-                {loading ? '—' : activeWatchesCount}
-              </div>
-              <div className="text-[11px] text-muted-foreground tabular-nums">
-                {watches.length} total configured
-              </div>
-            </div>
-            <div className="rounded-none border border-border bg-white p-4 space-y-1">
-              <div className="text-xs text-muted-foreground">Checks Executed</div>
-              <div className="font-mono text-2xl font-semibold tabular-nums text-foreground">
-                {loading ? '—' : summary.totalChecks.toLocaleString()}
-              </div>
-              <div className="text-[11px] text-muted-foreground tabular-nums">
-                {zeroCostRatioPct}% short-circuited before full fetch
-              </div>
-            </div>
-            <div className="rounded-none border border-border bg-white p-4 space-y-1">
-              <div className="text-xs text-muted-foreground">Signed Fact-Deltas</div>
-              <div className="font-mono text-2xl font-semibold tabular-nums text-foreground">
-                {loading ? '—' : summary.totalDeltas.toLocaleString()}
-              </div>
-              <div className="text-[11px] text-muted-foreground">
-                HMAC-SHA256 verifiable provenance
-              </div>
-            </div>
-            <div className="rounded-none border border-border bg-white p-4 space-y-1">
-              <div className="text-xs text-muted-foreground">Browser Cost Saved</div>
-              <div className="font-mono text-2xl font-semibold tabular-nums text-emerald-700">
-                {loading ? '—' : summary.costUnitsSaved.toFixed(1)}
-              </div>
-              <div className="text-[11px] text-muted-foreground">
-                Cost units avoided vs. headless polling
-              </div>
-            </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <StatCard
+              variant="lime"
+              colSpanHero
+              label="Browser Cost Saved"
+              value={loading ? '—' : summary.costUnitsSaved.toFixed(1)}
+              tickerValue={loading ? undefined : summary.costUnitsSaved}
+              tickerDecimals={1}
+              detail="Cost units avoided vs. headless polling"
+              icon={ShieldCheck}
+            />
+            <StatCard
+              label="Active Watches"
+              value={loading ? '—' : String(activeWatchesCount)}
+              tickerValue={loading ? undefined : activeWatchesCount}
+              detail={`${watches.length} total configured`}
+            />
+            <StatCard
+              label="Checks Executed"
+              value={loading ? '—' : summary.totalChecks.toLocaleString()}
+              tickerValue={loading ? undefined : summary.totalChecks}
+              detail={`${zeroCostRatioPct}% short-circuited before full fetch`}
+            />
+            <StatCard
+              label="Signed Fact-Deltas"
+              value={loading ? '—' : summary.totalDeltas.toLocaleString()}
+              tickerValue={loading ? undefined : summary.totalDeltas}
+              detail="HMAC-SHA256 verifiable provenance"
+            />
           </div>
 
           {/* Create Watch Form */}
           {showCreateForm && (
-            <form
-              onSubmit={handleCreateWatch}
-              className="space-y-4 rounded-none border border-border bg-oz-mist p-5"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-foreground">Create Source Watch</h2>
+            <SectionBand
+              surface="stone"
+              compact
+              eyebrow="New Monitor"
+              title="Create Source Watch"
+              actions={
                 <button
                   type="button"
                   onClick={() => setShowCreateForm(false)}
-                  className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="font-mono text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   Cancel
                 </button>
-              </div>
-              <div className="grid gap-4 md:grid-cols-3">
-                <label className="space-y-1 text-xs md:col-span-2">
-                  <span className="font-medium text-foreground">Target URL</span>
-                  <input
-                    type="url"
-                    required
-                    value={watchUrl}
-                    onChange={(e) => setWatchUrl(e.target.value)}
-                    placeholder="https://example.com/pricing"
-                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
-                  />
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="font-medium text-foreground">Label</span>
-                  <input
-                    type="text"
-                    value={watchLabel}
-                    onChange={(e) => setWatchLabel(e.target.value)}
-                    placeholder="Competitor Pricing"
-                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
-                  />
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="font-medium text-foreground">Watch Type</span>
-                  <select
-                    value={watchType}
-                    onChange={(e) => setWatchType(e.target.value as WatchType)}
-                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
+              }
+            >
+              <form onSubmit={handleCreateWatch} className="space-y-4">
+                <div className="grid gap-4 md:grid-cols-3">
+                  <label className="space-y-1 text-xs md:col-span-2">
+                    <span className="font-medium text-foreground">Target URL</span>
+                    <input
+                      type="url"
+                      required
+                      value={watchUrl}
+                      onChange={(e) => setWatchUrl(e.target.value)}
+                      placeholder="https://example.com/pricing"
+                      className="w-full rounded-none border border-oz-ink bg-white px-3 py-2 text-xs focus:border-oz-indigo focus:outline-none"
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs">
+                    <span className="font-medium text-foreground">Label</span>
+                    <input
+                      type="text"
+                      value={watchLabel}
+                      onChange={(e) => setWatchLabel(e.target.value)}
+                      placeholder="Competitor Pricing"
+                      className="w-full rounded-none border border-oz-ink bg-white px-3 py-2 text-xs focus:border-oz-indigo focus:outline-none"
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs">
+                    <span className="font-medium text-foreground">Watch Type</span>
+                    <select
+                      value={watchType}
+                      onChange={(e) => setWatchType(e.target.value as WatchType)}
+                      className="w-full rounded-none border border-oz-ink bg-white px-3 py-2 text-xs focus:border-oz-indigo focus:outline-none"
+                    >
+                      <option value="url">URL Snapshot & Structured Fact Diff</option>
+                      <option value="topic">Feed / Release Channel Monitor</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1 text-xs">
+                    <span className="font-medium text-foreground">Cadence</span>
+                    <select
+                      value={cadence}
+                      onChange={(e) => setCadence(e.target.value as WatchCadence)}
+                      className="w-full rounded-none border border-oz-ink bg-white px-3 py-2 text-xs focus:border-oz-indigo focus:outline-none"
+                    >
+                      <option value="adaptive">Adaptive (SIR learned)</option>
+                      <option value="hourly">Hourly</option>
+                      <option value="daily">Daily</option>
+                      <option value="weekly">Weekly</option>
+                      <option value="realtime">Realtime (5m)</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1 text-xs">
+                    <span className="font-medium text-foreground">Selector Regex (Optional)</span>
+                    <input
+                      type="text"
+                      value={selectorRegex}
+                      onChange={(e) => setSelectorRegex(e.target.value)}
+                      placeholder="Enterprise:\\s*(\\$[0-9,]+)"
+                      className="w-full rounded-none border border-oz-ink bg-white px-3 py-2 font-mono text-xs focus:border-oz-indigo focus:outline-none"
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs md:col-span-2">
+                    <span className="font-medium text-foreground">Webhook Delivery URL (Optional)</span>
+                    <input
+                      type="url"
+                      value={webhookUrl}
+                      onChange={(e) => setWebhookUrl(e.target.value)}
+                      placeholder="https://hooks.example.com/fact-deltas"
+                      className="w-full rounded-none border border-oz-ink bg-white px-3 py-2 text-xs focus:border-oz-indigo focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 self-end pb-2 text-xs text-foreground cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={jsRequired}
+                      onChange={(e) => setJsRequired(e.target.checked)}
+                      className="size-4 rounded-none border border-oz-ink accent-oz-indigo"
+                    />
+                    <span>Requires JS rendering fallback</span>
+                  </label>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={creating}
+                    className="rounded-none border border-oz-ink bg-oz-ink px-4 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-white hover:bg-oz-indigo hover:border-oz-indigo disabled:opacity-50 cursor-pointer"
                   >
-                    <option value="url">URL Snapshot & Structured Fact Diff</option>
-                    <option value="topic">Feed / Release Channel Monitor</option>
-                  </select>
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="font-medium text-foreground">Cadence</span>
-                  <select
-                    value={cadence}
-                    onChange={(e) => setCadence(e.target.value as WatchCadence)}
-                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
-                  >
-                    <option value="adaptive">Adaptive (SIR learned)</option>
-                    <option value="hourly">Hourly</option>
-                    <option value="daily">Daily</option>
-                    <option value="weekly">Weekly</option>
-                    <option value="realtime">Realtime (5m)</option>
-                  </select>
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="font-medium text-foreground">Selector Regex (Optional)</span>
-                  <input
-                    type="text"
-                    value={selectorRegex}
-                    onChange={(e) => setSelectorRegex(e.target.value)}
-                    placeholder="Enterprise:\\s*(\\$[0-9,]+)"
-                    className="w-full rounded-none border border-border bg-white px-3 py-2 font-mono text-xs"
-                  />
-                </label>
-                <label className="space-y-1 text-xs md:col-span-2">
-                  <span className="font-medium text-foreground">Webhook Delivery URL (Optional)</span>
-                  <input
-                    type="url"
-                    value={webhookUrl}
-                    onChange={(e) => setWebhookUrl(e.target.value)}
-                    placeholder="https://hooks.example.com/fact-deltas"
-                    className="w-full rounded-none border border-border bg-white px-3 py-2 text-xs"
-                  />
-                </label>
-                <label className="flex items-center gap-2 self-end pb-2 text-xs text-foreground cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={jsRequired}
-                    onChange={(e) => setJsRequired(e.target.checked)}
-                  />
-                  <span>Requires JS rendering fallback</span>
-                </label>
-              </div>
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="rounded-none bg-foreground px-4 py-2 text-xs font-medium text-white hover:bg-foreground/90 disabled:opacity-50 cursor-pointer"
-                >
-                  {creating ? 'Capturing Baseline...' : 'Save Watch & Capture Baseline'}
-                </button>
-              </div>
-            </form>
+                    {creating ? 'Capturing Baseline...' : 'Save Watch & Capture Baseline'}
+                  </button>
+                </div>
+              </form>
+            </SectionBand>
           )}
 
-          {/* Watches Table */}
-          <div className="rounded-none border border-border bg-white overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-              <div className="relative flex-1 min-w-[200px] max-w-sm">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter watches by URL or label..."
-                  aria-label="Filter watches"
-                  className="w-full rounded-none border border-border bg-white pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-brand-accent"
-                />
-              </div>
-              <div className="flex items-center gap-1 rounded-none bg-slate-100 p-1">
-                {(['all', 'active', 'paused', 'error'] as const).map((statusOpt) => (
-                  <button
-                    key={statusOpt}
-                    type="button"
-                    onClick={() => setStatusFilter(statusOpt)}
-                    className={cn(
-                      'rounded-none px-2.5 py-1 text-xs font-medium capitalize transition-colors cursor-pointer whitespace-nowrap shrink-0',
-                      statusFilter === statusOpt
-                        ? 'bg-white text-foreground shadow-subtle'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
-                  >
-                    {statusOpt}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {/* Watches DataTable */}
+          <DataTable
+            eyebrow="Monitored Sources"
+            title="Active Watches"
+            count={filteredWatches.length}
+            toolbar={
+              <>
+                <div className="relative min-w-[200px] max-w-sm">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filter watches by URL or label..."
+                    aria-label="Filter watches"
+                    className="w-full rounded-none border border-oz-line bg-white pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-oz-indigo"
+                  />
+                </div>
+                <div className="flex items-center gap-1 rounded-none border border-oz-line bg-white p-0.5">
+                  {(['all', 'active', 'paused', 'error'] as const).map((statusOpt) => (
+                    <button
+                      key={statusOpt}
+                      type="button"
+                      onClick={() => setStatusFilter(statusOpt)}
+                      className={cn(
+                        'rounded-none px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors cursor-pointer whitespace-nowrap shrink-0',
+                        statusFilter === statusOpt
+                          ? 'bg-oz-ink text-white'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      {statusOpt}
+                    </button>
+                  ))}
+                </div>
+              </>
+            }
+          >
 
             {loading ? (
               <div className="space-y-2 p-4">
                 {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-11 rounded bg-slate-100 animate-pulse" />
+                  <div key={i} className="h-11 rounded-none bg-oz-stone animate-pulse" />
                 ))}
               </div>
             ) : filteredWatches.length === 0 ? (
-              <div className="p-8 text-center space-y-3">
-                <p className="text-xs text-muted-foreground">
-                  {watches.length === 0
-                    ? 'No source watches configured yet. Add a URL to track pricing, docs, or feeds for semantic changes.'
-                    : 'No watches match the active search or status filter.'}
-                </p>
-                {watches.length === 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateForm(true)}
-                    className="inline-flex items-center gap-1.5 rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90 cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Create First Watch
-                  </button>
-                )}
+              <div className="p-6">
+                <EmptyState
+                  icon={RefreshCw}
+                  title={watches.length === 0 ? 'No source watches yet' : 'No matching watches'}
+                  description={
+                    watches.length === 0
+                      ? 'No source watches configured yet. Add a URL to track pricing, docs, or feeds for semantic changes.'
+                      : 'No watches match the active search or status filter.'
+                  }
+                >
+                  {watches.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateForm(true)}
+                      className="inline-flex items-center gap-1.5 rounded-none border border-oz-ink bg-oz-ink px-3.5 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-white hover:bg-oz-indigo hover:border-oz-indigo cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Create First Watch
+                    </button>
+                  )}
+                </EmptyState>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border bg-oz-mist text-[11px] font-medium text-muted-foreground">
+                  <thead className="border-b border-oz-ink bg-oz-mist font-mono text-[11px] uppercase tracking-[0.06em] text-oz-ink">
                     <tr>
                       <th className="px-4 py-2.5">Source</th>
                       <th className="px-3 py-2.5">Status</th>
@@ -609,7 +624,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                   </thead>
                   <tbody className="divide-y divide-border">
                     {filteredWatches.map((watch) => (
-                      <tr key={watch.watchId} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={watch.watchId} className="hover:bg-oz-stone/50 transition-colors">
                         <td className="px-4 py-3 max-w-xs">
                           <div className="font-semibold text-foreground truncate">{watch.label}</div>
                           <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
@@ -619,7 +634,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                         <td className="px-3 py-3 whitespace-nowrap">
                           <span
                             className={cn(
-                              'font-mono text-[11px] font-medium capitalize',
+                              'inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold capitalize',
                               watch.status === 'active'
                                 ? 'text-emerald-700'
                                 : watch.status === 'error'
@@ -627,6 +642,12 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                                   : 'text-amber-700'
                             )}
                           >
+                            {watch.status === 'active' && (
+                              <span
+                                aria-hidden="true"
+                                className="oz-live-dot inline-block size-2 bg-emerald-600"
+                              />
+                            )}
                             {watch.status}
                           </span>
                           <span className="mx-1.5 text-muted-foreground" aria-hidden="true">·</span>
@@ -655,7 +676,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                               type="button"
                               disabled={checkingWatchId === watch.watchId}
                               onClick={() => void handleTriggerCheck(watch.watchId)}
-                              className="inline-flex items-center gap-1 rounded border border-border bg-white px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-slate-50 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1 rounded-none border border-oz-ink bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-foreground hover:bg-oz-lime disabled:opacity-50 cursor-pointer whitespace-nowrap"
                             >
                               <RefreshCw
                                 className={cn(
@@ -671,7 +692,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                               onClick={() => void handleToggleStatus(watch)}
                               aria-label={watch.status === 'paused' ? 'Resume watch' : 'Pause watch'}
                               title={watch.status === 'paused' ? 'Resume watch' : 'Pause watch'}
-                              className="inline-flex items-center justify-center rounded border border-border bg-white p-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                              className="inline-flex items-center justify-center rounded-none border border-oz-ink bg-white p-1.5 text-muted-foreground hover:text-foreground hover:bg-oz-stone cursor-pointer"
                             >
                               {watch.status === 'paused' ? (
                                 <Play className="h-3 w-3" />
@@ -685,7 +706,7 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                               onClick={() => void handleDeleteWatch(watch.watchId)}
                               aria-label="Delete watch"
                               title="Delete watch"
-                              className="inline-flex items-center justify-center rounded border border-border bg-white p-1.5 text-muted-foreground hover:text-red-700 cursor-pointer"
+                              className="inline-flex items-center justify-center rounded-none border border-oz-ink bg-white p-1.5 text-muted-foreground hover:text-red-700 hover:bg-red-50 cursor-pointer"
                             >
                               <Trash2 className="h-3 w-3" />
                             </button>
@@ -697,89 +718,89 @@ export function WatchStreamSection({ selectedProjectId }: WatchStreamSectionProp
                 </table>
               </div>
             )}
-          </div>
+          </DataTable>
 
-          {/* Signed Fact-Delta Stream */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-foreground">
-                Signed Fact-Delta Feed ({deltas.length})
-              </h2>
-              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+          {/* Signed Fact-Delta Stream — vertical-rule timeline */}
+          <SectionBand
+            surface="stone"
+            compact
+            eyebrow="Provenance Timeline"
+            title={`Signed Fact-Delta Feed (${deltas.length})`}
+            actions={
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground tabular-nums">
                 Most recent semantic updates
               </span>
-            </div>
-
+            }
+          >
             {deltas.length === 0 ? (
-              <div className="rounded-none border border-dashed border-border bg-oz-mist p-6 text-center text-xs text-muted-foreground">
-                No semantic deltas emitted yet. Trigger a watch check after watched content changes to inspect signed fact-deltas.
-              </div>
+              <EmptyState
+                icon={ShieldCheck}
+                title="No semantic deltas emitted yet"
+                description="No semantic deltas emitted yet. Trigger a watch check after watched content changes to inspect signed fact-deltas."
+              />
             ) : (
-              <div className="space-y-3">
-                {deltas.map((delta) => {
-                  const verified = verifiedMap[delta.deltaId];
-                  return (
-                    <div
-                      key={delta.deltaId}
-                      className="rounded-none border border-border bg-white p-4 space-y-3"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="space-y-1 min-w-0">
-                          <div className="text-sm font-semibold text-foreground">{delta.summary}</div>
-                          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
-                            <span>{formatMethodLabel(delta.checkMethod)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{Math.round(delta.confidence * 100)}% confidence</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{delta.factType.replace(/_/g, ' ')}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{formatTimestamp(delta.detectedAt)}</span>
-                          </div>
-                        </div>
+              <div className="rounded-none border border-oz-line bg-oz-white p-5">
+                <Timeline
+                  items={deltas.map((delta) => {
+                    const verified = verifiedMap[delta.deltaId];
+                    return {
+                      id: delta.deltaId,
+                      icon: ShieldCheck,
+                      tone: verified?.valid ? 'lime' : 'indigo',
+                      title: delta.summary,
+                      timestamp: formatTimestamp(delta.detectedAt),
+                      badge: (
                         <button
                           type="button"
                           disabled={verifyingDeltaId === delta.deltaId}
                           onClick={() => void handleVerifyDelta(delta.deltaId)}
-                          className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-1.5 text-xs font-medium text-foreground hover:bg-slate-50 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1 rounded-none border border-oz-line bg-oz-mist px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-oz-ink hover:bg-oz-lime disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                         >
-                          <ShieldCheck className="h-3.5 w-3.5" />
+                          <ShieldCheck className="h-3 w-3" />
                           {verifyingDeltaId === delta.deltaId ? 'Verifying...' : 'Verify Signature'}
                         </button>
-                      </div>
-
-                      {(delta.evidence.previousExcerpt || delta.evidence.currentExcerpt) && (
-                        <div className="grid gap-2 md:grid-cols-2 text-xs">
-                          <div className="rounded-none border border-border bg-oz-mist p-2.5 space-y-1">
-                            <div className="font-mono text-[10px] text-muted-foreground">Previous</div>
-                            <div className="font-mono text-[11px] text-foreground break-words">
-                              {delta.evidence.previousExcerpt ?? '—'}
+                      ),
+                      description: (
+                        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                          {formatMethodLabel(delta.checkMethod)} · {Math.round(delta.confidence * 100)}% confidence · {delta.factType.replace(/_/g, ' ')}
+                        </span>
+                      ),
+                      meta: (
+                        <div className="space-y-2">
+                          {(delta.evidence.previousExcerpt || delta.evidence.currentExcerpt) && (
+                            <div className="grid gap-2 md:grid-cols-2 text-xs">
+                              <div className="rounded-none border border-border bg-oz-stone p-2.5 space-y-1">
+                                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">Previous</div>
+                                <div className="font-mono text-[11px] text-foreground break-words">
+                                  {delta.evidence.previousExcerpt ?? '—'}
+                                </div>
+                              </div>
+                              <div className="rounded-none border border-border bg-oz-mist p-2.5 space-y-1">
+                                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">Current</div>
+                                <div className="font-mono text-[11px] text-foreground break-words">
+                                  {delta.evidence.currentExcerpt ?? '—'}
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                          <div className="rounded-none border border-border bg-oz-mist p-2.5 space-y-1">
-                            <div className="font-mono text-[10px] text-muted-foreground">Current</div>
-                            <div className="font-mono text-[11px] text-foreground break-words">
-                              {delta.evidence.currentExcerpt ?? '—'}
-                            </div>
+                          )}
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+                            <span className="truncate max-w-md">{delta.evidence.url}</span>
+                            <span className={cn(verified?.valid && 'font-semibold text-emerald-700')}>
+                              {verified
+                                ? verified.valid
+                                  ? `Verified (${verified.algorithm} · ${verified.certificateHmac.slice(0, 12)}…)`
+                                  : 'Signature verification failed'
+                                : `HMAC ${delta.certificateHmac.slice(0, 12)}…`}
+                            </span>
                           </div>
                         </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 font-mono text-[11px] text-muted-foreground tabular-nums">
-                        <span className="truncate max-w-md">{delta.evidence.url}</span>
-                        <span>
-                          {verified
-                            ? verified.valid
-                              ? `Verified (${verified.algorithm} · ${verified.certificateHmac.slice(0, 12)}…)`
-                              : 'Signature verification failed'
-                            : `HMAC ${delta.certificateHmac.slice(0, 12)}…`}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
+                      ),
+                    };
+                  })}
+                />
               </div>
             )}
-          </div>
+          </SectionBand>
         </>
       )}
     </div>

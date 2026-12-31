@@ -18,11 +18,12 @@ import {
   Square,
   Wand2,
 } from 'lucide-react';
-import { apiRequest } from '@/src/lib/apiClient';
+import { apiDownload, apiRequest } from '@/src/lib/apiClient';
 import { SPDX_LICENSE_OPTIONS } from '@/src/lib/spdxLicenses';
 import { DEFAULT_STUDIO_CAPABILITIES, fetchStudioCapabilities, type StudioCapabilities } from '@/src/lib/studioCapabilities';
 import { cn } from '@/src/lib/utils';
 import { TierBadge } from '@/src/components/shared/tier-badge';
+import { EmptyState, PageHero, StatCard } from '@/src/components/shared/page';
 import { DistillationSection } from './DistillationSection';
 
 type ExportFormat = 'jsonl' | 'instruction' | 'chat' | 'qa' | 'evaluation' | 'manifest';
@@ -683,13 +684,26 @@ export function TrainingStudioSection() {
     }
   };
 
-  const handleExport = (format: ExportFormat) => {
+  const handleExport = async (format: ExportFormat) => {
     if (!activeDatasetId) return;
+    setError(null);
     const ratio = (splitRatioPct / 100).toFixed(2);
-    const url = `/api/model-intelligence/datasets/${activeDatasetId}/export?format=${format}&split=${exportSplit}&splitRatio=${ratio}${
-      activeVersionId ? `&versionId=${activeVersionId}` : ''
+    const url = `/api/model-intelligence/datasets/${encodeURIComponent(activeDatasetId)}/export?format=${encodeURIComponent(format)}&split=${encodeURIComponent(exportSplit)}&splitRatio=${encodeURIComponent(ratio)}${
+      activeVersionId ? `&versionId=${encodeURIComponent(activeVersionId)}` : ''
     }`;
-    window.open(url, '_blank');
+    try {
+      const { blob, filename } = await apiDownload(url);
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename || `dataset-${activeDatasetId}-${format}.${format === 'manifest' ? 'json' : 'jsonl'}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export dataset.');
+    }
   };
 
   const handleRunEvaluation = async (e: React.FormEvent) => {
@@ -841,45 +855,79 @@ export function TrainingStudioSection() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">Training Studio & Evaluation</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Generate governed datasets from your private knowledge, inspect source lineage, validate quality, export splits, and fine-tune models.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadAll()}
-            className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50"
-          >
-            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowCreate((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Dataset
-          </button>
-        </div>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Datasets, Verification & Fine-Tuning"
+        title="Training Studio & Evaluation"
+        subline="Generate governed datasets from your private knowledge, inspect source lineage, validate quality, export splits, and fine-tune models."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadAll()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3 text-xs font-semibold text-oz-ink hover:bg-oz-stone cursor-pointer"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCreate((v) => !v)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-none bg-oz-ink px-3.5 text-xs font-semibold text-oz-lime hover:bg-oz-indigo hover:text-oz-white cursor-pointer transition-colors"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Dataset
+            </button>
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          variant="lime"
+          label="Datasets"
+          value={String(datasets.length)}
+          tickerValue={datasets.length}
+          detail={`${datasets.filter((d) => d.verifiedAt || d.verification?.verified).length} verified`}
+          icon={GraduationCap}
+        />
+        <StatCard
+          label="Knowledge Spaces"
+          value={String(spaces.length)}
+          tickerValue={spaces.length}
+          detail="Available sources"
+          icon={FileCode}
+        />
+        <StatCard
+          label="Connected Models"
+          value={String(models.length)}
+          tickerValue={models.length}
+          detail="Ready for eval"
+          icon={Sparkles}
+        />
+        <StatCard
+          variant="stone"
+          label="Eval Runs"
+          value={String(evalRuns.length)}
+          tickerValue={evalRuns.length}
+          detail={`${finetuneJobs.length} fine-tune jobs`}
+          icon={GitCompare}
+        />
       </div>
 
       {/* Studio Mode Tabs */}
-      <div role="tablist" aria-label="Training Studio sections" className="flex items-center gap-1 border-b border-border">
+      <div role="tablist" aria-label="Training Studio sections" className="flex flex-wrap items-center gap-1.5 border-b border-oz-ink pb-2">
         <button
           type="button"
           role="tab"
           aria-selected={studioTab === 'datasets'}
           onClick={() => setStudioTab('datasets')}
           className={cn(
-            'border-b-2 px-3.5 py-2 text-xs font-medium transition-colors',
+            'rounded-none border px-3.5 py-2 text-xs font-semibold uppercase tracking-wide transition-colors cursor-pointer',
             studioTab === 'datasets'
-              ? 'border-foreground text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
+              ? 'border-oz-ink bg-oz-ink text-oz-lime'
+              : 'border-transparent text-oz-muted hover:border-oz-line hover:text-oz-ink'
           )}
         >
           Datasets & Training
@@ -890,10 +938,10 @@ export function TrainingStudioSection() {
           aria-selected={studioTab === 'distillation'}
           onClick={() => setStudioTab('distillation')}
           className={cn(
-            'border-b-2 px-3.5 py-2 text-xs font-medium transition-colors',
+            'rounded-none border px-3.5 py-2 text-xs font-semibold uppercase tracking-wide transition-colors cursor-pointer',
             studioTab === 'distillation'
-              ? 'border-foreground text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
+              ? 'border-oz-ink bg-oz-ink text-oz-lime'
+              : 'border-transparent text-oz-muted hover:border-oz-line hover:text-oz-ink'
           )}
         >
           Distillation
@@ -928,16 +976,16 @@ export function TrainingStudioSection() {
 
       {/* Recommendations Banner */}
       {recommendations.length > 0 && (
-        <div className="rounded-none border border-indigo-200 bg-indigo-50/50 p-4 space-y-2">
-          <div className="flex items-center gap-2 font-semibold text-xs text-indigo-900">
-            <Sparkles className="h-4 w-4 text-brand-accent" />
+        <div className="rounded-none border border-oz-ink border-l-4 border-l-oz-indigo bg-oz-stone p-4 space-y-2">
+          <div className="flex items-center gap-2 font-semibold text-xs text-oz-ink">
+            <Sparkles className="h-4 w-4 text-oz-indigo" />
             <span>Improvement Recommendations ({recommendations.length})</span>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {recommendations.slice(0, 2).map((rec) => (
-              <div key={rec.recommendationId} className="rounded-none border border-indigo-200 bg-white p-3 text-xs space-y-1">
-                <div className="font-semibold text-foreground">{rec.title}</div>
-                <div className="text-muted-foreground">{rec.actionableGuidance}</div>
+              <div key={rec.recommendationId} className="rounded-none border border-oz-line bg-oz-white p-3 text-xs space-y-1">
+                <div className="font-semibold text-oz-ink">{rec.title}</div>
+                <div className="text-oz-muted">{rec.actionableGuidance}</div>
               </div>
             ))}
           </div>
@@ -1032,43 +1080,43 @@ export function TrainingStudioSection() {
                       setActiveDatasetId(d.datasetId);
                     }}
                     className={cn(
-                      'w-full text-left rounded-none border p-4 transition-all',
+                      'w-full text-left rounded-none border p-4 transition-all cursor-pointer',
                       activeDatasetId === d.datasetId
-                        ? 'border-indigo-400 bg-indigo-50/40 shadow-subtle'
-                        : 'border-border bg-white hover:bg-slate-50'
+                        ? 'border-oz-ink border-l-4 border-l-oz-indigo bg-oz-stone'
+                        : 'border-oz-line bg-oz-white hover:border-oz-ink hover:bg-oz-mist'
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-foreground">{d.name}</span>
+                      <span className="text-sm font-semibold text-oz-ink">{d.name}</span>
                       <div className="flex items-center gap-1.5">
                         {isVerified && (
                           <span
                             data-testid="verified-dataset-badge"
-                            className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800"
+                            className="inline-flex items-center gap-1 rounded-none border border-emerald-400 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-900"
                           >
                             <CheckCircle2 className="h-3 w-3" />
                             Verified
                           </span>
                         )}
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-600">
+                        <span className="rounded-none border border-oz-line bg-oz-mist px-1.5 py-0.5 font-mono text-[10px] uppercase text-oz-muted">
                           {d.datasetType}
                         </span>
                       </div>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
+                    <p className="mt-1 text-xs text-oz-muted line-clamp-1">
                       {d.description || 'No description'}
                     </p>
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[10px] text-muted-foreground">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[10px] text-oz-muted">
                       <span>Records: {d.recordCount ?? 0}</span>
                       {showFreshnessChip && (
                         <span
                           data-testid="freshness-score-chip"
-                          className={cn('rounded border px-1.5 py-0.5 font-semibold', freshnessChipClass)}
+                          className={cn('rounded-none border px-1.5 py-0.5 font-semibold', freshnessChipClass)}
                         >
                           Freshness: {freshnessScore}%
                         </span>
                       )}
-                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 font-semibold">
+                      <span className="rounded-none border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-emerald-800 font-semibold">
                         Approved: {d.approvedCount ?? 0}
                       </span>
                       <span>v{d.latestVersionNumber ?? 1}</span>
@@ -1081,14 +1129,17 @@ export function TrainingStudioSection() {
         </div>
 
         {/* Dataset Workspace / Inspector */}
-        <div className="rounded-none border border-border bg-white p-5 space-y-4 lg:col-span-2">
+        <div className="rounded-none border border-oz-ink bg-oz-white p-5 space-y-4 lg:col-span-2">
           {!activeDatasetId ? (
-            <div className="flex h-64 items-center justify-center text-xs text-muted-foreground">
-              Select a dataset to generate records, inspect lineage, export splits, and run model evaluations.
-            </div>
+            <EmptyState
+              icon={GraduationCap}
+              title="Select a dataset"
+              description="Select a dataset to generate records, inspect lineage, export splits, and run model evaluations."
+              className="border-0 min-h-[240px]"
+            />
           ) : (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-oz-ink pb-4">
                 <div>
                   <h2 className="text-base font-semibold text-foreground">Dataset Workspace</h2>
                   <p className="text-xs text-muted-foreground">
@@ -1149,12 +1200,12 @@ export function TrainingStudioSection() {
                     <div className="flex items-center gap-2">
                       <h3 className="text-xs font-semibold text-foreground">Verified Training Data Status</h3>
                       {verificationDetail?.verified ? (
-                        <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        <span className="inline-flex items-center gap-1 rounded-none border border-emerald-400 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold uppercase text-emerald-900">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Verified
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                        <span className="inline-flex items-center gap-1 rounded-none border border-amber-400 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold uppercase text-amber-900">
                           Not verified yet
                         </span>
                       )}
@@ -1220,12 +1271,12 @@ export function TrainingStudioSection() {
                       {freshnessDetail && (
                         <span
                           className={cn(
-                            'rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold',
+                            'rounded-none border px-1.5 py-0.5 font-mono text-[10px] font-semibold',
                             freshnessDetail.score >= 80
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
                               : freshnessDetail.score >= 50
-                                ? 'border-amber-200 bg-amber-50 text-amber-800'
-                                : 'border-rose-200 bg-rose-50 text-rose-800'
+                                ? 'border-amber-300 bg-amber-50 text-amber-900'
+                                : 'border-rose-300 bg-rose-50 text-rose-900'
                           )}
                         >
                           {freshnessDetail.score}/100
@@ -1292,7 +1343,7 @@ export function TrainingStudioSection() {
                               void loadDatasetDetail(activeDatasetId, next);
                             }
                           }}
-                          className="rounded border border-border bg-white px-2 py-1 text-xs"
+                          className="rounded-none border border-border bg-white px-2 py-1 text-xs"
                         >
                           <option value="all">All licenses</option>
                           <option value="unknown">Unknown only</option>
@@ -1310,7 +1361,7 @@ export function TrainingStudioSection() {
                           aria-label="Bulk SPDX license"
                           value={bulkLicenseChoice}
                           onChange={(e) => setBulkLicenseChoice(e.target.value)}
-                          className="rounded border border-border bg-white px-2 py-1 text-xs"
+                          className="rounded-none border border-border bg-white px-2 py-1 text-xs"
                         >
                           {SPDX_LICENSE_OPTIONS.map((opt) => (
                             <option key={opt.id} value={opt.id}>
@@ -1335,7 +1386,7 @@ export function TrainingStudioSection() {
                         <span
                           key={k}
                           className={cn(
-                            'rounded border px-2 py-0.5',
+                            'rounded-none border px-2 py-0.5',
                             k === 'unknown' && count > 0
                               ? 'border-amber-200 bg-amber-50 text-amber-800'
                               : 'border-border bg-white text-foreground'
@@ -1366,7 +1417,7 @@ export function TrainingStudioSection() {
                         value={exportSplit}
                         onChange={(e) => setExportSplit(e.target.value as DatasetSplit)}
                         aria-label="Export split"
-                        className="rounded border border-border bg-white px-2 py-1 text-xs"
+                        className="rounded-none border border-border bg-white px-2 py-1 text-xs"
                       >
                         <option value="all">all</option>
                         <option value="train">train</option>
@@ -1475,12 +1526,12 @@ export function TrainingStudioSection() {
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="truncate font-mono text-[10px] text-muted-foreground">{r.externalId}</span>
                             {r.generationSource === 'synthetic' && (
-                              <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-indigo-700">
+                              <span className="rounded-none border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-indigo-700">
                                 synthetic
                               </span>
                             )}
                             {capabilities.licenseTracking && (
-                              <span className="rounded border border-border bg-white px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                              <span className="rounded-none border border-border bg-white px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                                 {r.sourceLicense || 'unknown'} ({r.licenseSource ?? 'unknown'})
                               </span>
                             )}
@@ -1491,7 +1542,7 @@ export function TrainingStudioSection() {
                                 aria-label={`License for ${r.externalId}`}
                                 value={r.sourceLicense ?? ''}
                                 onChange={(e) => void handleUpdateRecordLicense(r.recordId, e.target.value)}
-                                className="rounded border border-border bg-white px-2 py-0.5 text-[11px]"
+                                className="rounded-none border border-border bg-white px-2 py-0.5 text-[11px]"
                               >
                                 <option value="">Unknown license</option>
                                 {SPDX_LICENSE_OPTIONS.map((opt) => (
@@ -1501,13 +1552,13 @@ export function TrainingStudioSection() {
                                 ))}
                               </select>
                             )}
-                            <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] text-brand-accent">
+                            <span className="rounded-none border border-oz-violet bg-oz-stone px-1.5 py-0.5 font-mono text-[10px] text-oz-indigo">
                               Quality: {r.qualityScores.overallScore}/100
                             </span>
                             <select
                               value={r.validationStatus}
                               onChange={(e) => void handleUpdateRecordStatus(r.recordId, e.target.value as any)}
-                              className="rounded border border-border bg-white px-2 py-0.5 text-[11px]"
+                              className="rounded-none border border-border bg-white px-2 py-0.5 text-[11px]"
                             >
                               <option value="approved">Approved</option>
                               <option value="pending_review">Pending</option>
@@ -1549,7 +1600,7 @@ export function TrainingStudioSection() {
                   <span className="truncate text-sm font-semibold text-foreground">{run.name}</span>
                   <span
                     className={cn(
-                      'shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] uppercase',
+                      'shrink-0 rounded-none px-1.5 py-0.5 font-mono text-[10px] uppercase',
                       run.regressionDetected
                         ? 'bg-rose-100 text-rose-700'
                         : 'bg-emerald-50 text-emerald-700'
@@ -1604,22 +1655,22 @@ export function TrainingStudioSection() {
                       ? 'bg-slate-100 text-slate-600'
                       : 'bg-indigo-50 text-indigo-700';
               return (
-                <div key={job.jobId} className="rounded-none border border-border bg-white p-4 space-y-2.5">
+                <div key={job.jobId} className="rounded-none border border-oz-ink border-l-4 border-l-oz-indigo bg-oz-white p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-foreground">{job.baseModel}</div>
+                      <div className="truncate text-sm font-semibold text-oz-ink">{job.baseModel}</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                        <span className="rounded border border-border bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-700">
+                        <span className="rounded-none border border-oz-line bg-oz-stone px-1.5 py-0.5 font-mono text-[10px] uppercase text-oz-ink">
                           {job.provider}
                         </span>
                         {job.adapterName && (
-                          <span className="truncate font-mono text-[10px] text-muted-foreground">
+                          <span className="truncate font-mono text-[10px] text-oz-muted">
                             adapter: {job.adapterName}
                           </span>
                         )}
                       </div>
                     </div>
-                    <span className={cn('shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] uppercase', statusClass)}>
+                    <span className={cn('shrink-0 rounded-none border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase', statusClass)}>
                       {job.status}
                     </span>
                   </div>
@@ -1627,16 +1678,16 @@ export function TrainingStudioSection() {
                   {/* Progress indicator */}
                   {(isActive || job.status === 'succeeded') && (
                     <div className="space-y-1">
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-1.5 w-full overflow-hidden rounded-none bg-oz-stone">
                         <div
                           className={cn(
-                            'h-full rounded-full transition-all',
-                            job.status === 'succeeded' ? 'bg-emerald-500' : 'bg-indigo-500'
+                            'h-full rounded-none transition-all',
+                            job.status === 'succeeded' ? 'bg-emerald-600' : 'bg-oz-indigo'
                           )}
                           style={{ width: `${progressPct}%` }}
                         />
                       </div>
-                      <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
+                      <div className="flex justify-between font-mono text-[10px] text-oz-muted">
                         <span>{isActive ? 'Polling status...' : 'Completed'}</span>
                         <span>{progressPct}%</span>
                       </div>
@@ -1720,8 +1771,8 @@ export function TrainingStudioSection() {
 
       {/* Synthetic Data Modal */}
       {syntheticModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleGenerateSynthetic} className="w-full max-w-md rounded-none bg-white p-6 space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink/60 p-4">
+          <form onSubmit={handleGenerateSynthetic} className="w-full max-w-md rounded-none border border-oz-ink bg-oz-white p-6 space-y-4">
             <h2 className="text-base font-semibold text-foreground">Generate Synthetic Records</h2>
             <p className="text-xs text-muted-foreground">
               Generated candidates enter the review queue as <span className="font-mono font-semibold">pending_review</span> with a{' '}
@@ -1772,8 +1823,8 @@ export function TrainingStudioSection() {
 
       {/* Fine-tune Modal */}
       {finetuneModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleStartFinetune} className="w-full max-w-lg rounded-none bg-white p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink/60 p-4">
+          <form onSubmit={handleStartFinetune} className="w-full max-w-lg rounded-none border border-oz-ink bg-oz-white p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <h2 className="text-base font-semibold text-foreground">Launch Fine-tuning Job</h2>
             <p className="text-xs text-muted-foreground">
               Choose a training provider, review pre-flight dataset checks, and submit using your configured provider credentials.
@@ -1927,7 +1978,7 @@ export function TrainingStudioSection() {
                       <span className="font-semibold text-foreground">
                         ${preflight.estimatedCostUsd.toFixed(4)}
                       </span>{' '}
-                      <span className="rounded bg-slate-200/70 px-1 py-0.5 text-[10px] uppercase text-slate-700">
+                      <span className="rounded-none bg-slate-200/70 px-1 py-0.5 text-[10px] uppercase text-slate-700">
                         {preflight.costSource === 'litellm' ? 'LiteLLM' : 'modeled'}
                       </span>
                     </div>
@@ -1984,8 +2035,8 @@ export function TrainingStudioSection() {
 
       {/* Evaluation Modal */}
       {evalModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleRunEvaluation} className="w-full max-w-md rounded-none bg-white p-6 space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink/60 p-4">
+          <form onSubmit={handleRunEvaluation} className="w-full max-w-md rounded-none border border-oz-ink bg-oz-white p-6 space-y-4">
             <h2 className="text-base font-semibold text-foreground">Evaluate BYOM Model</h2>
             <p className="text-xs text-muted-foreground">Run benchmark questions from the active dataset version against a connected BYOM model.</p>
             <label className="block space-y-1 text-xs">

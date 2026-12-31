@@ -276,7 +276,9 @@ export function StudioShell() {
     try {
       const res = await apiRequest<{ projects: ProjectSummary[] }>('/api/projects');
       setProjects(res.projects || []);
-    } catch {}
+    } catch (err) {
+      console.warn('[StudioShell] Failed to load projects:', err);
+    }
   }, []);
 
   useEffect(() => {

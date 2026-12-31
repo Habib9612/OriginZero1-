@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
+import { DataTable, EmptyState, PageHero, StatCard, StatusTracker } from '@/src/components/shared/page';
 
 type TabId = 'overview' | 'monitoring' | 'traces' | 'alerts' | 'diagnostics' | 'readiness' | 'settings';
 
@@ -362,7 +363,7 @@ function StatusBadge({ status }: { status: string }) {
         ? 'border-rose-200 bg-rose-50 text-rose-700'
         : 'border-amber-200 bg-amber-50 text-amber-700';
   return (
-    <span className={cn('inline-flex items-center rounded border px-2 py-0.5 font-mono text-[11px] font-medium uppercase', tone)}>
+    <span className={cn('inline-flex items-center rounded-none border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase', tone)}>
       {status}
     </span>
   );
@@ -665,53 +666,49 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
-              ModelOps & AI Observability
-            </h1>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Observability & Governance"
+        title="ModelOps & AI Observability"
+        subline="Unified traces, continuous evaluations, freshness drift, cost intelligence, alerts, and deterministic diagnostics."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
             {sys && <StatusBadge status={sys.status} />}
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={() => void handleRunDriftScan()}
+              className="inline-flex h-9 items-center gap-2 rounded-none border border-oz-ink bg-oz-white px-3.5 text-xs font-semibold text-oz-ink hover:bg-oz-stone cursor-pointer disabled:opacity-50"
+            >
+              <Clock className="size-3.5 text-oz-indigo" />
+              Run Freshness Scan
+            </button>
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={() => void handleRunDiagnostics()}
+              className="inline-flex h-9 items-center gap-2 rounded-none border border-oz-ink bg-oz-white px-3.5 text-xs font-semibold text-oz-ink hover:bg-oz-stone cursor-pointer disabled:opacity-50"
+            >
+              <Stethoscope className="size-3.5 text-oz-indigo" />
+              Run Diagnostics
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void loadData()}
+              className="inline-flex h-9 items-center gap-2 rounded-none bg-oz-ink px-3.5 text-xs font-semibold text-oz-lime hover:bg-oz-indigo hover:text-oz-white cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+              Refresh
+            </button>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Unified traces, continuous evaluations, freshness drift, cost intelligence, alerts, and deterministic diagnostics.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={busyAction}
-            onClick={() => void handleRunDriftScan()}
-            className="inline-flex items-center gap-2 rounded-none border border-border bg-white px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted/50 cursor-pointer disabled:opacity-50"
-          >
-            <Clock className="size-3.5 text-brand-accent" />
-            Run Freshness Scan
-          </button>
-          <button
-            type="button"
-            disabled={busyAction}
-            onClick={() => void handleRunDiagnostics()}
-            className="inline-flex items-center gap-2 rounded-none border border-border bg-white px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted/50 cursor-pointer disabled:opacity-50"
-          >
-            <Stethoscope className="size-3.5 text-brand-accent" />
-            Run Diagnostics
-          </button>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void loadData()}
-            className="inline-flex items-center gap-2 rounded-none bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:opacity-95 cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-            Refresh
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Notices */}
       {error && (
-        <div className="flex items-center justify-between rounded-none border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+        <div className="flex items-center justify-between rounded-none border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800">
           <div className="flex items-center gap-2">
             <AlertTriangle className="size-4 shrink-0" />
             <span>{error}</span>
@@ -722,7 +719,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
         </div>
       )}
       {notice && (
-        <div className="flex items-center justify-between rounded-none border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+        <div className="flex items-center justify-between rounded-none border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="size-4 shrink-0" />
             <span>{notice}</span>
@@ -734,7 +731,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-1 border-b border-border pb-2">
+      <div className="flex flex-wrap gap-1.5 border-b border-oz-ink pb-2">
         {(
           [
             { id: 'overview', label: 'System & Cost Overview', icon: Gauge },
@@ -754,10 +751,10 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               type="button"
               onClick={() => setTab(t.id)}
               className={cn(
-                'inline-flex items-center gap-2 rounded-none px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex items-center gap-2 rounded-none border px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors cursor-pointer',
                 active
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                  ? 'border-oz-ink bg-oz-ink text-oz-lime'
+                  : 'border-transparent text-oz-muted hover:border-oz-line hover:text-oz-ink'
               )}
             >
               <Icon className="size-3.5" />
@@ -771,65 +768,68 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
       {tab === 'overview' && overview && (
         <div className="space-y-6">
           {/* 1. System Health KPIs */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-none border border-border bg-white p-5">
-              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                <span>24h Pipeline Traces</span>
-                <Activity className="size-4 text-brand-accent" />
-              </div>
-              <div className="mt-2 font-display text-2xl font-bold tabular-nums text-foreground">
-                {overview.systemHealth.totalTraces24h}
-              </div>
-              <div className="mt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
-                Error rate: {overview.systemHealth.traceErrorRatePct}% · Avg {overview.systemHealth.avgPipelineLatencyMs}ms
-              </div>
-            </div>
-
-            <div className="rounded-none border border-border bg-white p-5">
-              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                <span>Open Alerts</span>
-                <ShieldAlert className="size-4 text-amber-600" />
-              </div>
-              <div className="mt-2 font-display text-2xl font-bold tabular-nums text-foreground">
-                {overview.systemHealth.openAlertsCritical + overview.systemHealth.openAlertsWarning}
-              </div>
-              <div className="mt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
-                {overview.systemHealth.openAlertsCritical} critical · {overview.systemHealth.openAlertsWarning} warning
-              </div>
-            </div>
-
-            <div className="rounded-none border border-border bg-white p-5">
-              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                <span>Retrieval Health</span>
-                <Database className="size-4 text-brand-accent" />
-              </div>
-              <div className="mt-2 font-display text-2xl font-bold tabular-nums text-foreground">
-                {overview.retrieval.activeChunks} chunks
-              </div>
-              <div className="mt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
-                {overview.retrieval.totalRuns} searches · {overview.retrieval.cacheHitRatePct}% cache hit · {overview.retrieval.missingEmbeddingsCount} missing vec
-              </div>
-            </div>
-
-            <div className="rounded-none border border-border bg-white p-5">
-              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                <span>Tracked Cost (USD)</span>
-                <DollarSign className="size-4 text-emerald-600" />
-              </div>
-              <div className="mt-2 font-display text-2xl font-bold tabular-nums text-foreground">
-                ${(overview.costIntelligence.totalConfiguredCostUsd + overview.costIntelligence.totalEstimatedCostUsd).toFixed(4)}
-              </div>
-              <div className="mt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
-                {(overview.costIntelligence.totalInputTokens + overview.costIntelligence.totalOutputTokens).toLocaleString()} tokens tracked
-              </div>
-            </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              variant="lime"
+              label="24h Pipeline Traces"
+              value={String(overview.systemHealth.totalTraces24h)}
+              tickerValue={overview.systemHealth.totalTraces24h}
+              delta={`${overview.systemHealth.traceErrorRatePct}% err`}
+              deltaTone={overview.systemHealth.traceErrorRatePct > 5 ? 'negative' : 'positive'}
+              detail={`Avg ${overview.systemHealth.avgPipelineLatencyMs}ms`}
+              icon={Activity}
+            />
+            <StatCard
+              variant={overview.systemHealth.openAlertsCritical > 0 ? 'ink' : 'default'}
+              label="Open Alerts"
+              value={String(overview.systemHealth.openAlertsCritical + overview.systemHealth.openAlertsWarning)}
+              tickerValue={overview.systemHealth.openAlertsCritical + overview.systemHealth.openAlertsWarning}
+              detail={`${overview.systemHealth.openAlertsCritical} critical · ${overview.systemHealth.openAlertsWarning} warning`}
+              icon={Bell}
+            />
+            <StatCard
+              label="Retrieval Health"
+              value={`${overview.retrieval.activeChunks} chunks`}
+              detail={`${overview.retrieval.totalRuns} searches · ${overview.retrieval.cacheHitRatePct}% cache hit · ${overview.retrieval.missingEmbeddingsCount} missing vec`}
+              progress={Math.round(overview.retrieval.cacheHitRatePct)}
+              progressLabel="Cache hit rate"
+              icon={Database}
+            />
+            <StatCard
+              variant="stone"
+              label="Tracked Cost (USD)"
+              value={`$${(overview.costIntelligence.totalConfiguredCostUsd + overview.costIntelligence.totalEstimatedCostUsd).toFixed(4)}`}
+              detail={`${(overview.costIntelligence.totalInputTokens + overview.costIntelligence.totalOutputTokens).toLocaleString()} tokens tracked`}
+              icon={DollarSign}
+            />
           </div>
+
+          {/* Model Health Tracker */}
+          {overview.models.length > 0 && (
+            <StatusTracker
+              title="Connected Model Health"
+              summary={`${overview.models.filter((m) => !m.degradationDetected).length}/${overview.models.length} nominal`}
+              leftLabel="BYOM Fleet"
+              rightLabel="Degradation check"
+              compact
+              items={overview.models.map((m, idx) => ({
+                id: `${m.provider}:${m.modelName}:${idx}`,
+                label: `${m.provider}/${m.modelName}`,
+                status: m.degradationDetected
+                  ? 'incident'
+                  : m.errorRatePct > 5
+                    ? 'degraded'
+                    : 'ok',
+                detail: `${m.successRatePct}% ok · ${m.avgLatencyMs}ms avg`,
+              }))}
+            />
+          )}
 
           {/* 2. Connector Health, Data Freshness & Data Quality / Governance */}
           <div className="grid gap-4 lg:grid-cols-3">
-            <div className="rounded-none border border-border bg-white p-5 space-y-3">
+            <div className="rounded-none border border-oz-ink bg-oz-white p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-foreground">Connector & Sync Health</h2>
+                <h2 className="text-sm font-semibold text-oz-ink">Connector & Sync Health</h2>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
                   {overview.connectors.connected}/{overview.connectors.total} active
                 </span>
@@ -862,9 +862,9 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               )}
             </div>
 
-            <div className="rounded-none border border-border bg-white p-5 space-y-3">
+            <div className="rounded-none border border-oz-ink bg-oz-white p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-foreground">Data Freshness & Drift</h2>
+                <h2 className="text-sm font-semibold text-oz-ink">Data Freshness & Drift</h2>
                 {drift ? <StatusBadge status={drift.status} /> : <span className="font-mono text-[11px] text-muted-foreground">No scan</span>}
               </div>
               {drift ? (
@@ -893,9 +893,9 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               )}
             </div>
 
-            <div className="rounded-none border border-border bg-white p-5 space-y-3">
+            <div className="rounded-none border border-oz-ink bg-oz-white p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-foreground">Extraction & Governance</h2>
+                <h2 className="text-sm font-semibold text-oz-ink">Extraction & Governance</h2>
                 <span className="font-mono text-[11px] text-muted-foreground">Real counts</span>
               </div>
               <div className="space-y-2 text-xs">
@@ -932,200 +932,203 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
           </div>
 
           {/* 3. Model Performance & Cost Breakdown Table */}
-          <div className="rounded-none border border-border bg-white overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-              <div>
-                <h2 className="text-sm font-semibold text-foreground">BYOM Model Performance & Cost Intelligence</h2>
-                <p className="text-xs text-muted-foreground">
-                  Costs distinguish customer-configured provider pricing from estimated usage.
-                </p>
-              </div>
-              <div className="font-mono text-xs text-muted-foreground tabular-nums">
+          <DataTable
+            eyebrow="Cost & reliability"
+            title="BYOM Model Performance & Cost Intelligence"
+            count={overview.models.length}
+            toolbar={
+              <div className="font-mono text-xs text-oz-muted tabular-nums">
                 Embeddings: ${overview.costIntelligence.embeddingCostUsd.toFixed(4)} · Eval: ${overview.costIntelligence.evaluationCostUsd.toFixed(4)}
               </div>
-            </div>
+            }
+            className="border-oz-ink"
+          >
             {overview.models.length === 0 ? (
-              <div className="px-5 py-8 text-center text-xs text-muted-foreground">
-                No BYOM model traffic or evaluation metrics recorded yet.
-              </div>
+              <EmptyState
+                icon={Cpu}
+                title="No model telemetry yet"
+                description="No BYOM model traffic or evaluation metrics recorded yet."
+                className="border-0"
+              />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border bg-muted/30 font-mono text-[11px] uppercase text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-2.5">Provider / Model</th>
-                      <th className="px-4 py-2.5">Requests</th>
-                      <th className="px-4 py-2.5">Success</th>
-                      <th className="px-4 py-2.5">Avg / P95</th>
-                      <th className="px-4 py-2.5">Tokens</th>
-                      <th className="px-4 py-2.5">Cost</th>
-                      <th className="px-4 py-2.5">Eval Pass / Faithfulness</th>
-                      <th className="px-4 py-2.5">Health</th>
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border bg-muted/30 font-mono text-[11px] uppercase text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2.5">Provider / Model</th>
+                    <th className="px-4 py-2.5">Requests</th>
+                    <th className="px-4 py-2.5">Success</th>
+                    <th className="px-4 py-2.5">Avg / P95</th>
+                    <th className="px-4 py-2.5">Tokens</th>
+                    <th className="px-4 py-2.5">Cost</th>
+                    <th className="px-4 py-2.5">Eval Pass / Faithfulness</th>
+                    <th className="px-4 py-2.5">Health</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {overview.models.map((m, idx) => (
+                    <tr key={`${m.provider}:${m.modelName}:${idx}`} className="hover:bg-muted/20">
+                      <td className="px-4 py-3 font-medium">
+                        <div>{m.modelName}</div>
+                        <div className="font-mono text-[11px] text-muted-foreground">{m.provider}</div>
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums">{m.requestVolume}</td>
+                      <td className="px-4 py-3 font-mono tabular-nums">{m.successRatePct}%</td>
+                      <td className="px-4 py-3 font-mono tabular-nums">
+                        {m.avgLatencyMs}ms / {m.p95LatencyMs}ms
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums">
+                        {(m.totalInputTokens + m.totalOutputTokens).toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums">
+                        <div>${(m.configuredCostUsd + m.estimatedCostUsd).toFixed(4)}</div>
+                        <div className="text-[10px] text-muted-foreground">{m.costSource}</div>
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums">
+                        {m.latestPassRatePct !== null ? `${m.latestPassRatePct}% / ${m.avgFaithfulness ?? 0}%` : '—'}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={m.degradationDetected ? 'critical' : 'healthy'} />
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {overview.models.map((m, idx) => (
-                      <tr key={`${m.provider}:${m.modelName}:${idx}`} className="hover:bg-muted/20">
-                        <td className="px-4 py-3 font-medium">
-                          <div>{m.modelName}</div>
-                          <div className="font-mono text-[11px] text-muted-foreground">{m.provider}</div>
-                        </td>
-                        <td className="px-4 py-3 font-mono tabular-nums">{m.requestVolume}</td>
-                        <td className="px-4 py-3 font-mono tabular-nums">{m.successRatePct}%</td>
-                        <td className="px-4 py-3 font-mono tabular-nums">
-                          {m.avgLatencyMs}ms / {m.p95LatencyMs}ms
-                        </td>
-                        <td className="px-4 py-3 font-mono tabular-nums">
-                          {(m.totalInputTokens + m.totalOutputTokens).toLocaleString()}
-                        </td>
-                        <td className="px-4 py-3 font-mono tabular-nums">
-                          <div>${(m.configuredCostUsd + m.estimatedCostUsd).toFixed(4)}</div>
-                          <div className="text-[10px] text-muted-foreground">{m.costSource}</div>
-                        </td>
-                        <td className="px-4 py-3 font-mono tabular-nums">
-                          {m.latestPassRatePct !== null ? `${m.latestPassRatePct}% / ${m.avgFaithfulness ?? 0}%` : '—'}
-                        </td>
-                        <td className="px-4 py-3">
-                          <StatusBadge status={m.degradationDetected ? 'critical' : 'healthy'} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             )}
-          </div>
+          </DataTable>
 
           {/* 4. Training Observatory */}
-          <div className="rounded-none border border-border bg-white overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-              <div>
-                <h2 className="text-sm font-semibold text-foreground">Training Observatory</h2>
-                <p className="text-xs text-muted-foreground">
-                  Active and recent fine-tune jobs with tokens processed, elapsed time, spend source, and failure diagnosis.
-                </p>
-              </div>
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">
+          <DataTable
+            eyebrow="Fine-tuning jobs"
+            title="Training Observatory"
+            count={finetuneJobs.length}
+            toolbar={
+              <span className="font-mono text-xs text-oz-muted tabular-nums">
                 {finetuneJobs.filter((j) => j.status === 'queued' || j.status === 'running').length} active
               </span>
-            </div>
+            }
+            className="border-oz-ink"
+          >
             {finetuneJobs.length === 0 ? (
-              <div className="px-5 py-8 text-center text-xs text-muted-foreground">
-                No fine-tune jobs yet — generate a dataset in Training Studio to get started.
-              </div>
+              <EmptyState
+                icon={Sparkles}
+                title="No fine-tune jobs yet"
+                description="No fine-tune jobs yet — generate a dataset in Training Studio to get started."
+                className="border-0"
+              />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border bg-muted/30 font-mono text-[11px] uppercase text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-2.5">Model / Adapter</th>
-                      <th className="px-4 py-2.5">Provider</th>
-                      <th className="px-4 py-2.5">Status</th>
-                      <th className="px-4 py-2.5">Tokens</th>
-                      <th className="px-4 py-2.5">Elapsed</th>
-                      <th className="px-4 py-2.5">Cost</th>
-                      <th className="px-4 py-2.5">Diagnosis</th>
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border bg-muted/30 font-mono text-[11px] uppercase text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2.5">Model / Adapter</th>
+                    <th className="px-4 py-2.5">Provider</th>
+                    <th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5">Tokens</th>
+                    <th className="px-4 py-2.5">Elapsed</th>
+                    <th className="px-4 py-2.5">Cost</th>
+                    <th className="px-4 py-2.5">Diagnosis</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {finetuneJobs.slice(0, 10).map((job) => (
+                    <tr key={job.jobId} className="hover:bg-muted/20">
+                      <td className="px-4 py-3 font-medium">
+                        <div>{job.baseModel}</div>
+                        {job.adapterName && (
+                          <div className="font-mono text-[10px] text-muted-foreground">
+                            {job.adapterName}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-mono uppercase text-[11px]">{job.provider}</td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={job.status} />
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums">
+                        {job.metrics?.trainedTokens ? job.metrics.trainedTokens.toLocaleString() : '—'}
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums">
+                        {formatElapsedTime(job.createdAt, job.updatedAt, job.status)}
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums">
+                        {typeof job.cost === 'number' ? (
+                          <div>
+                            <div>${job.cost.toFixed(4)}</div>
+                            <div className="text-[10px] text-muted-foreground">
+                              {job.metrics?.costSource === 'litellm' || job.provider === 'litellm'
+                                ? 'LiteLLM spend'
+                                : 'modeled / provider'}
+                            </div>
+                          </div>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-4 py-3 max-w-xs">
+                        {job.status === 'failed' ? (
+                          <div className="text-[11px] text-rose-700 space-y-0.5">
+                            <div className="font-medium">
+                              {job.errorHint || 'Check provider logs, credentials, and dataset quality.'}
+                            </div>
+                            {job.error && (
+                              <div className="truncate text-[10px] text-rose-600/80" title={job.error}>
+                                {job.error}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {finetuneJobs.slice(0, 10).map((job) => (
-                      <tr key={job.jobId} className="hover:bg-muted/20">
-                        <td className="px-4 py-3 font-medium">
-                          <div>{job.baseModel}</div>
-                          {job.adapterName && (
-                            <div className="font-mono text-[10px] text-muted-foreground">
-                              {job.adapterName}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 font-mono uppercase text-[11px]">{job.provider}</td>
-                        <td className="px-4 py-3">
-                          <StatusBadge status={job.status} />
-                        </td>
-                        <td className="px-4 py-3 font-mono tabular-nums">
-                          {job.metrics?.trainedTokens ? job.metrics.trainedTokens.toLocaleString() : '—'}
-                        </td>
-                        <td className="px-4 py-3 font-mono tabular-nums">
-                          {formatElapsedTime(job.createdAt, job.updatedAt, job.status)}
-                        </td>
-                        <td className="px-4 py-3 font-mono tabular-nums">
-                          {typeof job.cost === 'number' ? (
-                            <div>
-                              <div>${job.cost.toFixed(4)}</div>
-                              <div className="text-[10px] text-muted-foreground">
-                                {job.metrics?.costSource === 'litellm' || job.provider === 'litellm'
-                                  ? 'LiteLLM spend'
-                                  : 'modeled / provider'}
-                              </div>
-                            </div>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td className="px-4 py-3 max-w-xs">
-                          {job.status === 'failed' ? (
-                            <div className="text-[11px] text-rose-700 space-y-0.5">
-                              <div className="font-medium">
-                                {job.errorHint || 'Check provider logs, credentials, and dataset quality.'}
-                              </div>
-                              {job.error && (
-                                <div className="truncate text-[10px] text-rose-600/80" title={job.error}>
-                                  {job.error}
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             )}
-          </div>
+          </DataTable>
 
           {/* 5. Evaluation History */}
-          <div className="rounded-none border border-border bg-white overflow-hidden">
-            <div className="border-b border-border px-5 py-3.5">
-              <h2 className="text-sm font-semibold text-foreground">Continuous Evaluation History</h2>
-            </div>
+          <DataTable
+            eyebrow="Automated checks"
+            title="Continuous Evaluation History"
+            count={overview.recentEvaluations.length}
+            className="border-oz-ink"
+          >
             {overview.recentEvaluations.length === 0 ? (
-              <div className="px-5 py-6 text-center text-xs text-muted-foreground">
-                No model evaluation runs executed yet. Configure a rule or launch a run from Training Studio.
-              </div>
+              <EmptyState
+                icon={Gauge}
+                title="No evaluation runs recorded"
+                description="No model evaluation runs executed yet. Configure a rule or launch a run from Training Studio."
+                className="border-0"
+              />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border bg-muted/30 font-mono text-[11px] uppercase text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-2.5">Run Name</th>
-                      <th className="px-4 py-2.5">Model</th>
-                      <th className="px-4 py-2.5">Pass Rate</th>
-                      <th className="px-4 py-2.5">Faithfulness</th>
-                      <th className="px-4 py-2.5">Citations</th>
-                      <th className="px-4 py-2.5">Latency</th>
-                      <th className="px-4 py-2.5">Cost</th>
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border bg-muted/30 font-mono text-[11px] uppercase text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2.5">Run Name</th>
+                    <th className="px-4 py-2.5">Model</th>
+                    <th className="px-4 py-2.5">Pass Rate</th>
+                    <th className="px-4 py-2.5">Faithfulness</th>
+                    <th className="px-4 py-2.5">Citations</th>
+                    <th className="px-4 py-2.5">Latency</th>
+                    <th className="px-4 py-2.5">Cost</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {overview.recentEvaluations.map((ev) => (
+                    <tr key={ev.runId}>
+                      <td className="px-4 py-2.5 font-medium">{ev.name}</td>
+                      <td className="px-4 py-2.5 font-mono">{ev.provider}/{ev.modelName}</td>
+                      <td className="px-4 py-2.5 font-mono tabular-nums">{ev.passRatePct}%</td>
+                      <td className="px-4 py-2.5 font-mono tabular-nums">{ev.avgFaithfulness}%</td>
+                      <td className="px-4 py-2.5 font-mono tabular-nums">{ev.avgCitationAccuracy}%</td>
+                      <td className="px-4 py-2.5 font-mono tabular-nums">{ev.avgLatencyMs}ms</td>
+                      <td className="px-4 py-2.5 font-mono tabular-nums">${ev.totalCostUsd.toFixed(4)}</td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {overview.recentEvaluations.map((ev) => (
-                      <tr key={ev.runId}>
-                        <td className="px-4 py-2.5 font-medium">{ev.name}</td>
-                        <td className="px-4 py-2.5 font-mono">{ev.provider}/{ev.modelName}</td>
-                        <td className="px-4 py-2.5 font-mono tabular-nums">{ev.passRatePct}%</td>
-                        <td className="px-4 py-2.5 font-mono tabular-nums">{ev.avgFaithfulness}%</td>
-                        <td className="px-4 py-2.5 font-mono tabular-nums">{ev.avgCitationAccuracy}%</td>
-                        <td className="px-4 py-2.5 font-mono tabular-nums">{ev.avgLatencyMs}ms</td>
-                        <td className="px-4 py-2.5 font-mono tabular-nums">${ev.totalCostUsd.toFixed(4)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             )}
-          </div>
+          </DataTable>
         </div>
       )}
 
@@ -1388,7 +1391,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
                           <button
                             type="button"
                             onClick={() => void handleInspectTrace(tr.traceId)}
-                            className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] font-medium hover:bg-muted/60 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-none border border-oz-ink px-2 py-1 text-[11px] font-semibold hover:bg-oz-stone cursor-pointer"
                           >
                             <Eye className="size-3" />
                             Spans
@@ -1491,8 +1494,8 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               <div key={d.diagnosticId} className="rounded-none border border-border bg-white p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="size-4 text-brand-accent" />
-                    <span className="text-sm font-semibold text-foreground">{d.affectedComponent}</span>
+                    <Sparkles className="size-4 text-oz-indigo" />
+                    <span className="text-sm font-semibold text-oz-ink">{d.affectedComponent}</span>
                     <StatusBadge status={d.confidenceLevel} />
                   </div>
                   <span className="font-mono text-[11px] text-muted-foreground">
@@ -1531,7 +1534,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
             <>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-border bg-white p-5">
                 <div className="flex items-center gap-3">
-                  <ShieldCheck className="size-5 text-brand-accent" />
+                  <ShieldCheck className="size-5 text-oz-indigo" />
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold text-foreground">
@@ -1764,16 +1767,16 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
 
       {/* Trace Detail Modal */}
       {selectedTrace && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-2xl rounded-none border border-border bg-white p-5 space-y-4 max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink/60 p-4">
+          <div className="w-full max-w-2xl rounded-none border border-oz-ink bg-oz-white p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-oz-line pb-3">
               <div>
-                <h3 className="text-sm font-semibold text-foreground">Trace Detail: {selectedTrace.trace.traceId}</h3>
-                <p className="font-mono text-[11px] text-muted-foreground">
+                <h3 className="text-sm font-semibold text-oz-ink">Trace Detail: {selectedTrace.trace.traceId}</h3>
+                <p className="font-mono text-[11px] text-oz-muted">
                   correlationId: {selectedTrace.trace.correlationId} · {selectedTrace.trace.operationType}
                 </p>
               </div>
-              <button type="button" onClick={() => setSelectedTrace(null)} className="rounded p-1 hover:bg-muted cursor-pointer">
+              <button type="button" onClick={() => setSelectedTrace(null)} className="rounded-none p-1 hover:bg-oz-stone cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>

@@ -80,7 +80,7 @@ export function SdkQuickstart() {
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#1B2438] bg-[#060913] shadow-obsidian">
+    <div className="overflow-hidden rounded-none border border-[#1B2438] bg-[#060913] shadow-obsidian">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1B2438] bg-[#0B101E] px-4 py-2.5">
         <div className="flex items-center gap-2.5">
           <div className="flex items-center gap-1.5" aria-hidden="true">
@@ -94,7 +94,7 @@ export function SdkQuickstart() {
         <div
           role="tablist"
           aria-label="SDK language examples"
-          className="flex items-center gap-1 rounded-lg border border-[#1B2438] bg-[#060913] p-0.5"
+          className="flex items-center gap-1 rounded-none border border-[#1B2438] bg-[#060913] p-0.5"
         >
           {SNIPPETS.map((tab) => (
             <button
@@ -104,7 +104,7 @@ export function SdkQuickstart() {
               aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'rounded-md px-2.5 py-1 font-mono text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                'rounded-none px-2.5 py-1 font-mono text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                 activeTab === tab.id
                   ? 'bg-brand-accent text-white font-medium'
                   : 'text-slate-400 hover:text-slate-100'
@@ -119,7 +119,7 @@ export function SdkQuickstart() {
           type="button"
           onClick={handleCopy}
           aria-live="polite"
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-700/80 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-none border border-slate-700/80 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
         >
           {copied ? (
             <>

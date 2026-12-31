@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, ShieldAlert } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
 import { apiRequest } from '@/src/lib/apiClient';
+import { DataTable, PageHero, SectionBand, StatCard } from '@/src/components/shared/page';
 import { cn } from '@/src/lib/utils';
 
 export function CommercialAdminSection() {
@@ -137,61 +138,85 @@ export function CommercialAdminSection() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
-            Commercial Admin Console
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Strictly admin-gated operator controls for organizations, configurable pricing, audited quota overrides, adjustments, payment webhooks, and secret-free diagnostics.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void loadAdminConsole()}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
-        >
-          <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-          <span>Refresh</span>
-        </button>
-      </div>
+      <PageHero
+        compact
+        variant="ink"
+        eyebrow="Platform Admin · Gated"
+        title="Commercial Admin Console"
+        subline="Strictly admin-gated operator controls for organizations, configurable pricing, audited quota overrides, adjustments, payment webhooks, and secret-free diagnostics."
+        actions={
+          <button
+            type="button"
+            onClick={() => void loadAdminConsole()}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-white/40 bg-transparent px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-white hover:bg-white hover:text-oz-ink cursor-pointer"
+          >
+            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+            <span>Refresh</span>
+          </button>
+        }
+      />
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-none border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">
+        <div className="flex items-start gap-2.5 rounded-none border border-oz-ink border-l-4 border-l-red-600 bg-red-50 p-4 text-xs text-red-900">
           <ShieldAlert className="mt-0.5 size-4 shrink-0 text-red-700" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div className="rounded-none border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950">
+        <div className="rounded-none border border-oz-ink border-l-4 border-l-emerald-700 bg-emerald-50 p-4 text-xs text-emerald-950">
           {notice}
         </div>
       )}
 
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          variant="lime"
+          label="Organizations"
+          value={loading ? '—' : String(orgs.length)}
+          tickerValue={loading ? undefined : orgs.length}
+          detail="Active tenant workspaces"
+        />
+        <StatCard
+          label="Plan Templates"
+          value={loading ? '—' : String(plans.length)}
+          tickerValue={loading ? undefined : plans.length}
+          detail="Database-driven tiers"
+        />
+        <StatCard
+          label="Providers Ready"
+          value={loading ? '—' : `${providers.filter((p) => p.configured).length}/${providers.length}`}
+          detail="Billing adapters configured"
+        />
+        <StatCard
+          label="24h 5xx Rate"
+          value={errorBudget ? `${errorBudget.windows['24h'].error5xxRatePct}%` : '—'}
+          detail={errorBudget
+            ? `${errorBudget.windows['24h'].status5xx}/${errorBudget.windows['24h'].totalRequests} req`
+            : undefined}
+        />
+      </div>
+
       {/* Payment Providers Config Matrix (Zero Secrets) */}
-      <div className="rounded-none border border-border bg-card p-6">
-        <h3 className="font-display text-sm font-semibold text-foreground mb-3">
-          Payment Provider Configuration Status
-        </h3>
-        <div className="overflow-x-auto">
+      <SectionBand surface="white" compact eyebrow="Billing Infra" title="Payment Provider Configuration Status">
+        <div className="overflow-x-auto border border-oz-ink">
           <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-border text-muted-foreground uppercase">
+            <thead className="border-b border-oz-ink bg-oz-stone text-muted-foreground uppercase">
               <tr>
-                <th className="pb-2 pr-4">Provider</th>
-                <th className="pb-2 pr-4">Configured</th>
-                <th className="pb-2 pr-4">Webhooks</th>
-                <th className="pb-2">Missing Environment Vars</th>
+                <th className="p-3 pr-4">Provider</th>
+                <th className="p-3 pr-4">Configured</th>
+                <th className="p-3 pr-4">Webhooks</th>
+                <th className="p-3">Missing Environment Vars</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {providers.map((p) => (
                 <tr key={p.provider}>
-                  <td className="py-2 pr-4 font-semibold text-foreground">{p.displayName}</td>
-                  <td className={cn('py-2 pr-4', p.configured ? 'text-emerald-700' : 'text-amber-700')}>
+                  <td className="p-3 pr-4 font-semibold text-foreground">{p.displayName}</td>
+                  <td className={cn('p-3 pr-4', p.configured ? 'text-emerald-700' : 'text-amber-700')}>
                     {p.configured ? 'Configured' : 'Requires Env Keys'}
                   </td>
-                  <td className="py-2 pr-4">{p.webhookConfigured ? 'Active' : 'Unset'}</td>
-                  <td className="py-2 text-muted-foreground">
+                  <td className="p-3 pr-4">{p.webhookConfigured ? 'Active' : 'Unset'}</td>
+                  <td className="p-3 text-muted-foreground">
                     {(p.missingEnvVars || []).length > 0 ? p.missingEnvVars.join(', ') : 'None'}
                   </td>
                 </tr>
@@ -199,44 +224,41 @@ export function CommercialAdminSection() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionBand>
 
       {/* Organizations & Subscription Lifecycle */}
-      <div className="rounded-none border border-border bg-card p-6">
-        <h3 className="font-display text-sm font-semibold text-foreground mb-3">
-          Customer Organizations &amp; Quotas
-        </h3>
-        <div className="overflow-x-auto">
+      <SectionBand surface="stone" compact eyebrow="Tenants" title="Customer Organizations & Quotas">
+        <DataTable count={orgs.length}>
           <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-border text-muted-foreground uppercase">
+            <thead className="border-b border-oz-line bg-oz-mist/60 text-[10px] text-muted-foreground uppercase tracking-[0.08em]">
               <tr>
-                <th className="pb-2 pr-4">Organization</th>
-                <th className="pb-2 pr-4">Plan / Status</th>
-                <th className="pb-2 pr-4">Requests / Tokens</th>
-                <th className="pb-2 pr-4">Est. Spend</th>
-                <th className="pb-2 text-right">Actions</th>
+                <th className="p-3 pr-4">Organization</th>
+                <th className="p-3 pr-4">Plan / Status</th>
+                <th className="p-3 pr-4">Requests / Tokens</th>
+                <th className="p-3 pr-4">Est. Spend</th>
+                <th className="p-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border tabular-nums">
+            <tbody className="divide-y divide-oz-line tabular-nums">
               {orgs.map((o) => (
-                <tr key={o.orgId}>
-                  <td className="py-2.5 pr-4">
+                <tr key={o.orgId} className="hover:bg-oz-stone/35 transition-colors">
+                  <td className="p-3 pr-4">
                     <div className="font-semibold text-foreground">{o.name}</div>
                     <div className="text-[11px] text-muted-foreground">{o.orgId}</div>
                   </td>
-                  <td className="py-2.5 pr-4">
+                  <td className="p-3 pr-4">
                     {o.subscription?.planCode} · {o.subscription?.status}
                     {o.hasOverride ? ' (override)' : ''}
                   </td>
-                  <td className="py-2.5 pr-4">
+                  <td className="p-3 pr-4">
                     {(o.usage?.requests ?? 0).toLocaleString()} req · {(o.usage?.tokens ?? 0).toLocaleString()} tok
                   </td>
-                  <td className="py-2.5 pr-4">${((o.usage?.estimatedSpendCents ?? 0) / 100).toFixed(2)}</td>
-                  <td className="py-2.5 text-right space-x-2">
+                  <td className="p-3 pr-4">${((o.usage?.estimatedSpendCents ?? 0) / 100).toFixed(2)}</td>
+                  <td className="p-3 text-right space-x-2 whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => void handleLoadDiagnostics(o.orgId)}
-                      className="text-brand-accent hover:underline cursor-pointer"
+                      className="text-oz-indigo font-semibold hover:underline cursor-pointer"
                     >
                       Diagnostics
                     </button>
@@ -259,20 +281,23 @@ export function CommercialAdminSection() {
               ))}
               {orgs.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-muted-foreground">
+                  <td colSpan={5} className="p-8 text-center text-muted-foreground">
                     No customer organizations found.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
-      </div>
+        </DataTable>
+      </SectionBand>
 
       {/* Audited Quota Override & Adjustments */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <form onSubmit={handleSaveOverride} className="rounded-none border border-border bg-card p-6 space-y-3">
-          <h3 className="font-display text-sm font-semibold text-foreground">
+        <form onSubmit={handleSaveOverride} className="rounded-none border border-oz-ink bg-white p-6 space-y-3">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Audited Control
+          </div>
+          <h3 className="font-display text-base font-semibold text-foreground">
             Quota &amp; Spending Limit Override
           </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 font-mono text-xs">
@@ -282,21 +307,21 @@ export function CommercialAdminSection() {
               value={overrideOrgId}
               onChange={(e) => setOverrideOrgId(e.target.value)}
               placeholder="org_..."
-              className="rounded-none border border-border bg-card px-3 py-2"
+              className="rounded-none border border-oz-ink bg-white px-3 py-2 focus:border-oz-indigo focus:outline-none"
             />
             <input
               type="number"
               value={overrideReqLimit}
               onChange={(e) => setOverrideReqLimit(e.target.value)}
               placeholder="Monthly Request Limit"
-              className="rounded-none border border-border bg-card px-3 py-2 tabular-nums"
+              className="rounded-none border border-oz-ink bg-white px-3 py-2 tabular-nums focus:border-oz-indigo focus:outline-none"
             />
             <input
               type="number"
               value={overrideSpendCapCents}
               onChange={(e) => setOverrideSpendCapCents(e.target.value)}
               placeholder="Spend Cap (cents)"
-              className="rounded-none border border-border bg-card px-3 py-2 tabular-nums"
+              className="rounded-none border border-oz-ink bg-white px-3 py-2 tabular-nums focus:border-oz-indigo focus:outline-none"
             />
             <input
               type="text"
@@ -304,7 +329,7 @@ export function CommercialAdminSection() {
               value={overrideReason}
               onChange={(e) => setOverrideReason(e.target.value)}
               placeholder="Required audit reason"
-              className="rounded-none border border-border bg-card px-3 py-2"
+              className="rounded-none border border-oz-ink bg-white px-3 py-2 focus:border-oz-indigo focus:outline-none"
             />
           </div>
           <Button type="submit" className="cursor-pointer">
@@ -312,8 +337,11 @@ export function CommercialAdminSection() {
           </Button>
         </form>
 
-        <form onSubmit={handleCreateAdjustment} className="rounded-none border border-border bg-card p-6 space-y-3">
-          <h3 className="font-display text-sm font-semibold text-foreground">
+        <form onSubmit={handleCreateAdjustment} className="rounded-none border border-oz-ink bg-white p-6 space-y-3">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Ledger Entry
+          </div>
+          <h3 className="font-display text-base font-semibold text-foreground">
             Credits, Waivers &amp; Refund Adjustments
           </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 font-mono text-xs">
@@ -323,12 +351,12 @@ export function CommercialAdminSection() {
               value={adjOrgId}
               onChange={(e) => setAdjOrgId(e.target.value)}
               placeholder="org_..."
-              className="rounded-none border border-border bg-card px-3 py-2"
+              className="rounded-none border border-oz-ink bg-white px-3 py-2 focus:border-oz-indigo focus:outline-none"
             />
             <select
               value={adjType}
               onChange={(e) => setAdjType(e.target.value as any)}
-              className="rounded-none border border-border bg-card px-3 py-2"
+              className="rounded-none border border-oz-ink bg-white px-3 py-2 focus:border-oz-indigo focus:outline-none"
             >
               <option value="credit">credit</option>
               <option value="waiver">waiver</option>
@@ -341,7 +369,7 @@ export function CommercialAdminSection() {
               value={adjAmountCents}
               onChange={(e) => setAdjAmountCents(e.target.value)}
               placeholder="Amount (cents)"
-              className="rounded-none border border-border bg-card px-3 py-2 tabular-nums"
+              className="rounded-none border border-oz-ink bg-white px-3 py-2 tabular-nums focus:border-oz-indigo focus:outline-none"
             />
             <input
               type="text"
@@ -349,7 +377,7 @@ export function CommercialAdminSection() {
               value={adjReason}
               onChange={(e) => setAdjReason(e.target.value)}
               placeholder="Required adjustment reason"
-              className="rounded-none border border-border bg-card px-3 py-2"
+              className="rounded-none border border-oz-ink bg-white px-3 py-2 focus:border-oz-indigo focus:outline-none"
             />
           </div>
           <Button type="submit" className="cursor-pointer">
@@ -359,30 +387,27 @@ export function CommercialAdminSection() {
       </div>
 
       {/* Configurable Plans Summary */}
-      <div className="rounded-none border border-border bg-card p-6">
-        <h3 className="font-display text-sm font-semibold text-foreground mb-3">
-          Database-Driven Plan Templates ({plans.length})
-        </h3>
-        <div className="overflow-x-auto">
+      <SectionBand surface="white" compact eyebrow="Catalog" title={`Database-Driven Plan Templates (${plans.length})`}>
+        <div className="overflow-x-auto border border-oz-ink">
           <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-border text-muted-foreground uppercase">
+            <thead className="border-b border-oz-ink bg-oz-stone text-muted-foreground uppercase">
               <tr>
-                <th className="pb-2 pr-4">Code</th>
-                <th className="pb-2 pr-4">Version</th>
-                <th className="pb-2 pr-4">Monthly / Annual</th>
-                <th className="pb-2">Requests / Tokens / Spaces</th>
+                <th className="p-3 pr-4">Code</th>
+                <th className="p-3 pr-4">Version</th>
+                <th className="p-3 pr-4">Monthly / Annual</th>
+                <th className="p-3">Requests / Tokens / Spaces</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border tabular-nums">
               {plans.map((p) => (
                 <tr key={p.planCode}>
-                  <td className="py-2 pr-4 font-semibold text-foreground">{p.planCode}</td>
-                  <td className="py-2 pr-4">{p.pricingVersion}</td>
-                  <td className="py-2 pr-4">
+                  <td className="p-3 pr-4 font-semibold text-foreground">{p.planCode}</td>
+                  <td className="p-3 pr-4">{p.pricingVersion}</td>
+                  <td className="p-3 pr-4">
                     {p.monthlyPriceCents !== null ? `$${(p.monthlyPriceCents / 100).toFixed(2)}` : 'Custom'} /{' '}
                     {p.annualPriceCents !== null ? `$${(p.annualPriceCents / 100).toFixed(2)}` : 'Custom'}
                   </td>
-                  <td className="py-2">
+                  <td className="p-3">
                     {p.includedRequests.toLocaleString()} · {p.includedTokens.toLocaleString()} · {p.maxSpaces} spaces
                   </td>
                 </tr>
@@ -390,33 +415,30 @@ export function CommercialAdminSection() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionBand>
 
       {/* Payment Webhook Events & Tenant Support Diagnostics */}
       {paymentEvents.length > 0 && (
-        <div className="rounded-none border border-border bg-card p-6">
-          <h3 className="font-display text-sm font-semibold text-foreground mb-3">
-            Payment &amp; Failed Webhook Events
-          </h3>
-          <div className="overflow-x-auto">
+        <SectionBand surface="stone" compact eyebrow="Webhooks" title="Payment & Failed Webhook Events">
+          <div className="overflow-x-auto border border-oz-ink bg-white">
             <table className="w-full text-left font-mono text-xs">
-              <thead className="border-b border-border text-muted-foreground uppercase">
+              <thead className="border-b border-oz-ink bg-oz-mist text-muted-foreground uppercase">
                 <tr>
-                  <th className="pb-2 pr-4">Provider</th>
-                  <th className="pb-2 pr-4">Type</th>
-                  <th className="pb-2 pr-4">Status</th>
-                  <th className="pb-2 pr-4">Tenant</th>
-                  <th className="pb-2 text-right">Amount</th>
+                  <th className="p-3 pr-4">Provider</th>
+                  <th className="p-3 pr-4">Type</th>
+                  <th className="p-3 pr-4">Status</th>
+                  <th className="p-3 pr-4">Tenant</th>
+                  <th className="p-3 text-right">Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border tabular-nums">
                 {paymentEvents.slice(0, 20).map((evt) => (
                   <tr key={evt.paymentEventId}>
-                    <td className="py-2 pr-4">{evt.provider}</td>
-                    <td className="py-2 pr-4">{evt.eventType}</td>
-                    <td className="py-2 pr-4 uppercase">{evt.status}</td>
-                    <td className="py-2 pr-4 text-muted-foreground">{evt.tenantId || '—'}</td>
-                    <td className="py-2 text-right">
+                    <td className="p-3 pr-4">{evt.provider}</td>
+                    <td className="p-3 pr-4">{evt.eventType}</td>
+                    <td className="p-3 pr-4 uppercase">{evt.status}</td>
+                    <td className="p-3 pr-4 text-muted-foreground">{evt.tenantId || '—'}</td>
+                    <td className="p-3 text-right">
                       ${(evt.amountCents / 100).toFixed(2)} {evt.currency?.toUpperCase()}
                     </td>
                   </tr>
@@ -424,27 +446,29 @@ export function CommercialAdminSection() {
               </tbody>
             </table>
           </div>
-        </div>
+        </SectionBand>
       )}
 
       {(consoleFunnel || studioFunnel || errorBudget) && (
-        <div className="rounded-none border border-border bg-card p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-semibold text-foreground">
-              Activation &amp; Error Budget
-            </h3>
-            {errorBudget && (
+        <SectionBand
+          surface="white"
+          compact
+          eyebrow="Operations"
+          title="Activation & Error Budget"
+          actions={
+            errorBudget ? (
               <div className="flex flex-wrap gap-4 font-mono text-[11px] text-muted-foreground tabular-nums">
                 <span>1h 5xx: {errorBudget.windows['1h'].error5xxRatePct}% ({errorBudget.windows['1h'].status5xx}/{errorBudget.windows['1h'].totalRequests})</span>
                 <span>24h 5xx: {errorBudget.windows['24h'].error5xxRatePct}% ({errorBudget.windows['24h'].status5xx}/{errorBudget.windows['24h'].totalRequests})</span>
                 <span>Guards (24h): {errorBudget.windows['24h'].totalGuardTriggers}</span>
               </div>
-            )}
-          </div>
+            ) : undefined
+          }
+        >
           <div className="grid gap-4 md:grid-cols-2">
             {consoleFunnel && (
-              <div className="rounded-none border border-border/70 bg-secondary/20 p-4">
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="rounded-none border border-oz-ink bg-oz-stone p-4">
+                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   Agent Console Funnel
                 </div>
                 <div className="mt-2 space-y-1.5 text-xs">
@@ -458,8 +482,8 @@ export function CommercialAdminSection() {
               </div>
             )}
             {studioFunnel && (
-              <div className="rounded-none border border-border/70 bg-secondary/20 p-4">
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="rounded-none border border-oz-ink bg-oz-stone p-4">
+                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   Model Studio Funnel
                 </div>
                 <div className="mt-2 space-y-1.5 text-xs">
@@ -473,27 +497,29 @@ export function CommercialAdminSection() {
               </div>
             )}
           </div>
-        </div>
+        </SectionBand>
       )}
 
       {selectedOrgDiag && (
-        <div className="rounded-none border border-border bg-card p-6 space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-sm font-semibold text-foreground">
-              Secret-Free Tenant Diagnostics ({selectedOrgDiag.orgId})
-            </h3>
+        <SectionBand
+          surface="ink"
+          compact
+          eyebrow="Diagnostics"
+          title={`Secret-Free Tenant Diagnostics (${selectedOrgDiag.orgId})`}
+          actions={
             <button
               type="button"
               onClick={() => setSelectedOrgDiag(null)}
-              className="font-mono text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+              className="font-mono text-xs uppercase tracking-[0.06em] text-white/70 hover:text-oz-lime cursor-pointer"
             >
               Close
             </button>
-          </div>
-          <pre className="max-h-80 overflow-auto rounded-none border border-oz-white/15 bg-oz-ink p-4 font-mono text-[11px] text-slate-100">
+          }
+        >
+          <pre className="max-h-80 overflow-auto rounded-none border border-white/15 bg-black/30 p-4 font-mono text-[11px] text-slate-100">
             {JSON.stringify(selectedOrgDiag, null, 2)}
           </pre>
-        </div>
+        </SectionBand>
       )}
     </div>
   );

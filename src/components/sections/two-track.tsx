@@ -11,9 +11,9 @@ export function TwoTrackSection() {
     >
       <div className="mx-auto max-w-[1240px] px-4 sm:px-8">
         <div className="grid gap-5 md:grid-cols-2 lg:gap-6">
-          <div className="flex flex-col justify-between rounded-2xl border border-[#101116]/10 bg-[#FAFAFA] p-6 transition-colors hover:border-[#101116]/25 sm:p-8">
+          <div className="flex flex-col justify-between rounded-none border border-[#101116]/10 bg-[#FAFAFA] p-6 transition-colors hover:border-[#101116]/25 sm:p-8">
             <div>
-              <div className="flex size-10 items-center justify-center rounded-xl bg-[#101116] text-white">
+              <div className="flex size-10 items-center justify-center rounded-none bg-[#101116] text-white">
                 <Globe className="size-5" aria-hidden="true" />
               </div>
               <h2 className="mt-5 text-[22px] font-semibold tracking-[-0.02em] text-[#101116]">
@@ -37,9 +37,9 @@ export function TwoTrackSection() {
             </a>
           </div>
 
-          <div className="flex flex-col justify-between rounded-2xl border border-[#101116]/10 bg-[#FAFAFA] p-6 transition-colors hover:border-[#101116]/25 sm:p-8">
+          <div className="flex flex-col justify-between rounded-none border border-[#101116]/10 bg-[#FAFAFA] p-6 transition-colors hover:border-[#101116]/25 sm:p-8">
             <div>
-              <div className="flex size-10 items-center justify-center rounded-xl bg-[#101116] text-white">
+              <div className="flex size-10 items-center justify-center rounded-none bg-[#101116] text-white">
                 <Cpu className="size-5" aria-hidden="true" />
               </div>
               <h2 className="mt-5 text-[22px] font-semibold tracking-[-0.02em] text-[#101116]">

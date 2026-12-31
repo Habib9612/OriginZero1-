@@ -14,6 +14,14 @@ import {
   useTable,
 } from '@tanstack/react-table';
 import { TierBadge } from '@/src/components/shared/tier-badge';
+import {
+  DataTable,
+  EmptyState,
+  PageHero,
+  SectionBand,
+  StatCard,
+  Timeline,
+} from '@/src/components/shared/page';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
 import type {
@@ -156,7 +164,7 @@ export function RequestsSection({
           return (
             <span
               className={cn(
-                'inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium',
+                'inline-flex items-center rounded-none px-1.5 py-0.5 text-[11px] font-medium',
                 r.failed ? 'bg-red-50 text-red-700 font-semibold' : 'bg-emerald-50 text-emerald-700'
               )}
             >
@@ -211,27 +219,54 @@ export function RequestsSection({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
-            Request Explorer
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Inspect every recorded retrieval request, project attribution, layer decision, timing trace, error payload, and extracted output.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void loadRequests()}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer whitespace-nowrap"
-        >
-          <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-          <span>Refresh</span>
-        </button>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Web Intelligence"
+        title="Request Explorer"
+        subline="Inspect every recorded retrieval request, project attribution, layer decision, timing trace, error payload, and extracted output."
+        actions={
+          <button
+            type="button"
+            onClick={() => void loadRequests()}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3.5 py-1.5 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+            <span>Refresh</span>
+          </button>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          variant="lime"
+          label="Total Matching"
+          value={total.toLocaleString()}
+          tickerValue={total}
+          detail="Filtered request log window"
+        />
+        <StatCard
+          label="Loaded Page"
+          value={String(items.length)}
+          tickerValue={items.length}
+          detail={`Offset ${offset} · Limit ${limit}`}
+        />
+        <StatCard
+          label="Failed in Page"
+          value={String(items.filter((i) => i.failed).length)}
+          tickerValue={items.filter((i) => i.failed).length}
+          detail="Errors or restricted targets"
+        />
+        <StatCard
+          label="Avg Latency (Page)"
+          value={items.length > 0 ? `${Math.round(items.reduce((a, b) => a + b.latencyMs, 0) / items.length)} ms` : '—'}
+          detail="Across currently visible rows"
+        />
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 rounded-none border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <SectionBand compact surface="stone" className="p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="relative lg:col-span-2">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -239,14 +274,14 @@ export function RequestsSection({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search URL, hostname, requestId..."
-            className="min-h-[40px] w-full rounded-none border border-border bg-card py-2 pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+            className="min-h-[40px] w-full rounded-none border border-border bg-card py-2 pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
           />
         </div>
         <select
           aria-label="Filter by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="min-h-[40px] rounded-none border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+          className="min-h-[40px] rounded-none border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
         >
           <option value="all">Status: All</option>
           <option value="success">Success</option>
@@ -258,7 +293,7 @@ export function RequestsSection({
           aria-label="Filter by layer"
           value={layerFilter}
           onChange={(e) => setLayerFilter(e.target.value)}
-          className="min-h-[40px] rounded-none border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+          className="min-h-[40px] rounded-none border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
         >
           <option value="all">Layer: All</option>
           <option value="ghost_cache">ghost_cache</option>
@@ -272,7 +307,7 @@ export function RequestsSection({
           aria-label="Filter by cache status"
           value={cacheFilter}
           onChange={(e) => setCacheFilter(e.target.value)}
-          className="min-h-[40px] rounded-none border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+          className="min-h-[40px] rounded-none border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
         >
           <option value="all">Cache: All</option>
           <option value="HIT">HIT</option>
@@ -280,7 +315,8 @@ export function RequestsSection({
           <option value="MISS">MISS</option>
           <option value="BYPASS">BYPASS</option>
         </select>
-      </div>
+        </div>
+      </SectionBand>
 
       {error && (
         <div className="rounded-none border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">
@@ -288,87 +324,93 @@ export function RequestsSection({
         </div>
       )}
 
-      {/* Table */}
-      <div className="rounded-none border border-border bg-card p-6">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-border text-muted-foreground uppercase">
-              {table.getHeaderGroups().map((hg) => (
-                <tr key={hg.id}>
-                  {hg.headers.map((header) => (
-                    <th key={header.id} className="pb-3 pr-4 last:pr-0 font-medium whitespace-nowrap">
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(header.column.columnDef.header, header.getContext())}
-                    </th>
+      {/* DataTable with pagination footer */}
+      <DataTable
+        eyebrow="Request Log"
+        title="Recorded Retrievals"
+        count={total}
+        footer={
+          <>
+            <span className="font-mono text-xs tabular-nums">
+              Showing {total === 0 ? 0 : offset + 1}–{Math.min(total, offset + items.length)} of{' '}
+              {total}
+            </span>
+            <div className="flex items-center gap-2 font-mono text-xs">
+              <button
+                type="button"
+                disabled={offset === 0}
+                onClick={() => setOffset(Math.max(0, offset - limit))}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-none border border-oz-line bg-oz-white px-3 py-1 text-foreground hover:bg-oz-stone disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronLeft className="size-3.5" />
+                <span>Prev</span>
+              </button>
+              <button
+                type="button"
+                disabled={offset + limit >= total}
+                onClick={() => setOffset(offset + limit)}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-none border border-oz-line bg-oz-white px-3 py-1 text-foreground hover:bg-oz-stone disabled:opacity-40 cursor-pointer"
+              >
+                <span>Next</span>
+                <ChevronRight className="size-3.5" />
+              </button>
+            </div>
+          </>
+        }
+      >
+        <table className="w-full text-left font-mono text-xs">
+          <thead className="border-b border-oz-line bg-oz-mist/40 text-[10px] text-oz-muted uppercase tracking-[0.08em]">
+            {table.getHeaderGroups().map((hg) => (
+              <tr key={hg.id}>
+                {hg.headers.map((header) => (
+                  <th key={header.id} className="px-4 py-2.5 font-medium whitespace-nowrap">
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(header.column.columnDef.header, header.getContext())}
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <tbody className="divide-y divide-oz-line text-foreground">
+            {table.getRowModel().rows.map((row) => {
+              const r = row.original;
+              return (
+                <tr
+                  key={r.requestId}
+                  onClick={() => onInspectRequest(r.requestId)}
+                  className={cn(
+                    'cursor-pointer transition-colors hover:bg-oz-stone/40',
+                    inspectedRequestId === r.requestId && 'bg-oz-stone/70'
+                  )}
+                >
+                  {row.getAllCells().map((cell) => (
+                    <td key={cell.id} className="px-4 py-2.5 whitespace-nowrap">
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
                   ))}
                 </tr>
-              ))}
-            </thead>
-            <tbody className="divide-y divide-border text-foreground">
-              {table.getRowModel().rows.map((row) => {
-                const r = row.original;
-                return (
-                  <tr
-                    key={r.requestId}
-                    onClick={() => onInspectRequest(r.requestId)}
-                    className={cn(
-                      'cursor-pointer transition-colors hover:bg-secondary/60',
-                      inspectedRequestId === r.requestId && 'bg-indigo-50/60'
-                    )}
-                  >
-                    {row.getAllCells().map((cell) => (
-                      <td key={cell.id} className="py-3 pr-4 last:pr-0 whitespace-nowrap">
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-              {!loading && items.length === 0 && (
-                <tr>
-                  <td colSpan={columns.length} className="py-10 text-center text-muted-foreground">
-                    No requests yet. Try the Playground to read your first page.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        <div className="mt-4 flex items-center justify-between border-t border-border pt-4 font-mono text-xs text-muted-foreground">
-          <span>
-            Showing {total === 0 ? 0 : offset + 1}–{Math.min(total, offset + items.length)} of{' '}
-            {total}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - limit))}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-none border border-border bg-card px-3 py-1 text-foreground hover:bg-secondary disabled:opacity-40 cursor-pointer"
-            >
-              <ChevronLeft className="size-3.5" />
-              <span>Prev</span>
-            </button>
-            <button
-              type="button"
-              disabled={offset + limit >= total}
-              onClick={() => setOffset(offset + limit)}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-none border border-border bg-card px-3 py-1 text-foreground hover:bg-secondary disabled:opacity-40 cursor-pointer"
-            >
-              <span>Next</span>
-              <ChevronRight className="size-3.5" />
-            </button>
-          </div>
-        </div>
-      </div>
+              );
+            })}
+            {!loading && items.length === 0 && (
+              <tr>
+                <td colSpan={columns.length} className="p-6">
+                  <EmptyState
+                    icon={Search}
+                    title="No requests yet"
+                    description="Try the Playground to read your first page, or adjust your active filters."
+                  />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </DataTable>
 
       {/* Request Detail Drawer */}
       {inspectedRequestId && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-oz-ink backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex justify-end bg-oz-ink/60 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="request-detail-title"
@@ -378,10 +420,10 @@ export function RequestsSection({
             }
           }}
         >
-          <div className="h-full w-full max-w-2xl overflow-y-auto border-l border-border bg-card p-6 shadow-obsidian sm:p-8">
+          <div className="h-full w-full max-w-2xl overflow-y-auto border-l border-oz-ink bg-oz-white p-6 sm:p-8">
             <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
               <div>
-                <p className="font-mono text-[11px] uppercase text-brand-accent">Request Detail</p>
+                <p className="font-mono text-[11px] uppercase text-oz-indigo">Request Detail</p>
                 <h3 id="request-detail-title" className="mt-1 font-mono text-base font-semibold text-foreground">
                   {inspectedRequestId}
                 </h3>
@@ -467,18 +509,17 @@ export function RequestsSection({
                     Recorded Decision Trace
                   </h4>
                   {detail.steps.length > 0 ? (
-                    <div className="mt-2.5 divide-y divide-border rounded-none border border-border bg-card">
-                      {detail.steps.map((s, idx) => (
-                        <div key={idx} className="p-3.5 font-mono text-xs">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-foreground">{s.stage}</span>
-                            <span className="tabular-nums text-muted-foreground">
-                              {s.outcome} · {s.durationMs} ms
-                            </span>
-                          </div>
-                          <p className="mt-1 text-muted-foreground">{s.detail}</p>
-                        </div>
-                      ))}
+                    <div className="mt-2.5 rounded-none border border-oz-line bg-oz-white p-4">
+                      <Timeline
+                        compact
+                        items={detail.steps.map((s, idx) => ({
+                          id: `${s.stage}-${idx}`,
+                          tone: s.outcome === 'hit' ? 'lime' : s.outcome === 'error' ? 'danger' : 'indigo',
+                          title: s.stage,
+                          timestamp: `${s.outcome} · ${s.durationMs} ms`,
+                          description: s.detail,
+                        }))}
+                      />
                     </div>
                   ) : (
                     <p className="mt-2 font-mono text-xs text-muted-foreground">

@@ -19,34 +19,37 @@ export interface StatStripItem {
   value: string;
   label: string;
   detail?: string;
+  delta?: string;
+  trend?: 'up' | 'down' | 'neutral';
+  accent?: boolean;
 }
 
 export interface StatStripProps {
   stats: StatStripItem[];
   variant?: 'light' | 'stone' | 'ink';
   marquee?: boolean;
+  compact?: boolean;
   className?: string;
 }
 
-export function StatStrip({ stats, variant = 'light', marquee = false, className }: StatStripProps) {
+export function StatStrip({
+  stats,
+  variant = 'light',
+  marquee = false,
+  compact = false,
+  className,
+}: StatStripProps) {
   const surfaceClass =
     variant === 'ink'
-      ? 'bg-oz-ink text-oz-white border-y border-oz-white/10'
+      ? 'bg-oz-ink text-oz-white border border-oz-white/15'
       : variant === 'stone'
-        ? 'bg-oz-stone text-oz-ink border-y border-oz-line'
-        : 'bg-oz-white text-oz-ink border-y border-oz-line';
+        ? 'bg-oz-stone text-oz-ink border border-oz-line'
+        : 'bg-oz-white text-oz-ink border border-oz-line';
 
-  const dividerClass =
-    variant === 'ink' ? 'border-oz-white/10' : 'border-oz-line';
-
-  const valueClass =
-    variant === 'ink' ? 'text-oz-lime' : 'text-oz-ink';
-
-  const labelClass =
-    variant === 'ink' ? 'text-oz-white' : 'text-oz-ink';
-
-  const detailClass =
-    variant === 'ink' ? 'text-oz-inverse-muted' : 'text-oz-muted';
+  const dividerClass = variant === 'ink' ? 'border-oz-white/10' : 'border-oz-line';
+  const valueClass = variant === 'ink' ? 'text-oz-lime' : 'text-oz-ink';
+  const labelClass = variant === 'ink' ? 'text-oz-white' : 'text-oz-ink';
+  const detailClass = variant === 'ink' ? 'text-oz-inverse-muted' : 'text-oz-muted';
 
   if (marquee) {
     const items = [...stats, ...stats];
@@ -80,34 +83,71 @@ export function StatStrip({ stats, variant = 'light', marquee = false, className
   }
 
   return (
-    <div className={cn(surfaceClass, className)}>
-      <div className="mx-auto w-full max-w-[1552px] px-5 md:px-8">
+    <div className={cn('rounded-none', surfaceClass, className)}>
+      <div className={cn('mx-auto w-full', compact ? 'px-0' : 'max-w-[1552px] px-5 md:px-8')}>
         <dl
           className={cn(
-            'm-0 grid divide-y md:divide-y-0 md:divide-x',
+            'm-0 grid divide-y sm:divide-y-0 sm:divide-x',
             dividerClass,
             stats.length === 2
-              ? 'grid-cols-1 md:grid-cols-2'
+              ? 'grid-cols-1 sm:grid-cols-2'
               : stats.length === 3
-                ? 'grid-cols-1 md:grid-cols-3'
+                ? 'grid-cols-1 sm:grid-cols-3'
                 : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
           )}
         >
           {stats.map((stat) => (
-            <div key={stat.label} className="py-6 md:px-6 md:first:pl-0 md:last:pr-0 md:py-8">
-              <dd
+            <div
+              key={stat.label}
+              className={cn(
+                'oz-swap-in',
+                compact
+                  ? 'px-4 py-4 md:px-5 md:py-5'
+                  : 'py-6 md:px-6 md:first:pl-0 md:last:pr-0 md:py-8',
+                stat.accent && (variant === 'ink' ? 'bg-oz-white/5' : 'bg-oz-stone/65')
+              )}
+            >
+              <dt
                 className={cn(
-                  'm-0 text-3xl font-semibold tracking-[-0.03em] tabular-nums md:text-4xl',
-                  valueClass
+                  'm-0 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase',
+                  variant === 'ink' ? 'text-oz-inverse-muted' : 'text-oz-muted'
                 )}
               >
-                {stat.value}
-              </dd>
-              <dt className={cn('mt-2 text-sm font-semibold', labelClass)}>{stat.label}</dt>
+                {stat.label}
+              </dt>
+              <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                <dd
+                  className={cn(
+                    'm-0 font-semibold tracking-[-0.03em] tabular-nums',
+                    compact ? 'text-2xl md:text-3xl' : 'text-3xl md:text-4xl',
+                    stat.accent && variant !== 'ink' ? 'text-oz-indigo' : valueClass
+                  )}
+                >
+                  {stat.value}
+                </dd>
+                {stat.delta && (
+                  <span
+                    className={cn(
+                      'font-mono text-[11px] font-semibold tabular-nums',
+                      stat.trend === 'up'
+                        ? 'text-emerald-700'
+                        : stat.trend === 'down'
+                          ? 'text-amber-700'
+                          : detailClass
+                    )}
+                  >
+                    {stat.trend === 'up' ? '↑ ' : stat.trend === 'down' ? '↓ ' : ''}
+                    {stat.delta}
+                  </span>
+                )}
+              </div>
               {stat.detail && (
-                <p className={cn('mt-1 mb-0 text-xs leading-relaxed', detailClass)}>
+                <p className={cn('mt-1.5 mb-0 text-xs leading-relaxed', detailClass)}>
                   {stat.detail}
                 </p>
+              )}
+              {!stat.detail && !compact && (
+                <span className={cn('sr-only', labelClass)}>{stat.label}</span>
               )}
             </div>
           ))}

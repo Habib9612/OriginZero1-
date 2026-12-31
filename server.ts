@@ -118,6 +118,7 @@ import {DistillationStore} from './server/model-intelligence/distillation/store.
 import {DistillationService} from './server/model-intelligence/distillation/service.ts';
 import {createDistillationRouter} from './server/model-intelligence/distillation/routes.ts';
 import {WatchService} from './server/fact-stream/watchService.ts';
+import {createWatchRouter} from './server/fact-stream/routes.ts';
 import {
   getNoProviderModeDegradedFeatures,
   isMcpExtendedToolsEnabled,
@@ -506,6 +507,10 @@ export async function createOriginZeroApp(options: {
     syntheticData: process.env.SYNTHETIC_DATA_ENABLED?.trim().toLowerCase() === 'true',
     comparisonEval: process.env.COMPARISON_EVAL_ENABLED?.trim().toLowerCase() === 'true',
     finetuning: process.env.ORIGINZERO_FINETUNING_ENABLED?.trim().toLowerCase() === 'true',
+    factStream: process.env.ORIGINZERO_FACT_STREAM_ENABLED?.trim().toLowerCase() === 'true',
+    watchScheduler: process.env.ORIGINZERO_WATCH_SCHEDULER_ENABLED?.trim().toLowerCase() === 'true',
+    datasetLineage: process.env.ORIGINZERO_DATASET_LINEAGE_ENABLED?.trim().toLowerCase() === 'true',
+    driftTriggers: process.env.ORIGINZERO_DRIFT_TRIGGERS_ENABLED?.trim().toLowerCase() === 'true',
     distillation: process.env.ORIGINZERO_DISTILLATION_ENABLED?.trim().toLowerCase() === 'true',
     datasetFreshness: process.env.ORIGINZERO_DATASET_FRESHNESS?.trim().toLowerCase() === 'true',
     licenseTracking: process.env.ORIGINZERO_LICENSE_TRACKING?.trim().toLowerCase() === 'true',
@@ -2266,6 +2271,16 @@ export async function createOriginZeroApp(options: {
     },
   });
 
+  app.use(
+    '/api/watches',
+    requireTenantAuth,
+    createWatchRouter(watchService, {
+      isEnabled: () => process.env.ORIGINZERO_FACT_STREAM_ENABLED?.trim().toLowerCase() === 'true',
+      beforeRead: phase8ReadGuards,
+      beforeMutate: phase8MutateGuards,
+    })
+  );
+
   const mcpServer = createOriginZeroMcpServer({
     engine,
     authRegistry,
@@ -2334,6 +2349,14 @@ export async function createOriginZeroApp(options: {
     /text\/html/i.test(req.headers.accept ?? '') &&
     !/text\/event-stream/i.test(req.headers.accept ?? '');
   app.use('/mcp', (req, res, next) => (isBrowserNavigation(req) ? next() : mcpServer.router(req, res, next)));
+
+  // JSON 404 handler for unmatched /api routes so SPA fallback never returns HTTP 200 HTML
+  app.use('/api', (_req, res) => {
+    return res.status(404).json({
+      error: 'API endpoint not found.',
+      code: 'NOT_FOUND',
+    });
+  });
 
   // Sanitized JSON error boundary for all /api routes (never leak stack traces or HTML)
   app.use(

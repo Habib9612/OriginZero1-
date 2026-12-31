@@ -92,7 +92,7 @@ export function ComputeSavingsCalculator() {
   );
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+    <div className="overflow-hidden rounded-none border border-border bg-card shadow-card">
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* Controls */}
         <div className="border-b border-border p-6 sm:p-8 lg:col-span-6 lg:border-r lg:border-b-0">
@@ -106,7 +106,7 @@ export function ComputeSavingsCalculator() {
             Adjust monthly retrieval volume and workload mix to estimate real browser compute avoided.
           </p>
 
-          <div className="mt-7 rounded-lg bg-secondary/80 p-4">
+          <div className="mt-7 rounded-none bg-secondary/80 p-4">
             <div className="flex items-baseline justify-between gap-4">
               <label htmlFor="volume-slider" className="text-xs font-medium text-foreground">
                 Monthly Agent Requests
@@ -123,7 +123,7 @@ export function ComputeSavingsCalculator() {
               step={1}
               value={volumeIdx}
               onChange={(e) => setVolumeIdx(Number(e.target.value))}
-              className="mt-4 h-1.5 w-full cursor-pointer rounded-lg bg-border accent-brand-accent"
+              className="mt-4 h-1.5 w-full cursor-pointer rounded-none bg-border accent-brand-accent"
             />
             <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-muted-foreground">
               <span>50k</span>
@@ -144,7 +144,7 @@ export function ComputeSavingsCalculator() {
                     type="button"
                     onClick={() => setProfileId(item.id)}
                     className={cn(
-                      'rounded-lg border p-3.5 text-left transition-all duration-150 cursor-pointer',
+                      'rounded-none border p-3.5 text-left transition-all duration-150 cursor-pointer',
                       active
                         ? 'border-brand-accent/60 bg-brand-accent/[0.05] ring-1 ring-brand-accent/25'
                         : 'border-border bg-card hover:bg-secondary/60'
@@ -187,7 +187,7 @@ export function ComputeSavingsCalculator() {
               </div>
             </div>
 
-            <div className="mt-6 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+            <div className="mt-6 divide-y divide-border overflow-hidden rounded-none border border-border bg-card">
               <div className="p-4">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-muted-foreground">Browser-Only Fleet (100% real browser)</span>

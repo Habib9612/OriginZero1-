@@ -9,6 +9,7 @@ import {
   isGieDisabledError,
   useGieStatus,
 } from '@/src/components/dashboard/sections/GieShared';
+import { EmptyState, PageHero, StatStrip } from '@/src/components/shared/page';
 
 interface OntologyItem {
   ontologyId: string;
@@ -138,44 +139,50 @@ export function GieOntologySection() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-            Global Intelligence · Beta
-          </div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-            Ontology Registry
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Inspect L1/L2/L3 schema hierarchies, published versions, export formats, and source rights policies.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          disabled={loading}
-          className="inline-flex h-9 items-center gap-1.5 rounded-none border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-          <span>Refresh</span>
-        </button>
-      </div>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Global Intelligence · Beta"
+        title="Ontology Registry"
+        subline="Inspect L1/L2/L3 schema hierarchies, published versions, export formats, and source rights policies."
+        actions={
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            disabled={loading}
+            className="inline-flex h-9 items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3 text-xs font-semibold text-oz-ink hover:bg-oz-stone cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+            <span>Refresh</span>
+          </button>
+        }
+      />
+
+      <StatStrip
+        compact
+        variant="stone"
+        stats={[
+          { label: 'Ontologies', value: String(ontologies.length), detail: `${ontologies.filter((o) => o.isActive).length} active` },
+          { label: 'Source Policies', value: String(policies.length), detail: `${policies.filter((p) => p.aiTrainingEligible).length} training-eligible` },
+          { label: 'Export Formats', value: '3', detail: 'JSON-LD · Turtle · SHACL' },
+        ]}
+      />
 
       {error && (
-        <div className="rounded-none border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+        <div className="rounded-none border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900">
           {error}
         </div>
       )}
 
-      <div className="flex items-center gap-1 border-b border-border">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-oz-ink pb-2">
         <button
           type="button"
           onClick={() => setTab('ontologies')}
           className={cn(
-            'inline-flex items-center gap-1.5 border-b-2 px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors',
+            'inline-flex items-center gap-1.5 rounded-none border px-3.5 py-2 text-xs font-semibold uppercase tracking-wide cursor-pointer transition-colors',
             tab === 'ontologies'
-              ? 'border-brand-accent text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
+              ? 'border-oz-ink bg-oz-ink text-oz-lime'
+              : 'border-transparent text-oz-muted hover:border-oz-line hover:text-oz-ink'
           )}
         >
           <Layers className="size-3.5" />
@@ -185,10 +192,10 @@ export function GieOntologySection() {
           type="button"
           onClick={() => setTab('policies')}
           className={cn(
-            'inline-flex items-center gap-1.5 border-b-2 px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors',
+            'inline-flex items-center gap-1.5 rounded-none border px-3.5 py-2 text-xs font-semibold uppercase tracking-wide cursor-pointer transition-colors',
             tab === 'policies'
-              ? 'border-brand-accent text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
+              ? 'border-oz-ink bg-oz-ink text-oz-lime'
+              : 'border-transparent text-oz-muted hover:border-oz-line hover:text-oz-ink'
           )}
         >
           <ShieldCheck className="size-3.5" />
@@ -200,15 +207,18 @@ export function GieOntologySection() {
         <GieLoadingCard label="Loading ontology registry..." />
       ) : tab === 'ontologies' ? (
         <div className={cn('grid gap-5', selectedOntology ? 'lg:grid-cols-12' : 'grid-cols-1')}>
-          <div className={cn('rounded-none border border-border bg-card shadow-subtle overflow-hidden', selectedOntology && 'lg:col-span-7')}>
+          <div className={cn('rounded-none border border-oz-ink bg-oz-white overflow-hidden', selectedOntology && 'lg:col-span-7')}>
             {ontologies.length === 0 ? (
-              <div className="p-8 text-center text-xs text-muted-foreground">
-                No ontologies registered in this scope yet.
-              </div>
+              <EmptyState
+                icon={Layers}
+                title="No ontologies registered"
+                description="No ontologies registered in this scope yet."
+                className="border-0"
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border bg-secondary/40 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <thead className="border-b border-oz-ink bg-oz-stone font-mono text-[10px] uppercase tracking-wider text-oz-muted">
                     <tr>
                       <th className="px-4 py-2.5">Ontology</th>
                       <th className="px-4 py-2.5">Level</th>
@@ -217,39 +227,39 @@ export function GieOntologySection() {
                       <th className="px-4 py-2.5">Updated</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="divide-y divide-oz-line">
                     {ontologies.map((ont) => (
                       <tr
                         key={ont.ontologyId}
                         onClick={() => void inspectOntology(ont)}
                         className={cn(
-                          'cursor-pointer hover:bg-secondary/40 transition-colors',
-                          selectedOntology?.ontologyId === ont.ontologyId && 'bg-secondary/60'
+                          'cursor-pointer hover:bg-oz-mist transition-colors',
+                          selectedOntology?.ontologyId === ont.ontologyId && 'bg-oz-stone'
                         )}
                       >
                         <td className="px-4 py-3">
-                          <div className="font-medium text-foreground">{ont.displayName}</div>
-                          <div className="font-mono text-[10px] text-muted-foreground truncate max-w-[260px]">
+                          <div className="font-medium text-oz-ink">{ont.displayName}</div>
+                          <div className="font-mono text-[10px] text-oz-muted truncate max-w-[260px]">
                             {ont.namespaceUri}
                           </div>
                         </td>
                         <td className="px-4 py-3 font-mono text-[11px] uppercase">{ont.level}</td>
-                        <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
+                        <td className="px-4 py-3 font-mono text-[11px] text-oz-muted">
                           {ont.tenantScope}
                         </td>
                         <td className="px-4 py-3">
                           <span
                             className={cn(
-                              'inline-flex rounded-full px-2 py-0.5 font-mono text-[10px] font-medium',
+                              'inline-flex rounded-none px-2 py-0.5 font-mono text-[10px] font-semibold uppercase',
                               ont.isActive
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-secondary text-muted-foreground border border-border'
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
+                                : 'bg-oz-mist text-oz-muted border border-oz-line'
                             )}
                           >
                             {ont.isActive ? 'active' : 'inactive'}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                        <td className="px-4 py-3 font-mono text-[11px] text-oz-muted whitespace-nowrap">
                           {formatGieDateTime(ont.updatedAt)}
                         </td>
                       </tr>
@@ -261,8 +271,8 @@ export function GieOntologySection() {
           </div>
 
           {selectedOntology && (
-            <div className="lg:col-span-5 rounded-none border border-border bg-card p-5 shadow-subtle space-y-4 self-start">
-              <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
+            <div className="lg:col-span-5 rounded-none border border-oz-ink bg-oz-white p-5 space-y-4 self-start">
+              <div className="flex items-start justify-between gap-2 border-b border-oz-line pb-3">
                 <div className="min-w-0">
                   <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                     {selectedOntology.ontologyId} · {selectedOntology.level}
@@ -324,10 +334,10 @@ export function GieOntologySection() {
                         type="button"
                         onClick={() => void inspectOntology(selectedOntology, fmt)}
                         className={cn(
-                          'rounded px-2 py-0.5 font-mono text-[10px] uppercase cursor-pointer border',
+                          'rounded-none px-2 py-0.5 font-mono text-[10px] uppercase cursor-pointer border font-semibold',
                           exportFormat === fmt
-                            ? 'border-brand-accent bg-secondary text-foreground'
-                            : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                            ? 'border-oz-ink bg-oz-ink text-oz-lime'
+                            : 'border-oz-line bg-oz-white text-oz-muted hover:text-oz-ink'
                         )}
                       >
                         {fmt}
@@ -335,7 +345,7 @@ export function GieOntologySection() {
                     ))}
                   </div>
                 </div>
-                <pre className="max-h-64 overflow-auto rounded-none border border-border bg-secondary/40 p-3 font-mono text-[11px] leading-relaxed text-foreground">
+                <pre className="max-h-64 overflow-auto rounded-none border border-oz-ink bg-oz-ink p-3 font-mono text-[11px] leading-relaxed text-oz-stone">
                   {inspectorBusy ? 'Loading export...' : exportPreview || 'Select a format to inspect.'}
                 </pre>
               </div>
@@ -343,15 +353,18 @@ export function GieOntologySection() {
           )}
         </div>
       ) : (
-        <div className="rounded-none border border-border bg-card shadow-subtle overflow-hidden">
+        <div className="rounded-none border border-oz-ink bg-oz-white overflow-hidden">
           {policies.length === 0 ? (
-            <div className="p-8 text-center text-xs text-muted-foreground">
-              No source rights policies registered yet.
-            </div>
+            <EmptyState
+              icon={ShieldCheck}
+              title="No source rights policies"
+              description="No source rights policies registered yet."
+              className="border-0"
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-border bg-secondary/40 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                <thead className="border-b border-oz-ink bg-oz-stone font-mono text-[10px] uppercase tracking-wider text-oz-muted">
                   <tr>
                     <th className="px-4 py-2.5">Source</th>
                     <th className="px-4 py-2.5">Category</th>
@@ -361,7 +374,7 @@ export function GieOntologySection() {
                     <th className="px-4 py-2.5">Training</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-oz-line">
                   {policies.map((pol) => (
                     <tr key={pol.policyId}>
                       <td className="px-4 py-3">

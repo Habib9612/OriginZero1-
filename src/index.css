@@ -225,9 +225,25 @@
   animation: oz-swap-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes oz-live-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.25);
+  }
+}
+
+.oz-live-dot {
+  animation: oz-live-pulse 1.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oz-hero-in,
-  .oz-swap-in {
+  .oz-swap-in,
+  .oz-live-dot {
     animation: none;
   }
 }

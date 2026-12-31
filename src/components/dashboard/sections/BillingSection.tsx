@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Check, CreditCard, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
+import {
+  DataTable,
+  PageHero,
+  SettingsRow,
+  SettingsSectionGroup,
+  SignatureCard,
+} from '@/src/components/shared/page';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
 
@@ -281,36 +288,34 @@ export function BillingSection() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
-            Usage, Quotas &amp; Billing
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Server-authoritative usage metering, spending caps, configurable subscription plans, estimated unbilled charges, and finalized invoices.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={busyAction === 'portal'}
-            onClick={() => void handlePortal()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-brand-accent/40 hover:bg-secondary cursor-pointer"
-          >
-            <ExternalLink className="size-3.5 text-brand-accent" />
-            <span>Customer Portal</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void loadBilling()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
-          >
-            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-            <span>Refresh</span>
-          </button>
-        </div>
-      </div>
+      <PageHero
+        compact
+        variant="light"
+        eyebrow="Commercial · Metering"
+        title="Usage, Quotas & Billing"
+        subline="Server-authoritative usage metering, spending caps, configurable subscription plans, estimated unbilled charges, and finalized invoices."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busyAction === 'portal'}
+              onClick={() => void handlePortal()}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-oz-ink bg-white px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-oz-ink hover:bg-oz-lime cursor-pointer"
+            >
+              <ExternalLink className="size-3.5" />
+              <span>Customer Portal</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadBilling()}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-oz-ink bg-white px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-oz-ink hover:bg-oz-stone cursor-pointer"
+            >
+              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+              <span>Refresh</span>
+            </button>
+          </div>
+        }
+      />
 
       {error && (
         <div className="rounded-none border border-red-200 bg-red-50/80 p-4 text-xs text-red-900">{error}</div>
@@ -325,28 +330,15 @@ export function BillingSection() {
       {/* Subscription & Estimated Unbilled Charges vs Finalized Invoices */}
       {subData && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="rounded-none border border-border bg-card p-6 lg:col-span-4 space-y-4">
-            <div className="flex items-baseline justify-between border-b border-border pb-3">
-              <div>
-                <div className="font-mono text-[11px] uppercase text-muted-foreground">Active Subscription</div>
-                <div className="mt-1 font-display text-2xl font-semibold text-foreground">
-                  {subData.plan.displayName}
-                </div>
-              </div>
-              <span className="font-mono text-xs font-semibold uppercase text-emerald-700">
-                {subData.subscription.status}
-              </span>
-            </div>
-
-            <div className="space-y-1.5 font-mono text-xs">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Interval</span>
-                <span className="font-semibold text-foreground">{subData.subscription.billingInterval}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Pricing Version</span>
-                <span className="text-foreground">{subData.subscription.pricingVersion}</span>
-              </div>
+          <div className="lg:col-span-4 flex flex-col gap-4">
+            <SignatureCard
+              accent="lime"
+              eyebrow="Active Subscription"
+              label={`Status: ${subData.subscription.status.toUpperCase()}`}
+              value={subData.plan.displayName}
+              detail={`${subData.subscription.billingInterval} · ${subData.subscription.pricingVersion}`}
+            />
+            <div className="rounded-none border border-oz-ink bg-white p-5 space-y-2 font-mono text-xs">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Renewal Date</span>
                 <span className="tabular-nums text-foreground">
@@ -361,33 +353,32 @@ export function BillingSection() {
                     : formatMoney(subData.effectiveLimits.monthlySpendingLimitCents, subData.account.currency)}
                 </span>
               </div>
+              {subData.subscription.status !== 'cancelled' && subData.subscription.planCode !== 'FREE' && (
+                <div className="pt-3 mt-2 border-t border-oz-ink">
+                  <button
+                    type="button"
+                    disabled={busyAction === 'cancel'}
+                    onClick={() => void handleCancelSubscription()}
+                    className="w-full rounded-none border border-oz-ink bg-white px-3 py-2 text-center font-mono text-[11px] font-semibold text-oz-ink hover:bg-oz-stone cursor-pointer"
+                  >
+                    Cancel at period end (preserves all workspace data)
+                  </button>
+                </div>
+              )}
             </div>
-
-            {subData.subscription.status !== 'cancelled' && subData.subscription.planCode !== 'FREE' && (
-              <div className="pt-2 border-t border-border">
-                <button
-                  type="button"
-                  disabled={busyAction === 'cancel'}
-                  onClick={() => void handleCancelSubscription()}
-                  className="text-xs font-medium text-red-700 hover:underline cursor-pointer"
-                >
-                  Cancel at period end (preserves all workspace data)
-                </button>
-              </div>
-            )}
           </div>
 
-          <div className="rounded-none border border-border bg-card p-6 lg:col-span-8 space-y-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
+          <div className="rounded-none border border-oz-ink bg-white p-6 lg:col-span-8 space-y-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-oz-ink pb-3">
               <div>
-                <div className="font-mono text-[11px] uppercase text-amber-700 font-semibold">
+                <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-amber-700 font-semibold">
                   Estimated Unbilled Period Charges ({subData.estimatedCurrentBill.periodKey})
                 </div>
                 <div className="text-[11px] text-muted-foreground">
                   Live accrued estimate — distinct from finalized invoices below.
                 </div>
               </div>
-              <div className="font-display text-2xl font-semibold tabular-nums text-foreground">
+              <div className="font-display text-3xl font-semibold tabular-nums text-foreground">
                 {formatMoney(subData.estimatedCurrentBill.estimatedTotalCents, subData.estimatedCurrentBill.currency)}
               </div>
             </div>
@@ -400,8 +391,8 @@ export function BillingSection() {
                     {subData.usage.totals.requests.toLocaleString()} / {subData.effectiveLimits.monthlyRequestLimit.toLocaleString()} ({reqPct}%)
                   </span>
                 </div>
-                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-secondary">
-                  <div className="h-full bg-brand-accent" style={{ width: `${reqPct}%` }} />
+                <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-none border border-oz-ink/25 bg-oz-stone">
+                  <div className="h-full bg-oz-indigo" style={{ width: `${reqPct}%` }} />
                 </div>
               </div>
 
@@ -412,33 +403,33 @@ export function BillingSection() {
                     {subData.usage.totals.tokens.toLocaleString()} / {subData.effectiveLimits.monthlyTokenLimit.toLocaleString()} ({tokPct}%)
                   </span>
                 </div>
-                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-secondary">
-                  <div className="h-full bg-emerald-500" style={{ width: `${tokPct}%` }} />
+                <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-none border border-oz-ink/25 bg-oz-stone">
+                  <div className="h-full bg-emerald-600" style={{ width: `${tokPct}%` }} />
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-border border-t border-border pt-3 font-mono text-xs tabular-nums">
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-border border-t border-border pt-4 font-mono text-xs tabular-nums">
               <div className="pr-3">
-                <div className="text-[11px] text-muted-foreground">Base Fee</div>
+                <div className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground">Base Fee</div>
                 <div className="mt-0.5 font-semibold text-foreground">
                   {formatMoney(subData.estimatedCurrentBill.baseSubscriptionCents)}
                 </div>
               </div>
               <div className="px-3">
-                <div className="text-[11px] text-muted-foreground">Metered / Overage</div>
+                <div className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground">Metered / Overage</div>
                 <div className="mt-0.5 font-semibold text-foreground">
                   {formatMoney(subData.estimatedCurrentBill.meteredChargesCents + subData.estimatedCurrentBill.usageOverageCents)}
                 </div>
               </div>
               <div className="px-3">
-                <div className="text-[11px] text-muted-foreground">Credits / Waivers</div>
+                <div className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground">Credits / Waivers</div>
                 <div className="mt-0.5 font-semibold text-emerald-700">
                   {formatMoney(subData.estimatedCurrentBill.adjustmentsCreditCents)}
                 </div>
               </div>
               <div className="pl-3">
-                <div className="text-[11px] text-muted-foreground">Vault Storage</div>
+                <div className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground">Vault Storage</div>
                 <div className="mt-0.5 font-semibold text-foreground">
                   {(subData.usage.storage.vaultBytes / (1024 * 1024)).toFixed(2)} MB
                 </div>
@@ -469,8 +460,8 @@ export function BillingSection() {
                   type="button"
                   onClick={() => setUsageTab(t.id)}
                   className={cn(
-                    'rounded px-2.5 py-1 cursor-pointer',
-                    usageTab === t.id ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground'
+                    'rounded-none px-2.5 py-1 cursor-pointer',
+                    usageTab === t.id ? 'bg-oz-ink font-semibold text-white' : 'text-muted-foreground'
                   )}
                 >
                   {t.label}
@@ -597,13 +588,13 @@ export function BillingSection() {
               Initial tier templates stored in database; plans upgrade/downgrade non-destructively.
             </p>
           </div>
-          <div className="inline-flex items-center rounded-none border border-border bg-secondary/40 p-1 font-mono text-xs">
+          <div className="inline-flex items-center rounded-none border border-oz-ink bg-white p-0.5 font-mono text-xs">
             <button
               type="button"
               onClick={() => setInterval('monthly')}
               className={cn(
-                'rounded px-3 py-1 cursor-pointer',
-                interval === 'monthly' ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground'
+                'rounded-none px-3 py-1 cursor-pointer',
+                interval === 'monthly' ? 'bg-oz-ink font-semibold text-white' : 'text-muted-foreground'
               )}
             >
               Monthly
@@ -612,8 +603,8 @@ export function BillingSection() {
               type="button"
               onClick={() => setInterval('annual')}
               className={cn(
-                'rounded px-3 py-1 cursor-pointer',
-                interval === 'annual' ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground'
+                'rounded-none px-3 py-1 cursor-pointer',
+                interval === 'annual' ? 'bg-oz-ink font-semibold text-white' : 'text-muted-foreground'
               )}
             >
               Annual
@@ -633,7 +624,7 @@ export function BillingSection() {
                 className={cn(
                   'flex flex-col justify-between rounded-none border p-5',
                   subData?.subscription.planCode === plan.planCode
-                    ? 'border-brand-accent bg-indigo-50/20'
+                    ? 'border-oz-indigo bg-oz-stone'
                     : 'border-border bg-card'
                 )}
               >
@@ -683,45 +674,44 @@ export function BillingSection() {
         </div>
       </div>
 
-      {/* Spending Controls & Payment Provider Profile */}
-      <form onSubmit={handleSaveAccountControls} className="rounded-none border border-border bg-card p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <div>
-            <h3 className="font-display text-sm font-semibold text-foreground">
-              Spending Limits, Payment Provider &amp; Tax Profile
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Server enforces monthly spending caps transactionally before billable operations execute.
-            </p>
-          </div>
-          <CreditCard className="size-4 text-brand-accent" />
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 font-mono text-xs">
-          <div>
-            <label className="mb-1 block text-muted-foreground">Billing Email</label>
+      {/* Spending Controls & Payment Provider Profile — Cal.com SettingsRow layout */}
+      <form onSubmit={handleSaveAccountControls}>
+        <SettingsSectionGroup
+          eyebrow="Billing Controls"
+          title="Spending Limits, Payment Provider & Tax Profile"
+          description="Server enforces monthly spending caps transactionally before billable operations execute."
+          actions={<CreditCard className="size-4 text-oz-indigo" />}
+        >
+          <SettingsRow
+            label="Billing Email"
+            description="Invoices, receipts, and quota warnings are delivered here."
+          >
             <input
               type="email"
               value={billingEmail}
               onChange={(e) => setBillingEmail(e.target.value)}
               placeholder="finance@company.com"
-              className="w-full rounded-none border border-border bg-card px-3 py-2 text-foreground"
+              className="w-full max-w-md rounded-none border border-oz-line bg-oz-white px-3 py-2 font-mono text-xs text-oz-ink focus:border-oz-indigo focus:outline-none"
             />
-          </div>
-          <div>
-            <label className="mb-1 block text-muted-foreground">Preferred Payment Provider</label>
+          </SettingsRow>
+          <SettingsRow
+            label="Preferred Payment Provider"
+            description="Choose how subscriptions and metered usage are invoiced."
+          >
             <select
               value={preferredProvider}
               onChange={(e) => setPreferredProvider(e.target.value as any)}
-              className="w-full rounded-none border border-border bg-card px-3 py-2 text-foreground"
+              className="w-full max-w-md rounded-none border border-oz-line bg-oz-white px-3 py-2 font-mono text-xs text-oz-ink focus:border-oz-indigo focus:outline-none"
             >
               <option value="stripe">Stripe (Global Cards/ACH)</option>
               <option value="paddle">Paddle (Global MoR / Tax)</option>
               <option value="manual_invoice">Manual Enterprise Invoice / PO</option>
             </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-muted-foreground">Monthly Spending Cap (USD)</label>
+          </SettingsRow>
+          <SettingsRow
+            label="Monthly Spending Cap (USD)"
+            description="Hard stop once accrued monthly usage exceeds this amount."
+          >
             <input
               type="number"
               step="0.01"
@@ -729,105 +719,110 @@ export function BillingSection() {
               value={spendingCapDollars}
               onChange={(e) => setSpendingCapDollars(e.target.value)}
               placeholder="Unbounded"
-              className="w-full rounded-none border border-border bg-card px-3 py-2 text-foreground tabular-nums"
+              className="w-full max-w-xs rounded-none border border-oz-line bg-oz-white px-3 py-2 font-mono text-xs text-oz-ink tabular-nums focus:border-oz-indigo focus:outline-none"
             />
-          </div>
-          <div>
-            <label className="mb-1 block text-muted-foreground">Country / Tax ID</label>
-            <div className="flex gap-2">
+          </SettingsRow>
+          <SettingsRow
+            label="Country / Tax ID"
+            description="Used on finalized VAT/EIN invoices and receipts."
+          >
+            <div className="flex max-w-md gap-2 font-mono text-xs">
               <input
                 type="text"
                 maxLength={4}
                 value={countryCode}
                 onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
-                className="w-16 rounded-none border border-border bg-card px-2 py-2 text-foreground"
+                className="w-16 rounded-none border border-oz-line bg-oz-white px-2 py-2 text-oz-ink focus:border-oz-indigo focus:outline-none"
               />
               <input
                 type="text"
                 value={taxId}
                 onChange={(e) => setTaxId(e.target.value)}
                 placeholder="VAT / EIN"
-                className="flex-1 rounded-none border border-border bg-card px-2 py-2 text-foreground"
+                className="flex-1 rounded-none border border-oz-line bg-oz-white px-2 py-2 text-oz-ink focus:border-oz-indigo focus:outline-none"
               />
             </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-          <div className="flex flex-wrap items-center gap-4 text-xs">
-            <label className="inline-flex items-center gap-2">
-              <span className="text-muted-foreground">Soft alert threshold %</span>
-              <input
-                type="number"
-                min={10}
-                max={100}
-                value={softAlertPct}
-                onChange={(e) => setSoftAlertPct(e.target.value)}
-                className="w-16 rounded border border-border bg-card px-2 py-1 font-mono tabular-nums"
-              />
-            </label>
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={allowOverage}
-                onChange={(e) => setAllowOverage(e.target.checked)}
-                className="accent-brand-accent"
-              />
-              <span>Allow temporary grace overage (10%)</span>
-            </label>
-          </div>
-          <Button type="submit" disabled={busyAction === 'save_account'} className="cursor-pointer">
-            {busyAction === 'save_account' ? 'Saving...' : 'Save Billing Controls'}
-          </Button>
-        </div>
+          </SettingsRow>
+          <SettingsRow
+            label="Alert Threshold & Overage"
+            description="Receive soft alerts before hitting caps and optionally allow 10% grace."
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4 text-xs">
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-2">
+                  <span className="text-muted-foreground">Soft alert threshold %</span>
+                  <input
+                    type="number"
+                    min={10}
+                    max={100}
+                    value={softAlertPct}
+                    onChange={(e) => setSoftAlertPct(e.target.value)}
+                    className="w-16 rounded-none border border-oz-ink bg-white px-2 py-1 font-mono tabular-nums"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allowOverage}
+                    onChange={(e) => setAllowOverage(e.target.checked)}
+                    className="accent-oz-indigo"
+                  />
+                  <span>Allow temporary grace overage (10%)</span>
+                </label>
+              </div>
+              <Button type="submit" disabled={busyAction === 'save_account'} className="cursor-pointer">
+                {busyAction === 'save_account' ? 'Saving...' : 'Save Billing Controls'}
+              </Button>
+            </div>
+          </SettingsRow>
+        </SettingsSectionGroup>
       </form>
 
       {/* Finalized Invoices & Receipts */}
-      <div className="rounded-none border border-border bg-card p-6">
-        <h3 className="font-display text-sm font-semibold text-foreground">
-          Finalized Invoices &amp; Receipts
-        </h3>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-border text-muted-foreground uppercase">
-              <tr>
-                <th className="pb-2 pr-4">Invoice ID</th>
-                <th className="pb-2 pr-4">Plan</th>
-                <th className="pb-2 pr-4">Status</th>
-                <th className="pb-2 pr-4">Total</th>
-                <th className="pb-2 pr-4">Refunded</th>
-                <th className="pb-2 text-right">Created</th>
+      <DataTable
+        eyebrow="Ledger"
+        title="Finalized Invoices & Receipts"
+        count={subData?.invoices.length ?? 0}
+      >
+        <table className="w-full text-left font-mono text-xs">
+          <thead className="border-b border-oz-line bg-oz-mist/40 text-[10px] text-oz-muted uppercase tracking-[0.08em]">
+            <tr>
+              <th className="px-4 py-2.5">Invoice ID</th>
+              <th className="px-3 py-2.5">Plan</th>
+              <th className="px-3 py-2.5">Status</th>
+              <th className="px-3 py-2.5">Total</th>
+              <th className="px-3 py-2.5">Refunded</th>
+              <th className="px-4 py-2.5 text-right">Created</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-oz-line tabular-nums">
+            {(subData?.invoices || []).map((inv) => (
+              <tr key={inv.invoiceId} className="hover:bg-oz-stone/40 transition-colors">
+                <td className="px-4 py-2.5 font-semibold text-foreground">{inv.invoiceId}</td>
+                <td className="px-3 py-2.5">{inv.planCode} ({inv.billingInterval})</td>
+                <td className="px-3 py-2.5 uppercase">{inv.status}</td>
+                <td className="px-3 py-2.5">{formatMoney(inv.totalCents, inv.currency)}</td>
+                <td className="px-3 py-2.5 text-muted-foreground">
+                  {inv.amountRefundedCents > 0 ? formatMoney(inv.amountRefundedCents, inv.currency) : '—'}
+                </td>
+                <td className="px-4 py-2.5 text-right text-muted-foreground">
+                  {new Date(inv.createdAt).toLocaleDateString()}
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-border tabular-nums">
-              {(subData?.invoices || []).map((inv) => (
-                <tr key={inv.invoiceId}>
-                  <td className="py-2.5 pr-4 font-semibold text-foreground">{inv.invoiceId}</td>
-                  <td className="py-2.5 pr-4">{inv.planCode} ({inv.billingInterval})</td>
-                  <td className="py-2.5 pr-4 uppercase">{inv.status}</td>
-                  <td className="py-2.5 pr-4">{formatMoney(inv.totalCents, inv.currency)}</td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">
-                    {inv.amountRefundedCents > 0 ? formatMoney(inv.amountRefundedCents, inv.currency) : '—'}
-                  </td>
-                  <td className="py-2.5 text-right text-muted-foreground">
-                    {new Date(inv.createdAt).toLocaleDateString()}
-                  </td>
-                </tr>
-              ))}
-              {(!subData || subData.invoices.length === 0) && (
-                <tr>
-                  <td colSpan={6} className="py-6 text-center text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5">
-                      <AlertCircle className="size-3.5" />
-                      No finalized invoices recorded yet. Unbilled activity appears above under Estimated Period Charges.
-                    </span>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            ))}
+            {(!subData || subData.invoices.length === 0) && (
+              <tr>
+                <td colSpan={6} className="py-6 text-center text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <AlertCircle className="size-3.5" />
+                    No finalized invoices recorded yet. Unbilled activity appears above under Estimated Period Charges.
+                  </span>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </DataTable>
     </div>
   );
 }

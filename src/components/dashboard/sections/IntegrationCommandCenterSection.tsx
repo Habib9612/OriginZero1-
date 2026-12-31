@@ -16,6 +16,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { apiRequest } from '@/src/lib/apiClient';
+import {
+  EmptyState,
+  PageHero,
+  SectionBand,
+  StatStrip,
+} from '@/src/components/shared/page';
 
 interface IntegrationItem {
   id: string;
@@ -113,31 +119,31 @@ export function IntegrationCommandCenterSection() {
     switch (status) {
       case 'CONNECTED':
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-mono font-medium text-emerald-600 dark:text-emerald-400">
+          <span className="inline-flex items-center gap-1.5 rounded-none border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-emerald-800">
             <CheckCircle2 className="size-3.5" /> CONNECTED
           </span>
         );
       case 'MISSING_CREDENTIALS':
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-mono font-medium text-amber-600 dark:text-amber-400">
+          <span className="inline-flex items-center gap-1.5 rounded-none border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-amber-800">
             <AlertTriangle className="size-3.5" /> MISSING CREDENTIALS
           </span>
         );
       case 'INVALID_CREDENTIALS':
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2.5 py-0.5 text-xs font-mono font-medium text-red-600 dark:text-red-400">
+          <span className="inline-flex items-center gap-1.5 rounded-none border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-red-800">
             <AlertCircle className="size-3.5" /> INVALID CREDENTIALS
           </span>
         );
       case 'NOT_REQUIRED':
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-500/10 px-2.5 py-0.5 text-xs font-mono font-medium text-slate-600 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1.5 rounded-none border border-oz-line bg-oz-mist px-2 py-0.5 text-[11px] font-mono font-medium text-oz-muted">
             <CheckCircle2 className="size-3.5" /> NOT REQUIRED (LOCAL/OPTIONAL)
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2.5 py-0.5 text-xs font-mono font-medium text-red-600 dark:text-red-400">
+          <span className="inline-flex items-center gap-1.5 rounded-none border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-red-800">
             <AlertCircle className="size-3.5" /> {status}
           </span>
         );
@@ -146,113 +152,78 @@ export function IntegrationCommandCenterSection() {
 
   return (
     <div className="space-y-6">
-      {/* Header & Actions */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground font-display">
-            Integration Command Center
-          </h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Zero-touch discovery, credential detection, live health telemetry, and API benchmarking.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void loadStatus()}
-            className="inline-flex items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Run Doctor Probes
-          </button>
-          <button
-            type="button"
-            disabled={benchmarking}
-            onClick={() => void handleRunBenchmark()}
-            className="inline-flex items-center gap-1.5 rounded-none bg-brand-accent px-4 py-2 text-xs font-medium text-white hover:bg-brand-accent/90 disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            <Play className={`size-3.5 ${benchmarking ? 'animate-pulse' : ''}`} />
-            {benchmarking ? 'Executing Benchmark...' : 'Run API Benchmark'}
-          </button>
-        </div>
-      </div>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Developers & Protocol"
+        title="Integration Command Center"
+        subline="Zero-touch discovery, credential detection, live health telemetry, and API benchmarking."
+        actions={
+          <>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void loadStatus()}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3.5 py-2 text-xs font-semibold text-oz-ink hover:bg-oz-stone disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Run Doctor Probes
+            </button>
+            <button
+              type="button"
+              disabled={benchmarking}
+              onClick={() => void handleRunBenchmark()}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-indigo bg-oz-indigo px-4 py-2 text-xs font-semibold text-oz-white hover:bg-oz-indigo-hover disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <Play className={`size-3.5 ${benchmarking ? 'animate-pulse' : ''}`} />
+              {benchmarking ? 'Executing Benchmark...' : 'Run API Benchmark'}
+            </button>
+          </>
+        }
+      />
 
       {error && (
-        <div className="rounded-none border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive">
+        <div className="rounded-none border border-red-300 bg-red-50 p-4 text-xs text-red-900">
           {error}
         </div>
       )}
 
-      {/* Summary KPI Cards */}
+      {/* Summary KPI Strip */}
       {audit && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-none border border-border bg-card p-4">
-            <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              System Posture
-            </div>
-            <div className="mt-2 flex items-center gap-2">
-              <span
-                className={`size-2.5 rounded-full ${
-                  audit.overallStatus === 'OPERATIONAL'
-                    ? 'bg-emerald-500'
-                    : audit.overallStatus === 'DEGRADED'
-                    ? 'bg-amber-500'
-                    : 'bg-red-500'
-                }`}
-              />
-              <span className="font-mono text-base font-semibold text-foreground">
-                {audit.overallStatus}
-              </span>
-            </div>
-            <div className="mt-1 text-[11px] text-muted-foreground">
-              {audit.stats.connected} active / {audit.stats.total} total
-            </div>
-          </div>
-
-          <div className="rounded-none border border-border bg-card p-4">
-            <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              Connected Services
-            </div>
-            <div className="mt-2 font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-              {audit.stats.connected}
-            </div>
-            <div className="mt-1 text-[11px] text-muted-foreground">
-              Probes healthy & authenticated
-            </div>
-          </div>
-
-          <div className="rounded-none border border-border bg-card p-4">
-            <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              Action Required
-            </div>
-            <div className="mt-2 font-mono text-2xl font-bold text-amber-600 dark:text-amber-400">
-              {audit.stats.missingCredentials + audit.stats.invalidCredentials}
-            </div>
-            <div className="mt-1 text-[11px] text-muted-foreground">
-              Missing production secrets
-            </div>
-          </div>
-
-          <div className="rounded-none border border-border bg-card p-4">
-            <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              Optional / Sandbox
-            </div>
-            <div className="mt-2 font-mono text-2xl font-bold text-foreground">
-              {audit.stats.notRequired}
-            </div>
-            <div className="mt-1 text-[11px] text-muted-foreground">
-              Fallback or zero-config active
-            </div>
-          </div>
-        </div>
+        <StatStrip
+          compact
+          variant="ink"
+          stats={[
+            {
+              label: 'System Posture',
+              value: audit.overallStatus,
+              detail: `${audit.stats.connected} active / ${audit.stats.total} total`,
+              accent: true,
+            },
+            {
+              label: 'Connected Services',
+              value: String(audit.stats.connected),
+              detail: 'Probes healthy & authenticated',
+            },
+            {
+              label: 'Action Required',
+              value: String(audit.stats.missingCredentials + audit.stats.invalidCredentials),
+              detail: 'Missing production secrets',
+            },
+            {
+              label: 'Optional / Sandbox',
+              value: String(audit.stats.notRequired),
+              detail: 'Fallback or zero-config active',
+            },
+          ]}
+        />
       )}
 
       {/* Discovered Integrations Table */}
       <div className="rounded-none border border-border bg-card overflow-hidden">
         <div className="border-b border-border px-5 py-3.5 bg-muted/30 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Server className="size-4 text-brand-accent" />
+            <Server className="size-4 text-oz-indigo" />
             <h3 className="text-sm font-semibold text-foreground">Discovered Platform Integrations</h3>
           </div>
           <span className="font-mono text-[11px] text-muted-foreground">
@@ -262,31 +233,41 @@ export function IntegrationCommandCenterSection() {
 
         <div className="divide-y divide-border">
           {loading && !audit ? (
-            <div className="flex items-center justify-center py-12 gap-2 text-muted-foreground text-xs font-mono">
+            <div className="flex items-center justify-center py-12 gap-2 text-oz-muted text-xs font-mono">
               <RefreshCw className="size-4 animate-spin" /> Running diagnostic probes...
+            </div>
+          ) : !audit?.integrations.length ? (
+            <div className="p-6">
+              <EmptyState
+                icon={Server}
+                title="No integrations discovered"
+                description="Run Doctor Probes to discover configured platform services and health status."
+                actionLabel="Run Doctor Probes"
+                onAction={() => void loadStatus()}
+              />
             </div>
           ) : (
             audit?.integrations.map((item) => (
               <div key={item.id} className="p-4 sm:p-5 flex flex-col gap-3 hover:bg-muted/20 transition-colors">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="font-mono text-sm font-semibold text-foreground">{item.name}</span>
-                    <span className="rounded bg-muted px-2 py-0.5 font-mono text-[10px] text-muted-foreground uppercase">
+                    <span className="font-mono text-sm font-semibold text-oz-ink">{item.name}</span>
+                    <span className="rounded-none border border-oz-line bg-oz-mist px-2 py-0.5 font-mono text-[10px] text-oz-muted uppercase">
                       {item.category}
                     </span>
                   </div>
                   <div>{getStatusBadge(item.status)}</div>
                 </div>
 
-                <p className="text-xs text-muted-foreground">{item.message}</p>
+                <p className="text-xs text-oz-muted">{item.message}</p>
 
                 {item.missingEnv && item.missingEnv.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="text-[11px] text-amber-700 dark:text-amber-400 font-medium">Missing:</span>
+                    <span className="text-[11px] text-amber-800 font-medium">Missing:</span>
                     {item.missingEnv.map((envKey) => (
                       <span
                         key={envKey}
-                        className="rounded border border-amber-300 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 font-mono text-[11px] text-amber-900 dark:text-amber-200"
+                        className="rounded-none border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[11px] text-amber-900"
                       >
                         {envKey}
                       </span>
@@ -300,7 +281,7 @@ export function IntegrationCommandCenterSection() {
                     <button
                       type="button"
                       onClick={() => setSelectedGuide(item)}
-                      className="font-medium text-brand-accent hover:underline cursor-pointer"
+                      className="font-medium text-oz-indigo hover:underline cursor-pointer"
                     >
                       View Setup Details
                     </button>
@@ -343,10 +324,10 @@ export function IntegrationCommandCenterSection() {
                   <tr key={ep.endpoint} className="hover:bg-muted/20">
                     <td className="py-2.5 px-3 font-semibold text-foreground">{ep.endpoint}</td>
                     <td className="py-2.5 px-3 text-muted-foreground">{ep.successfulRequests}/{ep.totalRequests}</td>
-                    <td className="py-2.5 px-3 text-emerald-600 dark:text-emerald-400">{ep.p50LatencyMs}ms</td>
+                    <td className="py-2.5 px-3 text-emerald-700">{ep.p50LatencyMs}ms</td>
                     <td className="py-2.5 px-3 text-foreground">{ep.p95LatencyMs}ms</td>
                     <td className="py-2.5 px-3 text-muted-foreground">{ep.p99LatencyMs}ms</td>
-                    <td className="py-2.5 px-3 text-brand-accent">{ep.throughputRps}</td>
+                    <td className="py-2.5 px-3 text-oz-indigo">{ep.throughputRps}</td>
                     <td className="py-2.5 px-3">{ep.errorRate === 0 ? '0.0%' : `${ep.errorRate}%`}</td>
                   </tr>
                 ))}
@@ -358,8 +339,8 @@ export function IntegrationCommandCenterSection() {
 
       {/* Guide Dialog */}
       {selectedGuide && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-none border border-border bg-card p-6 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-none border border-oz-ink bg-oz-white p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h4 className="text-base font-bold text-foreground font-display">{selectedGuide.name} Setup</h4>
               <button
@@ -380,9 +361,9 @@ export function IntegrationCommandCenterSection() {
                   ))}
                 </ul>
               </div>
-              <div className="rounded-none border border-amber-200 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20 p-3 text-[11px]">
-                <span className="font-semibold text-amber-900 dark:text-amber-200 block mb-1">Instructions:</span>
-                <p className="text-amber-950/90 dark:text-amber-200/80">{selectedGuide.setupGuide}</p>
+              <div className="rounded-none border border-amber-300 bg-amber-50 p-3 text-[11px]">
+                <span className="font-semibold text-amber-900 block mb-1">Instructions:</span>
+                <p className="text-amber-950">{selectedGuide.setupGuide}</p>
               </div>
             </div>
             <div className="flex justify-end pt-2">

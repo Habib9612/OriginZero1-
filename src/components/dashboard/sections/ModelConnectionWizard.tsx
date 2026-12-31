@@ -297,7 +297,7 @@ export function ModelConnectionWizard({
   const reachableServers = discoveryState?.servers.filter((s) => s.reachable) ?? [];
 
   return (
-    <div className="min-w-0 space-y-4 rounded-none border border-border bg-card p-4 sm:p-5">
+    <div className="min-w-0 space-y-4 rounded-none border border-oz-ink bg-oz-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-foreground">Connect a model</h2>
@@ -326,18 +326,18 @@ export function ModelConnectionWizard({
             <button
               type="button"
               onClick={() => void handleScanLocal()}
-              className="flex min-w-0 flex-col items-start rounded-none border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
+              className="flex min-w-0 cursor-pointer flex-col items-start rounded-none border border-oz-ink bg-oz-mist p-4 text-left transition-colors hover:border-oz-indigo hover:bg-oz-stone"
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <Radar className="size-4 shrink-0 text-emerald-400" />
-                <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                <Radar className="size-4 shrink-0 text-emerald-700" />
+                <span className="rounded-none border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
                   Local
                 </span>
               </div>
-              <span className="mt-3 text-sm font-medium text-foreground">
+              <span className="mt-3 text-sm font-semibold text-oz-ink">
                 Scan for local models
               </span>
-              <span className="mt-1 text-xs text-muted-foreground">
+              <span className="mt-1 text-xs text-oz-muted">
                 Auto-detect on this network (Ollama, LM Studio, vLLM, llama.cpp, LLaMA-Factory).
               </span>
             </button>
@@ -345,13 +345,13 @@ export function ModelConnectionWizard({
             <button
               type="button"
               onClick={() => handleChooseManual('openai_compatible')}
-              className="flex min-w-0 flex-col items-start rounded-none border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
+              className="flex min-w-0 cursor-pointer flex-col items-start rounded-none border border-oz-ink bg-oz-mist p-4 text-left transition-colors hover:border-oz-indigo hover:bg-oz-stone"
             >
-              <Server className="size-4 shrink-0 text-sky-400" />
-              <span className="mt-3 text-sm font-medium text-foreground">
+              <Server className="size-4 shrink-0 text-sky-700" />
+              <span className="mt-3 text-sm font-semibold text-oz-ink">
                 OpenAI-compatible endpoint
               </span>
-              <span className="mt-1 text-xs text-muted-foreground">
+              <span className="mt-1 text-xs text-oz-muted">
                 Connect any /v1/chat/completions server with an optional API key.
               </span>
             </button>
@@ -359,18 +359,18 @@ export function ModelConnectionWizard({
             <button
               type="button"
               onClick={() => handleChooseManual('custom_http')}
-              className="flex min-w-0 flex-col items-start rounded-none border border-border bg-background p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
+              className="flex min-w-0 cursor-pointer flex-col items-start rounded-none border border-oz-ink bg-oz-mist p-4 text-left transition-colors hover:border-oz-indigo hover:bg-oz-stone"
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <Wrench className="size-4 shrink-0 text-violet-400" />
-                <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">
+                <Wrench className="size-4 shrink-0 text-oz-indigo" />
+                <span className="rounded-none border border-violet-300 bg-violet-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-violet-800">
                   Universal
                 </span>
               </div>
-              <span className="mt-3 text-sm font-medium text-foreground">
+              <span className="mt-3 text-sm font-semibold text-oz-ink">
                 Custom HTTP endpoint
               </span>
-              <span className="mt-1 text-xs text-muted-foreground">
+              <span className="mt-1 text-xs text-oz-muted">
                 Map any HTTP model API using a JSON template and response path.
               </span>
             </button>
@@ -391,28 +391,28 @@ export function ModelConnectionWizard({
           )}
 
           {discoveryState && !discoveryState.discoveryEnabled && (
-            <div className="flex items-start gap-2.5 rounded-none border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-amber-200">
-              <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-400" />
+            <div className="flex items-start gap-2.5 rounded-none border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-700" />
               <div className="min-w-0 space-y-1">
                 <p>
                   Auto-discovery requires OriginZero to run on the same network as your model server. Use manual setup below.
                 </p>
                 {discoveryState.hint && (
-                  <p className="text-[11px] text-amber-200/80">{discoveryState.hint}</p>
+                  <p className="text-[11px] text-amber-900/80">{discoveryState.hint}</p>
                 )}
               </div>
             </div>
           )}
 
           {discoveryState && discoveryState.discoveryEnabled && (
-            <div className="space-y-2 rounded-none border border-border bg-background p-3.5">
-              <div className="text-xs font-medium text-foreground">
+            <div className="space-y-2 rounded-none border border-oz-ink bg-oz-stone p-3.5">
+              <div className="text-xs font-semibold text-oz-ink">
                 {reachableServers.length > 0
                   ? `Found ${reachableServers.length} local model server${reachableServers.length === 1 ? '' : 's'}`
                   : 'No local model servers responded'}
               </div>
               {reachableServers.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-oz-muted">
                   Make sure Ollama, LM Studio, vLLM, llama.cpp, or LLaMA-Factory is running locally, or configure manually below.
                 </p>
               ) : (
@@ -422,27 +422,27 @@ export function ModelConnectionWizard({
                       key={`${srv.providerId}:${srv.endpointUrl}`}
                       type="button"
                       onClick={() => handleChooseDiscovered(srv)}
-                      className="flex min-w-0 flex-col items-start rounded-none border border-emerald-500/30 bg-emerald-500/5 p-3 text-left transition-colors hover:bg-emerald-500/10"
+                      className="flex min-w-0 cursor-pointer flex-col items-start rounded-none border border-emerald-300 bg-emerald-50 p-3 text-left transition-colors hover:bg-emerald-100/70"
                     >
                       <div className="flex w-full items-center justify-between gap-2">
-                        <span className="truncate text-xs font-semibold text-foreground">
+                        <span className="truncate text-xs font-semibold text-oz-ink">
                           {srv.displayName}
                         </span>
-                        <span className="shrink-0 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                        <span className="shrink-0 rounded-none border border-emerald-300 bg-oz-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
                           Detected · <span className="tabular-nums">{srv.models.length}</span>{' '}
                           {srv.models.length === 1 ? 'model' : 'models'}
                         </span>
                       </div>
-                      <span className="mt-1 w-full truncate font-mono text-[11px] text-muted-foreground">
+                      <span className="mt-1 w-full truncate font-mono text-[11px] text-oz-muted">
                         {srv.endpointUrl}
                       </span>
                       <div className="mt-2 flex w-full items-center justify-between gap-2">
-                        <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+                        <span className="min-w-0 truncate text-[11px] text-oz-muted">
                           {srv.models.length > 0
                             ? `Models: ${srv.models.map((m) => m.id).join(', ')}`
                             : srv.notes || 'No models pulled yet'}
                         </span>
-                        <span className="shrink-0 rounded bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
+                        <span className="shrink-0 rounded-none bg-oz-ink px-2 py-0.5 text-[11px] font-semibold text-oz-lime">
                           Connect
                         </span>
                       </div>
@@ -465,7 +465,7 @@ export function ModelConnectionWizard({
                       key={p.id}
                       type="button"
                       onClick={() => handleChooseManual(p.id)}
-                      className="rounded border border-border bg-background px-2.5 py-1.5 text-xs text-foreground hover:bg-muted/60"
+                      className="rounded-none border border-border bg-background px-2.5 py-1.5 text-xs text-foreground hover:bg-muted/60"
                     >
                       {p.displayName}
                     </button>
@@ -474,7 +474,7 @@ export function ModelConnectionWizard({
               <button
                 type="button"
                 onClick={() => setShowManualProviders((v) => !v)}
-                className="rounded border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60"
+                className="rounded-none border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60"
               >
                 {showManualProviders ? 'Hide all providers' : 'Configure manually'}
               </button>
@@ -532,12 +532,12 @@ export function ModelConnectionWizard({
               {selectedDiscovered?.displayName || selectedProviderMeta?.displayName || provider}
             </span>
             {selectedDiscovered && (
-              <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+              <span className="rounded-none border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
                 Detected
               </span>
             )}
             {provider === 'custom_http' && (
-              <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">
+              <span className="rounded-none border border-violet-300 bg-violet-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-violet-800">
                 Universal
               </span>
             )}
@@ -678,7 +678,7 @@ export function ModelConnectionWizard({
                           setRequestTemplate(DEFAULT_CUSTOM_TEMPLATE);
                           setResponsePath(DEFAULT_CUSTOM_RESPONSE_PATH);
                         }}
-                        className="rounded border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                        className="rounded-none border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
                       >
                         Simple prompt
                       </button>
@@ -688,7 +688,7 @@ export function ModelConnectionWizard({
                           setRequestTemplate(OPENAI_SHIM_TEMPLATE);
                           setResponsePath(OPENAI_SHIM_RESPONSE_PATH);
                         }}
-                        className="rounded border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                        className="rounded-none border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
                       >
                         OpenAI chat preset
                       </button>
@@ -756,7 +756,7 @@ export function ModelConnectionWizard({
           </div>
 
           {!localEndpointsAllowed && (provider === 'ollama' || provider === 'custom_http') && (
-            <p className="text-xs text-amber-300">
+            <p className="text-xs font-medium text-amber-800">
               Localhost addresses require ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS=true on the server.
             </p>
           )}
@@ -776,7 +776,7 @@ export function ModelConnectionWizard({
                   type="checkbox"
                   checked={isDefault}
                   onChange={(e) => setIsDefault(e.target.checked)}
-                  className="rounded border-border"
+                  className="rounded-none border-border accent-oz-indigo"
                 />
                 Set as default model
               </label>
@@ -801,8 +801,8 @@ export function ModelConnectionWizard({
               <span>Saving connection and running live test...</span>
             </div>
           ) : testResult?.ok ? (
-            <div className="space-y-2 rounded-none border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs">
-              <div className="flex items-center gap-2 font-medium text-emerald-300">
+            <div className="space-y-2 rounded-none border border-emerald-300 bg-emerald-50 p-4 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-emerald-800">
                 <CheckCircle2 className="size-4 shrink-0" />
                 <span className="tabular-nums">Connection passed in {testResult.latencyMs} ms</span>
               </div>
@@ -851,7 +851,7 @@ export function ModelConnectionWizard({
                   <button
                     type="button"
                     onClick={() => void onSaved('Model saved (connection test did not pass yet).')}
-                    className="inline-flex h-9 items-center rounded-none border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-medium text-amber-200 hover:bg-amber-500/20"
+                    className="inline-flex h-9 cursor-pointer items-center rounded-none border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100"
                   >
                     Save anyway
                   </button>

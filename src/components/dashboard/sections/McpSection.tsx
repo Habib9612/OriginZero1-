@@ -20,6 +20,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { TierBadge } from '@/src/components/shared/tier-badge';
+import { PageHero, SectionBand, StatCard } from '@/src/components/shared/page';
 import { Button } from '@/src/components/ui/button';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
@@ -381,7 +382,9 @@ export function McpSection({
           activeSessions: statusRes.activeSessions ?? 0,
         });
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[McpSection] Failed to load MCP status or API keys:', err);
+    }
   }, []);
 
   const loadHistory = useCallback(async () => {
@@ -635,84 +638,59 @@ console.log(result.content[0].text);`;
 
   return (
     <div className="space-y-6">
-      {/* Top Banner & Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-none border border-oz-white/15 bg-oz-ink text-indigo-400">
-              <Bot className="size-5" />
-            </div>
-            <div>
-              <h1 className="font-display text-xl font-semibold tracking-tight text-foreground">
-                Model Context Protocol (MCP)
-              </h1>
-              <p className="font-mono text-xs text-muted-foreground">
-                Standardized agent protocol interface for Claude Desktop, Cursor, and autonomous web agents.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Quick Endpoint Copy */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-none border border-border bg-card px-3 py-1.5 font-mono text-xs text-foreground shadow-subtle">
-            <span className="size-2 rounded-full bg-emerald-500" />
-            <span className="font-semibold text-emerald-700">POST</span>
-            <span className="truncate max-w-[200px] text-muted-foreground">{mcpEndpointUrl}</span>
+      <PageHero
+        compact
+        variant="ink"
+        eyebrow="Agent Protocol · MCP"
+        title="Model Context Protocol (MCP)"
+        subline="Standardized agent protocol interface for Claude Desktop, Cursor, and autonomous web agents."
+        actions={
+          <div className="flex items-center gap-2 rounded-none border border-white/25 bg-white/10 px-3 py-2 font-mono text-xs text-white">
+            <span className="size-2 bg-oz-lime shrink-0" />
+            <span className="font-semibold text-oz-lime">POST</span>
+            <span className="truncate max-w-[180px] text-white/80">{mcpEndpointUrl}</span>
             <button
               type="button"
               onClick={() => copyToClipboard(mcpEndpointUrl, setCopiedEndpoint)}
-              className="ml-1 text-muted-foreground hover:text-foreground cursor-pointer"
+              className="ml-1 text-white/70 hover:text-white cursor-pointer"
               title="Copy MCP Endpoint"
             >
-              {copiedEndpoint ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+              {copiedEndpoint ? <Check className="size-3.5 text-oz-lime" /> : <Copy className="size-3.5" />}
             </button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
-      {/* Stats Strip */}
-      <div className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-none border border-border bg-card shadow-card">
-        <div className="p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Status</div>
-          <div className="mt-1 flex items-center gap-2">
-            <span className="size-2 rounded-full bg-emerald-500" />
-            <span className="text-sm font-semibold text-foreground capitalize">
-              {serverStatus.status}
-            </span>
-          </div>
-          <div className="mt-1 font-mono text-[11px] text-muted-foreground">
-            Ready · {serverStatus.activeSessions} active sessions
-          </div>
-        </div>
-
-        <div className="p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Protocol Spec</div>
-          <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground">
-            {serverStatus.protocolVersion}
-          </div>
-          <div className="mt-1 font-mono text-[11px] text-muted-foreground">{serverStatus.transport}</div>
-        </div>
-
-        <div className="p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Registered Tools</div>
-          <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground">
-            {serverStatus.toolsCount} Active Tools
-          </div>
-          <div className="mt-1 font-mono text-[11px] text-muted-foreground">GHOST, LITE, EDGE, LIVE, TEMPORAL</div>
-        </div>
-
-        <div className="p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Resources & Prompts</div>
-          <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground">
-            2 Resources / 1 Prompt
-          </div>
-          <div className="mt-1 font-mono text-[11px] text-muted-foreground">originzero:// capabilities</div>
-        </div>
+      {/* StatCard Row */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          variant="lime"
+          label="Status"
+          value={serverStatus.status.charAt(0).toUpperCase() + serverStatus.status.slice(1)}
+          detail={`Ready · ${serverStatus.activeSessions} active sessions`}
+          icon={Server}
+        />
+        <StatCard
+          label="Protocol Spec"
+          value={serverStatus.protocolVersion}
+          detail={serverStatus.transport}
+        />
+        <StatCard
+          label="Registered Tools"
+          value={`${serverStatus.toolsCount} Active Tools`}
+          tickerValue={serverStatus.toolsCount}
+          tickerSuffix=" Tools"
+          detail="GHOST, LITE, EDGE, LIVE, TEMPORAL"
+        />
+        <StatCard
+          label="Resources & Prompts"
+          value="2 Resources / 1 Prompt"
+          detail="originzero:// capabilities"
+        />
       </div>
 
       {/* Main Navigation Tabs */}
-      <div className="flex border-b border-border gap-2 overflow-x-auto">
+      <div className="flex border-b border-oz-ink gap-1 overflow-x-auto">
         {[
           { id: 'setup', label: 'Connection Setup', icon: Terminal },
           { id: 'tools', label: `Tools Catalog (${MCP_TOOLS.length})`, icon: Layers },
@@ -728,13 +706,13 @@ console.log(result.content[0].text);`;
               type="button"
               onClick={() => setActiveTab(tab.id as any)}
               className={cn(
-                'flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
+                'flex items-center gap-2 border-b-2 px-4 py-3 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors cursor-pointer whitespace-nowrap',
                 active
-                  ? 'border-brand-accent text-brand-accent font-semibold'
+                  ? 'border-oz-indigo bg-oz-mist/60 text-oz-ink'
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
               )}
             >
-              <Icon className="size-4" />
+              <Icon className="size-3.5" />
               <span>{tab.label}</span>
             </button>
           );
@@ -745,7 +723,7 @@ console.log(result.content[0].text);`;
       {activeTab === 'setup' && (
         <div className="space-y-6">
           {/* Key Injector Selector */}
-          <div className="rounded-none border border-border bg-card p-4 shadow-card">
+          <div className="rounded-none border border-oz-ink bg-oz-white p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="text-xs font-semibold text-foreground">Active API Key Selection</div>
@@ -763,7 +741,7 @@ console.log(result.content[0].text);`;
                       setSelectedKeyId(e.target.value);
                       setCustomKeyText('');
                     }}
-                    className="h-9 rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="h-9 rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
                   >
                     {keys.map((k) => (
                       <option key={k.keyId} value={k.keyId}>
@@ -784,7 +762,7 @@ console.log(result.content[0].text);`;
                     setNewKeyLabel('MCP Desktop Client');
                     setShowCreateKeyModal(true);
                   }}
-                  className="rounded-none border-brand-accent/40 text-xs font-medium text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
+                  className="rounded-none border-oz-indigo/50 text-xs font-medium text-oz-indigo hover:bg-oz-stone cursor-pointer"
                 >
                   <Plus className="mr-1 size-3.5" />
                   Generate MCP Key
@@ -800,7 +778,7 @@ console.log(result.content[0].text);`;
                 placeholder="oz_live_..."
                 value={customKeyText}
                 onChange={(e) => setCustomKeyText(e.target.value)}
-                className="h-8 w-64 rounded-none border border-border bg-secondary/40 px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:bg-card focus:outline-none"
+                className="h-8 w-64 rounded-none border border-border bg-secondary/40 px-2.5 font-mono text-xs text-foreground focus:border-oz-indigo focus:bg-card focus:outline-none"
               />
               {customKeyText && (
                 <button
@@ -815,7 +793,7 @@ console.log(result.content[0].text);`;
           </div>
 
           {/* Client Selection Sub-Tabs */}
-          <div className="overflow-hidden rounded-none border border-border bg-card shadow-card">
+          <div className="overflow-hidden rounded-none border border-oz-ink bg-oz-white">
             <div className="flex overflow-x-auto border-b border-border bg-secondary/60 px-4">
               {[
                 { id: 'claude', label: 'Claude Desktop' },
@@ -830,7 +808,7 @@ console.log(result.content[0].text);`;
                   className={cn(
                     'border-b-2 px-4 py-3 text-xs font-medium transition-colors cursor-pointer',
                     clientTab === client.id
-                      ? 'border-brand-accent text-brand-accent font-semibold bg-card'
+                      ? 'border-oz-indigo text-oz-indigo font-semibold bg-card'
                       : 'border-transparent text-muted-foreground hover:text-foreground'
                   )}
                 >
@@ -1014,7 +992,7 @@ console.log(result.content[0].text);`;
             {MCP_TOOLS.map((tool) => (
               <div
                 key={tool.name}
-                className="rounded-none border border-border bg-card p-5 space-y-4 shadow-card"
+                className="rounded-none border border-oz-ink bg-oz-white p-5 space-y-4"
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
@@ -1040,7 +1018,7 @@ console.log(result.content[0].text);`;
                     size="sm"
                     variant="outline"
                     onClick={() => handleSelectToolForPlayground(tool)}
-                    className="shrink-0 rounded-none border-brand-accent/40 text-xs text-brand-accent hover:bg-indigo-50/70 cursor-pointer"
+                    className="shrink-0 rounded-none border-oz-indigo/50 text-xs text-oz-indigo hover:bg-oz-stone cursor-pointer"
                   >
                     <Play className="mr-1.5 size-3" />
                     Try in Playground
@@ -1083,7 +1061,7 @@ console.log(result.content[0].text);`;
           </div>
 
           {/* Resources & Prompts Card */}
-          <div className="rounded-none border border-border bg-card p-5 space-y-4 shadow-card">
+          <div className="rounded-none border border-border bg-card p-5 space-y-4">
             <div className="font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               MCP Resources & Prompts
             </div>
@@ -1114,7 +1092,7 @@ console.log(result.content[0].text);`;
       {/* TAB 3: MCP PLAYGROUND */}
       {activeTab === 'playground' && (
         <div className="space-y-6">
-          <div className="rounded-none border border-border bg-card p-6 space-y-5 shadow-card">
+          <div className="rounded-none border border-oz-ink bg-oz-white p-6 space-y-5">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="text-sm font-semibold text-foreground">Interactive Tool Tester</div>
@@ -1129,7 +1107,7 @@ console.log(result.content[0].text);`;
                     type="checkbox"
                     checked={useRawJson}
                     onChange={(e) => handleToggleRawJson(e.target.checked)}
-                    className="size-3.5 rounded border-border accent-brand-accent"
+                    className="size-3.5 rounded-none border border-oz-ink accent-oz-indigo"
                   />
                   <span>Edit Raw JSON</span>
                 </label>
@@ -1146,7 +1124,7 @@ console.log(result.content[0].text);`;
                     id="mcp-tool-select"
                     value={selectedTool}
                     onChange={(e) => handleToolChange(e.target.value)}
-                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
                   >
                     {MCP_TOOLS.map((t) => (
                       <option key={t.name} value={t.name}>
@@ -1164,7 +1142,7 @@ console.log(result.content[0].text);`;
                     id="mcp-project-scope"
                     value={playgroundProjectId}
                     onChange={(e) => setPlaygroundProjectId(e.target.value)}
-                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
                   >
                     <option value="">Default Workspace Scope</option>
                     {projects.map((p) => (
@@ -1187,7 +1165,7 @@ console.log(result.content[0].text);`;
                     rows={6}
                     value={rawArgsJson}
                     onChange={(e) => setRawArgsJson(e.target.value)}
-                    className="w-full rounded-none border border-oz-white/15 bg-oz-ink p-3 font-mono text-xs text-slate-100 focus:border-brand-accent focus:outline-none"
+                    className="w-full rounded-none border border-oz-white/15 bg-oz-ink p-3 font-mono text-xs text-slate-100 focus:border-oz-indigo focus:outline-none"
                   />
                 </div>
               ) : (
@@ -1222,7 +1200,7 @@ console.log(result.content[0].text);`;
                                 [param.name]: e.target.value === 'true',
                               })
                             }
-                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-oz-indigo focus:outline-none"
                           >
                             <option value="true">true</option>
                             <option value="false">false</option>
@@ -1237,7 +1215,7 @@ console.log(result.content[0].text);`;
                                 [param.name]: e.target.value || undefined,
                               })
                             }
-                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-oz-indigo focus:outline-none"
                           >
                             {!param.required && <option value="">(unset)</option>}
                             {param.options.map((opt) => (
@@ -1259,7 +1237,7 @@ console.log(result.content[0].text);`;
                               });
                             }}
                             placeholder={param.default || param.name}
-                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-oz-indigo focus:outline-none"
                           />
                         ) : (
                           <input
@@ -1273,7 +1251,7 @@ console.log(result.content[0].text);`;
                               })
                             }
                             placeholder={param.default || param.name}
-                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                            className="h-9 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-oz-indigo focus:outline-none"
                           />
                         )}
                       </div>
@@ -1326,7 +1304,7 @@ console.log(result.content[0].text);`;
                 <div className="flex items-center justify-between border-b border-border bg-secondary/60 px-4 py-2.5">
                   <div className="flex items-center gap-3">
                     <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-emerald-700">
-                      <span className="size-2 rounded-full bg-emerald-500" />
+                      <span className="size-2 bg-emerald-600" />
                       Status 200 OK
                     </span>
                     {playgroundResult.requestId && (
@@ -1335,7 +1313,7 @@ console.log(result.content[0].text);`;
                         <button
                           type="button"
                           onClick={() => onInspectRequest?.(playgroundResult.requestId)}
-                          className="font-semibold text-brand-accent hover:underline cursor-pointer"
+                          className="font-semibold text-oz-indigo hover:underline cursor-pointer"
                           title="Inspect trace in Requests section"
                         >
                           {playgroundResult.requestId}
@@ -1352,9 +1330,9 @@ console.log(result.content[0].text);`;
                           type="button"
                           onClick={() => setResultTab(tab)}
                           className={cn(
-                            'px-2.5 py-1 text-[11px] font-mono rounded capitalize transition-colors cursor-pointer',
+                            'px-2.5 py-1 text-[11px] font-mono rounded-none capitalize transition-colors cursor-pointer',
                             resultTab === tab
-                              ? 'bg-primary text-primary-foreground'
+                              ? 'bg-oz-ink text-white'
                               : 'text-muted-foreground hover:text-foreground'
                           )}
                         >
@@ -1434,7 +1412,7 @@ console.log(result.content[0].text);`;
                         </div>
                         <div className="p-3">
                           <div className="text-muted-foreground">Quality Score</div>
-                          <div className="mt-1 font-bold tabular-nums text-brand-accent">
+                          <div className="mt-1 font-bold tabular-nums text-oz-indigo">
                             {score !== null ? `${score}/100` : '—'}
                           </div>
                         </div>
@@ -1475,7 +1453,7 @@ console.log(result.content[0].text);`;
             </Button>
           </div>
 
-          <div className="rounded-none border border-border bg-card overflow-hidden shadow-card">
+          <div className="rounded-none border border-oz-ink bg-oz-white overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left font-mono text-xs">
                 <thead>
@@ -1517,7 +1495,7 @@ console.log(result.content[0].text);`;
                           <button
                             type="button"
                             onClick={() => onInspectRequest?.(req.requestId)}
-                            className="text-xs font-semibold text-brand-accent hover:underline cursor-pointer"
+                            className="text-xs font-semibold text-oz-indigo hover:underline cursor-pointer"
                           >
                             Trace →
                           </button>
@@ -1534,49 +1512,48 @@ console.log(result.content[0].text);`;
 
       {/* TAB 5: PROTOCOL GUIDES */}
       {activeTab === 'guides' && (
-        <div className="space-y-6">
-          <div className="rounded-none border border-border bg-card p-6 space-y-4 shadow-card">
-            <h2 className="font-display text-base font-semibold text-foreground">Model Context Protocol Architecture</h2>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              OriginZero implements the Model Context Protocol specification (2024-11-05) via Streamable HTTP transports.
-              Rather than having agents run their own browser sessions locally, OriginZero acts as a single retrieval layer.
-              It checks the cache (GHOST), tries a direct fetch (LITE), runs a quality check (EDGE), and uses a real browser (LIVE)
-              only when a page requires JavaScript rendering to read.
-            </p>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 pt-2">
-              <div className="rounded-none bg-secondary/65 p-4 space-y-1.5">
-                <div className="font-semibold text-xs text-foreground">1. Authentication & Security</div>
-                <div className="text-xs text-muted-foreground">
-                  Every MCP request must provide your OriginZero API key via <code className="font-mono text-foreground">Authorization: Bearer oz_live_...</code>.
-                  Requests are private to your workspace and bounded by your project concurrency and rate limits.
-                </div>
+        <SectionBand
+          surface="white"
+          compact
+          eyebrow="Architecture · 2024-11-05"
+          title="Model Context Protocol Architecture"
+          description="OriginZero implements the Model Context Protocol specification (2024-11-05) via Streamable HTTP transports. Rather than having agents run their own browser sessions locally, OriginZero acts as a single retrieval layer. It checks the cache (GHOST), tries a direct fetch (LITE), runs a quality check (EDGE), and uses a real browser (LIVE) only when a page requires JavaScript rendering to read."
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-none border border-oz-ink bg-oz-stone p-5 space-y-2">
+              <div className="font-mono text-lg font-semibold text-oz-indigo">01</div>
+              <div className="font-semibold text-xs text-foreground">1. Authentication & Security</div>
+              <div className="text-xs text-muted-foreground leading-relaxed">
+                Every MCP request must provide your OriginZero API key via <code className="font-mono text-foreground">Authorization: Bearer oz_live_...</code>.
+                Requests are private to your workspace and bounded by your project concurrency and rate limits.
               </div>
+            </div>
 
-              <div className="rounded-none bg-secondary/65 p-4 space-y-1.5">
-                <div className="font-semibold text-xs text-foreground">2. Private-Address Blocking</div>
-                <div className="text-xs text-muted-foreground">
-                  All destination URLs provided to tools are checked to block private and internal IP ranges (127.0.0.1, 10.0.0.0/8, 169.254.169.254, localhost)
-                  and DNS rebinding attacks before any network socket is opened.
-                </div>
+            <div className="rounded-none border border-oz-ink bg-oz-stone p-5 space-y-2">
+              <div className="font-mono text-lg font-semibold text-oz-indigo">02</div>
+              <div className="font-semibold text-xs text-foreground">2. Private-Address Blocking</div>
+              <div className="text-xs text-muted-foreground leading-relaxed">
+                All destination URLs provided to tools are checked to block private and internal IP ranges (127.0.0.1, 10.0.0.0/8, 169.254.169.254, localhost)
+                and DNS rebinding attacks before any network socket is opened.
               </div>
+            </div>
 
-              <div className="rounded-none bg-secondary/65 p-4 space-y-1.5">
-                <div className="font-semibold text-xs text-foreground">3. Session State Management</div>
-                <div className="text-xs text-muted-foreground">
-                  Streamable HTTP transports maintain persistent state through the <code className="font-mono text-foreground">Mcp-Session-Id</code> header,
-                  enabling multi-turn reasoning and tool chaining across complex retrieval sessions.
-                </div>
+            <div className="rounded-none border border-oz-ink bg-oz-stone p-5 space-y-2">
+              <div className="font-mono text-lg font-semibold text-oz-indigo">03</div>
+              <div className="font-semibold text-xs text-foreground">3. Session State Management</div>
+              <div className="text-xs text-muted-foreground leading-relaxed">
+                Streamable HTTP transports maintain persistent state through the <code className="font-mono text-foreground">Mcp-Session-Id</code> header,
+                enabling multi-turn reasoning and tool chaining across complex retrieval sessions.
               </div>
             </div>
           </div>
-        </div>
+        </SectionBand>
       )}
 
       {/* MODAL: Generate MCP API Key */}
       {showCreateKeyModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink/60 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="mcp-create-key-title"
@@ -1588,7 +1565,7 @@ console.log(result.content[0].text);`;
             }
           }}
         >
-          <div className="w-full max-w-md rounded-none border border-border bg-card p-6 shadow-float space-y-4">
+          <div className="w-full max-w-md rounded-none border border-oz-ink bg-oz-white p-6 space-y-4">
             <div>
               <h2 id="mcp-create-key-title" className="font-display text-base font-semibold text-foreground">
                 Generate MCP API Key
@@ -1635,7 +1612,7 @@ console.log(result.content[0].text);`;
                     value={newKeyLabel}
                     onChange={(e) => setNewKeyLabel(e.target.value)}
                     placeholder="Claude Desktop"
-                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-oz-indigo focus:outline-none"
                   />
                 </div>
 
@@ -1647,7 +1624,7 @@ console.log(result.content[0].text);`;
                     id="mcp-key-project"
                     value={newKeyProjectId}
                     onChange={(e) => setNewKeyProjectId(e.target.value)}
-                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-oz-indigo focus:outline-none"
                   >
                     <option value="">Workspace-wide (no project scope)</option>
                     {projects.map((p) => (
@@ -1666,7 +1643,7 @@ console.log(result.content[0].text);`;
                     id="mcp-key-env"
                     value={newKeyEnvironment}
                     onChange={(e) => setNewKeyEnvironment(e.target.value as 'development' | 'production')}
-                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                    className="h-10 w-full rounded-none border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-oz-indigo focus:outline-none"
                   >
                     <option value="production">Production (oz_live_)</option>
                     <option value="development">Development (oz_test_)</option>

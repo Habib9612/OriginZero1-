@@ -70,9 +70,9 @@ export function GieDisabledEmptyState({
   onRetry?: () => void;
 }) {
   return (
-    <div className="rounded-none border border-oz-line bg-oz-white p-8">
+    <div className="rounded-none border border-oz-ink bg-oz-white p-8">
       <div className="mx-auto max-w-xl text-center space-y-4">
-        <div className="mx-auto flex size-11 items-center justify-center rounded-none border border-oz-violet bg-oz-stone text-oz-indigo">
+        <div className="mx-auto flex size-11 items-center justify-center rounded-none border border-oz-ink bg-oz-stone text-oz-indigo">
           <Network className="size-5" />
         </div>
         <div className="space-y-1.5">

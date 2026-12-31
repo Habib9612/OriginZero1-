@@ -13,6 +13,12 @@ import {
 import { apiRequest } from '@/src/lib/apiClient';
 import { fetchStudioCapabilities } from '@/src/lib/studioCapabilities';
 import { cn } from '@/src/lib/utils';
+import {
+  DataTable,
+  EmptyState,
+  PageHero,
+  StatCard,
+} from '@/src/components/shared/page';
 
 interface ComparisonMetricDelta {
   key: string;
@@ -332,66 +338,59 @@ export function ModelEvaluationSection() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-blue-600">
-              Model Quality &amp; Benchmarks
-            </span>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Model Quality & Benchmarks"
+        title="Model Evaluation Suite"
+        subline="Benchmark model faithfulness, factual consistency, response latency, and compare fine-tuned models against base baselines."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void fetchData()}
+              disabled={loading}
+              className="inline-flex h-9 items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3.5 text-xs font-semibold text-oz-ink hover:bg-oz-stone disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+              <span>Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCompareModal(true)}
+              disabled={!comparisonEnabled}
+              title={
+                !comparisonEnabled
+                  ? 'Enable COMPARISON_EVAL_ENABLED=true to run side-by-side model comparisons.'
+                  : 'Compare a base model and fine-tuned model on the same dataset split'
+              }
+              className={cn(
+                'inline-flex h-9 items-center gap-1.5 rounded-none border px-3.5 text-xs font-semibold',
+                comparisonEnabled
+                  ? 'border-oz-ink bg-oz-stone text-oz-ink hover:bg-oz-lime cursor-pointer'
+                  : 'border-oz-line bg-oz-mist text-oz-muted cursor-not-allowed'
+              )}
+            >
+              {comparisonEnabled ? <GitCompare className="size-3.5" /> : <Lock className="size-3.5" />}
+              <span>Compare Models</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowModal(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-none bg-oz-ink px-4 text-xs font-semibold text-oz-lime hover:bg-oz-indigo hover:text-oz-white cursor-pointer transition-colors"
+            >
+              <Plus className="size-3.5" />
+              <span>Launch Evaluation Run</span>
+            </button>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-oz-ink">
-            Model Evaluation Suite
-          </h1>
-          <p className="mt-1 text-xs text-oz-muted">
-            Benchmark model faithfulness, factual consistency, response latency, and compare fine-tuned models against base baselines.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => void fetchData()}
-            disabled={loading}
-            className="inline-flex h-9 items-center gap-1.5 rounded-none border border-oz-line bg-white px-3.5 text-xs font-medium text-oz-ink hover:bg-neutral-50 disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-            <span>Refresh</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowCompareModal(true)}
-            disabled={!comparisonEnabled}
-            title={
-              !comparisonEnabled
-                ? 'Enable COMPARISON_EVAL_ENABLED=true to run side-by-side model comparisons.'
-                : 'Compare a base model and fine-tuned model on the same dataset split'
-            }
-            className={cn(
-              'inline-flex h-9 items-center gap-1.5 rounded-none border px-3.5 text-xs font-medium',
-              comparisonEnabled
-                ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 cursor-pointer'
-                : 'border-oz-line bg-neutral-100 text-oz-muted cursor-not-allowed'
-            )}
-          >
-            {comparisonEnabled ? <GitCompare className="size-3.5" /> : <Lock className="size-3.5" />}
-            <span>Compare Models</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowModal(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-none bg-oz-ink px-4 text-xs font-medium text-white hover:opacity-90 cursor-pointer"
-          >
-            <Plus className="size-3.5" />
-            <span>Launch Evaluation Run</span>
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Regression Warning Banner */}
       {regressedRuns.length > 0 && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-none border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900"
+          className="flex items-start gap-3 rounded-none border border-rose-300 border-l-4 border-l-rose-600 bg-rose-50 px-4 py-3 text-xs text-rose-900"
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" />
           <div>
@@ -410,291 +409,283 @@ export function ModelEvaluationSection() {
       )}
 
       {error && (
-        <div className="rounded-none border border-red-200 bg-red-50 p-4 text-xs text-red-900">
+        <div className="rounded-none border border-rose-300 bg-rose-50 p-4 text-xs text-rose-900">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-none border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
+        <div className="rounded-none border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-900">
           {notice}
         </div>
       )}
 
-      {/* KPI Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-none border border-oz-line bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-oz-muted">Total Evaluation Runs</span>
-            <BarChart2 className="size-4 text-blue-600" />
-          </div>
-          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-oz-ink">
-            {runs.length}
-          </div>
-          <p className="mt-1 text-[11px] text-oz-muted">
-            {runs.filter((r) => r.status === 'completed').length} completed ·{' '}
-            {runs.filter((r) => r.runType === 'compare').length} comparisons
-          </p>
-        </div>
-
-        <div className="rounded-none border border-oz-line bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-oz-muted">Average Faithfulness</span>
-            <CheckCircle2 className="size-4 text-emerald-600" />
-          </div>
-          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-emerald-700">
-            {avgFaithfulnessPct}
-          </div>
-          <p className="mt-1 text-[11px] text-oz-muted">
-            {runs.length > 0 ? 'Factual accuracy across completed runs' : 'No completed evaluation runs yet'}
-          </p>
-        </div>
-
-        <div className="rounded-none border border-oz-line bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-oz-muted">Average Latency</span>
-            <Clock className="size-4 text-purple-600" />
-          </div>
-          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-oz-ink">
-            {avgLatencyLabel}
-          </div>
-          <p className="mt-1 text-[11px] text-oz-muted">
-            {runs.length > 0 ? 'Round-trip prompt and generation time' : 'No latency samples recorded yet'}
-          </p>
-        </div>
-
-        <div className="rounded-none border border-oz-line bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-oz-muted">Model Recommendations</span>
-            <Sparkles className="size-4 text-amber-500" />
-          </div>
-          <div className="mt-3 font-mono text-2xl font-bold tabular-nums text-oz-ink">
-            {recommendations.length}
-          </div>
-          <p className="mt-1 text-[11px] text-oz-muted">Optimization opportunities identified</p>
-        </div>
+      {/* Paired Hero Stats */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          variant="lime"
+          label="Average Faithfulness"
+          value={avgFaithfulnessPct}
+          tickerValue={
+            faithfulnessSamples.length > 0
+              ? faithfulnessSamples.reduce((a, b) => a + b, 0) / faithfulnessSamples.length
+              : undefined
+          }
+          tickerDecimals={1}
+          tickerSuffix="%"
+          detail={runs.length > 0 ? 'Factual accuracy across completed runs' : 'No completed evaluation runs yet'}
+          icon={CheckCircle2}
+        />
+        <StatCard
+          variant="hero"
+          label="Total Evaluation Runs"
+          value={String(runs.length)}
+          tickerValue={runs.length}
+          detail={`${runs.filter((r) => r.status === 'completed').length} completed · ${runs.filter((r) => r.runType === 'compare').length} comparisons`}
+          icon={BarChart2}
+        />
+        <StatCard
+          label="Average Latency"
+          value={avgLatencyLabel}
+          tickerValue={
+            latencySamples.length > 0
+              ? latencySamples.reduce((a, b) => a + b, 0) / latencySamples.length
+              : undefined
+          }
+          tickerSuffix=" ms"
+          detail={runs.length > 0 ? 'Round-trip prompt and generation time' : 'No latency samples recorded yet'}
+          icon={Clock}
+        />
+        <StatCard
+          variant="stone"
+          label="Model Recommendations"
+          value={String(recommendations.length)}
+          tickerValue={recommendations.length}
+          detail="Optimization opportunities identified"
+          icon={Sparkles}
+        />
       </div>
 
       {/* Side-by-Side Comparison Delta Table */}
       {activeComparisonRun?.comparisonReport && (
-        <div className="rounded-none border border-oz-line bg-white shadow-sm overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-oz-line px-6 py-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <GitCompare className="size-4 text-blue-600" />
-                <h2 className="text-sm font-bold text-oz-ink">
-                  Side-by-Side Delta: {activeComparisonRun.comparisonReport.baseModelName} vs{' '}
-                  {activeComparisonRun.comparisonReport.tunedModelName}
-                </h2>
-                <span
-                  className={cn(
-                    'rounded px-2 py-0.5 font-mono text-[10px] font-semibold uppercase',
-                    activeComparisonRun.comparisonReport.regressionDetected
-                      ? 'bg-rose-100 text-rose-700'
-                      : activeComparisonRun.comparisonReport.overallStatus === 'improved'
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-neutral-100 text-oz-muted'
-                  )}
-                >
-                  {activeComparisonRun.comparisonReport.overallStatus}
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs text-oz-muted">
-                Split: <span className="font-mono">{activeComparisonRun.comparisonReport.datasetSplit}</span> ·{' '}
-                {activeComparisonRun.comparisonReport.evaluatedRecords} records · Regression threshold:{' '}
-                <span className="font-mono">{activeComparisonRun.comparisonReport.regressionThresholdPct}%</span>
-              </p>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-oz-line bg-oz-mist text-oz-muted">
-                <tr>
-                  <th className="px-6 py-2.5 font-semibold">Metric</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Base Model</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Tuned Model</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Delta</th>
-                  <th className="px-6 py-2.5 font-semibold text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-oz-line">
-                {activeComparisonRun.comparisonReport.metrics.map((m) => (
-                  <tr key={m.key}>
-                    <td className="px-6 py-3 font-medium text-oz-ink">{m.label}</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-oz-muted">
-                      {m.baseValue.toFixed(1)}%
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-oz-ink">
-                      {m.tunedValue.toFixed(1)}%
-                    </td>
-                    <td
-                      className={cn(
-                        'px-4 py-3 text-right font-mono font-semibold tabular-nums',
-                        m.regressed
-                          ? 'text-rose-700'
-                          : m.delta > 0
-                            ? 'text-emerald-700'
-                            : 'text-oz-muted'
-                      )}
-                    >
-                      {m.delta > 0 ? `+${m.delta.toFixed(1)}` : m.delta.toFixed(1)}%
-                    </td>
-                    <td className="px-6 py-3 text-right">
-                      <span
-                        className={cn(
-                          'rounded px-2 py-0.5 font-mono text-[10px] font-semibold uppercase',
-                          m.regressed
-                            ? 'bg-rose-100 text-rose-700'
-                            : 'bg-emerald-50 text-emerald-700'
-                        )}
-                      >
-                        {m.regressed ? 'regressed' : 'pass'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Evaluation Runs Table */}
-      <div className="rounded-none border border-oz-line bg-white shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between border-b border-oz-line px-6 py-4">
-          <div>
-            <h2 className="text-sm font-bold text-oz-ink">Evaluation Runs History</h2>
-            <p className="text-xs text-oz-muted">
-              Full logs of single benchmarks and side-by-side comparison evaluations.
-            </p>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
+        <DataTable
+          eyebrow="Comparison delta"
+          title={
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <GitCompare className="size-4 text-oz-indigo" />
+              <span>
+                Side-by-Side Delta: {activeComparisonRun.comparisonReport.baseModelName} vs{' '}
+                {activeComparisonRun.comparisonReport.tunedModelName}
+              </span>
+              <span
+                className={cn(
+                  'rounded-none border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase',
+                  activeComparisonRun.comparisonReport.regressionDetected
+                    ? 'border-rose-300 bg-rose-50 text-rose-800'
+                    : activeComparisonRun.comparisonReport.overallStatus === 'improved'
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                      : 'border-oz-line bg-oz-mist text-oz-muted'
+                )}
+              >
+                {activeComparisonRun.comparisonReport.overallStatus}
+              </span>
+            </span>
+          }
+          toolbar={
+            <span className="font-mono text-[11px] text-oz-muted">
+              Split: {activeComparisonRun.comparisonReport.datasetSplit} ·{' '}
+              {activeComparisonRun.comparisonReport.evaluatedRecords} records · threshold{' '}
+              {activeComparisonRun.comparisonReport.regressionThresholdPct}%
+            </span>
+          }
+          className="border-oz-ink"
+        >
           <table className="w-full text-left text-xs">
             <thead className="border-b border-oz-line bg-oz-mist text-oz-muted">
               <tr>
-                <th className="px-6 py-3 font-semibold">Run Name</th>
-                <th className="px-4 py-3 font-semibold">Type</th>
-                <th className="px-4 py-3 font-semibold">Model</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold text-right">Faithfulness</th>
-                <th className="px-4 py-3 font-semibold text-right">Relevance</th>
-                <th className="px-4 py-3 font-semibold text-right">Avg Latency</th>
-                <th className="px-6 py-3 font-semibold text-right">Date</th>
+                <th className="px-6 py-2.5 font-semibold">Metric</th>
+                <th className="px-4 py-2.5 font-semibold text-right">Base Model</th>
+                <th className="px-4 py-2.5 font-semibold text-right">Tuned Model</th>
+                <th className="px-4 py-2.5 font-semibold text-right">Delta</th>
+                <th className="px-6 py-2.5 font-semibold text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-oz-line">
-              {runs.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-oz-muted">
-                    <BarChart2 className="mx-auto size-8 text-oz-muted mb-2" />
-                    <p className="font-semibold text-xs text-oz-ink">No evaluation runs yet</p>
-                    <p className="mt-1 text-[11px]">
-                      Run your first eval to measure how accurate your model is.
-                    </p>
+              {activeComparisonRun.comparisonReport.metrics.map((m) => (
+                <tr key={m.key}>
+                  <td className="px-6 py-3 font-medium text-oz-ink">{m.label}</td>
+                  <td className="px-4 py-3 text-right font-mono tabular-nums text-oz-muted">
+                    {m.baseValue.toFixed(1)}%
                   </td>
-                </tr>
-              ) : (
-                runs.map((run) => {
-                  const faith = getRunFaithfulnessPct(run);
-                  const rel = getRunRelevancePct(run);
-                  const lat = getRunLatencyMs(run);
-                  const isCompare = run.runType === 'compare';
-                  return (
-                    <tr
-                      key={run.runId}
-                      onClick={() => {
-                        if (isCompare && run.comparisonReport) {
-                          setSelectedComparisonRunId(run.runId);
-                        }
-                      }}
+                  <td className="px-4 py-3 text-right font-mono tabular-nums text-oz-ink">
+                    {m.tunedValue.toFixed(1)}%
+                  </td>
+                  <td
+                    className={cn(
+                      'px-4 py-3 text-right font-mono font-semibold tabular-nums',
+                      m.regressed
+                        ? 'text-rose-700'
+                        : m.delta > 0
+                          ? 'text-emerald-700'
+                          : 'text-oz-muted'
+                    )}
+                  >
+                    {m.delta > 0 ? `+${m.delta.toFixed(1)}` : m.delta.toFixed(1)}%
+                  </td>
+                  <td className="px-6 py-3 text-right">
+                    <span
                       className={cn(
-                        'transition-colors',
-                        isCompare && run.comparisonReport
-                          ? 'hover:bg-blue-50/40 cursor-pointer'
-                          : 'hover:bg-neutral-50/60'
+                        'rounded-none border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase',
+                        m.regressed
+                          ? 'border-rose-300 bg-rose-50 text-rose-800'
+                          : 'border-emerald-300 bg-emerald-50 text-emerald-800'
                       )}
                     >
-                      <td className="px-6 py-3.5 font-medium text-oz-ink">
-                        {run.name}
-                        <span className="block font-mono text-[10px] text-oz-muted">{run.runId}</span>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={cn(
-                            'rounded px-1.5 py-0.5 font-mono text-[10px] uppercase',
-                            isCompare
-                              ? run.regressionDetected
-                                ? 'bg-rose-100 text-rose-700'
-                                : 'bg-blue-100 text-blue-700'
-                              : 'bg-neutral-100 text-oz-muted'
-                          )}
-                        >
-                          {isCompare ? (run.regressionDetected ? 'compare · regressed' : 'compare') : 'single'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-xs text-oz-muted">
-                        {run.modelName || run.modelId}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
-                            run.status === 'completed'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : run.status === 'running'
-                                ? 'bg-blue-50 text-blue-700'
-                                : run.status === 'failed'
-                                  ? 'bg-red-50 text-red-700'
-                                  : 'bg-neutral-100 text-oz-muted'
-                          )}
-                        >
-                          {run.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-emerald-700">
-                        {faith !== null ? `${faith.toFixed(1)}%` : '—'}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-oz-ink">
-                        {rel !== null ? `${rel.toFixed(1)}%` : '—'}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-oz-muted">
-                        {lat !== null ? `${lat.toFixed(0)} ms` : '—'}
-                      </td>
-                      <td className="px-6 py-3.5 text-right font-mono text-oz-muted">
-                        {new Date(run.createdAt).toLocaleDateString()}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
+                      {m.regressed ? 'regressed' : 'pass'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
-        </div>
-      </div>
+        </DataTable>
+      )}
+
+      {/* Evaluation Runs Table */}
+      <DataTable
+        eyebrow="Benchmark log"
+        title="Evaluation Runs History"
+        count={runs.length}
+        toolbar={
+          <span className="text-xs text-oz-muted">
+            Single benchmarks and side-by-side comparison evaluations.
+          </span>
+        }
+        className="border-oz-ink"
+      >
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-oz-line bg-oz-mist text-oz-muted">
+            <tr>
+              <th className="px-6 py-3 font-semibold">Run Name</th>
+              <th className="px-4 py-3 font-semibold">Type</th>
+              <th className="px-4 py-3 font-semibold">Model</th>
+              <th className="px-4 py-3 font-semibold">Status</th>
+              <th className="px-4 py-3 font-semibold text-right">Faithfulness</th>
+              <th className="px-4 py-3 font-semibold text-right">Relevance</th>
+              <th className="px-4 py-3 font-semibold text-right">Avg Latency</th>
+              <th className="px-6 py-3 font-semibold text-right">Date</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-oz-line">
+            {runs.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="p-0">
+                  <EmptyState
+                    icon={BarChart2}
+                    title="No evaluation runs yet"
+                    description="Run your first eval to measure how accurate your model is."
+                    className="border-0"
+                  />
+                </td>
+              </tr>
+            ) : (
+              runs.map((run) => {
+                const faith = getRunFaithfulnessPct(run);
+                const rel = getRunRelevancePct(run);
+                const lat = getRunLatencyMs(run);
+                const isCompare = run.runType === 'compare';
+                return (
+                  <tr
+                    key={run.runId}
+                    onClick={() => {
+                      if (isCompare && run.comparisonReport) {
+                        setSelectedComparisonRunId(run.runId);
+                      }
+                    }}
+                    className={cn(
+                      'transition-colors',
+                      isCompare && run.comparisonReport
+                        ? 'hover:bg-blue-50/40 cursor-pointer'
+                        : 'hover:bg-neutral-50/60'
+                    )}
+                  >
+                    <td className="px-6 py-3.5 font-medium text-oz-ink">
+                      {run.name}
+                      <span className="block font-mono text-[10px] text-oz-muted">{run.runId}</span>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span
+                        className={cn(
+                          'rounded-none border px-1.5 py-0.5 font-mono text-[10px] uppercase',
+                          isCompare
+                            ? run.regressionDetected
+                              ? 'border-rose-300 bg-rose-50 text-rose-800'
+                              : 'border-oz-indigo bg-oz-stone text-oz-indigo'
+                            : 'border-oz-line bg-oz-mist text-oz-muted'
+                        )}
+                      >
+                        {isCompare ? (run.regressionDetected ? 'compare · regressed' : 'compare') : 'single'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-oz-muted">
+                      {run.modelName || run.modelId}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-none border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
+                          run.status === 'completed'
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                            : run.status === 'running'
+                              ? 'border-oz-indigo bg-oz-stone text-oz-indigo'
+                              : run.status === 'failed'
+                                ? 'border-rose-300 bg-rose-50 text-rose-800'
+                                : 'border-oz-line bg-oz-mist text-oz-muted'
+                        )}
+                      >
+                        {run.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-emerald-700">
+                      {faith !== null ? `${faith.toFixed(1)}%` : '—'}
+                    </td>
+                    <td className="px-4 py-3.5 text-right font-mono tabular-nums text-oz-ink">
+                      {rel !== null ? `${rel.toFixed(1)}%` : '—'}
+                    </td>
+                    <td className="px-4 py-3.5 text-right font-mono tabular-nums text-oz-muted">
+                      {lat !== null ? `${lat.toFixed(0)} ms` : '—'}
+                    </td>
+                    <td className="px-6 py-3.5 text-right font-mono text-oz-muted">
+                      {new Date(run.createdAt).toLocaleDateString()}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </DataTable>
 
       {/* Model Recommendations Section */}
       {recommendations.length > 0 && (
-        <div className="rounded-none border border-oz-line bg-white p-6 shadow-sm">
+        <div className="rounded-none border border-oz-ink bg-oz-white p-6">
           <div className="flex items-center gap-2 border-b border-oz-line pb-4">
-            <Sparkles className="size-4 text-amber-500" />
+            <Sparkles className="size-4 text-oz-indigo" />
             <h2 className="text-sm font-bold text-oz-ink">Automated Model Recommendations</h2>
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {recommendations.map((rec) => (
               <div
                 key={rec.recommendationId || rec.id}
-                className="rounded-none border border-oz-line bg-oz-mist p-4 flex flex-col justify-between"
+                className="rounded-none border border-oz-ink border-l-4 border-l-oz-indigo bg-oz-stone p-4 flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase font-bold text-blue-600">{rec.category}</span>
+                    <span className="font-mono text-[10px] uppercase font-bold text-oz-indigo">{rec.category}</span>
                     {rec.impact && (
                       <span
                         className={cn(
                           'text-[10px] font-semibold uppercase',
-                          rec.impact === 'high' ? 'text-red-700' : 'text-amber-700'
+                          rec.impact === 'high' ? 'text-rose-700' : 'text-amber-700'
                         )}
                       >
                         {rec.impact} impact
@@ -717,8 +708,8 @@ export function ModelEvaluationSection() {
 
       {/* Compare Models Modal */}
       {showCompareModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-none border border-oz-line bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink/60 p-4">
+          <div className="w-full max-w-md rounded-none border border-oz-ink bg-oz-white p-6">
             <h3 className="text-lg font-bold text-oz-ink">Compare Models</h3>
             <p className="mt-1 text-xs text-oz-muted">
               Run a side-by-side evaluation comparing a base model against a fine-tuned model on the same dataset split.
@@ -838,8 +829,8 @@ export function ModelEvaluationSection() {
 
       {/* Launch Evaluation Run Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-none border border-oz-line bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink/60 p-4">
+          <div className="w-full max-w-md rounded-none border border-oz-ink bg-oz-white p-6">
             <h3 className="text-lg font-bold text-oz-ink">Launch Evaluation Run</h3>
             <p className="mt-1 text-xs text-oz-muted">
               Benchmark a model against a curated or synthetic evaluation dataset.

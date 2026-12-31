@@ -22,6 +22,13 @@ import {
   YAxis,
 } from 'recharts';
 import { apiRequest } from '@/src/lib/apiClient';
+import {
+  BentoGrid,
+  PageHero,
+  SectionBand,
+  SignatureCard,
+  StatStrip,
+} from '@/src/components/shared/page';
 
 interface AssetCheckResult {
   path: string;
@@ -195,80 +202,90 @@ export function AiDiscoverySection() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
-            AI Discovery Layer
-          </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Verifiable machine-readable docs, crawler accessibility, MCP schema health, and factual AI comprehension scoring.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={loading || evaluating}
-            onClick={() => void runEvaluation(false)}
-            className="inline-flex items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`size-3.5 ${loading || evaluating ? 'animate-spin' : ''}`} />
-            Run &amp; Record Audit
-          </button>
-          <button
-            type="button"
-            disabled={loading || evaluating}
-            onClick={() => void runEvaluation(true)}
-            className="inline-flex items-center gap-1.5 rounded-none bg-brand-accent px-4 py-2 text-xs font-medium text-white hover:bg-brand-accent/90 disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            <Sparkles className={`size-3.5 ${evaluating ? 'animate-pulse' : ''}`} />
-            {evaluating ? 'Evaluating...' : 'Run Live Gemini Eval'}
-          </button>
-        </div>
-      </div>
+      <PageHero
+        compact
+        variant="ink"
+        eyebrow="Machine Readability"
+        title="AI Discovery Layer"
+        subline="Verifiable machine-readable docs, crawler accessibility, MCP schema health, and factual AI comprehension scoring."
+        actions={
+          <>
+            <button
+              type="button"
+              disabled={loading || evaluating}
+              onClick={() => void runEvaluation(false)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-white/30 bg-transparent px-3.5 py-2 text-xs font-semibold text-oz-white hover:border-oz-white hover:bg-oz-white/10 disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`size-3.5 ${loading || evaluating ? 'animate-spin' : ''}`} />
+              Run &amp; Record Audit
+            </button>
+            <button
+              type="button"
+              disabled={loading || evaluating}
+              onClick={() => void runEvaluation(true)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-lime bg-oz-lime px-4 py-2 text-xs font-semibold text-oz-ink hover:bg-oz-white hover:border-oz-white disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <Sparkles className={`size-3.5 ${evaluating ? 'animate-pulse' : ''}`} />
+              {evaluating ? 'Evaluating...' : 'Run Live Gemini Eval'}
+            </button>
+          </>
+        }
+      />
 
       {error && (
-        <div className="rounded-none border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive">
+        <div className="rounded-none border border-red-300 bg-red-50 p-4 text-xs text-red-900">
           {error}
         </div>
       )}
 
-      {/* KPI Strip */}
+      {/* Asymmetric Score Bento */}
       {data && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            { label: 'Overall Score', value: data.scores.overall },
-            { label: 'Crawlability', value: data.scores.crawlability },
-            { label: 'Documentation', value: data.scores.documentation },
-            { label: 'MCP Compat.', value: data.scores.mcpCompatibility },
-            { label: 'API Discovery', value: data.scores.apiDiscoverability },
-            { label: 'AI Comprehension', value: data.scores.aiComprehension },
-          ].map((kpi) => (
-            <div key={kpi.label} className="rounded-none border border-border bg-card p-4">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                {kpi.label}
-              </div>
-              <div className={`mt-2 font-mono text-2xl font-bold tabular-nums ${scoreTone(kpi.value)}`}>
-                {kpi.value}
-                <span className="text-xs font-normal text-muted-foreground">/100</span>
-              </div>
-            </div>
-          ))}
-        </div>
+        <BentoGrid columns={12}>
+          <div className="lg:col-span-4">
+            <SignatureCard
+              accent="lime"
+              eyebrow="Composite Score"
+              label="Overall Discovery Readiness"
+              value={`${data.scores.overall}/100`}
+              detail={`Primary comprehension score: ${data.comprehension.primaryScore}/100 across ${data.comprehension.questionCount} grounded questions`}
+              icon={Globe}
+            />
+          </div>
+          <div className="lg:col-span-8 flex flex-col gap-3">
+            <StatStrip
+              compact
+              variant="light"
+              stats={[
+                { label: 'Crawlability', value: `${data.scores.crawlability}`, detail: 'robots.txt & HTML head' },
+                { label: 'Documentation', value: `${data.scores.documentation}`, detail: 'llms.txt & guides' },
+                { label: 'MCP Compat.', value: `${data.scores.mcpCompatibility}`, detail: `${data.mcp.validToolsCount}/${data.mcp.toolsCount} valid tools` },
+              ]}
+            />
+            <StatStrip
+              compact
+              variant="stone"
+              stats={[
+                { label: 'API Discovery', value: `${data.scores.apiDiscoverability}`, detail: 'OpenAPI & discovery links' },
+                { label: 'AI Comprehension', value: `${data.scores.aiComprehension}`, detail: 'Factual answer grading', accent: true },
+              ]}
+            />
+          </div>
+        </BentoGrid>
       )}
 
       {/* Historical Trend */}
       {data && chartData.length > 0 && (
-        <div className="rounded-none border border-border bg-card p-5">
-          <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="size-4 text-brand-accent" />
-              <h3 className="text-sm font-semibold text-foreground">Historical Discovery Trend</h3>
-            </div>
-            <span className="font-mono text-[11px] text-muted-foreground">
+        <SectionBand
+          compact
+          surface="white"
+          eyebrow="Trend"
+          title="Historical Discovery Trend"
+          actions={
+            <span className="font-mono text-[11px] text-oz-muted">
               {data.history.length} recorded snapshot{data.history.length === 1 ? '' : 's'}
             </span>
-          </div>
+          }
+        >
           <div className="h-52 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
@@ -283,12 +300,12 @@ export function AiDiscoverySection() {
                   }}
                 />
                 <Bar dataKey="Overall" fill="var(--color-oz-indigo)" radius={[0, 0, 0, 0]} />
-                <Bar dataKey="Comprehension" fill="#059669" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="Comprehension" fill="var(--color-success)" radius={[0, 0, 0, 0]} />
                 <Bar dataKey="Crawlability" fill="var(--color-oz-ink)" radius={[0, 0, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </SectionBand>
       )}
 
       {/* Machine-Readable Assets Matrix */}
@@ -296,7 +313,7 @@ export function AiDiscoverySection() {
         <div className="overflow-hidden rounded-none border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border bg-muted/30 px-5 py-3.5">
             <div className="flex items-center gap-2">
-              <FileText className="size-4 text-brand-accent" />
+              <FileText className="size-4 text-oz-indigo" />
               <h3 className="text-sm font-semibold text-foreground">Machine-Readable Discovery Assets</h3>
             </div>
             <span className="font-mono text-[11px] text-muted-foreground">
@@ -342,7 +359,7 @@ export function AiDiscoverySection() {
                         href={asset.path}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-brand-accent hover:underline"
+                        className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-oz-indigo hover:underline"
                       >
                         Open <ExternalLink className="size-3" />
                       </a>
@@ -360,7 +377,7 @@ export function AiDiscoverySection() {
         <div className="overflow-hidden rounded-none border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border bg-muted/30 px-5 py-3.5">
             <div className="flex items-center gap-2">
-              <Globe className="size-4 text-brand-accent" />
+              <Globe className="size-4 text-oz-indigo" />
               <h3 className="text-sm font-semibold text-foreground">Public Page Crawlability &amp; Structured Metadata</h3>
             </div>
             <span className="font-mono text-[11px] text-muted-foreground">robots.txt + HTML head audit</span>
@@ -406,7 +423,7 @@ export function AiDiscoverySection() {
         <div className="overflow-hidden rounded-none border border-border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-5 py-3.5">
             <div className="flex items-center gap-2">
-              <Bot className="size-4 text-brand-accent" />
+              <Bot className="size-4 text-oz-indigo" />
               <h3 className="text-sm font-semibold text-foreground">MCP Compatibility &amp; Tool Schema Validator</h3>
             </div>
             <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
@@ -473,7 +490,7 @@ export function AiDiscoverySection() {
                 onClick={() => setActiveEvalIdx(idx)}
                 className={`rounded-none border p-4 text-left transition-colors cursor-pointer ${
                   idx === activeEvalIdx
-                    ? 'border-brand-accent bg-brand-accent/5'
+                    ? 'border-oz-indigo bg-oz-stone'
                     : 'border-border bg-background hover:bg-muted/30'
                 }`}
               >

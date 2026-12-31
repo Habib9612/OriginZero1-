@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
+import { ConnectorCard, EmptyState, PageHero, SectionBand, StatCard } from '@/src/components/shared/page';
 
 type ConnectorCategory =
   | 'cloud_storage'
@@ -429,49 +430,83 @@ export function ConnectorsSection() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">Universal Connectors</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Connect external apps, repositories, and databases directly into the Raw Vault, Extraction, Knowledge Spaces, and Hybrid Retrieval pipeline.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadAll()}
-            className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50"
-          >
-            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowAdd((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Connector
-          </button>
-        </div>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Ingestion · External Sources"
+        title="Universal Connectors"
+        subline="Connect external apps, repositories, and databases directly into the Raw Vault, Extraction, Knowledge Spaces, and Hybrid Retrieval pipeline."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => void loadAll()}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3.5 text-xs font-semibold text-oz-ink transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAdd((v) => !v)}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-none border border-oz-ink bg-oz-ink px-4 text-xs font-semibold text-oz-lime transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Connector
+            </button>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Configured"
+          value={String(connectors.length)}
+          tickerValue={connectors.length}
+          detail="Active + paused sync sources"
+          icon={Plug}
+        />
+        <StatCard
+          variant="lime"
+          label="Connected"
+          value={String(connectors.filter((c) => c.status === 'connected').length)}
+          tickerValue={connectors.filter((c) => c.status === 'connected').length}
+          detail="Verified live connections"
+          icon={CheckCircle2}
+        />
+        <StatCard
+          label="Catalog Available"
+          value={String(implementedCatalog.length)}
+          tickerValue={implementedCatalog.length}
+          detail="Ready to configure"
+          icon={Database}
+        />
+        <StatCard
+          variant={deadLetterJobs.length > 0 ? 'ink' : 'stone'}
+          label="Dead-Letter Jobs"
+          value={String(deadLetterJobs.length)}
+          tickerValue={deadLetterJobs.length}
+          detail={deadLetterJobs.length === 0 ? 'All sync retries healthy' : 'Requires inspection'}
+          icon={ShieldAlert}
+        />
       </div>
 
       {error && (
-        <div className="flex items-start gap-2 rounded-none border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+        <div className="flex items-start gap-2 rounded-none border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs text-red-900">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div className="flex items-start gap-2 rounded-none border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+        <div className="flex items-start gap-2 rounded-none border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
           <span>{notice}</span>
         </div>
       )}
 
       {deadLetterJobs.length > 0 && (
-        <div className="flex items-start gap-2 rounded-none border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+        <div className="flex items-start gap-2 rounded-none border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
           <span>
             {deadLetterJobs.length} sync job{deadLetterJobs.length === 1 ? '' : 's'} moved to dead-letter queue after exhausting retries.
           </span>
@@ -480,7 +515,7 @@ export function ConnectorsSection() {
 
       {/* Add Connector Form */}
       {showAdd && selectedManifest && (
-        <form onSubmit={handleCreate} className="space-y-4 rounded-none border border-border bg-oz-mist p-5">
+        <form onSubmit={handleCreate} className="space-y-4 rounded-none border border-oz-ink bg-oz-stone p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">Configure {selectedManifest.displayName}</h2>
             <button type="button" onClick={() => setShowAdd(false)} className="text-xs text-muted-foreground hover:text-foreground">
@@ -721,25 +756,31 @@ export function ConnectorsSection() {
       )}
 
       {/* Configured Connectors */}
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-foreground">Configured Connections ({connectors.length})</h2>
+      <SectionBand
+        surface="white"
+        eyebrow="Active syncs"
+        title={`Configured Connections (${connectors.length})`}
+        className="border-oz-ink"
+      >
         {connectors.length === 0 ? (
-          <div className="rounded-none border border-dashed border-border bg-oz-mist p-6 text-center text-xs text-muted-foreground">
-            No connectors configured yet. Select a provider from the catalog below to connect a source.
-          </div>
+          <EmptyState
+            icon={Plug}
+            title="No connectors configured yet"
+            description="No connectors configured yet. Select a provider from the catalog below to connect a source."
+          />
         ) : (
           <div className="grid gap-3">
             {connectors.map((c) => (
-              <div key={c.connectorId} className="rounded-none border border-border bg-white p-4">
+              <div key={c.connectorId} className="rounded-none border border-oz-ink bg-oz-white p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Plug className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm font-semibold text-foreground">{c.displayName}</span>
-                      <span className={cn('rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase', statusBadge(c.status))}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Plug className="h-4 w-4 text-oz-indigo" />
+                      <span className="text-sm font-semibold text-oz-ink">{c.displayName}</span>
+                      <span className={cn('rounded-none border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase', statusBadge(c.status))}>
                         {c.status}
                       </span>
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                      <span className="rounded-none border border-oz-line bg-oz-mist px-1.5 py-0.5 font-mono text-[10px] text-oz-muted">
                         {c.provider}
                       </span>
                     </div>
@@ -882,12 +923,14 @@ export function ConnectorsSection() {
             ))}
           </div>
         )}
-      </div>
+      </SectionBand>
 
       {/* Multi-Category Catalog */}
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-foreground">Connector Catalog</h2>
+      <SectionBand
+        surface="stone"
+        eyebrow="Provider directory"
+        title="Connector Catalog"
+        actions={
           <div className="flex flex-wrap items-center gap-1.5">
             {(Object.keys(CATEGORY_LABELS) as Array<ConnectorCategory | 'all'>).map((cat) => (
               <button
@@ -895,17 +938,18 @@ export function ConnectorsSection() {
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
                 className={cn(
-                  'rounded-none border px-2.5 py-1 text-[11px] font-medium',
+                  'cursor-pointer rounded-none border px-2.5 py-1 text-[11px] font-semibold transition-colors',
                   categoryFilter === cat
-                    ? 'border-foreground bg-foreground text-white'
-                    : 'border-border bg-white text-muted-foreground hover:text-foreground'
+                    ? 'border-oz-ink bg-oz-ink text-oz-lime'
+                    : 'border-oz-line bg-oz-white text-oz-muted hover:border-oz-ink hover:text-oz-ink'
                 )}
               >
                 {CATEGORY_LABELS[cat]}
               </button>
             ))}
           </div>
-        </div>
+        }
+      >
 
         <div className="space-y-5">
           {visibleCategories.map((cat) => {
@@ -935,65 +979,46 @@ export function ConnectorsSection() {
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {items.map((item) => (
-                      <div
-                        key={item.provider}
-                        data-testid={`connector-card-${item.provider}`}
-                        className={cn(
-                          'flex flex-col justify-between rounded-none border p-4',
-                          item.implemented ? 'border-border bg-white' : 'border-dashed border-border bg-oz-mist'
-                        )}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              {item.category === 'databases' ? (
-                                <Database className="h-4 w-4 text-muted-foreground" />
-                              ) : (
-                                <Search className="h-4 w-4 text-muted-foreground" />
-                              )}
-                              <span className="text-sm font-semibold text-foreground">{item.displayName}</span>
-                            </div>
-                            <span
-                              className={cn(
-                                'rounded px-1.5 py-0.5 font-mono text-[10px] uppercase',
-                                item.implemented ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'
-                              )}
-                            >
-                              {item.implemented ? 'Available' : item.featureFlag ? 'Flag Gated' : 'Planned'}
-                            </span>
-                          </div>
-                          <p className="mt-2 text-xs text-muted-foreground">{item.description}</p>
-                          <div className="mt-3 flex flex-wrap gap-1.5">
+                      <div key={item.provider} data-testid={`connector-card-${item.provider}`} className="h-full">
+                        <ConnectorCard
+                          icon={item.category === 'databases' ? Database : Search}
+                          name={item.displayName}
+                          meta={CATEGORY_LABELS[item.category]}
+                          description={item.description}
+                          statusLabel={item.implemented ? 'Available' : item.featureFlag ? 'Flag Gated' : 'Planned'}
+                          statusTone={item.implemented ? 'connected' : item.featureFlag ? 'warning' : 'idle'}
+                          className={!item.implemented ? 'border-dashed bg-oz-mist' : undefined}
+                          action={
+                            item.implemented ? (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenAddFor(item)}
+                                className="cursor-pointer rounded-none border border-oz-ink bg-oz-white px-2.5 py-1 text-[11px] font-semibold text-oz-ink hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+                              >
+                                Configure
+                              </button>
+                            ) : (
+                              <span className="font-mono text-[10px] text-oz-muted">
+                                {item.featureFlag ? `Enable ${item.featureFlag}=true` : 'Roadmap'}
+                              </span>
+                            )
+                          }
+                        >
+                          <div className="flex flex-wrap gap-1.5">
                             <span
                               data-testid={`connector-license-badge-${item.provider}`}
-                              className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-700"
+                              className="rounded-none border border-oz-line bg-oz-mist px-1.5 py-0.5 font-mono text-[10px] text-oz-ink"
                             >
                               License: {item.license ?? 'Provider Terms'}
                             </span>
                             <span
                               data-testid={`connector-ratelimit-badge-${item.provider}`}
-                              className="rounded border border-indigo-100 bg-indigo-50/70 px-1.5 py-0.5 font-mono text-[10px] text-indigo-700"
+                              className="rounded-none border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] text-oz-indigo"
                             >
                               {formatRateLimitBadge(item.rateLimitInfo)}
                             </span>
                           </div>
-                        </div>
-                        <div className="mt-4 flex items-center justify-between text-[11px]">
-                          <span className="font-mono text-muted-foreground">{CATEGORY_LABELS[item.category]}</span>
-                          {item.implemented ? (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenAddFor(item)}
-                              className="rounded-none border border-border bg-white px-2.5 py-1 font-medium text-foreground hover:bg-slate-50"
-                            >
-                              Configure
-                            </button>
-                          ) : (
-                            <span className="font-mono text-[10px] text-muted-foreground">
-                              {item.featureFlag ? `Enable ${item.featureFlag}=true` : 'Roadmap'}
-                            </span>
-                          )}
-                        </div>
+                        </ConnectorCard>
                       </div>
                     ))}
                   </div>
@@ -1002,7 +1027,7 @@ export function ConnectorsSection() {
             );
           })}
         </div>
-      </div>
+      </SectionBand>
     </div>
   );
 }

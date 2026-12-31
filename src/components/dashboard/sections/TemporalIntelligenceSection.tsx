@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
+import { EmptyState, PageHero, StatStrip } from '@/src/components/shared/page';
 
 type Severity = 'critical' | 'high' | 'medium' | 'low' | 'insignificant';
 
@@ -430,47 +431,41 @@ export function TemporalIntelligenceSection({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-            <History className="size-3.5" />
-            <span>Temporal Intelligence</span>
+      <PageHero
+        compact
+        variant="light"
+        eyebrow="Temporal Intelligence"
+        title="Historical Snapshots & Evidence-Backed Change Detection"
+        subline="Capture immutable webpage snapshots through the existing OriginZero pipeline, compare normalized versions deterministically, and inspect reproducible evidence for every change."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadAll()}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3 py-1.5 text-xs font-semibold text-oz-ink hover:bg-oz-stone cursor-pointer"
+            >
+              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+              <span>Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('monitors');
+                setShowAddMonitor(true);
+              }}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none bg-oz-ink px-3.5 py-1.5 text-xs font-semibold text-oz-lime hover:bg-oz-indigo hover:text-oz-white cursor-pointer transition-colors"
+            >
+              <Plus className="size-3.5" />
+              <span>Monitor URL</span>
+            </button>
           </div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-            Historical Snapshots &amp; Evidence-Backed Change Detection
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Capture immutable webpage snapshots through the existing OriginZero pipeline, compare
-            normalized versions deterministically, and inspect reproducible evidence for every change.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => void loadAll()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
-          >
-            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-            <span>Refresh</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('monitors');
-              setShowAddMonitor(true);
-            }}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 cursor-pointer"
-          >
-            <Plus className="size-3.5" />
-            <span>Monitor URL</span>
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Quick Capture Bar */}
       <form
         onSubmit={(e) => void handleCapture(e)}
-        className="flex flex-col gap-2 rounded-none border border-border bg-card p-3 sm:flex-row sm:items-center"
+        className="flex flex-col gap-2 rounded-none border border-oz-ink bg-oz-stone p-3 sm:flex-row sm:items-center"
       >
         <input
           type="url"
@@ -478,12 +473,12 @@ export function TemporalIntelligenceSection({
           value={captureUrl}
           onChange={(e) => setCaptureUrl(e.target.value)}
           placeholder="https://example.com/pricing — capture an immutable snapshot now"
-          className="h-9 flex-1 rounded-none border border-border bg-background px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:outline-none"
+          className="h-9 flex-1 rounded-none border border-oz-ink bg-oz-white px-3 font-mono text-xs text-oz-ink placeholder:text-oz-muted focus:border-oz-indigo focus:outline-none"
         />
         <button
           type="submit"
           disabled={capturing}
-          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-none bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-none bg-oz-ink px-4 text-xs font-semibold text-oz-lime hover:bg-oz-indigo hover:text-oz-white disabled:opacity-50 cursor-pointer whitespace-nowrap transition-colors"
         >
           {capturing ? <RefreshCw className="size-3.5 animate-spin" /> : <Camera className="size-3.5" />}
           <span>Capture Snapshot</span>
@@ -496,8 +491,8 @@ export function TemporalIntelligenceSection({
           className={cn(
             'flex items-center justify-between gap-3 rounded-none border px-4 py-2.5 text-xs',
             notice.kind === 'ok'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-              : 'border-rose-200 bg-rose-50 text-rose-900'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+              : 'border-rose-300 bg-rose-50 text-rose-900'
           )}
         >
           <span>{notice.text}</span>
@@ -513,35 +508,19 @@ export function TemporalIntelligenceSection({
       )}
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-none border border-border bg-card p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-            Monitored URLs
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold text-foreground">{monitors.length}</div>
-        </div>
-        <div className="rounded-none border border-border bg-card p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-            Snapshots
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold text-foreground">{snapshots.length}</div>
-        </div>
-        <div className="rounded-none border border-border bg-card p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-            Recorded Changes
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold text-foreground">{changes.length}</div>
-        </div>
-        <div className="rounded-none border border-border bg-card p-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-            Deduplicated Blobs
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold text-foreground">{dedupCount}</div>
-        </div>
-      </div>
+      <StatStrip
+        compact
+        variant="stone"
+        stats={[
+          { label: 'Monitored URLs', value: String(monitors.length) },
+          { label: 'Snapshots', value: String(snapshots.length) },
+          { label: 'Recorded Changes', value: String(changes.length) },
+          { label: 'Deduplicated Blobs', value: String(dedupCount) },
+        ]}
+      />
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-2">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-oz-ink pb-2">
         {[
           { id: 'monitors' as const, label: 'Monitored Websites', icon: Clock },
           { id: 'changes' as const, label: 'Change Feed & Evidence', icon: ShieldAlert },
@@ -555,10 +534,10 @@ export function TemporalIntelligenceSection({
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-none px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex items-center gap-1.5 rounded-none border px-3.5 py-2 text-xs font-semibold uppercase tracking-wide transition-colors cursor-pointer',
                 active
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                  ? 'border-oz-ink bg-oz-ink text-oz-lime'
+                  : 'border-transparent text-oz-muted hover:border-oz-line hover:text-oz-ink'
               )}
             >
               <Icon className="size-3.5" />
@@ -641,30 +620,27 @@ export function TemporalIntelligenceSection({
           )}
 
           {monitors.length === 0 ? (
-            <div className="rounded-none border border-dashed border-border bg-card p-10 text-center">
-              <Clock className="mx-auto size-6 text-muted-foreground" />
-              <div className="mt-2 text-sm font-medium text-foreground">No monitored websites yet</div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Add a URL above to capture periodic snapshots with conditional HTTP checks (ETag /
-                Last-Modified).
-              </p>
-            </div>
+            <EmptyState
+              icon={Clock}
+              title="No monitored websites yet"
+              description="Add a URL above to capture periodic snapshots with conditional HTTP checks (ETag / Last-Modified)."
+            />
           ) : (
             <div className="space-y-3">
               {monitors.map((m) => (
                 <div
                   key={m.monitorId}
-                  className="rounded-none border border-border bg-card p-4 space-y-3"
+                  className="rounded-none border border-oz-ink border-l-4 border-l-oz-indigo bg-oz-white p-4 space-y-3"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-semibold text-foreground">
+                        <span className="truncate text-sm font-semibold text-oz-ink">
                           {m.label || m.canonicalUrl}
                         </span>
                         <span
                           className={cn(
-                            'rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase',
+                            'rounded-none border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase',
                             MONITOR_STATUS_STYLES[m.status]
                           )}
                         >
@@ -748,7 +724,7 @@ export function TemporalIntelligenceSection({
                         <span
                           key={chk.checkId}
                           title={`${chk.checkedAt}${chk.errorMessage ? ` — ${chk.errorMessage}` : ''}`}
-                          className="rounded border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                          className="rounded-none border border-oz-line bg-oz-stone px-2 py-0.5 font-mono text-[10px] text-oz-muted"
                         >
                           {chk.outcome} · {chk.latencyMs}ms
                         </span>
@@ -783,13 +759,11 @@ export function TemporalIntelligenceSection({
           </div>
 
           {changes.length === 0 ? (
-            <div className="rounded-none border border-dashed border-border bg-card p-10 text-center">
-              <CheckCircle2 className="mx-auto size-6 text-emerald-600" />
-              <div className="mt-2 text-sm font-medium text-foreground">No substantive changes recorded</div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Capture at least two snapshots of a URL to populate the evidence-backed change feed.
-              </p>
-            </div>
+            <EmptyState
+              icon={CheckCircle2}
+              title="No substantive changes recorded"
+              description="Capture at least two snapshots of a URL to populate the evidence-backed change feed."
+            />
           ) : (
             <div className="grid gap-4 lg:grid-cols-5">
               <div className="space-y-2.5 lg:col-span-3">
@@ -801,28 +775,28 @@ export function TemporalIntelligenceSection({
                     className={cn(
                       'w-full rounded-none border p-4 text-left transition-colors cursor-pointer',
                       selectedEvidence?.changeId === c.changeId
-                        ? 'border-brand-accent bg-indigo-50/40'
-                        : 'border-border bg-card hover:bg-secondary/50'
+                        ? 'border-oz-indigo border-l-4 bg-oz-stone'
+                        : 'border-oz-line bg-oz-white hover:border-oz-ink hover:bg-oz-mist'
                     )}
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={cn(
-                          'rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase',
+                          'rounded-none border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase',
                           SEVERITY_STYLES[c.severity]
                         )}
                       >
                         {c.severity}
                       </span>
-                      <span className="font-mono text-[11px] font-medium text-foreground">
+                      <span className="font-mono text-[11px] font-medium text-oz-ink">
                         {c.changeType}
                       </span>
-                      <span className="ml-auto font-mono text-[10px] text-muted-foreground">
+                      <span className="ml-auto font-mono text-[10px] text-oz-muted">
                         {formatDate(c.firstObservedAt)}
                       </span>
                     </div>
-                    <div className="mt-1.5 text-xs font-medium text-foreground">{c.summary}</div>
-                    <div className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
+                    <div className="mt-1.5 text-xs font-medium text-oz-ink">{c.summary}</div>
+                    <div className="mt-1 truncate font-mono text-[11px] text-oz-muted">
                       {c.canonicalUrl}
                     </div>
                   </button>
@@ -831,9 +805,9 @@ export function TemporalIntelligenceSection({
 
               <div className="lg:col-span-2">
                 {selectedEvidence ? (
-                  <div className="sticky top-20 rounded-none border border-border bg-card p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-foreground">
+                  <div className="sticky top-20 rounded-none border border-oz-ink bg-oz-white p-4 space-y-3">
+                    <div className="flex items-center justify-between border-b border-oz-line pb-2">
+                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-oz-ink">
                         Evidence Record
                       </span>
                       <span className="font-mono text-[10px] text-muted-foreground">
@@ -972,7 +946,7 @@ export function TemporalIntelligenceSection({
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={cn(
-                      'rounded border px-2 py-0.5 font-mono text-[10px] uppercase',
+                      'rounded-none border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase',
                       SEVERITY_STYLES[comparison.overallSeverity]
                     )}
                   >
@@ -1022,7 +996,7 @@ export function TemporalIntelligenceSection({
                     {comparison.pricingChanges.map((p, idx) => (
                       <li
                         key={idx}
-                        className="rounded border border-rose-200 bg-rose-50 px-3 py-1.5 font-mono text-rose-900"
+                        className="rounded-none border border-rose-300 bg-rose-50 px-3 py-1.5 font-mono text-rose-900"
                       >
                         {p.evidenceText}
                       </li>
@@ -1038,7 +1012,7 @@ export function TemporalIntelligenceSection({
                   </h3>
                   <div className="mt-1.5 space-y-1 font-mono text-xs">
                     {comparison.metadataDifferences.map((m) => (
-                      <div key={m.field} className="rounded border border-border bg-secondary/40 px-3 py-1.5">
+                      <div key={m.field} className="rounded-none border border-oz-line bg-oz-stone px-3 py-1.5">
                         <span className="font-semibold">{m.field}:</span>{' '}
                         <span className="text-rose-700 line-through">{m.previousValue ?? '(none)'}</span>{' '}
                         → <span className="text-emerald-700">{m.currentValue ?? '(none)'}</span>
@@ -1095,10 +1069,10 @@ export function TemporalIntelligenceSection({
                   <div className="mt-1.5 space-y-2">
                     {comparison.modifiedPassages.map((mod, i) => (
                       <div key={i} className="grid gap-2 rounded-none border border-border p-2.5 md:grid-cols-2">
-                        <div className="rounded bg-rose-50 p-2 font-mono text-[11px] text-rose-950">
+                        <div className="rounded-none bg-rose-50 p-2 font-mono text-[11px] text-rose-950">
                           {mod.previousText}
                         </div>
-                        <div className="rounded bg-emerald-50 p-2 font-mono text-[11px] text-emerald-950">
+                        <div className="rounded-none bg-emerald-50 p-2 font-mono text-[11px] text-emerald-950">
                           {mod.currentText}
                         </div>
                       </div>
@@ -1110,42 +1084,45 @@ export function TemporalIntelligenceSection({
           )}
 
           {/* Snapshot List */}
-          <div className="overflow-hidden rounded-none border border-border bg-card">
-            <div className="border-b border-border bg-secondary/40 px-4 py-2.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+          <div className="overflow-hidden rounded-none border border-oz-ink bg-oz-white">
+            <div className="border-b border-oz-ink bg-oz-stone px-4 py-2.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-oz-ink">
               Historical Snapshots ({snapshots.length})
             </div>
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-oz-line">
               {snapshots.length === 0 ? (
-                <div className="p-8 text-center text-xs text-muted-foreground">
-                  No snapshots captured yet.
-                </div>
+                <EmptyState
+                  icon={History}
+                  title="No snapshots captured yet"
+                  description="Capture an immutable webpage snapshot above to build your history."
+                  className="border-0"
+                />
               ) : (
                 snapshots.map((s) => (
                   <div
                     key={s.snapshotId}
-                    className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between hover:bg-oz-mist"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-foreground">
+                        <span className="font-mono text-xs font-semibold text-oz-ink">
                           {s.snapshotId}
                         </span>
-                        <span className="rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                        <span className="rounded-none border border-oz-line bg-oz-stone px-1.5 py-0.5 font-mono text-[10px] text-oz-muted">
                           {s.retrievalStrategy}
                         </span>
-                        <span className="font-mono text-[10px] text-muted-foreground">
+                        <span className="font-mono text-[10px] text-oz-muted">
                           Quality: {s.qualityScore}/100
                         </span>
                         {s.deduplicated && (
-                          <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-800">
+                          <span className="rounded-none border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-800">
                             deduped
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <div className="mt-0.5 truncate text-xs text-oz-muted">
                         {s.title || s.canonicalUrl}
                       </div>
-                      <div className="font-mono text-[10px] text-muted-foreground">
+                      <div className="font-mono text-[10px] text-oz-muted">
                         {formatDate(s.capturedAt)} · sha256:{s.contentHash.slice(0, 12)} ·{' '}
                         {s.compressedBytes} B compressed
                       </div>
@@ -1153,7 +1130,7 @@ export function TemporalIntelligenceSection({
                     <button
                       type="button"
                       onClick={() => void handleInspectSnapshot(s.snapshotId)}
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-none border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-none border border-oz-ink bg-oz-white px-3 text-xs font-semibold text-oz-ink hover:bg-oz-stone cursor-pointer"
                     >
                       <Eye className="size-3.5" />
                       <span>Details</span>
@@ -1172,9 +1149,9 @@ export function TemporalIntelligenceSection({
           role="dialog"
           aria-modal="true"
           aria-label="Snapshot Details"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink/60 p-4"
         >
-          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-none border border-border bg-card shadow-float">
+          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-none border border-oz-ink bg-oz-white">
             <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
               <div>
                 <div className="font-mono text-xs font-semibold text-foreground">

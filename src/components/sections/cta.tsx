@@ -100,7 +100,7 @@ export function Cta({
                   setSubmittedEmail(null);
                   setEmail('');
                 }}
-                className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#101116]/25 px-4 text-[13.5px] font-medium text-[#101116] hover:border-[#101116] cursor-pointer sm:min-h-[40px] sm:w-auto sm:text-[13px]"
+                className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center rounded-none border border-[#101116]/25 px-4 text-[13.5px] font-medium text-[#101116] hover:border-[#101116] cursor-pointer sm:min-h-[40px] sm:w-auto sm:text-[13px]"
               >
                 Submit another request
               </button>
@@ -125,7 +125,7 @@ export function Cta({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@company.com"
-                  className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3.5 text-[16px] text-[#101116] placeholder:text-[#56585D]/60 focus:border-[#101116] focus:bg-white focus:outline-none sm:text-[14px]"
+                  className="h-11 w-full rounded-none border border-[#101116]/20 bg-[#FAFAFA] px-3.5 text-[16px] text-[#101116] placeholder:text-[#56585D]/60 focus:border-[#101116] focus:bg-white focus:outline-none sm:text-[14px]"
                 />
               </div>
 
@@ -138,7 +138,7 @@ export function Cta({
                     id="access-workload"
                     value={workload}
                     onChange={(e) => setWorkload(e.target.value)}
-                    className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 text-[16px] text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none sm:text-[13px]"
+                    className="h-11 w-full rounded-none border border-[#101116]/20 bg-[#FAFAFA] px-3 text-[16px] text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none sm:text-[13px]"
                   >
                     <option>Research & Autonomous RAG</option>
                     <option>Market & Competitive Monitoring</option>
@@ -155,7 +155,7 @@ export function Cta({
                     id="access-volume"
                     value={volume}
                     onChange={(e) => setVolume(e.target.value)}
-                    className="h-11 w-full rounded-lg border border-[#101116]/20 bg-[#FAFAFA] px-3 text-[16px] text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none sm:text-[13px]"
+                    className="h-11 w-full rounded-none border border-[#101116]/20 bg-[#FAFAFA] px-3 text-[16px] text-[#101116] focus:border-[#101116] focus:bg-white focus:outline-none sm:text-[13px]"
                   >
                     <option>Under 100k requests / mo</option>
                     <option>100k – 1M requests / mo</option>
@@ -166,7 +166,7 @@ export function Cta({
               </div>
 
               {formError && (
-                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-800">
+                <p role="alert" className="rounded-none border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-800">
                   {formError}
                 </p>
               )}
@@ -174,7 +174,7 @@ export function Cta({
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#101116] px-6 text-[14px] font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-60 cursor-pointer"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-none bg-[#101116] px-6 text-[14px] font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-60 cursor-pointer"
               >
                 <span>{submitting ? 'Submitting...' : 'Request API access'}</span>
                 <ArrowRight className="size-4" aria-hidden="true" />

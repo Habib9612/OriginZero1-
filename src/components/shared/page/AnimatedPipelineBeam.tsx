@@ -93,13 +93,15 @@ export function AnimatedPipelineBeam({
       <ol
         className={cn(
           'relative z-10 m-0 grid list-none gap-3 p-0',
-          nodes.length === 3
-            ? 'grid-cols-1 md:grid-cols-3'
-            : nodes.length === 5
-              ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-5'
-              : nodes.length === 6
-                ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-6'
-                : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4'
+          nodes.length === 2
+            ? 'grid-cols-1 sm:grid-cols-2'
+            : nodes.length === 3
+              ? 'grid-cols-1 md:grid-cols-3'
+              : nodes.length === 5
+                ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-5'
+                : nodes.length === 6
+                  ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-6'
+                  : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4'
         )}
       >
         {nodes.map((node, idx) => {

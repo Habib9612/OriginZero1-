@@ -21,6 +21,13 @@ import {
   useTable,
 } from '@tanstack/react-table';
 import { Button } from '@/src/components/ui/button';
+import {
+  DataTable,
+  EmptyState,
+  PageHero,
+  SectionBand,
+  StatCard,
+} from '@/src/components/shared/page';
 import { useFirebase } from '@/src/components/FirebaseProvider';
 import { apiRequest } from '@/src/lib/apiClient';
 import { syncApiKeysToFirestore } from '@/src/lib/firestoreSync';
@@ -211,12 +218,12 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
                   type="text"
                   value={renameValue}
                   onChange={(e) => setRenameValue(e.target.value)}
-                  className="rounded-none border border-brand-accent px-2 py-1 text-xs text-foreground focus:outline-none"
+                  className="rounded-none border border-oz-indigo px-2 py-1 text-xs text-foreground focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => void handleRename(k.keyId)}
-                  className="font-semibold text-brand-accent hover:underline cursor-pointer"
+                  className="font-semibold text-oz-indigo hover:underline cursor-pointer"
                 >
                   Save
                 </button>
@@ -333,7 +340,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
               <button
                 type="button"
                 onClick={() => void handleRotate(k.keyId)}
-                className="inline-flex items-center gap-1 text-brand-accent hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-oz-indigo hover:underline cursor-pointer"
               >
                 <RotateCw className="size-3" />
                 <span>Rotate</span>
@@ -372,23 +379,51 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
-            API Keys
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Keys are hashed with HMAC-SHA256 at rest and revealed only once on creation or rotation.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void loadKeys()}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground hover:border-foreground/40 hover:bg-secondary transition-colors cursor-pointer whitespace-nowrap"
-        >
-          <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-          <span>Refresh</span>
-        </button>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Access Control"
+        title="API Keys"
+        subline="Keys are hashed with HMAC-SHA256 at rest and revealed only once on creation or rotation."
+        actions={
+          <button
+            type="button"
+            onClick={() => void loadKeys()}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3.5 py-1.5 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+            <span>Refresh</span>
+          </button>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          variant="lime"
+          label="Active Keys"
+          value={String(keys.filter((k) => !k.isRevoked).length)}
+          tickerValue={keys.filter((k) => !k.isRevoked).length}
+          detail="Ready for Bearer authentication"
+          icon={Key}
+        />
+        <StatCard
+          label="Live Environment"
+          value={String(keys.filter((k) => !k.isRevoked && k.environment === 'production').length)}
+          tickerValue={keys.filter((k) => !k.isRevoked && k.environment === 'production').length}
+          detail="oz_live_ production keys"
+        />
+        <StatCard
+          label="Test Environment"
+          value={String(keys.filter((k) => !k.isRevoked && k.environment !== 'production').length)}
+          tickerValue={keys.filter((k) => !k.isRevoked && k.environment !== 'production').length}
+          detail="oz_test_ sandbox keys"
+        />
+        <StatCard
+          label="Revoked"
+          value={String(keys.filter((k) => k.isRevoked).length)}
+          tickerValue={keys.filter((k) => k.isRevoked).length}
+          detail="Permanently disabled"
+        />
       </div>
 
       {error && (
@@ -436,9 +471,8 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
         </div>
       )}
 
-      <div className="rounded-none border border-border bg-card p-6">
-        <h3 className="font-display text-sm font-semibold text-foreground">Generate New API Key</h3>
-        <form onSubmit={handleCreateKey} className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-12">
+      <SectionBand compact surface="stone" eyebrow="Key Provisioning" title="Generate New API Key">
+        <form onSubmit={handleCreateKey} className="grid grid-cols-1 gap-3 lg:grid-cols-12">
           <input
             type="text"
             required
@@ -446,13 +480,13 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Key label (e.g. Crawler Worker Prod)"
-            className="min-h-[42px] lg:col-span-5 rounded-none border border-border bg-card px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+            className="min-h-[42px] lg:col-span-5 rounded-none border border-oz-ink bg-oz-white px-3.5 py-2 text-sm text-oz-ink placeholder:text-oz-muted focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none transition-all"
           />
           <select
             aria-label="Project"
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
-            className="min-h-[42px] lg:col-span-3 rounded-none border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+            className="min-h-[42px] lg:col-span-3 rounded-none border border-oz-ink bg-oz-white px-3 py-2 font-mono text-xs text-oz-ink focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none transition-all"
           >
             <option value="">Workspace-wide (no project)</option>
             {projects.map((p) => (
@@ -465,7 +499,7 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
             aria-label="Key environment"
             value={environment}
             onChange={(e) => setEnvironment(e.target.value as any)}
-            className="min-h-[42px] lg:col-span-2 rounded-none border border-border bg-card px-3 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+            className="min-h-[42px] lg:col-span-2 rounded-none border border-oz-ink bg-oz-white px-3 py-2 font-mono text-xs text-oz-ink focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none transition-all"
           >
             <option value="development">Test (oz_test_)</option>
             <option value="production">Live (oz_live_)</option>
@@ -475,57 +509,63 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
             <span>Create Key</span>
           </Button>
         </form>
-      </div>
+      </SectionBand>
 
-      <div className="rounded-none border border-border bg-card p-6">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-border text-muted-foreground uppercase">
-              {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => {
-                    const sortable = header.column.getCanSort();
-                    return (
-                      <th key={header.id} className="pb-3 pr-4 font-medium">
-                        {header.isPlaceholder ? null : sortable ? (
-                          <button
-                            type="button"
-                            onClick={header.column.getToggleSortingHandler()}
-                            className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer"
-                          >
-                            {flexRender(header.column.columnDef.header, header.getContext())}
-                            <ArrowUpDown className="size-3 opacity-60" />
-                          </button>
-                        ) : (
-                          flexRender(header.column.columnDef.header, header.getContext())
-                        )}
-                      </th>
-                    );
-                  })}
-                </tr>
-              ))}
-            </thead>
-            <tbody className="divide-y divide-border text-foreground">
-              {table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="hover:bg-secondary/50 transition-colors">
-                  {row.getAllCells().map((cell) => (
-                    <td key={cell.id} className="py-3.5 pr-4 last:pr-0">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-              {!loading && keys.length === 0 && (
-                <tr>
-                  <td colSpan={columns.length} className="py-8 text-center text-muted-foreground">
-                    No API keys found. Create your first key above.
+      <DataTable
+        eyebrow="Credential Inventory"
+        title="API Keys"
+        count={keys.length}
+      >
+        <table className="w-full text-left font-mono text-xs">
+          <thead className="border-b border-oz-line bg-oz-mist/40 text-[10px] text-oz-muted uppercase tracking-[0.08em]">
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const sortable = header.column.getCanSort();
+                  return (
+                    <th key={header.id} className="px-4 py-2.5 font-medium">
+                      {header.isPlaceholder ? null : sortable ? (
+                        <button
+                          type="button"
+                          onClick={header.column.getToggleSortingHandler()}
+                          className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer"
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          <ArrowUpDown className="size-3 opacity-60" />
+                        </button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody className="divide-y divide-oz-line text-foreground">
+            {table.getRowModel().rows.map((row) => (
+              <tr key={row.id} className="hover:bg-oz-stone/40 transition-colors">
+                {row.getAllCells().map((cell) => (
+                  <td key={cell.id} className="px-4 py-3">
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                ))}
+              </tr>
+            ))}
+            {!loading && keys.length === 0 && (
+              <tr>
+                <td colSpan={columns.length} className="p-6">
+                  <EmptyState
+                    icon={Key}
+                    title="No API keys found"
+                    description="Create your first key above to start authenticating live retrieval requests."
+                  />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </DataTable>
     </div>
   );
 }

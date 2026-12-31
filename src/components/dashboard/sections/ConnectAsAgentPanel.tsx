@@ -180,13 +180,13 @@ export function ConnectAsAgentPanel() {
   };
 
   return (
-    <div className="rounded-none border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+    <div className="rounded-none border border-oz-ink bg-oz-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-oz-ink bg-oz-ink px-4 py-3 text-oz-white">
         <div className="flex items-center gap-2">
-          <Plug className="size-4 text-primary" />
-          <h2 className="text-sm font-semibold text-foreground">Connect as Agent (MCP)</h2>
+          <Plug className="size-4 text-oz-lime" />
+          <h2 className="text-sm font-semibold text-oz-white">Connect as Agent (MCP)</h2>
         </div>
-        <span className="font-mono text-[11px] text-muted-foreground">POST {mcpUrl}</span>
+        <span className="font-mono text-[11px] text-oz-inverse-muted">POST {mcpUrl}</span>
       </div>
 
       <div className="space-y-4 p-4 text-xs">
@@ -251,15 +251,15 @@ export function ConnectAsAgentPanel() {
         </div>
 
         <div className="relative">
-          <pre className="overflow-x-auto rounded-none border border-border bg-muted/40 p-3 font-mono text-[11px] text-foreground">
+          <pre className="overflow-x-auto rounded-none border border-oz-ink bg-oz-ink p-3.5 font-mono text-[11px] text-oz-white">
             {snippets[activeTab].code}
           </pre>
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-border bg-background px-2 py-1 text-[10px] font-medium text-foreground hover:bg-muted"
+            className="absolute right-2 top-2 inline-flex cursor-pointer items-center gap-1 rounded-none border border-oz-white/25 bg-oz-white/10 px-2 py-1 text-[10px] font-semibold text-oz-white hover:bg-oz-lime hover:text-oz-ink hover:border-oz-lime"
           >
-            {copied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+            {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
             {copied ? 'Copied' : 'Copy'}
           </button>
         </div>
@@ -269,13 +269,13 @@ export function ConnectAsAgentPanel() {
             className={cn(
               'rounded-none border p-3 text-xs',
               testResult.ok
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                : 'border-red-300 bg-red-50 text-red-900'
             )}
           >
-            <div className="font-medium">{testResult.message}</div>
+            <div className="font-semibold">{testResult.message}</div>
             {testResult.payload && (
-              <pre className="mt-2 max-h-40 overflow-auto rounded bg-background/70 p-2 font-mono text-[10px] text-foreground">
+              <pre className="mt-2 max-h-40 overflow-auto rounded-none border border-current/15 bg-oz-white/70 p-2 font-mono text-[10px] text-oz-ink">
                 {testResult.payload}
               </pre>
             )}

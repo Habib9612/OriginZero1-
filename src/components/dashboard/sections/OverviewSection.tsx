@@ -20,6 +20,18 @@ import {
 } from 'recharts';
 import { OnboardingChecklistCard } from '@/src/components/onboarding/OnboardingChecklistCard';
 import { TierBadge, getTierColorClasses } from '@/src/components/shared/tier-badge';
+import {
+  BentoTile,
+  DataTable,
+  EmptyState,
+  PageHero,
+  SectionBand,
+  StatCard,
+  StatusTracker,
+  Timeline,
+  type StatusTrackerItem,
+  type TimelineItem,
+} from '@/src/components/shared/page';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
@@ -122,66 +134,158 @@ export function OverviewSection({
     freshRequests: Math.max(0, d.requests - d.cacheHits),
   }));
 
+  const volumeSpark = chartData.map((d) => d.requests);
+  const hitRateSpark = chartData.map((d) =>
+    d.requests > 0 ? Math.round((d.cacheHits / d.requests) * 100) : 0
+  );
+  const trackerItems: StatusTrackerItem[] =
+    (data?.recentRequests || []).length > 0
+      ? (data?.recentRequests || []).slice(0, 24).map((r) => ({
+          id: r.requestId,
+          label: `${r.hostname} (${r.layer})`,
+          status: r.failed
+            ? 'incident'
+            : r.resultStatus && r.resultStatus !== 'ok' && r.resultStatus !== 'success'
+              ? 'degraded'
+              : 'ok',
+          detail: `${r.latencyMs} ms · ${r.cacheStatus}`,
+        }))
+      : ['GHOST', 'LITE', 'EDGE', 'LIVE'].map((layer) => ({
+          id: `layer-${layer}`,
+          label: layer,
+          status: 'idle',
+          detail: 'No requests recorded yet',
+        }));
+
+  const decisionTimelineItems: TimelineItem[] = (latestDetail?.steps || []).map((step, i) => ({
+    id: `${step.stage}-${i}`,
+    icon: step.outcome === 'hit' ? CheckCircle2 : step.outcome === 'error' ? Activity : Layers,
+    tone:
+      step.outcome === 'hit'
+        ? 'lime'
+        : step.outcome === 'error'
+          ? 'danger'
+          : 'indigo',
+    title: step.stage,
+    timestamp: `${step.durationMs} ms`,
+    badge: (
+      <span
+        className={cn(
+          'rounded-none border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase',
+          step.outcome === 'hit'
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            : step.outcome === 'error'
+              ? 'border-red-200 bg-red-50 text-red-800'
+              : 'border-oz-line bg-oz-mist text-oz-muted'
+        )}
+      >
+        {step.outcome}
+      </span>
+    ),
+    description: step.detail,
+  }));
+
   const showOnboardingChecklist = Boolean(onboarding && !onboarding.completed);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-semibold tracking-tight text-oz-ink">
-            Workspace Overview
-          </h2>
-          <p className="mt-0.5 text-xs text-oz-muted">
-            Retrieval performance, monthly quota usage, layer routing distribution, and recorded pipeline traces.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <select
-            aria-label="Date window"
-            value={days}
-            onChange={(e) => setDays(Number(e.target.value))}
-            className="min-h-[40px] rounded-none border border-oz-ink bg-oz-white px-3 py-1.5 font-mono text-xs text-oz-ink focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none transition-all"
-          >
-            <option value={7}>Last 7 days</option>
-            <option value={30}>Last 30 days</option>
-            <option value={90}>Last 90 days</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => void loadOverview()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3.5 py-1.5 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-            <span>Refresh</span>
-          </button>
-        </div>
-      </div>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Agent Console"
+        title="Workspace Overview"
+        subline="Retrieval performance, monthly quota usage, layer routing distribution, and recorded pipeline traces."
+        actions={
+          <>
+            <select
+              aria-label="Date window"
+              value={days}
+              onChange={(e) => setDays(Number(e.target.value))}
+              className="min-h-[40px] rounded-none border border-oz-ink bg-oz-white px-3 py-1.5 font-mono text-xs text-oz-ink focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none transition-all"
+            >
+              <option value={7}>Last 7 days</option>
+              <option value={30}>Last 30 days</option>
+              <option value={90}>Last 90 days</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => void loadOverview()}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-ink px-3.5 py-1.5 text-xs font-semibold text-oz-white hover:bg-oz-indigo hover:border-oz-indigo transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+              <span>Refresh</span>
+            </button>
+          </>
+        }
+      />
 
       <OnboardingChecklistCard
         onNavigateSection={onNavigateSection}
         onResumeWizard={showOnboardingChecklist ? onResumeOnboarding : undefined}
       />
 
-      {/* Model Intelligence Quick Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-none border border-oz-line bg-oz-stone/50 p-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-oz-indigo bg-oz-stone border border-oz-violet px-2 py-0.5 rounded-none">
-              Phase 1–10 Intelligence Architecture
-            </span>
+      {/* Tremor-style KPI row: Hero StatCard (2 cols) + 3 supporting StatCards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <StatCard
+          variant="lime"
+          colSpanHero
+          label="Cache Hit Rate (GHOST)"
+          value={loading && !data ? '—' : `${kpis?.cacheHitRatePct ?? 0}%`}
+          tickerValue={loading && !data ? undefined : kpis?.cacheHitRatePct ?? 0}
+          tickerSuffix="%"
+          delta={`Last ${days}d`}
+          deltaTone={(kpis?.cacheHitRatePct ?? 0) >= 50 ? 'positive' : 'neutral'}
+          detail={`Backend: ${data?.runtime.cacheBackend || 'memory'} · Avoiding redundant browser escalation`}
+          icon={Zap}
+          sparkline={hitRateSpark}
+          progress={kpis?.cacheHitRatePct ?? 0}
+          progressLabel="Cache efficiency"
+        />
+        <StatCard
+          label={`Total Requests (${days}d)`}
+          value={loading && !data ? '—' : (kpis?.totalRequests ?? 0).toLocaleString()}
+          tickerValue={loading && !data ? undefined : kpis?.totalRequests ?? 0}
+          delta={`${kpis?.successRatePct ?? 0}% ok`}
+          deltaTone={(kpis?.successRatePct ?? 0) >= 95 ? 'positive' : 'neutral'}
+          detail={`Success: ${kpis?.successRatePct ?? 0}% · Failed: ${kpis?.failedRequests ?? 0}`}
+          icon={Activity}
+          sparkline={volumeSpark}
+        />
+        <StatCard
+          label="Latency (Avg / P95)"
+          value={loading && !data ? '—' : `${kpis?.avgLatencyMs ?? 0} ms`}
+          tickerValue={loading && !data ? undefined : kpis?.avgLatencyMs ?? 0}
+          tickerSuffix=" ms"
+          detail={`P95: ${kpis?.p95LatencyMs ?? 0} ms · Quality: ${analytics?.avgQualityScore ?? 0}/100`}
+          icon={Clock}
+        />
+        <StatCard
+          label="Credits Consumed"
+          value={loading && !data ? '—' : (kpis?.costUnitsUsed ?? 0).toLocaleString()}
+          tickerValue={loading && !data ? undefined : kpis?.costUnitsUsed ?? 0}
+          detail={`${kpis?.activeProjects ?? 0} projects · ${kpis?.activeApiKeys ?? 0} active keys`}
+          icon={Layers}
+        />
+      </div>
+
+      {/* Compact Intelligence Architecture launch banner */}
+      <BentoTile surface="ink" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 md:p-5">
+        <div className="min-w-0">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-oz-lime">
+            Phase 1–10 Intelligence Architecture
           </div>
-          <h2 className="mt-1.5 text-sm font-bold text-oz-ink">
+          <h2 className="mt-1 text-sm font-semibold text-oz-white">
             AI Model Intelligence, Knowledge Spaces &amp; BYOM Gateway
           </h2>
-          <p className="mt-0.5 text-xs text-oz-muted">
+          <p className="mt-0.5 text-xs text-oz-inverse-muted">
             Connect Notion, Slack, Drive, and Postgres, preserve artifacts in the immutable Raw Vault, and chat with citation verification.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onNavigateSection('model-intelligence')}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none bg-oz-indigo px-3.5 py-2 text-xs font-semibold text-oz-white hover:bg-oz-indigo-hover transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-oz-lime bg-oz-lime px-3.5 py-2 text-xs font-semibold text-oz-ink hover:bg-oz-white hover:border-oz-white transition-colors cursor-pointer whitespace-nowrap"
           >
             <span>Model Intelligence Hub</span>
             <ArrowRight className="size-3.5" />
@@ -189,81 +293,18 @@ export function OverviewSection({
           <button
             type="button"
             onClick={() => onNavigateSection('workspace')}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3.5 py-2 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-oz-white/30 bg-transparent px-3.5 py-2 text-xs font-semibold text-oz-white hover:border-oz-white hover:bg-oz-white/10 transition-colors cursor-pointer whitespace-nowrap"
           >
             <span>Grounded Chat</span>
           </button>
         </div>
-      </div>
+      </BentoTile>
 
       {error && (
         <div className="rounded-none border border-red-300 bg-red-50 p-4 text-xs text-red-900">
           {error}
         </div>
       )}
-
-      {/* KPI Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="card-interactive rounded-none border border-oz-line bg-oz-white p-5">
-          <div className="flex items-center justify-between text-xs text-oz-muted">
-            <span>Total Requests ({days}d)</span>
-            <span className="flex size-7 items-center justify-center rounded-none border border-oz-violet bg-oz-stone text-oz-indigo">
-              <Activity className="size-4" />
-            </span>
-          </div>
-          <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-oz-ink">
-            {loading && !data ? '—' : (kpis?.totalRequests ?? 0).toLocaleString()}
-          </div>
-          <div className="mt-1 font-mono text-[11px] text-oz-muted tabular-nums">
-            Success rate: {kpis?.successRatePct ?? 0}% · Failed: {kpis?.failedRequests ?? 0}
-          </div>
-        </div>
-
-        <div className="card-interactive rounded-none border border-oz-line bg-oz-white p-5">
-          <div className="flex items-center justify-between text-xs text-oz-muted">
-            <span>Cache Hit Rate (GHOST)</span>
-            <span className="flex size-7 items-center justify-center rounded-none border border-oz-violet bg-oz-stone text-oz-indigo">
-              <Zap className="size-4" />
-            </span>
-          </div>
-          <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-oz-ink">
-            {loading && !data ? '—' : `${kpis?.cacheHitRatePct ?? 0}%`}
-          </div>
-          <div className="mt-1 font-mono text-[11px] text-oz-muted">
-            Backend: {data?.runtime.cacheBackend || 'memory'}
-          </div>
-        </div>
-
-        <div className="card-interactive rounded-none border border-oz-line bg-oz-white p-5">
-          <div className="flex items-center justify-between text-xs text-oz-muted">
-            <span>Latency (Avg / P95)</span>
-            <span className="flex size-7 items-center justify-center rounded-none border border-oz-violet bg-oz-stone text-oz-indigo">
-              <Clock className="size-4" />
-            </span>
-          </div>
-          <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-oz-ink">
-            {loading && !data ? '—' : `${kpis?.avgLatencyMs ?? 0} ms`}
-          </div>
-          <div className="mt-1 font-mono text-[11px] text-oz-muted tabular-nums">
-            P95: {kpis?.p95LatencyMs ?? 0} ms · Quality: {analytics?.avgQualityScore ?? 0}/100
-          </div>
-        </div>
-
-        <div className="card-interactive rounded-none border border-oz-line bg-oz-white p-5">
-          <div className="flex items-center justify-between text-xs text-oz-muted">
-            <span>Credits Consumed</span>
-            <span className="flex size-7 items-center justify-center rounded-none border border-oz-violet bg-oz-stone text-oz-indigo">
-              <Layers className="size-4" />
-            </span>
-          </div>
-          <div className="mt-2 font-display text-2xl font-semibold tabular-nums text-oz-ink">
-            {loading && !data ? '—' : (kpis?.costUnitsUsed ?? 0).toLocaleString()}
-          </div>
-          <div className="mt-1 font-mono text-[11px] text-oz-muted tabular-nums">
-            {kpis?.activeProjects ?? 0} projects · {kpis?.activeApiKeys ?? 0} active keys
-          </div>
-        </div>
-      </div>
 
       {/* Subscription & Monthly Quota Strip */}
       {sub && usage && (
@@ -336,9 +377,9 @@ export function OverviewSection({
         </div>
       )}
 
-      {/* Recharts Daily Volume & Layer/Domain Breakdown */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7 rounded-none border border-oz-line bg-oz-white p-6">
+      {/* Asymmetric shadcn-style 4/3 grid: Daily Volume chart + Layer Routing & Recent Retrievals */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-7">
+        <div className="lg:col-span-4 rounded-none border border-oz-line bg-oz-white p-6">
           <div className="flex items-center justify-between pb-4">
             <div>
               <h3 className="font-display text-base font-semibold text-oz-ink">
@@ -407,13 +448,17 @@ export function OverviewSection({
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="flex h-48 items-center justify-center rounded-none border border-oz-line bg-oz-mist px-4 text-center font-mono text-xs text-oz-muted">
-              Execute retrievals in the Playground or API to populate daily volume telemetry.
-            </div>
+            <EmptyState
+              icon={Activity}
+              title="No daily volume recorded yet"
+              description="Execute retrievals in the Playground or API to populate daily volume telemetry."
+              actionLabel="Open Playground"
+              onAction={() => onNavigateSection('playground')}
+            />
           )}
         </div>
 
-        <div className="lg:col-span-5 rounded-none border border-oz-line bg-oz-white p-6 space-y-5">
+        <div className="lg:col-span-3 rounded-none border border-oz-line bg-oz-white p-6 space-y-5">
           <div>
             <h3 className="font-display text-base font-semibold text-oz-ink">
               Layer Routing Distribution
@@ -474,101 +519,69 @@ export function OverviewSection({
         </div>
       </div>
 
+      {/* Tremor-style StatusTracker for recent layer/request health */}
+      <StatusTracker
+        title="Pipeline Request Health (Recent Window)"
+        summary={`${kpis?.successRatePct ?? 0}% success rate`}
+        leftLabel="Oldest recorded"
+        rightLabel="Latest"
+        items={trackerItems}
+      />
+
       {/* Latest Recorded Pipeline Decision Trace */}
-      <div className="rounded-none border border-oz-line bg-oz-white p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-oz-line pb-4">
-          <div>
-            <h3 className="font-display text-base font-semibold text-oz-ink">
-              Recorded Pipeline Execution Trace
-            </h3>
-            <p className="mt-0.5 text-xs text-oz-muted">
-              {latestDetail
-                ? `Latest recorded decision for ${latestDetail.hostname} (${latestDetail.requestId})`
-                : 'Run a request via the API or Playground to inspect the step-by-step routing trace.'}
-            </p>
-          </div>
-          {latestDetail && (
+      <SectionBand
+        compact
+        surface="stone"
+        eyebrow="Decision Trail"
+        title="Recorded Pipeline Execution Trace"
+        description={
+          latestDetail
+            ? `Latest recorded decision for ${latestDetail.hostname} (${latestDetail.requestId})`
+            : 'Run a request via the API or Playground to inspect the step-by-step routing trace.'
+        }
+        actions={
+          latestDetail ? (
             <button
               type="button"
               onClick={() => onSelectRequest(latestDetail.requestId)}
-              className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-oz-indigo hover:underline cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3 py-1.5 font-mono text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white cursor-pointer transition-colors"
             >
               <span>Inspect Full Trace</span>
               <ArrowRight className="size-3.5" />
             </button>
-          )}
-        </div>
-
+          ) : undefined
+        }
+      >
         {latestDetail && latestDetail.steps.length > 0 ? (
-          <div className="mt-4 space-y-3">
-            <div className="grid grid-cols-1 divide-y md:divide-y-0 md:divide-x divide-oz-line rounded-none border border-oz-line bg-oz-mist md:grid-cols-2 xl:grid-cols-4">
-              {latestDetail.steps.map((step, i) => {
-                const isHit = step.outcome === 'hit';
-                const isError = step.outcome === 'error';
-                return (
-                  <div
-                    key={`${step.stage}-${i}`}
-                    className={cn(
-                      'p-4 transition-colors',
-                      isHit
-                        ? 'bg-emerald-50/60'
-                        : isError
-                          ? 'bg-red-50/60'
-                          : ''
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                      <span
-                        className={cn(
-                          'rounded-none px-1.5 py-0.5 font-semibold uppercase border',
-                          isHit
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                            : isError
-                              ? 'bg-red-100 text-red-800 border-red-200'
-                              : 'bg-oz-white border-oz-line text-oz-muted'
-                        )}
-                      >
-                        {step.outcome}
-                      </span>
-                      <span className="tabular-nums text-oz-muted">{step.durationMs} ms</span>
-                    </div>
-                    <div className="mt-2 text-xs font-semibold text-oz-ink">{step.stage}</div>
-                    <p className="mt-1 text-xs leading-relaxed text-oz-muted">{step.detail}</p>
-                  </div>
-                );
-              })}
+          <div className="space-y-4">
+            <div className="rounded-none border border-oz-line bg-oz-white p-5">
+              <Timeline items={decisionTimelineItems} />
             </div>
             {latestDetail.decision?.reason && (
-              <div className="rounded-none border border-oz-line bg-oz-mist px-4 py-3 font-mono text-xs text-oz-ink">
+              <div className="rounded-none border border-oz-line bg-oz-white px-4 py-3 font-mono text-xs text-oz-ink">
                 <span className="font-semibold">Decision: </span>
                 <span className="text-oz-muted">{latestDetail.decision.reason}</span>
               </div>
             )}
           </div>
         ) : (
-          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-none border border-oz-line bg-oz-mist p-5 sm:flex-row sm:items-center">
-            <span className="text-xs text-oz-muted">
-              No request traces recorded yet in this workspace scope.
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigateSection('playground')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-none bg-oz-indigo px-4 py-2 text-xs font-semibold text-oz-white hover:bg-oz-indigo-hover cursor-pointer whitespace-nowrap transition-colors"
-            >
-              <span>Open Playground</span>
-              <ArrowRight className="size-3.5" />
-            </button>
-          </div>
+          <EmptyState
+            icon={Layers}
+            title="No request traces recorded yet"
+            description="No request traces recorded yet in this workspace scope. Run a live retrieval to see the decision trail."
+            actionLabel="Open Playground"
+            onAction={() => onNavigateSection('playground')}
+          />
         )}
-      </div>
+      </SectionBand>
 
-      {/* Recent Requests Table */}
-      <div className="rounded-none border border-oz-line bg-oz-white p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-          <h3 className="font-display text-base font-semibold text-oz-ink">
-            Recent Requests
-          </h3>
-          <div className="flex flex-wrap items-center gap-2">
+      {/* Recent Requests DataTable */}
+      <DataTable
+        eyebrow="Activity Log"
+        title="Recent Requests"
+        count={filteredRecent.length}
+        toolbar={
+          <>
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-oz-muted" />
               <input
@@ -576,75 +589,73 @@ export function OverviewSection({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter host, URL, ID..."
-                className="h-10 rounded-none border border-oz-line bg-oz-white py-1.5 pr-3 pl-8 text-xs text-oz-ink placeholder:text-oz-muted focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none transition-all"
+                className="h-9 rounded-none border border-oz-line bg-oz-white py-1.5 pr-3 pl-8 text-xs text-oz-ink placeholder:text-oz-muted focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none transition-all"
               />
             </div>
             <button
               type="button"
               onClick={() => onNavigateSection('requests')}
-              className="inline-flex min-h-[40px] items-center gap-1 rounded-none border border-oz-ink bg-oz-white px-3.5 py-1.5 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-none border border-oz-ink bg-oz-white px-3 py-1.5 text-xs font-semibold text-oz-ink hover:bg-oz-indigo hover:border-oz-indigo hover:text-oz-white transition-colors cursor-pointer whitespace-nowrap"
             >
               <span>View All</span>
               <ArrowRight className="size-3.5" />
             </button>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-oz-line text-oz-muted uppercase">
-              <tr>
-                <th className="pb-3 pr-4 font-medium">Request ID</th>
-                <th className="pb-3 pr-4 font-medium">Target</th>
-                <th className="pb-3 pr-4 font-medium">Layer</th>
-                <th className="pb-3 pr-4 font-medium">Cache</th>
-                <th className="pb-3 pr-4 font-medium">Status</th>
-                <th className="pb-3 pr-4 font-medium">Latency</th>
-                <th className="pb-3 font-medium text-right">Time</th>
+          </>
+        }
+      >
+        <table className="w-full text-left font-mono text-xs">
+          <thead className="border-b border-oz-line bg-oz-mist/40 text-[10px] text-oz-muted uppercase tracking-[0.08em]">
+            <tr>
+              <th className="px-4 py-2.5 font-medium">Request ID</th>
+              <th className="px-3 py-2.5 font-medium">Target</th>
+              <th className="px-3 py-2.5 font-medium">Layer</th>
+              <th className="px-3 py-2.5 font-medium">Cache</th>
+              <th className="px-3 py-2.5 font-medium">Status</th>
+              <th className="px-3 py-2.5 font-medium">Latency</th>
+              <th className="px-4 py-2.5 font-medium text-right">Time</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-oz-line text-oz-ink">
+            {filteredRecent.map((item) => (
+              <tr
+                key={item.requestId}
+                onClick={() => onSelectRequest(item.requestId)}
+                className="hover:bg-oz-stone/40 cursor-pointer transition-colors"
+              >
+                <td className="px-4 py-2.5 font-medium">{item.requestId}</td>
+                <td className="max-w-[220px] truncate px-3 py-2.5 text-oz-muted">{item.url}</td>
+                <td className="px-3 py-2.5">
+                  <TierBadge label={item.layer} />
+                </td>
+                <td className="px-3 py-2.5 text-oz-muted">{item.cacheStatus}</td>
+                <td className="px-3 py-2.5">
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-none px-1.5 py-0.5 text-[11px] font-medium border',
+                      item.failed
+                        ? 'border-red-300 bg-red-50 text-red-700 font-semibold'
+                        : 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                    )}
+                  >
+                    {item.httpStatus ?? (item.failed ? 'ERR' : 'OK')} · {item.resultStatus}
+                  </span>
+                </td>
+                <td className="px-3 py-2.5 tabular-nums">{item.latencyMs} ms</td>
+                <td className="px-4 py-2.5 text-right tabular-nums text-oz-muted">
+                  {new Date(item.timestamp).toLocaleTimeString()}
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-oz-line text-oz-ink">
-              {filteredRecent.map((item) => (
-                <tr
-                  key={item.requestId}
-                  onClick={() => onSelectRequest(item.requestId)}
-                  className="hover:bg-oz-stone/40 cursor-pointer transition-colors"
-                >
-                  <td className="py-3 pr-4 font-medium">{item.requestId}</td>
-                  <td className="max-w-[220px] truncate py-3 pr-4 text-oz-muted">{item.url}</td>
-                  <td className="py-3 pr-4">
-                    <TierBadge label={item.layer} />
-                  </td>
-                  <td className="py-3 pr-4 text-oz-muted">{item.cacheStatus}</td>
-                  <td className="py-3 pr-4">
-                    <span
-                      className={cn(
-                        'inline-flex items-center rounded-none px-1.5 py-0.5 text-[11px] font-medium border',
-                        item.failed
-                          ? 'border-red-300 bg-red-50 text-red-700 font-semibold'
-                          : 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                      )}
-                    >
-                      {item.httpStatus ?? (item.failed ? 'ERR' : 'OK')} · {item.resultStatus}
-                    </span>
-                  </td>
-                  <td className="py-3 pr-4 tabular-nums">{item.latencyMs} ms</td>
-                  <td className="py-3 text-right tabular-nums text-oz-muted">
-                    {new Date(item.timestamp).toLocaleTimeString()}
-                  </td>
-                </tr>
-              ))}
-              {!loading && filteredRecent.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-oz-muted">
-                    No requests match the current filter.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            ))}
+            {!loading && filteredRecent.length === 0 && (
+              <tr>
+                <td colSpan={7} className="py-8 text-center text-oz-muted">
+                  No requests match the current filter.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </DataTable>
     </div>
   );
 }

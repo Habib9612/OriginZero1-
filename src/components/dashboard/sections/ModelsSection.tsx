@@ -17,6 +17,13 @@ import {
   type WizardProviderId,
 } from '@/src/components/dashboard/sections/ModelConnectionWizard';
 import { ConnectAsAgentPanel } from '@/src/components/dashboard/sections/ConnectAsAgentPanel';
+import {
+  ConnectorCard,
+  EmptyState,
+  PageHero,
+  SectionBand,
+  StatCard,
+} from '@/src/components/shared/page';
 
 type ProviderId = WizardProviderId;
 
@@ -100,19 +107,19 @@ interface UsageSummary {
 function getProviderBadgeClass(provider: ProviderId): string {
   switch (provider) {
     case 'litellm':
-      return 'border-indigo-500/30 bg-indigo-500/10 text-indigo-300';
+      return 'border-indigo-300 bg-indigo-50 text-indigo-800';
     case 'llamafactory':
-      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+      return 'border-emerald-300 bg-emerald-50 text-emerald-800';
     case 'openai':
-      return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
+      return 'border-sky-300 bg-sky-50 text-sky-800';
     case 'anthropic':
-      return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
+      return 'border-amber-300 bg-amber-50 text-amber-800';
     case 'gemini':
-      return 'border-blue-500/30 bg-blue-500/10 text-blue-300';
+      return 'border-blue-300 bg-blue-50 text-blue-800';
     case 'custom_http':
-      return 'border-violet-500/30 bg-violet-500/10 text-violet-300';
+      return 'border-violet-300 bg-violet-50 text-violet-800';
     default:
-      return 'border-border bg-muted/50 text-muted-foreground';
+      return 'border-oz-line bg-oz-mist text-oz-ink';
   }
 }
 
@@ -273,55 +280,56 @@ export function ModelsSection() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">Models</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Connect your own AI providers with encrypted credentials. Swap models without rebuilding Knowledge Spaces or retrieval indexes.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadAll()}
-            className="inline-flex h-9 items-center gap-2 rounded-none border border-border bg-card px-3 text-xs font-medium text-foreground whitespace-nowrap hover:bg-muted/60"
-          >
-            <RefreshCw className="size-3.5" />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowAdd((v) => !v)}
-            className="inline-flex h-9 items-center gap-2 rounded-none bg-primary px-3.5 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
-          >
-            <Plus className="size-3.5" />
-            Connect model
-          </button>
-        </div>
-      </div>
+      <PageHero
+        compact
+        variant="light"
+        eyebrow="BYOM Gateway · Credentials"
+        title="Models"
+        subline="Connect your own AI providers with encrypted credentials. Swap models without rebuilding Knowledge Spaces or retrieval indexes."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => void loadAll()}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-none border border-oz-ink bg-oz-white px-3.5 text-xs font-semibold text-oz-ink transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+            >
+              <RefreshCw className="size-3.5" />
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAdd((v) => !v)}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-none border border-oz-ink bg-oz-ink px-4 text-xs font-semibold text-oz-lime transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+            >
+              <Plus className="size-3.5" />
+              Connect model
+            </button>
+          </>
+        }
+      />
 
       {!encryptionConfigured && (
-        <div className="flex items-start gap-3 rounded-none border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
-          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-400" />
+        <div className="flex items-start gap-3 rounded-none border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
+          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-700" />
           <div>
-            <p className="font-medium text-foreground">Encryption key not configured</p>
-            <p className="mt-0.5 text-muted-foreground">
-              Set <span className="font-mono text-foreground">ORIGINZERO_MODEL_ENCRYPTION_KEY</span> on the server before storing API credentials. Saving encrypted secrets fails closed until configured.
+            <p className="font-semibold text-amber-950">Encryption key not configured</p>
+            <p className="mt-0.5 text-amber-900/90">
+              Set <span className="font-mono font-semibold text-amber-950">ORIGINZERO_MODEL_ENCRYPTION_KEY</span> on the server before storing API credentials. Saving encrypted secrets fails closed until configured.
             </p>
           </div>
         </div>
       )}
 
       {error && (
-        <div className="flex items-center gap-2.5 rounded-none border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+        <div className="flex items-center gap-2.5 rounded-none border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs text-red-900">
           <AlertCircle className="size-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {notice && (
-        <div className="flex items-center gap-2.5 rounded-none border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
-          <CheckCircle2 className="size-4 shrink-0" />
+        <div className="flex items-center gap-2.5 rounded-none border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+          <CheckCircle2 className="size-4 shrink-0 text-emerald-700" />
           <span>{notice}</span>
         </div>
       )}
@@ -336,290 +344,292 @@ export function ModelsSection() {
       )}
 
       {/* Summary metrics */}
-      <div className="grid gap-3 sm:grid-cols-4">
-        <div className="rounded-none border border-border bg-card p-4">
-          <div className="text-xs text-muted-foreground">Configured models</div>
-          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">
-            {models.length}
-          </div>
-        </div>
-        <div className="rounded-none border border-border bg-card p-4">
-          <div className="text-xs text-muted-foreground">Workspace requests</div>
-          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">
-            {usage?.totalRequests ?? 0}
-          </div>
-        </div>
-        <div className="rounded-none border border-border bg-card p-4">
-          <div className="text-xs text-muted-foreground">Reported tokens</div>
-          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">
-            {usage && (usage.totalInputTokens !== null || usage.totalOutputTokens !== null)
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          variant="lime"
+          label="Configured models"
+          value={String(models.length)}
+          tickerValue={models.length}
+          detail={`${models.filter((m) => m.isEnabled).length} enabled`}
+          icon={KeyRound}
+        />
+        <StatCard
+          label="Workspace requests"
+          value={String(usage?.totalRequests ?? 0)}
+          tickerValue={usage?.totalRequests ?? 0}
+          detail={usage ? `Avg ${usage.avgLatencyMs.toFixed(0)} ms` : 'Across connected providers'}
+          icon={Zap}
+        />
+        <StatCard
+          label="Reported tokens"
+          value={
+            usage && (usage.totalInputTokens !== null || usage.totalOutputTokens !== null)
               ? ((usage.totalInputTokens ?? 0) + (usage.totalOutputTokens ?? 0)).toLocaleString()
-              : '—'}
-          </div>
-        </div>
-        <div className="rounded-none border border-border bg-card p-4">
-          <div className="text-xs text-muted-foreground">
-            {usage?.totalActualCostUsd !== null && usage?.totalActualCostUsd !== undefined
+              : '—'
+          }
+          tickerValue={
+            usage && (usage.totalInputTokens !== null || usage.totalOutputTokens !== null)
+              ? (usage.totalInputTokens ?? 0) + (usage.totalOutputTokens ?? 0)
+              : undefined
+          }
+          detail="Input + output tokens"
+        />
+        <StatCard
+          variant="stone"
+          label={
+            usage?.totalActualCostUsd !== null && usage?.totalActualCostUsd !== undefined
               ? 'Actual LiteLLM spend'
-              : 'Configured cost est.'}
-          </div>
-          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">
-            {usage?.totalActualCostUsd !== null && usage?.totalActualCostUsd !== undefined
+              : 'Configured cost est.'
+          }
+          value={
+            usage?.totalActualCostUsd !== null && usage?.totalActualCostUsd !== undefined
               ? `$${usage.totalActualCostUsd.toFixed(6)}`
               : usage?.totalEstimatedCostUsd !== null && usage?.totalEstimatedCostUsd !== undefined
                 ? `$${usage.totalEstimatedCostUsd.toFixed(4)}`
-                : '—'}
-          </div>
-        </div>
+                : '—'
+          }
+          detail={usage?.totalActualCostUsd != null ? 'Real spend' : 'Estimated'}
+        />
       </div>
 
-      {/* Connected models table */}
-      <div className="rounded-none border border-border bg-card">
-        <div className="border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold text-foreground">Connected models</h2>
-        </div>
-
+      {/* Connected models */}
+      <SectionBand surface="white" eyebrow="Active routing" title="Connected models" className="border-oz-ink">
         {loading ? (
-          <div className="p-8 text-center text-xs text-muted-foreground">Loading models...</div>
+          <div className="p-8 text-center text-xs text-oz-muted">Loading models...</div>
         ) : models.length === 0 ? (
-          <div className="p-8 text-center sm:p-10">
-            <KeyRound className="mx-auto size-6 text-muted-foreground" />
-            <p className="mt-2 text-sm font-medium text-foreground">No models connected yet</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              No models connected yet — scan for local models or add an endpoint to get started.
-            </p>
-            {!showAdd && (
-              <button
-                type="button"
-                onClick={() => setShowAdd(true)}
-                className="mt-4 inline-flex h-9 items-center gap-2 rounded-none bg-primary px-4 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
-              >
-                <Plus className="size-3.5" />
-                Connect a model
-              </button>
-            )}
-          </div>
+          <EmptyState
+            icon={KeyRound}
+            title="No models connected yet"
+            description="No models connected yet — scan for local models or add an endpoint to get started."
+            actionLabel={!showAdd ? 'Connect a model' : undefined}
+            onAction={!showAdd ? () => setShowAdd(true) : undefined}
+          />
         ) : (
-          <div className="divide-y divide-border">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {models.map((m) => {
               const modelUsage = usage?.byModel?.find((u) => u.modelId === m.modelId);
+              const tone =
+                m.configurationStatus === 'configured'
+                  ? 'connected'
+                  : m.configurationStatus === 'credential_revoked'
+                    ? 'error'
+                    : m.configurationStatus === 'disabled'
+                      ? 'idle'
+                      : 'warning';
               return (
-              <div key={m.modelId} className="space-y-3 p-4">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-sm text-foreground">{m.displayName}</span>
+                <ConnectorCard
+                  key={m.modelId}
+                  icon={KeyRound}
+                  name={m.displayName}
+                  meta={m.modelName}
+                  statusLabel={m.configurationStatus.replace('_', ' ')}
+                  statusTone={tone}
+                  action={
+                    <div className="flex w-full flex-wrap items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busyModelId === m.modelId}
+                        onClick={() => void handleTest(m.modelId)}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-none border border-oz-ink bg-oz-white px-2.5 text-xs font-semibold text-oz-ink hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white disabled:opacity-50"
+                      >
+                        <Zap className="size-3" />
+                        Test
+                      </button>
+                      {!m.isDefault && (
+                        <button
+                          type="button"
+                          disabled={busyModelId === m.modelId}
+                          onClick={() => void handleSetDefault(m.modelId)}
+                          className="inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-none border border-oz-line bg-oz-white px-2.5 text-xs font-medium text-oz-ink hover:border-oz-ink hover:bg-oz-stone disabled:opacity-50"
+                        >
+                          Set default
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busyModelId === m.modelId}
+                        onClick={() =>
+                          setRotatingModelId(rotatingModelId === m.modelId ? null : m.modelId)
+                        }
+                        className="inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-none border border-oz-line bg-oz-white px-2.5 text-xs font-medium text-oz-ink hover:border-oz-ink hover:bg-oz-stone disabled:opacity-50"
+                      >
+                        Rotate key
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyModelId === m.modelId}
+                        onClick={() => void handleToggleEnabled(m)}
+                        className="inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-none border border-oz-line bg-oz-white px-2.5 text-xs font-medium text-oz-ink hover:border-oz-ink hover:bg-oz-stone disabled:opacity-50"
+                      >
+                        {m.isEnabled ? 'Disable' : 'Enable'}
+                      </button>
+                      {m.credentialStatus === 'active' && (
+                        <button
+                          type="button"
+                          disabled={busyModelId === m.modelId}
+                          onClick={() => void handleRevokeKey(m.modelId)}
+                          className="inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-none border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                        >
+                          Revoke key
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busyModelId === m.modelId}
+                        onClick={() => void handleDeleteModel(m.modelId)}
+                        aria-label="Delete model"
+                        className="inline-flex h-8 cursor-pointer items-center rounded-none border border-red-300 bg-oz-white px-2 text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  }
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span
                         className={cn(
-                          'inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase',
+                          'inline-flex items-center rounded-none border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase',
                           getProviderBadgeClass(m.provider)
                         )}
                       >
                         {m.provider}
                       </span>
                       {m.provider === 'custom_http' && (
-                        <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">
+                        <span className="rounded-none border border-violet-300 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-800">
                           Universal
                         </span>
                       )}
                       {m.isDefault && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-primary">
+                        <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-oz-indigo">
                           <Star className="size-3 fill-current" />
                           Default
                         </span>
                       )}
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {m.modelName}
-                      </span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      <span>
+
+                    <div className="space-y-1 text-xs text-oz-muted">
+                      <div>
                         Key:{' '}
-                        <span className="font-mono text-foreground">
+                        <span className="font-mono text-oz-ink">
                           {m.credentialMaskedPreview ||
                             (m.provider === 'ollama' || m.provider === 'litellm' || m.provider === 'llamafactory'
                               ? 'Env / optional'
                               : 'None')}
                         </span>
-                      </span>
-                      <span>
-                        Status:{' '}
-                        <span
-                          className={cn(
-                            'font-medium',
-                            m.configurationStatus === 'configured'
-                              ? 'text-emerald-400'
-                              : 'text-amber-300'
-                          )}
-                        >
-                          {m.configurationStatus.replace('_', ' ')}
-                        </span>
-                      </span>
-                      <span>
+                      </div>
+                      <div>
                         Pricing:{' '}
                         {m.pricing.source === 'customer_configured'
                           ? `$${m.pricing.inputCostPer1MTokensUsd ?? '—'} in / $${m.pricing.outputCostPer1MTokensUsd ?? '—'} out`
                           : 'Unknown'}
-                      </span>
+                      </div>
                       {modelUsage && modelUsage.avgActualCostPerRequestUsd !== null && (
-                        <span className="font-mono text-indigo-300">
+                        <div className="font-mono text-[11px] font-medium text-oz-indigo">
                           LiteLLM cost/req: ${modelUsage.avgActualCostPerRequestUsd.toFixed(6)} (real)
-                        </span>
+                        </div>
                       )}
                       {modelUsage &&
                         modelUsage.avgActualCostPerRequestUsd === null &&
                         modelUsage.estimatedCostUsd !== null && (
-                          <span className="font-mono text-muted-foreground">
+                          <div className="font-mono text-[11px] text-oz-muted">
                             Total est.: ${modelUsage.estimatedCostUsd.toFixed(4)} (modeled)
-                          </span>
+                          </div>
                         )}
                       {m.lastTestStatus && (
-                        <span
-                          className={
-                            m.lastTestStatus === 'ok' ? 'text-emerald-400' : 'text-destructive'
-                          }
+                        <div
+                          className={cn(
+                            'text-[11px] font-medium',
+                            m.lastTestStatus === 'ok' ? 'text-emerald-700' : 'text-red-700'
+                          )}
                         >
                           Last test: {m.lastTestStatus}
                           {m.lastTestError ? ` (${m.lastTestError})` : ''}
-                        </span>
+                        </div>
                       )}
                     </div>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={busyModelId === m.modelId}
-                      onClick={() => void handleTest(m.modelId)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-none border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
-                    >
-                      <Zap className="size-3" />
-                      Test
-                    </button>
-                    {!m.isDefault && (
-                      <button
-                        type="button"
-                        disabled={busyModelId === m.modelId}
-                        onClick={() => void handleSetDefault(m.modelId)}
-                        className="inline-flex h-8 items-center rounded-none border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
-                      >
-                        Set default
-                      </button>
+                    {rotatingModelId === m.modelId && (
+                      <div className="flex flex-col gap-2 rounded-none border border-oz-ink bg-oz-stone p-3">
+                        <input
+                          type="password"
+                          value={rotateKeyValue}
+                          onChange={(e) => setRotateKeyValue(e.target.value)}
+                          placeholder="Enter new API key (AES-256-GCM re-encrypted)"
+                          className="h-8 w-full rounded-none border border-oz-ink bg-oz-white px-2.5 font-mono text-xs text-oz-ink"
+                        />
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleRotateKey(m.modelId)}
+                            className="h-8 cursor-pointer whitespace-nowrap rounded-none border border-oz-ink bg-oz-ink px-3 text-xs font-semibold text-oz-lime hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+                          >
+                            Save rotated key
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRotatingModelId(null);
+                              setRotateKeyValue('');
+                            }}
+                            className="h-8 cursor-pointer px-2 text-xs font-medium text-oz-muted hover:text-oz-ink"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
                     )}
-                    <button
-                      type="button"
-                      disabled={busyModelId === m.modelId}
-                      onClick={() =>
-                        setRotatingModelId(rotatingModelId === m.modelId ? null : m.modelId)
-                      }
-                      className="inline-flex h-8 items-center rounded-none border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
-                    >
-                      Rotate key
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyModelId === m.modelId}
-                      onClick={() => void handleToggleEnabled(m)}
-                      className="inline-flex h-8 items-center rounded-none border border-border bg-background px-2.5 text-xs text-foreground whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
-                    >
-                      {m.isEnabled ? 'Disable' : 'Enable'}
-                    </button>
-                    {m.credentialStatus === 'active' && (
-                      <button
-                        type="button"
-                        disabled={busyModelId === m.modelId}
-                        onClick={() => void handleRevokeKey(m.modelId)}
-                        className="inline-flex h-8 items-center rounded-none border border-border bg-background px-2.5 text-xs text-amber-300 whitespace-nowrap hover:bg-muted/60 disabled:opacity-50"
-                      >
-                        Revoke key
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busyModelId === m.modelId}
-                      onClick={() => void handleDeleteModel(m.modelId)}
-                      aria-label="Delete model"
-                      className="inline-flex h-8 items-center rounded-none border border-border bg-background px-2 text-destructive hover:bg-destructive/10 disabled:opacity-50"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
                   </div>
-                </div>
-
-                {rotatingModelId === m.modelId && (
-                  <div className="flex flex-col gap-2 rounded-none border border-border bg-background p-3 sm:flex-row sm:items-center">
-                    <input
-                      type="password"
-                      value={rotateKeyValue}
-                      onChange={(e) => setRotateKeyValue(e.target.value)}
-                      placeholder="Enter new API key (AES-256-GCM re-encrypted)"
-                      className="h-8 flex-1 rounded-none border border-border bg-card px-2.5 font-mono text-xs text-foreground"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleRotateKey(m.modelId)}
-                      className="h-8 rounded-none bg-primary px-3 text-xs font-medium text-primary-foreground whitespace-nowrap"
-                    >
-                      Save rotated key
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRotatingModelId(null);
-                        setRotateKeyValue('');
-                      }}
-                      className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
-              </div>
+                </ConnectorCard>
               );
             })}
+            <ConnectorCard
+              dashed
+              icon={Plus}
+              name="Connect a model"
+              description="Add OpenAI, Anthropic, Gemini, LiteLLM, Ollama, or any OpenAI-compatible HTTP endpoint."
+              onClick={() => setShowAdd(true)}
+            />
           </div>
         )}
-      </div>
+      </SectionBand>
 
       {/* Connect as Agent (MCP) quickstart */}
       <ConnectAsAgentPanel />
 
       {/* Supported providers reference */}
-      <div className="rounded-none border border-border bg-card">
-        <div className="border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold text-foreground">Provider compatibility</h2>
-        </div>
-        <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
+      <SectionBand surface="stone" eyebrow="Compatibility matrix" title="Provider compatibility">
+        <div className="grid grid-cols-1 gap-px border border-oz-ink bg-oz-ink sm:grid-cols-2 lg:grid-cols-3">
           {providers.map((p) => (
             <div
               key={p.id}
-              className={cn('bg-card p-4 text-xs', p.enabled === false && 'opacity-60')}
+              className={cn('bg-oz-white p-4 text-xs', p.enabled === false && 'opacity-70')}
               title={p.enabled === false ? p.disabledReason ?? 'Disabled by feature flag' : undefined}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="font-medium text-foreground">{p.displayName}</div>
+                <div className="font-semibold text-oz-ink">{p.displayName}</div>
                 {p.id === 'custom_http' && p.enabled !== false && (
-                  <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">
+                  <span className="rounded-none border border-violet-300 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-800">
                     Universal
                   </span>
                 )}
                 {p.enabled === false && (
-                  <span className="rounded border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                  <span className="rounded-none border border-oz-line bg-oz-mist px-1.5 py-0.5 font-mono text-[10px] text-oz-muted">
                     disabled
                   </span>
                 )}
               </div>
-              <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+              <div className="mt-1 font-mono text-[11px] text-oz-muted">
                 auth: {p.authHeaderType} · stream: {p.supportsStreaming ? 'yes' : 'no'}
               </div>
-              <p className="mt-2 leading-relaxed text-muted-foreground">{p.notes}</p>
+              <p className="mt-2 leading-relaxed text-oz-muted">{p.notes}</p>
               {p.enabled === false && p.disabledReason && (
-                <p className="mt-1.5 text-[11px] text-amber-300">{p.disabledReason}</p>
+                <p className="mt-1.5 text-[11px] font-medium text-amber-800">{p.disabledReason}</p>
               )}
             </div>
           ))}
         </div>
-      </div>
+      </SectionBand>
     </div>
   );
 }

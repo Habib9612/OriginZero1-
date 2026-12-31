@@ -47,6 +47,10 @@ export interface PageHeroProps {
   ctas?: PageHeroCta[];
   breadcrumbs?: PageHeroBreadcrumb[];
   variant?: 'light' | 'violet' | 'ink';
+  /** Compact density for dashboard section headers inside ConsoleShell/StudioShell */
+  compact?: boolean;
+  /** Optional right-aligned action controls slot (used primarily with compact mode) */
+  actions?: ReactNode;
   /** Optional right-side visual/demo slot for split heroes */
   aside?: ReactNode;
   /** Optional extra content below subline/CTAs */
@@ -62,6 +66,8 @@ export function PageHero({
   ctas,
   breadcrumbs,
   variant = 'light',
+  compact = false,
+  actions,
   aside,
   children,
   className,
@@ -71,10 +77,16 @@ export function PageHero({
 
   const surfaceClasses =
     variant === 'ink'
-      ? 'bg-oz-ink text-oz-white border-b border-oz-white/10'
+      ? compact
+        ? 'bg-oz-ink text-oz-white border border-oz-ink'
+        : 'bg-oz-ink text-oz-white border-b border-oz-white/10'
       : variant === 'violet'
-        ? 'bg-oz-stone text-oz-ink border-b border-oz-line'
-        : 'bg-oz-white text-oz-ink border-b border-oz-line';
+        ? compact
+          ? 'bg-oz-stone text-oz-ink border border-oz-ink'
+          : 'bg-oz-stone text-oz-ink border-b border-oz-line'
+        : compact
+          ? 'bg-oz-white text-oz-ink border border-oz-ink'
+          : 'bg-oz-white text-oz-ink border-b border-oz-line';
 
   const gridStyle =
     variant === 'ink'
@@ -143,10 +155,65 @@ export function PageHero({
   const motionProps = reduce
     ? {}
     : {
-        initial: { opacity: 0, y: 16 },
+        initial: { opacity: 0, y: compact ? 6 : 16 },
         animate: { opacity: 1, y: 0 },
-        transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] as const },
+        transition: { duration: compact ? 0.24 : 0.45, ease: [0.16, 1, 0.3, 1] as const },
       };
+
+  if (compact) {
+    return (
+      <section className={cn('relative isolate overflow-x-clip rounded-none', surfaceClasses, className)}>
+        <div
+          aria-hidden="true"
+          className={cn('pointer-events-none absolute inset-0 -z-10', gridStyle)}
+        />
+        <div className="px-5 py-5 md:px-6 md:py-6">
+          <HeroWrap
+            {...motionProps}
+            className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between"
+          >
+            <div className="min-w-0 max-w-[68ch]">
+              {eyebrow && (
+                <p
+                  className={cn(
+                    'm-0 mb-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase',
+                    variant === 'ink' ? 'text-oz-lime' : 'text-oz-indigo'
+                  )}
+                >
+                  {eyebrow}
+                </p>
+              )}
+              <h2
+                className={cn(
+                  'm-0 text-xl leading-tight font-semibold tracking-[-0.03em] md:text-2xl [text-wrap:balance]',
+                  variant === 'ink' ? 'text-oz-white' : 'text-oz-ink'
+                )}
+              >
+                {title}
+              </h2>
+              {subline && (
+                <p
+                  className={cn(
+                    'mt-1.5 mb-0 text-xs leading-relaxed md:text-sm',
+                    variant === 'ink' ? 'text-oz-inverse-muted' : 'text-oz-muted'
+                  )}
+                >
+                  {subline}
+                </p>
+              )}
+            </div>
+            {(actions || (ctas && ctas.length > 0)) && (
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {actions}
+                {ctas && ctas.map((cta, idx) => renderCta(cta, idx))}
+              </div>
+            )}
+          </HeroWrap>
+          {children && <div className="mt-4">{children}</div>}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className={cn('relative isolate overflow-x-clip', surfaceClasses, className)}>

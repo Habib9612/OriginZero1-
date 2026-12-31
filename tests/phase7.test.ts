@@ -231,9 +231,10 @@ test('Phase 7: browser actions guardrails, public discoverability, and activatio
     const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const userId = `usr_phase7_${suffix}`;
     const orgId = `org_phase7_${suffix}`;
-    const createdAt = '2026-01-01T00:00:00.000Z';
-    const firstAt = '2026-01-01T00:02:00.000Z';
-    const laterAt = '2026-01-01T00:10:00.000Z';
+    const baseMs = Date.now();
+    const createdAt = new Date(baseMs).toISOString();
+    const firstAt = new Date(baseMs + 2 * 60 * 1000).toISOString();
+    const laterAt = new Date(baseMs + 10 * 60 * 1000).toISOString();
 
     await db.createUser({
       id: userId,

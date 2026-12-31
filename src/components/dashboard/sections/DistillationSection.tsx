@@ -25,6 +25,7 @@ import {
 import { apiRequest } from '@/src/lib/apiClient';
 import type { StudioCapabilities } from '@/src/lib/studioCapabilities';
 import { cn } from '@/src/lib/utils';
+import { AnimatedBeam, SectionBand } from '@/src/components/shared/page';
 
 type DistillationTaskType = 'instruction' | 'chat' | 'qa';
 type DistillationStatus =
@@ -410,16 +411,16 @@ export function DistillationSection({
   // Locked state when feature flag is OFF
   if (!capabilities.distillation) {
     return (
-      <div className="rounded-none border border-dashed border-border bg-white p-8 text-center">
-        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+      <div className="rounded-none border border-dashed border-oz-line bg-oz-mist/60 p-8 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-none border border-oz-violet-soft bg-oz-stone text-oz-indigo">
           <Lock className="h-5 w-5" />
         </div>
-        <h2 className="mt-4 text-base font-semibold text-foreground">
+        <h2 className="mt-4 text-base font-semibold text-oz-ink">
           Distillation Bridge is disabled
         </h2>
-        <p className="mx-auto mt-1.5 max-w-md text-xs text-muted-foreground">
+        <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-oz-muted">
           Turn verified Knowledge Spaces or governed datasets into a fine-tuned model you own using any connected teacher model. Enable{' '}
-          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+          <code className="rounded-none border border-oz-line bg-oz-white px-1.5 py-0.5 font-mono text-[11px] text-oz-ink">
             ORIGINZERO_DISTILLATION_ENABLED=true
           </code>{' '}
           to unlock distillation jobs, task templates, and student-vs-teacher comparisons.
@@ -432,35 +433,80 @@ export function DistillationSection({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">Distillation Bridge</h2>
-          <p className="text-xs text-muted-foreground">
-            Generate grounded, governance-pending datasets from any connected teacher model, then fine-tune and compare a local student.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadJobs()}
-            className="inline-flex items-center gap-1.5 rounded-none border border-border bg-white px-3 py-2 text-xs font-medium text-foreground hover:bg-slate-50"
-          >
-            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setWizardStep(1);
-              setWizardOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-none bg-foreground px-3.5 py-2 text-xs font-medium text-white hover:bg-foreground/90"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Distillation Job
-          </button>
-        </div>
-      </div>
+      <SectionBand
+        surface="stone"
+        compact
+        eyebrow="Phase 10 · Knowledge transfer"
+        title="Distillation Bridge"
+        description="Generate grounded, governance-pending datasets from any connected teacher model, then fine-tune and compare a local student."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => void loadJobs()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3 py-2 text-xs font-semibold text-oz-ink transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setWizardStep(1);
+                setWizardOpen(true);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-none border border-oz-ink bg-oz-ink px-3.5 py-2 text-xs font-semibold text-oz-lime transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Distillation Job
+            </button>
+          </>
+        }
+      >
+        <AnimatedBeam
+          accent="lime"
+          dark
+          eyebrow="Distillation pipeline"
+          activeIndex={
+            selectedJob
+              ? selectedJob.status === 'completed' ||
+                selectedJob.status === 'training' ||
+                selectedJob.status === 'evaluating' ||
+                selectedJob.studentModelId
+                ? 2
+                : selectedJob.datasetId || selectedJob.status === 'dataset_ready'
+                  ? 1
+                  : 0
+              : 0
+          }
+          nodes={[
+            {
+              id: 'teacher',
+              label: 'Teacher Model',
+              detail: selectedJob
+                ? `${selectedJob.teacherType} · ${selectedJob.generatedCount}/${selectedJob.targetRecordCount} generated`
+                : 'Generates grounded Q&A candidates for review',
+              metric: selectedJob ? formatCents(selectedJob.teacherCostCents) : undefined,
+            },
+            {
+              id: 'dataset',
+              label: 'Governed Dataset',
+              detail: selectedJob
+                ? `${selectedJob.acceptedCount} accepted · ${selectedJob.rejectedCount} rejected`
+                : 'Human review required before training export',
+              metric: selectedJob?.datasetId ? 'Linked' : 'Pending',
+            },
+            {
+              id: 'student',
+              label: 'Student Model',
+              detail: selectedJob
+                ? `${selectedJob.studentName} · ${selectedJob.status}`
+                : 'Local owned weights trained on approved records',
+              metric: selectedJob?.status === 'completed' ? 'Ready' : undefined,
+            },
+          ]}
+        />
+      </SectionBand>
 
       {error && (
         <div className="flex items-start gap-2 rounded-none border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
@@ -477,13 +523,13 @@ export function DistillationSection({
 
       {/* 4-Step New Distillation Job Wizard */}
       {wizardOpen && (
-        <div className="rounded-none border border-border bg-white p-5 shadow-sm space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <div className="space-y-5 rounded-none border border-oz-ink bg-oz-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-oz-line pb-3">
             <div>
-              <h3 className="text-sm font-semibold text-foreground">New Distillation Job</h3>
-              <p className="text-xs text-muted-foreground">Step {wizardStep} of 4</p>
+              <h3 className="text-sm font-semibold text-oz-ink">New Distillation Job</h3>
+              <p className="text-xs text-oz-muted">Step {wizardStep} of 4</p>
             </div>
-            <div className="flex items-center gap-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               {[
                 { n: 1, label: 'Source' },
                 { n: 2, label: 'Teacher' },
@@ -493,12 +539,12 @@ export function DistillationSection({
                 <span
                   key={s.n}
                   className={cn(
-                    'rounded-full border px-2 py-0.5 font-medium',
+                    'rounded-none border px-2 py-0.5 font-mono font-semibold',
                     wizardStep === s.n
-                      ? 'border-foreground bg-foreground text-white'
+                      ? 'border-oz-ink bg-oz-ink text-oz-lime'
                       : wizardStep > s.n
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                        : 'border-border bg-slate-50 text-muted-foreground'
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                        : 'border-oz-line bg-oz-mist text-oz-muted'
                   )}
                 >
                   {s.n}. {s.label}
@@ -558,7 +604,7 @@ export function DistillationSection({
                       <span>•</span>
                       <span>{selectedDataset.approvedCount ?? 0} approved</span>
                       {capabilities.datasetLineage && (
-                        <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-emerald-700">
+                        <span className="rounded-none border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800">
                           Lineage tracked
                         </span>
                       )}
@@ -615,13 +661,13 @@ export function DistillationSection({
                     >
                       <div className="flex w-full items-center justify-between gap-2">
                         <span className="font-semibold text-foreground">{m.displayName}</span>
-                        <span className="rounded border border-border bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                        <span className="rounded-none border border-oz-line bg-oz-mist px-1.5 py-0.5 font-mono text-[10px] font-semibold text-oz-ink">
                           {badge.label}
                         </span>
                       </div>
-                      <span className="mt-1 text-[11px] text-muted-foreground">Provider: {m.provider}</span>
+                      <span className="mt-1 text-[11px] text-oz-muted">Provider: {m.provider}</span>
                       {badge.zeroRisk && (
-                        <span className="mt-1.5 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                        <span className="mt-1.5 rounded-none border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
                           Zero licensing risk
                         </span>
                       )}
@@ -895,20 +941,20 @@ export function DistillationSection({
                         {job.taskType} • {job.teacherType} • {new Date(job.createdAt).toLocaleDateString()}
                       </div>
                     </div>
-                    <span className={cn('rounded-full border px-2 py-0.5 text-[10px] font-medium', statusChipClasses(job.status))}>
+                    <span className={cn('rounded-none border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase', statusChipClasses(job.status))}>
                       {job.status}
                     </span>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <div className="mt-3 flex items-center justify-between text-[11px] text-oz-muted">
                     <span>
                       Progress: {job.generatedCount}/{job.targetRecordCount}
                     </span>
-                    <span className="font-mono text-foreground">{formatCents(job.teacherCostCents)}</span>
+                    <span className="font-mono font-semibold text-oz-ink">{formatCents(job.teacherCostCents)}</span>
                   </div>
 
                   {job.staleMessage && (
-                    <div className="mt-2 inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] text-amber-800">
+                    <div className="mt-2 inline-flex items-center gap-1 rounded-none border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-900">
                       <AlertTriangle className="h-3 w-3" />
                       {job.staleMessage}
                     </div>
@@ -923,7 +969,7 @@ export function DistillationSection({
                           e.stopPropagation();
                           void handleCancelJob(job.jobId);
                         }}
-                        className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-none border border-red-300 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                       >
                         <Square className="h-3 w-3" />
                         Cancel
@@ -938,13 +984,13 @@ export function DistillationSection({
           {/* Detail + Comparison */}
           {selectedJob && (
             <div className="space-y-4">
-              <div className="rounded-none border border-border bg-white p-5 space-y-4">
+              <div className="space-y-4 rounded-none border border-oz-ink bg-oz-white p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground">{selectedJob.studentName}</h3>
-                    <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{selectedJob.jobId}</div>
+                    <h3 className="text-sm font-semibold text-oz-ink">{selectedJob.studentName}</h3>
+                    <div className="mt-0.5 font-mono text-[11px] text-oz-muted">{selectedJob.jobId}</div>
                   </div>
-                  <span className={cn('rounded-full border px-2.5 py-0.5 text-[11px] font-medium', statusChipClasses(selectedJob.status))}>
+                  <span className={cn('rounded-none border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase', statusChipClasses(selectedJob.status))}>
                     {selectedJob.status}
                   </span>
                 </div>

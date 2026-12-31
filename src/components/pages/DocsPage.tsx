@@ -1704,7 +1704,7 @@ export function DocsPage() {
             />
             <div
               id="docs-mobile-drawer"
-              className="fixed inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-none border-t border-oz-line bg-oz-white px-5 pb-8 pt-4 shadow-2xl"
+              className="fixed inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-none border-t-2 border-oz-ink bg-oz-white px-5 pb-8 pt-4"
             >
               <div className="mx-auto mb-3 h-1 w-10 bg-oz-line" aria-hidden="true" />
               <div className="flex items-center justify-between pb-3 border-b border-oz-line">

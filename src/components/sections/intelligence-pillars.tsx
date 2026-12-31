@@ -100,11 +100,11 @@ export function IntelligencePillars() {
             return (
               <div
                 key={pillar.id}
-                className="group flex min-w-0 flex-col justify-between rounded-2xl border border-[#101116]/10 bg-[#FAFAFA] p-5 transition-all duration-200 hover:border-[#101116]/25 hover:bg-white hover:shadow-[0_18px_40px_-28px_rgba(16,17,22,0.22)] sm:p-7"
+                className="group flex min-w-0 flex-col justify-between rounded-none border border-[#101116]/10 bg-[#FAFAFA] p-5 transition-all duration-200 hover:border-[#101116]/25 hover:bg-white hover:shadow-[0_18px_40px_-28px_rgba(16,17,22,0.22)] sm:p-7"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#101116] text-white">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-none bg-[#101116] text-white">
                       <Icon className="size-5" aria-hidden="true" />
                     </div>
                     <div className="flex items-center gap-2.5">

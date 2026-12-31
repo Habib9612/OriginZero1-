@@ -226,7 +226,9 @@ export function ConsoleShell() {
     try {
       const res = await apiRequest<{ projects: ProjectSummary[] }>('/api/projects');
       setProjects(res.projects || []);
-    } catch {}
+    } catch (err) {
+      console.warn('[ConsoleShell] Failed to load projects:', err);
+    }
   }, []);
 
   useEffect(() => {

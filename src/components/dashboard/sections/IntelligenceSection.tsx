@@ -1,5 +1,6 @@
 import {useCallback} from 'react';
 import {SourceIntelligencePanel} from '@/src/components/SourceIntelligencePanel';
+import {PageHero} from '@/src/components/shared/page';
 import {useCustomerAuth} from '@/src/contexts/CustomerAuthContext';
 
 export function IntelligenceSection() {
@@ -13,14 +14,13 @@ export function IntelligenceSection() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
-          Site Intelligence
-        </h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          See how each website behaves, what feeds and structured data it offers, and which retrieval method works best.
-        </p>
-      </div>
+      <PageHero
+        compact
+        variant="light"
+        eyebrow="Registry · Telemetry"
+        title="Site Intelligence"
+        subline="See how each website behaves, what feeds and structured data it offers, and which retrieval method works best."
+      />
       <SourceIntelligencePanel initSession={initSession} getHeaders={getHeaders} />
     </div>
   );

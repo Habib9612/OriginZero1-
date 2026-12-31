@@ -79,7 +79,7 @@ export function ConsoleShowcase() {
               e.preventDefault();
               navigate('/console');
             }}
-            className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#101116]/30 bg-white px-5 text-[13.5px] font-medium text-[#101116] transition-colors hover:border-[#101116] sm:w-auto sm:text-[13px]"
+            className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-none border border-[#101116]/30 bg-white px-5 text-[13.5px] font-medium text-[#101116] transition-colors hover:border-[#101116] sm:w-auto sm:text-[13px]"
           >
             <span>Open console</span>
             <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -106,7 +106,7 @@ export function ConsoleShowcase() {
                       aria-pressed={active}
                       onClick={() => setActiveTab(item.id)}
                       className={cn(
-                        'flex min-h-[42px] items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer lg:min-h-[38px] lg:w-full',
+                        'flex min-h-[42px] items-center gap-2.5 rounded-none px-3 py-2 text-left text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer lg:min-h-[38px] lg:w-full',
                         active
                           ? 'bg-[#101116] text-white font-medium'
                           : 'text-[#56585D] hover:bg-[#F1F3F7] hover:text-[#101116]'
@@ -152,7 +152,7 @@ export function ConsoleShowcase() {
                     <div className="min-w-0 space-y-4">
                       <div>
                         <p className="text-[12px] text-[#56585D]">Target URL</p>
-                        <div className="mt-1.5 truncate rounded-lg border border-[#101116]/12 bg-[#FAFAFA] px-3.5 py-2.5 font-mono text-[12px] text-[#101116]">
+                        <div className="mt-1.5 truncate rounded-none border border-[#101116]/12 bg-[#FAFAFA] px-3.5 py-2.5 font-mono text-[12px] text-[#101116]">
                           https://example.com
                         </div>
                       </div>
@@ -161,7 +161,7 @@ export function ConsoleShowcase() {
                           <div
                             key={pol}
                             className={cn(
-                              'truncate rounded-lg border px-3 py-2 font-mono text-[11px]',
+                              'truncate rounded-none border px-3 py-2 font-mono text-[11px]',
                               idx === 0
                                 ? 'border-[#101116] bg-[#101116] text-white'
                                 : 'border-[#101116]/12 text-[#56585D]'
@@ -172,7 +172,7 @@ export function ConsoleShowcase() {
                         ))}
                       </div>
                     </div>
-                    <pre className="min-w-0 max-w-full overflow-x-auto rounded-xl bg-[#161618] p-4 font-mono text-[11.5px] leading-[1.65] text-[#F2F2F4] sm:p-5 sm:text-[12px]">
+                    <pre className="min-w-0 max-w-full overflow-x-auto rounded-none bg-[#161618] p-4 font-mono text-[11.5px] leading-[1.65] text-[#F2F2F4] sm:p-5 sm:text-[12px]">
 {`POST /api/retrieve
 Authorization: Bearer oz_live_<key>
 

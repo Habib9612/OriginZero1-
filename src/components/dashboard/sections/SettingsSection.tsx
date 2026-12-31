@@ -12,6 +12,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
+import {
+  DataTable,
+  PageHero,
+  SettingsRow,
+  SettingsSectionGroup,
+} from '@/src/components/shared/page';
 import { useFirebase } from '@/src/components/FirebaseProvider';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
@@ -220,25 +226,24 @@ export function SettingsSection() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
-            Workspace Settings
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Manage profile identity, organization workspace role, password security, active browser sessions, and audit history.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void logout()}
-          className="min-h-[38px] rounded-none cursor-pointer"
-        >
-          <LogOut className="size-3.5" />
-          <span>Sign Out</span>
-        </Button>
-      </div>
+      <PageHero
+        compact
+        variant="light"
+        eyebrow="Workspace · Security"
+        title="Workspace Settings"
+        subline="Manage profile identity, organization workspace role, password security, active browser sessions, and audit history."
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void logout()}
+            className="min-h-[38px] rounded-none border-oz-ink cursor-pointer"
+          >
+            <LogOut className="size-3.5" />
+            <span>Sign Out</span>
+          </Button>
+        }
+      />
 
       {error && (
         <div
@@ -256,11 +261,11 @@ export function SettingsSection() {
       )}
 
       {/* Firebase Cloud Sync & Existing Data */}
-      <div className="rounded-none border border-border bg-card p-6 space-y-4 shadow-card">
+      <div className="rounded-none border border-oz-ink bg-oz-white p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-display text-sm font-semibold text-foreground flex items-center gap-2">
-              <Cloud className="size-4 text-brand-accent" />
+              <Cloud className="size-4 text-oz-indigo" />
               <span>Firebase Cloud Sync</span>
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -385,26 +390,25 @@ export function SettingsSection() {
         )}
       </div>
 
-      {/* Profile, Organization & Password */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <form
-          onSubmit={handleSave}
-          className="rounded-none border border-border bg-card p-6 space-y-4 shadow-card"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-semibold text-foreground">
-              Account &amp; Workspace
-            </h3>
-            {data?.orgRole && (
+      {/* Profile, Organization & Password — Cal.com two-column SettingsRow layout */}
+      <form onSubmit={handleSave}>
+        <SettingsSectionGroup
+          eyebrow="Identity"
+          title="Account & Workspace"
+          description="Update your display name and workspace organization label."
+          actions={
+            data?.orgRole ? (
               <span className="rounded-none border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-medium uppercase text-indigo-700">
                 Role: {data.orgRole}
               </span>
-            )}
-          </div>
-          <div>
-            <label htmlFor="set-name" className="mb-1.5 block text-xs font-medium text-foreground">
-              Full Name
-            </label>
+            ) : undefined
+          }
+        >
+          <SettingsRow
+            label="Full Name"
+            htmlFor="set-name"
+            description="Shown in workspace activity logs and invitations."
+          >
             <input
               id="set-name"
               type="text"
@@ -412,13 +416,14 @@ export function SettingsSection() {
               minLength={2}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="min-h-[42px] w-full rounded-none border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+              className="min-h-[42px] w-full max-w-md rounded-none border border-oz-line bg-oz-white px-3.5 py-2 text-sm text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
             />
-          </div>
-          <div>
-            <label htmlFor="set-org" className="mb-1.5 block text-xs font-medium text-foreground">
-              Workspace Name
-            </label>
+          </SettingsRow>
+          <SettingsRow
+            label="Workspace Name"
+            htmlFor="set-org"
+            description={data?.organization ? `Tenant / Org ID: ${data.organization.orgId}` : 'Your organization workspace name.'}
+          >
             <input
               id="set-org"
               type="text"
@@ -426,42 +431,42 @@ export function SettingsSection() {
               minLength={2}
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
-              className="min-h-[42px] w-full rounded-none border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+              className="min-h-[42px] w-full max-w-md rounded-none border border-oz-line bg-oz-white px-3.5 py-2 text-sm text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
             />
-          </div>
-          {data?.organization && (
-            <div className="font-mono text-[11px] text-muted-foreground">
-              Tenant / Org ID: {data.organization.orgId}
+          </SettingsRow>
+          <SettingsRow
+            label="Save Profile"
+            description={capabilities.noProviderMode ? 'Sovereign Mode — Running with zero external providers' : 'Changes apply across Console and Model Studio.'}
+          >
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="submit" disabled={saving} className="min-h-[40px] rounded-none cursor-pointer">
+                {saving ? <RefreshCw className="size-4 animate-spin" /> : null}
+                <span>Save Changes</span>
+              </Button>
+              {capabilities.noProviderMode && (
+                <div
+                  className="inline-flex items-center gap-1.5 rounded-none border border-oz-ink bg-oz-mist px-2.5 py-1 text-xs font-medium text-oz-ink"
+                  title={
+                    capabilities.degradedFeatures.length > 0
+                      ? `Degraded features: ${capabilities.degradedFeatures.join('; ')}`
+                      : 'Running without external frontier providers.'
+                  }
+                >
+                  <Shield className="size-3.5" />
+                  <span>Sovereign Mode</span>
+                </div>
+              )}
             </div>
-          )}
-          {capabilities.noProviderMode && (
-            <div
-              className="inline-flex items-center gap-1.5 rounded-none border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300"
-              title={
-                capabilities.degradedFeatures.length > 0
-                  ? `Degraded features: ${capabilities.degradedFeatures.join('; ')}`
-                  : 'Running without external frontier providers.'
-              }
-            >
-              <Shield className="size-3.5" />
-              <span>Sovereign Mode — Running with zero external providers</span>
-            </div>
-          )}
-          <Button type="submit" disabled={saving} className="min-h-[40px] rounded-none cursor-pointer">
-            {saving ? <RefreshCw className="size-4 animate-spin" /> : null}
-            <span>Save Changes</span>
-          </Button>
-        </form>
+          </SettingsRow>
+        </SettingsSectionGroup>
+      </form>
 
-        <form
-          onSubmit={handleChangePassword}
-          className="rounded-none border border-border bg-card p-6 space-y-4 shadow-card"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-semibold text-foreground flex items-center gap-2">
-              <Lock className="size-4 text-brand-accent" />
-              <span>Change Password</span>
-            </h3>
+      <form onSubmit={handleChangePassword}>
+        <SettingsSectionGroup
+          eyebrow="Credentials"
+          title="Change Password"
+          description="Updating your password revokes all other active browser sessions."
+          actions={
             <button
               type="button"
               onClick={() => setShowPasswords((p) => !p)}
@@ -470,69 +475,65 @@ export function SettingsSection() {
               {showPasswords ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
               <span>{showPasswords ? 'Hide' : 'Show'}</span>
             </button>
-          </div>
-          <div>
-            <label
-              htmlFor="set-cur-pwd"
-              className="mb-1.5 block text-xs font-medium text-foreground"
-            >
-              Current Password
-            </label>
+          }
+        >
+          <SettingsRow
+            label="Current Password"
+            htmlFor="set-cur-pwd"
+            description="Required to authorize password rotation."
+          >
             <input
               id="set-cur-pwd"
               type={showPasswords ? 'text' : 'password'}
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="min-h-[42px] w-full rounded-none border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+              className="min-h-[42px] w-full max-w-md rounded-none border border-oz-line bg-oz-white px-3.5 py-2 text-sm text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
             />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="set-new-pwd"
-                className="mb-1.5 block text-xs font-medium text-foreground"
-              >
-                New Password (min 8 chars)
-              </label>
+          </SettingsRow>
+          <SettingsRow
+            label="New Password"
+            htmlFor="set-new-pwd"
+            description="Minimum 8 characters. Confirm before saving."
+          >
+            <div className="grid max-w-md grid-cols-1 gap-3 sm:grid-cols-2">
               <input
                 id="set-new-pwd"
                 type={showPasswords ? 'text' : 'password'}
                 required
                 minLength={8}
+                placeholder="New password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="min-h-[42px] w-full rounded-none border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-none border border-oz-line bg-oz-white px-3.5 py-2 text-sm text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
               />
-            </div>
-            <div>
-              <label
-                htmlFor="set-conf-pwd"
-                className="mb-1.5 block text-xs font-medium text-foreground"
-              >
-                Confirm New Password
-              </label>
               <input
                 id="set-conf-pwd"
                 type={showPasswords ? 'text' : 'password'}
                 required
                 minLength={8}
+                placeholder="Confirm password"
+                aria-label="Confirm New Password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="min-h-[42px] w-full rounded-none border border-border bg-card px-3.5 py-2 text-sm text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-none border border-oz-line bg-oz-white px-3.5 py-2 text-sm text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
               />
             </div>
-          </div>
-          <Button type="submit" disabled={changingPwd} className="min-h-[40px] rounded-none cursor-pointer">
-            {changingPwd ? <RefreshCw className="size-4 animate-spin" /> : null}
-            <span>Update Password</span>
-          </Button>
-        </form>
-      </div>
+          </SettingsRow>
+          <SettingsRow label="Apply Password" description="Takes effect immediately.">
+            <div>
+              <Button type="submit" disabled={changingPwd} className="min-h-[40px] rounded-none cursor-pointer">
+                {changingPwd ? <RefreshCw className="size-4 animate-spin" /> : <Lock className="size-3.5" />}
+                <span>Update Password</span>
+              </Button>
+            </div>
+          </SettingsRow>
+        </SettingsSectionGroup>
+      </form>
 
       {/* Email Verification & API Security Posture */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-none border border-border bg-card p-6 space-y-4 shadow-card">
+        <div className="rounded-none border border-border bg-card p-6 space-y-4">
           <h3 className="font-display text-sm font-semibold text-foreground">
             Email Verification &amp; Session Controls
           </h3>
@@ -547,7 +548,7 @@ export function SettingsSection() {
                 <button
                   type="button"
                   onClick={() => void handleResendVerification()}
-                  className="inline-flex items-center gap-1 font-medium text-brand-accent hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 font-medium text-oz-indigo hover:underline cursor-pointer"
                 >
                   <Mail className="size-3.5" />
                   <span>Resend Link</span>
@@ -555,17 +556,17 @@ export function SettingsSection() {
               )}
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-none bg-secondary/45 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-oz-ink bg-oz-stone p-4">
             <div className="flex items-center gap-2.5 text-xs">
-              <Shield className="size-4 text-brand-accent" />
-              <span className="text-muted-foreground">Revoke all other active browser sessions</span>
+              <Shield className="size-4 text-oz-ink" />
+              <span className="text-foreground">Revoke all other active browser sessions</span>
             </div>
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => void handleRevokeOthers()}
-              className="min-h-[36px] rounded-none cursor-pointer"
+              className="min-h-[36px] rounded-none border-oz-ink bg-white text-oz-ink hover:bg-oz-ink hover:text-white cursor-pointer"
             >
               <LogOut className="size-3.5" />
               <span>Revoke Others</span>
@@ -573,7 +574,7 @@ export function SettingsSection() {
           </div>
         </div>
 
-        <div className="rounded-none border border-border bg-card p-6 space-y-3 shadow-card">
+        <div className="rounded-none border border-border bg-card p-6 space-y-3">
           <h3 className="font-display text-sm font-semibold text-foreground">
             Workspace Security Posture
           </h3>
@@ -612,99 +613,99 @@ export function SettingsSection() {
         </div>
       </div>
 
-      {/* Sanitized Sessions Table */}
-      <div className="rounded-none border border-border bg-card p-6 shadow-card">
-        <h3 className="font-display text-sm font-semibold text-foreground">
-          Active &amp; Recent Sessions
-        </h3>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-border text-muted-foreground uppercase">
-              <tr>
-                <th className="pb-2.5 pr-4 font-medium">Session ID</th>
-                <th className="pb-2.5 pr-4 font-medium">Device / Client</th>
-                <th className="pb-2.5 pr-4 font-medium">Status</th>
-                <th className="pb-2.5 pr-4 font-medium">Created</th>
-                <th className="pb-2.5 font-medium text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border text-foreground">
-              {(data?.sessions || []).map((s) => {
-                const isCurrent = data?.currentSessionId === s.sessionId;
-                return (
-                  <tr key={s.sessionId}>
-                    <td className="py-2.5 pr-4">
-                      {s.sessionId}{' '}
-                      {isCurrent && (
-                        <span className="ml-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-accent">
-                          (current)
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-4 text-muted-foreground max-w-[220px] truncate">
-                      {s.deviceLabel || 'Browser session'}
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      <span className={s.revokedAt ? 'text-muted-foreground' : 'text-emerald-700 font-medium'}>
-                        {s.revokedAt ? 'revoked' : 'active'}
+      {/* Sanitized Sessions DataTable */}
+      <DataTable
+        eyebrow="Security"
+        title="Active & Recent Sessions"
+        count={data?.sessions.length ?? 0}
+      >
+        <table className="w-full text-left font-mono text-xs">
+          <thead className="border-b border-oz-line bg-oz-mist/40 text-[10px] text-oz-muted uppercase tracking-[0.08em]">
+            <tr>
+              <th className="px-4 py-2.5 font-medium">Session ID</th>
+              <th className="px-3 py-2.5 font-medium">Device / Client</th>
+              <th className="px-3 py-2.5 font-medium">Status</th>
+              <th className="px-3 py-2.5 font-medium">Created</th>
+              <th className="px-4 py-2.5 font-medium text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-oz-line text-foreground">
+            {(data?.sessions || []).map((s) => {
+              const isCurrent = data?.currentSessionId === s.sessionId;
+              return (
+                <tr key={s.sessionId} className="hover:bg-oz-stone/40 transition-colors">
+                  <td className="px-4 py-2.5">
+                    {s.sessionId}{' '}
+                    {isCurrent && (
+                      <span className="ml-1 rounded-none border border-oz-ink bg-oz-mist px-1.5 py-0.5 text-[10px] font-semibold text-oz-ink">
+                        (current)
                       </span>
-                    </td>
-                    <td className="py-2.5 pr-4 tabular-nums text-muted-foreground">
-                      {new Date(s.createdAt).toLocaleString()}
-                    </td>
-                    <td className="py-2.5 text-right">
-                      {!s.revokedAt && !isCurrent ? (
-                        <button
-                          type="button"
-                          onClick={() => void handleRevokeSession(s.sessionId)}
-                          className="inline-flex items-center gap-1 text-red-600 hover:underline cursor-pointer"
-                        >
-                          <Trash2 className="size-3" />
-                          <span>Revoke</span>
-                        </button>
-                      ) : (
-                        <span className="text-muted-foreground">{isCurrent ? 'Active' : '—'}</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Security Audit Log */}
-      <div className="rounded-none border border-border bg-card p-6 shadow-card">
-        <h3 className="font-display text-sm font-semibold text-foreground">Workspace Audit Log</h3>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-border text-muted-foreground uppercase">
-              <tr>
-                <th className="pb-2.5 pr-4 font-medium">Action</th>
-                <th className="pb-2.5 pr-4 font-medium">Resource</th>
-                <th className="pb-2.5 font-medium text-right">Timestamp</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border text-foreground">
-              {(data?.auditLogs || []).slice(0, 15).map((log) => (
-                <tr key={log.auditId}>
-                  <td className="py-2.5 pr-4 font-medium">{log.action}</td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">
-                    {log.resourceType} {log.resourceId ? `(${log.resourceId})` : ''}
+                    )}
                   </td>
-                  <td className="py-2.5 text-right tabular-nums text-muted-foreground">
-                    {new Date(log.createdAt).toLocaleString()}
+                  <td className="px-3 py-2.5 text-muted-foreground max-w-[220px] truncate">
+                    {s.deviceLabel || 'Browser session'}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span className={s.revokedAt ? 'text-muted-foreground' : 'text-emerald-700 font-medium'}>
+                      {s.revokedAt ? 'revoked' : 'active'}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 tabular-nums text-muted-foreground">
+                    {new Date(s.createdAt).toLocaleString()}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    {!s.revokedAt && !isCurrent ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleRevokeSession(s.sessionId)}
+                        className="inline-flex items-center gap-1 text-red-600 hover:underline cursor-pointer"
+                      >
+                        <Trash2 className="size-3" />
+                        <span>Revoke</span>
+                      </button>
+                    ) : (
+                      <span className="text-muted-foreground">{isCurrent ? 'Active' : '—'}</span>
+                    )}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              );
+            })}
+          </tbody>
+        </table>
+      </DataTable>
+
+      {/* Security Audit Log DataTable */}
+      <DataTable
+        eyebrow="Compliance"
+        title="Workspace Audit Log"
+        count={Math.min(15, data?.auditLogs.length ?? 0)}
+      >
+        <table className="w-full text-left font-mono text-xs">
+          <thead className="border-b border-oz-line bg-oz-mist/40 text-[10px] text-oz-muted uppercase tracking-[0.08em]">
+            <tr>
+              <th className="px-4 py-2.5 font-medium">Action</th>
+              <th className="px-3 py-2.5 font-medium">Resource</th>
+              <th className="px-4 py-2.5 font-medium text-right">Timestamp</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-oz-line text-foreground">
+            {(data?.auditLogs || []).slice(0, 15).map((log) => (
+              <tr key={log.auditId} className="hover:bg-oz-stone/40 transition-colors">
+                <td className="px-4 py-2.5 font-medium">{log.action}</td>
+                <td className="px-3 py-2.5 text-muted-foreground">
+                  {log.resourceType} {log.resourceId ? `(${log.resourceId})` : ''}
+                </td>
+                <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">
+                  {new Date(log.createdAt).toLocaleString()}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </DataTable>
 
       {/* Beta Feedback Card */}
-      <div className="rounded-none border border-border bg-card p-6 space-y-4 shadow-card">
+      <div className="rounded-none border border-border bg-card p-6 space-y-4">
         <div>
           <h3 className="font-display text-sm font-semibold text-foreground">
             Beta Developer Feedback &amp; Issue Report
@@ -752,7 +753,7 @@ export function SettingsSection() {
                 id="fb-cat"
                 value={fbCategory}
                 onChange={(e) => setFbCategory(e.target.value as any)}
-                className="min-h-[42px] w-full rounded-none border border-border bg-card px-3 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-none border border-border bg-card px-3 text-xs text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
               >
                 <option value="extraction">Extraction Quality / Readability Issue</option>
                 <option value="bug">Dashboard / Platform Bug</option>
@@ -770,7 +771,7 @@ export function SettingsSection() {
                 placeholder="https://example.com/article"
                 value={fbUrl}
                 onChange={(e) => setFbUrl(e.target.value)}
-                className="min-h-[42px] w-full rounded-none border border-border bg-card px-3.5 py-2 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+                className="min-h-[42px] w-full rounded-none border border-border bg-card px-3.5 py-2 text-xs text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
               />
             </div>
           </div>
@@ -786,7 +787,7 @@ export function SettingsSection() {
               placeholder="Describe what happened or what you expected..."
               value={fbMessage}
               onChange={(e) => setFbMessage(e.target.value)}
-              className="w-full rounded-none border border-border bg-card p-3 text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none transition-all"
+              className="w-full rounded-none border border-border bg-card p-3 text-xs text-foreground focus:border-oz-indigo focus:ring-2 focus:ring-oz-indigo/15 focus:outline-none transition-all"
             />
           </div>
           <Button type="submit" disabled={submittingFb} className="min-h-[40px] rounded-none cursor-pointer">

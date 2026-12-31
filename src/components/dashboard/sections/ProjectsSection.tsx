@@ -11,6 +11,14 @@ import {
   X,
 } from 'lucide-react';
 import { TierBadge } from '@/src/components/shared/tier-badge';
+import {
+  BentoGrid,
+  BentoTile,
+  EmptyState,
+  PageHero,
+  SectionBand,
+  StatCard,
+} from '@/src/components/shared/page';
 import { Button } from '@/src/components/ui/button';
 import { useFirebase } from '@/src/components/FirebaseProvider';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
@@ -134,23 +142,53 @@ export function ProjectsSection({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
-            Projects
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Organize API keys, retrieval logs, and analytics by deployment environment or agent application.
-          </p>
-        </div>
-        <span className="rounded-none border border-border bg-secondary px-2.5 py-1 font-mono text-[11px] uppercase text-muted-foreground">
-          Role: {orgRole}
-        </span>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Workspace Isolation"
+        title="Projects"
+        subline="Organize API keys, retrieval logs, and analytics by deployment environment or agent application."
+        actions={
+          <span className="rounded-none border border-oz-ink bg-oz-white px-3 py-1.5 font-mono text-[11px] font-semibold uppercase text-oz-ink">
+            Role: {orgRole}
+          </span>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          variant="lime"
+          label="Total Projects"
+          value={String(projects.length)}
+          tickerValue={projects.length}
+          detail={`${projects.filter((p) => p.environment === 'production').length} production · ${projects.filter((p) => p.environment !== 'production').length} dev`}
+          icon={FolderKanban}
+        />
+        <StatCard
+          label="Total Scoped Keys"
+          value={String(projects.reduce((sum, p) => sum + p.keyCount, 0))}
+          tickerValue={projects.reduce((sum, p) => sum + p.keyCount, 0)}
+          detail="Assigned across projects"
+          icon={Key}
+        />
+        <StatCard
+          label="Total Requests"
+          value={projects.reduce((sum, p) => sum + p.requestCount, 0).toLocaleString()}
+          tickerValue={projects.reduce((sum, p) => sum + p.requestCount, 0)}
+          detail="Cumulative attributed traffic"
+        />
+        <StatCard
+          label="Credits Used"
+          value={projects.reduce((sum, p) => sum + p.costUnitsSum, 0).toFixed(2)}
+          tickerValue={projects.reduce((sum, p) => sum + p.costUnitsSum, 0)}
+          tickerDecimals={2}
+          detail="Across all environments"
+        />
       </div>
 
       {!canManageProjects && (
-        <div className="rounded-none border border-border bg-secondary/70 p-4 text-xs text-muted-foreground">
-          Your workspace role (<span className="font-mono font-semibold text-foreground">{orgRole}</span>) has read-only access to project configuration. Contact an owner or admin to create or rename projects.
+        <div className="rounded-none border border-oz-line bg-oz-stone/60 p-4 text-xs text-oz-muted">
+          Your workspace role (<span className="font-mono font-semibold text-oz-ink">{orgRole}</span>) has read-only access to project configuration. Contact an owner or admin to create or rename projects.
         </div>
       )}
 
@@ -163,9 +201,8 @@ export function ProjectsSection({
         </div>
       )}
 
-      <div className="rounded-none border border-border bg-card p-6">
-        <h3 className="font-display text-sm font-semibold text-foreground">Create Project</h3>
-        <form onSubmit={handleCreate} className="mt-4 flex flex-col gap-3 sm:flex-row">
+      <SectionBand compact surface="stone" eyebrow="Provisioning" title="Create Project">
+        <form onSubmit={handleCreate} className="flex flex-col gap-3 sm:flex-row">
           <input
             type="text"
             required
@@ -174,14 +211,14 @@ export function ProjectsSection({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Project name (e.g. Support Agent Production)"
-            className="min-h-[42px] flex-1 rounded-none border border-border bg-card px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none disabled:opacity-60 transition-all"
+            className="min-h-[42px] flex-1 rounded-none border border-oz-ink bg-oz-white px-3.5 py-2 text-sm text-oz-ink placeholder:text-oz-muted focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none disabled:opacity-60 transition-all"
           />
           <select
             aria-label="Environment"
             disabled={!canManageProjects}
             value={environment}
             onChange={(e) => setEnvironment(e.target.value as any)}
-            className="min-h-[42px] rounded-none border border-border bg-card px-3.5 py-2 font-mono text-xs text-foreground focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 focus:outline-none disabled:opacity-60 transition-all"
+            className="min-h-[42px] rounded-none border border-oz-ink bg-oz-white px-3.5 py-2 font-mono text-xs text-oz-ink focus:border-oz-indigo focus:ring-1 focus:ring-oz-indigo focus:outline-none disabled:opacity-60 transition-all"
           >
             <option value="development">development</option>
             <option value="production">production</option>
@@ -191,23 +228,24 @@ export function ProjectsSection({
             <span>Create Project</span>
           </Button>
         </form>
-      </div>
+      </SectionBand>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <BentoGrid columns={2}>
         {projects.map((p) => {
           const isInspected = inspectedProject?.projectId === p.projectId;
           return (
-            <div
+            <BentoTile
               key={p.projectId}
+              interactive
               className={cn(
-                'rounded-none border bg-card p-5 flex flex-col justify-between gap-4 transition-all',
-                isInspected ? 'border-brand-accent ring-1 ring-brand-accent/20 shadow-soft' : 'border-border hover:border-slate-300'
+                'flex flex-col justify-between gap-4',
+                isInspected ? 'border-oz-indigo bg-oz-stone/35' : 'border-oz-line'
               )}
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-none bg-secondary text-brand-accent">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-none bg-secondary text-oz-indigo">
                       <FolderKanban className="size-4" />
                     </div>
                     <div className="min-w-0">
@@ -217,12 +255,12 @@ export function ProjectsSection({
                             type="text"
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
-                            className="rounded-none border border-brand-accent px-2.5 py-1 text-xs text-foreground focus:outline-none"
+                            className="rounded-none border border-oz-indigo px-2.5 py-1 text-xs text-foreground focus:outline-none"
                           />
                           <button
                             type="button"
                             onClick={() => void handleRename(p.projectId)}
-                            className="text-xs font-medium text-brand-accent hover:underline cursor-pointer"
+                            className="text-xs font-medium text-oz-indigo hover:underline cursor-pointer"
                           >
                             Save
                           </button>
@@ -310,7 +348,7 @@ export function ProjectsSection({
                   <button
                     type="button"
                     onClick={() => onSelectProjectScope(p.projectId, 'keys')}
-                    className="font-medium text-brand-accent hover:underline cursor-pointer py-1"
+                    className="font-medium text-oz-indigo hover:underline cursor-pointer py-1"
                   >
                     Manage Keys →
                   </button>
@@ -330,29 +368,33 @@ export function ProjectsSection({
                   className={cn(
                     'inline-flex items-center gap-1 rounded-none border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors cursor-pointer',
                     isInspected
-                      ? 'border-brand-accent bg-indigo-50/70 text-brand-accent'
+                      ? 'border-oz-indigo bg-oz-stone text-oz-indigo'
                       : 'border-border bg-card text-foreground hover:border-foreground/40'
                   )}
                 >
                   <span>{isInspected ? 'Close Inspector' : 'Inspect Scope'}</span>
                 </button>
               </div>
-            </div>
+            </BentoTile>
           );
         })}
         {projects.length === 0 && (
-          <div className="md:col-span-2 rounded-none border border-border bg-secondary/60 p-8 text-center text-xs text-muted-foreground">
-            No projects created yet. Create your first project above to scope API keys and request telemetry.
+          <div className="md:col-span-2">
+            <EmptyState
+              icon={FolderKanban}
+              title="No projects created yet"
+              description="Create your first project above to scope API keys and request telemetry."
+            />
           </div>
         )}
-      </div>
+      </BentoGrid>
 
       {/* Selected Project Detail Inspector */}
       {inspectedProject && (
-        <div className="rounded-none border border-brand-accent/40 bg-card p-6 space-y-5 shadow-card">
+        <div className="rounded-none border border-oz-ink bg-oz-white p-6 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
             <div>
-              <p className="font-mono text-[11px] uppercase text-brand-accent">Project Scope Inspector</p>
+              <p className="font-mono text-[11px] uppercase text-oz-indigo">Project Scope Inspector</p>
               <h3 className="mt-0.5 font-display text-base font-semibold text-foreground">
                 {inspectedProject.name} ({inspectedProject.environment})
               </h3>
@@ -395,7 +437,7 @@ export function ProjectsSection({
                   <button
                     type="button"
                     onClick={() => onSelectProjectScope(inspectedProject.projectId, 'keys')}
-                    className="font-mono text-[11px] text-brand-accent hover:underline cursor-pointer"
+                    className="font-mono text-[11px] text-oz-indigo hover:underline cursor-pointer"
                   >
                     Open Keys Tab →
                   </button>
@@ -436,7 +478,7 @@ export function ProjectsSection({
                   <button
                     type="button"
                     onClick={() => onSelectProjectScope(inspectedProject.projectId, 'requests')}
-                    className="font-mono text-[11px] text-brand-accent hover:underline cursor-pointer"
+                    className="font-mono text-[11px] text-oz-indigo hover:underline cursor-pointer"
                   >
                     Open Explorer →
                   </button>

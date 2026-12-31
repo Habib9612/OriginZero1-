@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { apiRequest, getApiCsrfToken, getApiSessionToken } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
+import { EmptyState, PageHero } from '@/src/components/shared/page';
 
 type BehaviorMode = 'grounded_only' | 'hybrid_labeled' | 'abstain_if_insufficient';
 type RetrievalMode = 'hybrid' | 'keyword' | 'semantic';
@@ -376,25 +377,26 @@ export function AiWorkspaceSection() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">AI Workspace</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Ask grounded questions across explicitly bound Knowledge Spaces with verified citations and live governance enforcement.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowCreate((v) => !v)}
-          className="inline-flex h-9 items-center gap-2 rounded-none bg-primary px-3.5 text-xs font-medium text-primary-foreground whitespace-nowrap hover:opacity-90"
-        >
-          <Plus className="size-3.5" />
-          New workspace
-        </button>
-      </div>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Grounded Inference · Citations"
+        title="AI Workspace"
+        subline="Ask grounded questions across explicitly bound Knowledge Spaces with verified citations and live governance enforcement."
+        actions={
+          <button
+            type="button"
+            onClick={() => setShowCreate((v) => !v)}
+            className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-none border border-oz-ink bg-oz-ink px-4 text-xs font-semibold text-oz-lime transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
+          >
+            <Plus className="size-3.5" />
+            New workspace
+          </button>
+        }
+      />
 
       {error && (
-        <div className="flex items-center gap-2.5 rounded-none border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+        <div className="flex items-center gap-2.5 rounded-none border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs text-red-900">
           <AlertCircle className="size-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -403,7 +405,7 @@ export function AiWorkspaceSection() {
       {showCreate && (
         <form
           onSubmit={handleCreateWorkspace}
-          className="space-y-4 rounded-none border border-border bg-card p-5"
+          className="space-y-4 rounded-none border border-oz-ink bg-oz-stone p-5"
         >
           <h2 className="text-sm font-semibold text-foreground">Create AI Workspace</h2>
           <div className="grid gap-4 md:grid-cols-2">
@@ -521,22 +523,22 @@ export function AiWorkspaceSection() {
       )}
 
       {loading ? (
-        <div className="rounded-none border border-border bg-card p-10 text-center text-xs text-muted-foreground">
+        <div className="rounded-none border border-oz-ink bg-oz-white p-10 text-center text-xs text-oz-muted">
           Loading AI Workspaces...
         </div>
       ) : workspaces.length === 0 ? (
-        <div className="rounded-none border border-border bg-card p-12 text-center">
-          <MessageSquare className="mx-auto size-6 text-muted-foreground" />
-          <p className="mt-2 text-sm font-medium text-foreground">No AI Workspaces configured</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Create a workspace to bind your connected model to specific Knowledge Spaces.
-          </p>
-        </div>
+        <EmptyState
+          icon={MessageSquare}
+          title="No AI Workspaces configured"
+          description="Create a workspace to bind your connected model to specific Knowledge Spaces."
+          actionLabel="New workspace"
+          onAction={() => setShowCreate(true)}
+        />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
           {/* Sidebar: workspace switcher & conversations */}
           <div className="space-y-4">
-            <div className="rounded-none border border-border bg-card p-3 space-y-2">
+            <div className="space-y-2 rounded-none border border-oz-ink bg-oz-white p-3">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                   Workspace
@@ -634,9 +636,9 @@ export function AiWorkspaceSection() {
           </div>
 
           {/* Main chat area */}
-          <div className="flex min-h-[540px] flex-col rounded-none border border-border bg-card">
+          <div className="flex min-h-[540px] flex-col rounded-none border border-oz-ink bg-oz-white">
             {revokedNotice > 0 && (
-              <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+              <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900">
                 {revokedNotice} historical citation(s) were removed during live re-authorization because access changed or documents were excluded.
               </div>
             )}
@@ -671,12 +673,12 @@ export function AiWorkspaceSection() {
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
                         <span
                           className={cn(
-                            'inline-flex items-center gap-1 font-medium',
+                            'inline-flex items-center gap-1 font-semibold',
                             m.confidence.level === 'supported'
-                              ? 'text-emerald-400'
+                              ? 'text-emerald-700'
                               : m.confidence.level === 'limited'
-                                ? 'text-amber-300'
-                                : 'text-muted-foreground'
+                                ? 'text-amber-700'
+                                : 'text-oz-muted'
                           )}
                         >
                           <CheckCircle2 className="size-3.5" />
@@ -734,12 +736,12 @@ export function AiWorkspaceSection() {
                                       </span>
                                     )}
                                     {cit.governanceRepresentation === 'redacted' && (
-                                      <span className="font-mono text-[11px] text-amber-300">
+                                      <span className="font-mono text-[11px] font-semibold text-amber-700">
                                         redacted
                                       </span>
                                     )}
                                     {cit.isTrainingBlocked && (
-                                      <span className="font-mono text-[11px] text-amber-300">
+                                      <span className="font-mono text-[11px] font-semibold text-amber-700">
                                         training-blocked
                                       </span>
                                     )}
@@ -767,11 +769,11 @@ export function AiWorkspaceSection() {
               ))}
 
               {provisionalText && (
-                <div className="rounded-none border border-dashed border-amber-500/40 bg-background p-3.5 text-sm">
-                  <div className="mb-1.5 font-mono text-[11px] text-amber-300">
+                <div className="rounded-none border border-dashed border-amber-400 bg-amber-50/60 p-3.5 text-sm">
+                  <div className="mb-1.5 font-mono text-[11px] font-semibold text-amber-800">
                     Provisional stream — verifying citations on completion...
                   </div>
-                  <div className="whitespace-pre-wrap leading-relaxed text-foreground">
+                  <div className="whitespace-pre-wrap leading-relaxed text-oz-ink">
                     {provisionalText}
                   </div>
                 </div>

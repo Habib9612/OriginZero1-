@@ -56,14 +56,14 @@ export function Logo({
       href={href}
       onClick={onClick}
       className={cn(
-        'group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg py-1 px-1.5 -ml-1.5 transition-colors',
+        'group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-none py-1 px-1.5 -ml-1.5 transition-colors',
         className
       )}
       aria-label="OriginZero Home"
     >
       <div
         className={cn(
-          'relative flex size-8 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-[1.03]',
+          'relative flex size-8 shrink-0 items-center justify-center rounded-none transition-transform duration-200 group-hover:scale-[1.03]',
           dark
             ? 'bg-[#0E1528] text-white ring-1 ring-white/15 shadow-sm shadow-indigo-500/20'
             : 'bg-[#090D16] text-white ring-1 ring-slate-900/15 shadow-sm'

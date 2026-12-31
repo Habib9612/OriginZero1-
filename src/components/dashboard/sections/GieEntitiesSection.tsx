@@ -9,6 +9,7 @@ import {
   isGieDisabledError,
   useGieStatus,
 } from '@/src/components/dashboard/sections/GieShared';
+import { EmptyState, PageHero, StatStrip } from '@/src/components/shared/page';
 
 interface EntityItem {
   entityId: string;
@@ -119,49 +120,55 @@ export function GieEntitiesSection() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-            Global Intelligence · Beta
-          </div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-            Entity Resolution
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Browse canonical entities across scripts and languages, and resolve ambiguous match reviews.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          disabled={loading}
-          className="inline-flex h-9 items-center gap-1.5 rounded-none border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-          <span>Refresh</span>
-        </button>
-      </div>
+      <PageHero
+        compact
+        variant="violet"
+        eyebrow="Global Intelligence · Beta"
+        title="Entity Resolution"
+        subline="Browse canonical entities across scripts and languages, and resolve ambiguous match reviews."
+        actions={
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            disabled={loading}
+            className="inline-flex h-9 items-center gap-1.5 rounded-none border border-oz-ink bg-oz-white px-3 text-xs font-semibold text-oz-ink hover:bg-oz-stone cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+            <span>Refresh</span>
+          </button>
+        }
+      />
+
+      <StatStrip
+        compact
+        variant="stone"
+        stats={[
+          { label: 'Resolved Entities', value: String(entities.length), detail: 'Canonical identities' },
+          { label: 'Pending Reviews', value: String(pendingCount), detail: 'Human-in-the-loop queue' },
+          { label: 'Total Reviews', value: String(reviews.length), detail: 'Historical decisions' },
+        ]}
+      />
 
       {error && (
-        <div className="rounded-none border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+        <div className="rounded-none border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-none border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+        <div className="rounded-none border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
           {notice}
         </div>
       )}
 
-      <div className="flex items-center gap-1 border-b border-border">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-oz-ink pb-2">
         <button
           type="button"
           onClick={() => setTab('entities')}
           className={cn(
-            'inline-flex items-center gap-1.5 border-b-2 px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors',
+            'inline-flex items-center gap-1.5 rounded-none border px-3.5 py-2 text-xs font-semibold uppercase tracking-wide cursor-pointer transition-colors',
             tab === 'entities'
-              ? 'border-brand-accent text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
+              ? 'border-oz-ink bg-oz-ink text-oz-lime'
+              : 'border-transparent text-oz-muted hover:border-oz-line hover:text-oz-ink'
           )}
         >
           <Users className="size-3.5" />
@@ -171,10 +178,10 @@ export function GieEntitiesSection() {
           type="button"
           onClick={() => setTab('reviews')}
           className={cn(
-            'inline-flex items-center gap-1.5 border-b-2 px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors',
+            'inline-flex items-center gap-1.5 rounded-none border px-3.5 py-2 text-xs font-semibold uppercase tracking-wide cursor-pointer transition-colors',
             tab === 'reviews'
-              ? 'border-brand-accent text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
+              ? 'border-oz-ink bg-oz-ink text-oz-lime'
+              : 'border-transparent text-oz-muted hover:border-oz-line hover:text-oz-ink'
           )}
         >
           <Clock className="size-3.5" />
@@ -185,15 +192,18 @@ export function GieEntitiesSection() {
       {loading ? (
         <GieLoadingCard label="Loading entity resolution data..." />
       ) : tab === 'entities' ? (
-        <div className="rounded-none border border-border bg-card shadow-subtle overflow-hidden">
+        <div className="rounded-none border border-oz-ink bg-oz-white overflow-hidden">
           {entities.length === 0 ? (
-            <div className="p-8 text-center text-xs text-muted-foreground">
-              No canonical entities resolved yet.
-            </div>
+            <EmptyState
+              icon={Users}
+              title="No resolved entities"
+              description="No canonical entities resolved yet."
+              className="border-0"
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-border bg-secondary/40 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                <thead className="border-b border-oz-ink bg-oz-stone font-mono text-[10px] uppercase tracking-wider text-oz-muted">
                   <tr>
                     <th className="px-4 py-2.5">Entity</th>
                     <th className="px-4 py-2.5">Type</th>
@@ -202,25 +212,25 @@ export function GieEntitiesSection() {
                     <th className="px-4 py-2.5">Last Observed</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-oz-line">
                   {entities.map((ent) => (
-                    <tr key={ent.entityId}>
+                    <tr key={ent.entityId} className="hover:bg-oz-mist">
                       <td className="px-4 py-3">
-                        <div className="font-medium text-foreground">{ent.canonicalName}</div>
-                        <div className="font-mono text-[10px] text-muted-foreground">{ent.entityId}</div>
+                        <div className="font-medium text-oz-ink">{ent.canonicalName}</div>
+                        <div className="font-mono text-[10px] text-oz-muted">{ent.entityId}</div>
                       </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground max-w-[220px] truncate">
+                      <td className="px-4 py-3 font-mono text-[11px] text-oz-muted max-w-[220px] truncate">
                         {ent.entityTypeUri.split('/').pop() || ent.entityTypeUri}
                       </td>
                       <td className="px-4 py-3 font-mono text-[11px]">
                         {ent.language} / {ent.script}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="inline-flex rounded-full border border-border bg-secondary/60 px-2 py-0.5 font-mono text-[10px]">
+                        <span className="inline-flex rounded-none border border-oz-line bg-oz-stone px-2 py-0.5 font-mono text-[10px] uppercase">
                           {ent.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                      <td className="px-4 py-3 font-mono text-[11px] text-oz-muted whitespace-nowrap">
                         {formatGieDateTime(ent.lastObservedAt || ent.updatedAt)}
                       </td>
                     </tr>
@@ -233,33 +243,35 @@ export function GieEntitiesSection() {
       ) : (
         <div className="space-y-3">
           {reviews.length === 0 ? (
-            <div className="rounded-none border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-subtle">
-              No entity resolution reviews in the queue.
-            </div>
+            <EmptyState
+              icon={Clock}
+              title="Queue is clear"
+              description="No entity resolution reviews in the queue."
+            />
           ) : (
             reviews.map((rev) => (
               <div
                 key={rev.reviewId}
-                className="rounded-none border border-border bg-card p-4 shadow-subtle flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                className="rounded-none border border-oz-ink border-l-4 border-l-oz-indigo bg-oz-white p-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-oz-muted">
                       {rev.reviewKind}
                     </span>
                     <span
                       className={cn(
-                        'inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase',
+                        'inline-flex rounded-none border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase',
                         rev.status === 'pending'
-                          ? 'border-amber-200 bg-amber-50 text-amber-800'
+                          ? 'border-amber-300 bg-amber-50 text-amber-800'
                           : rev.status === 'approved'
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                            : 'border-border bg-secondary text-muted-foreground'
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                            : 'border-oz-line bg-oz-mist text-oz-muted'
                       )}
                     >
                       {rev.status}
                     </span>
-                    <span className="font-mono text-[10px] text-muted-foreground">
+                    <span className="font-mono text-[10px] text-oz-muted">
                       {formatGieDateTime(rev.createdAt)}
                     </span>
                   </div>

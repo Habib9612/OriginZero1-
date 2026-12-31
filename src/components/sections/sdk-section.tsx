@@ -161,7 +161,7 @@ export function SdkSection() {
                 aria-selected={isActive}
                 onClick={() => setActive(tab.id)}
                 className={cn(
-                  'min-h-[42px] shrink-0 rounded-lg border px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap sm:min-h-[38px]',
+                  'min-h-[42px] shrink-0 rounded-none border px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap sm:min-h-[38px]',
                   isActive
                     ? 'border-[#101116] bg-[#101116] text-white'
                     : 'border-[#101116]/30 bg-white/70 text-[#101116] hover:border-[#101116] hover:bg-white'
