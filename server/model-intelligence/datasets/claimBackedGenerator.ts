@@ -48,9 +48,7 @@ export interface ClaimBackedGenerateInput {
   tenantId: string;
   claims: ClaimRecord[];
   evidenceByClaimId: Map<string, ClaimEvidenceRecord[]>;
-  /** Max examples to emit (1–200). */
   maxRecords?: number;
-  /** Optional ontology domain label for system-style framing. */
   domainLabel?: string | null;
   spaceId?: string | null;
 }
@@ -87,10 +85,6 @@ export function isClaimTrainingEligible(claim: ClaimRecord, evidence: ClaimEvide
   return isTrainingEligibleEvidence(evidence);
 }
 
-/**
- * Map uncalibrated GIE confidence components into Training Studio QualityScores.
- * formulaNote from GIE is preserved in explanation[]; never treat scores as probabilities.
- */
 export function qualityFromClaim(
   claim: ClaimRecord,
   evidence: ClaimEvidenceRecord[]
@@ -175,9 +169,6 @@ function buildContext(claim: ClaimRecord, evidence: ClaimEvidenceRecord[]): stri
   return scope ? `Evidence:\n${quotes}\nScope: ${scope}` : `Evidence:\n${quotes}`;
 }
 
-/**
- * Deterministic claim → training examples. Stable ordering by claimId.
- */
 export function generateClaimBackedExamples(input: ClaimBackedGenerateInput): ClaimBackedExample[] {
   const maxRecords = Math.max(1, Math.min(200, Math.floor(input.maxRecords ?? 50)));
   const spaceId = input.spaceId?.trim() || 'gie_claims';
