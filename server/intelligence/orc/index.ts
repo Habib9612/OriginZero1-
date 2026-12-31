@@ -17,3 +17,4 @@ export {
   type OrcCycleInput,
   type OrcCycleResult,
 } from './types.ts';
+export {buildOrcSnapshot, resolveTrainingCapabilities} from './snapshotBuilder.ts';
