@@ -1,5 +1,5 @@
 /**
- * Unit tests: claim-backed Q&A generator (GIE ↔ Training Studio bridge).
+ * Unit tests: claim-backed Q&A generator (GIE to Training Studio bridge).
  * Pure functions — no DB, no network.
  */
 import {describe, expect, it} from 'vitest';
