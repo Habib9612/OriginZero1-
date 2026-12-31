@@ -1,8 +1,9 @@
 /**
  * ORC conductor unit tests — pure logic, no DB/network.
- * Runnable via vitest in-repo or the standalone node harness.
+ * Runnable via npm test (node --test).
  */
-import {describe, expect, it} from 'vitest';
+import {describe, it} from 'node:test';
+import assert from 'node:assert/strict';
 import {
   computeUtility,
   isOrcEnabled,
@@ -31,29 +32,29 @@ describe('ORC utility', () => {
   it('increases when verified mass rises', () => {
     const low = computeUtility(snap({verifiedMass: 1}));
     const high = computeUtility(snap({verifiedMass: 20}));
-    expect(high.u).toBeGreaterThan(low.u);
+    assert.ok(high.u > low.u);
   });
 
   it('decreases when contradiction mass rises', () => {
     const low = computeUtility(snap({contradictionMass: 0}));
     const high = computeUtility(snap({contradictionMass: 5}));
-    expect(high.u).toBeLessThan(low.u);
+    assert.ok(high.u < low.u);
   });
 
   it('penalizes training risk', () => {
     const safe = computeUtility(snap({trainingRiskFraction: 0}));
     const risky = computeUtility(snap({trainingRiskFraction: 0.9}));
-    expect(risky.u).toBeLessThan(safe.u);
+    assert.ok(risky.u < safe.u);
   });
 });
 
 describe('ORC conductor', () => {
   it('defaults to dryRun and never selects DISTILL_OR_FINETUNE when dryRun', () => {
-    const result = runOrcCycle({goal: 'improve_model_eval', snapshot: snap()});
-    expect(result.dryRun).toBe(true);
-    expect(result.selected.action).not.toBe('DISTILL_OR_FINETUNE');
+    const result = runOrcCycle({goal: 'improve_model_eval', snapshot: snap(), maxRecommendations: 10});
+    assert.equal(result.dryRun, true);
+    assert.notEqual(result.selected.action, 'DISTILL_OR_FINETUNE');
     const distill = result.ranked.find((r) => r.action === 'DISTILL_OR_FINETUNE');
-    expect(distill?.blockedReasons).toContain('dry_run_disables_training_actions');
+    assert.ok(distill?.blockedReasons.includes('dry_run_disables_training_actions'));
   });
 
   it('prefers EMIT_CLAIM_BACKED_DATASET when goal is emit_training_data and eligibility ok', () => {
@@ -62,8 +63,8 @@ describe('ORC conductor', () => {
       snapshot: snap({eligibleClaimBackedCount: 40, trainingRiskFraction: 0.05}),
       dryRun: true,
     });
-    expect(result.selected.action).toBe('EMIT_CLAIM_BACKED_DATASET');
-    expect(result.selected.params.localTrainingCompatible).toBe(true);
+    assert.equal(result.selected.action, 'EMIT_CLAIM_BACKED_DATASET');
+    assert.equal(result.selected.params.localTrainingCompatible, true);
   });
 
   it('blocks emit when no eligible claims', () => {
@@ -72,7 +73,7 @@ describe('ORC conductor', () => {
       snapshot: snap({eligibleClaimBackedCount: 0}),
     });
     const emit = result.ranked.find((r) => r.action === 'EMIT_CLAIM_BACKED_DATASET');
-    expect(emit?.blockedReasons).toContain('no_eligible_claim_backed_examples');
+    assert.ok(emit?.blockedReasons.includes('no_eligible_claim_backed_examples'));
   });
 
   it('selects VERIFY or BLOCK when contradictions dominate', () => {
@@ -85,7 +86,9 @@ describe('ORC conductor', () => {
         unverifiedHighImpactCount: 5,
       }),
     });
-    expect(['VERIFY_CLAIMS', 'BLOCK_OR_REVIEW', 'RETRIEVE_FOR_GAPS']).toContain(result.selected.action);
+    assert.ok(
+      ['VERIFY_CLAIMS', 'BLOCK_OR_REVIEW', 'RETRIEVE_FOR_GAPS'].includes(result.selected.action)
+    );
   });
 
   it('can select DISTILL_OR_FINETUNE only when dryRun=false and gates pass', () => {
@@ -94,7 +97,7 @@ describe('ORC conductor', () => {
       snapshot: snap({eligibleClaimBackedCount: 50, trainingRiskFraction: 0.1, contradictionMass: 0}),
       dryRun: true,
     });
-    expect(blocked.selected.action).not.toBe('DISTILL_OR_FINETUNE');
+    assert.notEqual(blocked.selected.action, 'DISTILL_OR_FINETUNE');
 
     const open = runOrcCycle({
       goal: 'improve_model_eval',
@@ -108,12 +111,13 @@ describe('ORC conductor', () => {
       dryRun: false,
     });
     const distill = open.ranked.find((r) => r.action === 'DISTILL_OR_FINETUNE');
-    expect(distill?.blockedReasons).toEqual([]);
+    assert.deepEqual(distill?.blockedReasons, []);
   });
 
   it('NOOP when healthy and low pressure', () => {
     const result = runOrcCycle({
       goal: 'balanced',
+      maxRecommendations: 10,
       snapshot: snap({
         verifiedMass: 50,
         contradictionMass: 0,
@@ -124,21 +128,21 @@ describe('ORC conductor', () => {
         lastEvalDelta: 0.1,
       }),
     });
-    expect(result.selected.action).toBe('NOOP');
+    assert.equal(result.selected.action, 'NOOP');
     const evalAction = result.ranked.find((r) => r.action === 'EVAL_MODEL');
-    expect(evalAction?.blockedReasons).toContain('eval_already_known_non_negative');
+    assert.ok(evalAction?.blockedReasons.includes('eval_already_known_non_negative'));
   });
 
   it('isOrcEnabled defaults false', () => {
-    expect(isOrcEnabled({})).toBe(false);
-    expect(isOrcEnabled({ORIGINZERO_ORC_ENABLED: 'true'})).toBe(true);
-    expect(isOrcEnabled({ORIGINZERO_ORC_ENABLED: 'false'})).toBe(false);
+    assert.equal(isOrcEnabled({}), false);
+    assert.equal(isOrcEnabled({ORIGINZERO_ORC_ENABLED: 'true'}), true);
+    assert.equal(isOrcEnabled({ORIGINZERO_ORC_ENABLED: 'false'}), false);
   });
 
   it('returns conductor version and utility breakdown', () => {
     const result = runOrcCycle({goal: 'balanced', snapshot: snap()});
-    expect(result.conductorVersion).toMatch(/^orc-v/);
-    expect(result.currentUtility.formulaNote).toContain('uncalibrated');
-    expect(result.ranked.length).toBeGreaterThan(0);
+    assert.match(result.conductorVersion, /^orc-v/);
+    assert.ok(result.currentUtility.formulaNote.includes('uncalibrated'));
+    assert.ok(result.ranked.length > 0);
   });
 });

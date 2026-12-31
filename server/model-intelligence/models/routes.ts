@@ -80,11 +80,35 @@ export function createModelsRouter(
   router.get('/discover', readGuard, async (req: RequestWithTenant, res: Response) => {
     try {
       const tenant = resolveTenant(req);
+      const actor = actorFromTenant(tenant, req);
+      const writeDiscoverAudit = (result: DiscoveryResult, cached: boolean) => {
+        if (!service.store || typeof service.store.logAudit !== 'function') return;
+        void service.store
+          .logAudit({
+            tenantId: tenant.tenantId,
+            resourceType: 'model',
+            resourceId: null,
+            action: 'discover_models',
+            actorType: actor.actorType,
+            actorId: actor.actorId,
+            outcome: 'ALLOWED',
+            ipAddress: actor.ipAddress,
+            metadata: {
+              discoveryEnabled: result.discoveryEnabled,
+              foundCount: result.found?.length ?? 0,
+              serverCount: result.servers?.length ?? 0,
+              cached,
+            },
+          })
+          .catch(() => {});
+      };
+
       const flagSignature = `${process.env.ORIGINZERO_MODEL_DISCOVERY ?? ''}:${process.env.ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS ?? ''}:${process.env.LLAMAFACTORY_URL ?? ''}:${process.env.LLAMAFACTORY_API_URL ?? ''}:${process.env.LITELLM_PROXY_URL ?? ''}`;
       const cacheKey = `${tenant.tenantId}:${flagSignature}`;
       const now = Date.now();
       const cached = discoveryCache.get(cacheKey);
       if (cached && cached.expiresAt > now) {
+        writeDiscoverAudit(cached.result, true);
         return res.json(cached.result);
       }
 
@@ -98,6 +122,7 @@ export function createModelsRouter(
       if (discoveryCacheTtlMs > 0) {
         discoveryCache.set(cacheKey, {result, expiresAt: now + discoveryCacheTtlMs});
       }
+      writeDiscoverAudit(result, false);
       return res.json(result);
     } catch (err) {
       return sendSafeError(res, err, 'DISCOVERY_ERROR', 'Unable to discover local model servers.');

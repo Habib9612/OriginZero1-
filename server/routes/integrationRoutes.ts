@@ -61,5 +61,3 @@ export function createIntegrationRoutes(options?: {
 
   return router;
 }
-
-export const integrationRoutes = createIntegrationRoutes();
