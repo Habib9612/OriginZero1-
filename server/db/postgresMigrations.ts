@@ -175,10 +175,22 @@ export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
       downSql: loadMigrationFile(path.join('migrations', '021_model_studio_oss_integrations.down.sql')),
     },
     {
+      version: 23,
+      name: '023_fact_stream_and_dataset_lineage',
+      sql: loadMigrationFile(path.join('migrations', '023_fact_stream_and_dataset_lineage.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '023_fact_stream_and_dataset_lineage.down.sql')),
+    },
+    {
       version: 24,
       name: '024_reflex_and_provenance',
       sql: loadMigrationFile(path.join('migrations', '024_reflex_and_provenance.up.sql')),
       downSql: loadMigrationFile(path.join('migrations', '024_reflex_and_provenance.down.sql')),
+    },
+    {
+      version: 25,
+      name: '025_activation_funnel_events',
+      sql: loadMigrationFile(path.join('migrations', '025_activation_funnel_events.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '025_activation_funnel_events.down.sql')),
     },
     {
       version: 26,

@@ -7,15 +7,17 @@
  *
  * Never silently falls back from PostgreSQL to SQLite on failure; throws ConfigurationError.
  */
+import path from 'node:path';
 import {ConfigurationError} from '../config/errors.ts';
 import type {DatabaseConfig, DatabaseDriverType, IDatabase} from './databaseTypes.ts';
-import {persistentDb} from './persistentDb.ts';
+import {PersistentDatabase, persistentDb} from './persistentDb.ts';
 import {PostgresDatabaseAdapter, sanitizeDbError} from './postgresAdapter.ts';
 import {runPostgresMigrations} from './postgresMigrations.ts';
 
 let activeDatabase: IDatabase = persistentDb;
 let activeDriver: DatabaseDriverType = 'sqlite';
 let activePostgresAdapter: PostgresDatabaseAdapter | null = null;
+let customSqliteDb: PersistentDatabase | null = null;
 let initializedPostgres = false;
 
 export function resolveDatabaseDriver(env: NodeJS.ProcessEnv = process.env): DatabaseDriverType {
@@ -117,6 +119,24 @@ export async function initializeDatabase(
 
   if (dbConfig.driver === 'sqlite') {
     activeDriver = 'sqlite';
+    if (dbConfig.sqlitePath) {
+      const targetPath =
+        dbConfig.sqlitePath === ':memory:' ? ':memory:' : path.resolve(dbConfig.sqlitePath);
+      const defaultPath =
+        persistentDb.getDbPath() === ':memory:' ? ':memory:' : path.resolve(persistentDb.getDbPath());
+      if (targetPath !== defaultPath) {
+        if (!customSqliteDb || customSqliteDb.getDbPath() !== targetPath) {
+          if (customSqliteDb) {
+            try {
+              customSqliteDb.close();
+            } catch {}
+          }
+          customSqliteDb = new PersistentDatabase(targetPath);
+        }
+        activeDatabase = customSqliteDb;
+        return customSqliteDb;
+      }
+    }
     activeDatabase = persistentDb;
     return persistentDb;
   }
@@ -184,12 +204,27 @@ export async function closeDatabase(): Promise<void> {
     }
     return;
   }
+  if (customSqliteDb) {
+    try {
+      customSqliteDb.close();
+    } finally {
+      customSqliteDb = null;
+      activeDatabase = persistentDb;
+    }
+    return;
+  }
   persistentDb.close();
 }
 
 export async function resetDatabaseForTests(): Promise<void> {
   if (activePostgresAdapter) {
     await activePostgresAdapter.close().catch(() => {});
+  }
+  if (customSqliteDb) {
+    try {
+      customSqliteDb.close();
+    } catch {}
+    customSqliteDb = null;
   }
   activePostgresAdapter = null;
   initializedPostgres = false;

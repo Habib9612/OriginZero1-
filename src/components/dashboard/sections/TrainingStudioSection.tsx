@@ -350,21 +350,36 @@ export function TrainingStudioSection() {
     try {
       const [dsRes, spaceRes, modRes, runRes, recRes, ftRes, studioCaps] = await Promise.all([
         apiRequest<{ datasets: DatasetRecord[] }>('/api/model-intelligence/datasets'),
-        apiRequest<{ spaces: KnowledgeSpace[] }>('/api/model-intelligence/spaces').catch(() => ({ spaces: [] })),
-        apiRequest<{ models: ModelConfig[] }>('/api/model-intelligence/models').catch(() => ({ models: [] })),
-        apiRequest<{ runs: EvaluationRun[] }>('/api/model-intelligence/evaluation/runs').catch(() => ({ runs: [] })),
-        apiRequest<{ recommendations: Recommendation[] }>('/api/model-intelligence/evaluation/recommendations').catch(() => ({ recommendations: [] })),
+        apiRequest<{ spaces: KnowledgeSpace[] }>('/api/model-intelligence/spaces').catch((e) => {
+          console.warn('Training Studio failed to load spaces:', e);
+          return { spaces: [] };
+        }),
+        apiRequest<{ models: ModelConfig[] }>('/api/model-intelligence/models').catch((e) => {
+          console.warn('Training Studio failed to load models:', e);
+          return { models: [] };
+        }),
+        apiRequest<{ runs: EvaluationRun[] }>('/api/model-intelligence/evaluation/runs').catch((e) => {
+          console.warn('Training Studio failed to load evaluation runs:', e);
+          return { runs: [] };
+        }),
+        apiRequest<{ recommendations: Recommendation[] }>('/api/model-intelligence/evaluation/recommendations').catch((e) => {
+          console.warn('Training Studio failed to load recommendations:', e);
+          return { recommendations: [] };
+        }),
         apiRequest<{
           enabled: boolean;
           capabilities?: Partial<StudioCapabilities>;
           jobs: FinetuneJob[];
           compatibleModels: CompatibleFinetuneModel[];
-        }>('/api/model-intelligence/finetuning/jobs').catch(() => ({
-          enabled: false,
-          capabilities: undefined,
-          jobs: [],
-          compatibleModels: [],
-        })),
+        }>('/api/model-intelligence/finetuning/jobs').catch((e) => {
+          console.warn('Training Studio failed to load fine-tuning jobs:', e);
+          return {
+            enabled: false,
+            capabilities: undefined,
+            jobs: [],
+            compatibleModels: [],
+          };
+        }),
         fetchStudioCapabilities(),
       ]);
 

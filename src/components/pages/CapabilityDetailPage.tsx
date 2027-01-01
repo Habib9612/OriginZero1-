@@ -238,8 +238,8 @@ Content-Type: application/json
       'Formats supported: OpenAI fine-tuning JSONL, HuggingFace ChatML, and Parquet',
       'Enforces training consent governance: restricted spaces are strictly blocked',
     ],
-    restEndpoint: 'POST /api/model-intelligence/datasets/generate',
-    sampleRequest: `POST /api/model-intelligence/datasets/generate
+    restEndpoint: 'POST /api/model-intelligence/datasets/:datasetId/generate',
+    sampleRequest: `POST /api/model-intelligence/datasets/ds_99214/generate
 Authorization: Bearer oz_live_<key>
 Content-Type: application/json
 
@@ -258,7 +258,7 @@ Content-Type: application/json
   "spaceId": "spc_engineering_specs",
   "generatedPairs": 500,
   "qualityScore": 0.96,
-  "downloadUrl": "/api/model-intelligence/datasets/ds_99214/download"
+  "downloadUrl": "/api/model-intelligence/datasets/ds_99214/export?format=jsonl"
 }`,
     relatedLinks: [
       { label: 'Model Evaluation', href: '/product/evaluation' },

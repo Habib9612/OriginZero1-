@@ -82,6 +82,11 @@ export interface OriginZeroConfig {
     stripeSecretKey: string | null;
     stripeWebhookSecret: string | null;
     appPublicUrl: string | null;
+    stripePriceIds: {
+      PRO: string | null;
+      SCALE: string | null;
+      ENTERPRISE: string | null;
+    };
   };
   research: {
     enabled: boolean;
@@ -420,6 +425,11 @@ export function loadOriginZeroConfig(
       appPublicUrl: sanitizeOptionalHttpUrl(
         env.ORIGINZERO_PUBLIC_URL || env.ORIGINZERO_APP_PUBLIC_URL || env.APP_URL
       ),
+      stripePriceIds: {
+        PRO: env.STRIPE_PRICE_ID_PRO?.trim() || null,
+        SCALE: env.STRIPE_PRICE_ID_SCALE?.trim() || null,
+        ENTERPRISE: env.STRIPE_PRICE_ID_ENTERPRISE?.trim() || null,
+      },
     },
     research: {
       enabled: parseBooleanFlag(env.ORIGINZERO_RESEARCH_ENABLED, false),

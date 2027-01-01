@@ -148,7 +148,7 @@ POST /api/model-intelligence/retrieval/query
     measurableOutcome:
       'Continuously audit model output quality; export domain-specific datasets ready for LoRA or full fine-tuning.',
     codeSnippet: `// Export synthetic training dataset for fine-tuning
-POST /api/model-intelligence/datasets/generate
+POST /api/model-intelligence/datasets/:datasetId/generate
 {
   "spaceId": "spc_fin_q4",
   "pairsCount": 500,

@@ -188,16 +188,24 @@ export function ModelEvaluationSection() {
       const [runsRes, recsRes, modelsRes, datasetsRes, caps] = await Promise.all([
         apiRequest<{ runs: EvaluationRun[]; comparisonEvalEnabled?: boolean }>(
           '/api/model-intelligence/evaluation/runs'
-        ).catch(() => ({ runs: [], comparisonEvalEnabled: undefined })),
+        ).catch((e) => {
+          console.warn('Model Evaluation failed to load runs:', e);
+          return { runs: [], comparisonEvalEnabled: undefined };
+        }),
         apiRequest<{ recommendations: Recommendation[] }>(
           '/api/model-intelligence/evaluation/recommendations'
-        ).catch(() => ({ recommendations: [] })),
-        apiRequest<{ models: ModelItem[] }>('/api/model-intelligence/models').catch(() => ({
-          models: [],
-        })),
-        apiRequest<{ datasets: DatasetItem[] }>('/api/model-intelligence/datasets').catch(() => ({
-          datasets: [],
-        })),
+        ).catch((e) => {
+          console.warn('Model Evaluation failed to load recommendations:', e);
+          return { recommendations: [] };
+        }),
+        apiRequest<{ models: ModelItem[] }>('/api/model-intelligence/models').catch((e) => {
+          console.warn('Model Evaluation failed to load models:', e);
+          return { models: [] };
+        }),
+        apiRequest<{ datasets: DatasetItem[] }>('/api/model-intelligence/datasets').catch((e) => {
+          console.warn('Model Evaluation failed to load datasets:', e);
+          return { datasets: [] };
+        }),
         fetchStudioCapabilities(),
       ]);
 

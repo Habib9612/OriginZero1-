@@ -6,6 +6,7 @@ import type {DatabaseSync} from 'node:sqlite';
 import {getDatabase, getPostgresAdapter} from '../../db/index.ts';
 import type {PersistentDatabase} from '../../db/persistentDb.ts';
 import type {PostgresDatabaseAdapter} from '../../db/postgresAdapter.ts';
+import {ensureTrainingStudioSqliteSchema} from '../datasets/datasetStore.ts';
 import {
   EvaluationError,
   type ComparisonReport,
@@ -50,32 +51,32 @@ export class EvaluationStore {
 
   private ensureSqliteEvaluationColumns(db: DatabaseSync): void {
     if (this.migratedSqlite.has(db)) return;
-    try {
-      const rows = db.prepare('PRAGMA table_info(mi_evaluation_runs)').all() as Array<{name?: string}>;
-      if (rows.length > 0) {
-        const cols = new Set(rows.map((r) => String(r.name)));
-        if (!cols.has('run_type')) {
-          db.exec("ALTER TABLE mi_evaluation_runs ADD COLUMN run_type TEXT NOT NULL DEFAULT 'single'");
-        }
-        if (!cols.has('base_model_id')) {
-          db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN base_model_id TEXT');
-        }
-        if (!cols.has('tuned_model_id')) {
-          db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN tuned_model_id TEXT');
-        }
-        if (!cols.has('dataset_split')) {
-          db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN dataset_split TEXT');
-        }
-        if (!cols.has('comparison_report_json')) {
-          db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN comparison_report_json TEXT');
-        }
-        if (!cols.has('regression_detected')) {
-          db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN regression_detected INTEGER NOT NULL DEFAULT 0');
-        }
-        this.migratedSqlite.add(db);
+    ensureTrainingStudioSqliteSchema(db);
+    const rows = db.prepare('PRAGMA table_info(mi_evaluation_runs)').all() as Array<{name?: string}>;
+    if (rows.length > 0) {
+      const cols = new Set(rows.map((r) => String(r.name)));
+      if (!cols.has('run_type')) {
+        db.exec("ALTER TABLE mi_evaluation_runs ADD COLUMN run_type TEXT NOT NULL DEFAULT 'single'");
       }
-    } catch {
-      // Table may not exist before migrations run.
+      if (!cols.has('base_model_id')) {
+        db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN base_model_id TEXT');
+      }
+      if (!cols.has('tuned_model_id')) {
+        db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN tuned_model_id TEXT');
+      }
+      if (!cols.has('dataset_split')) {
+        db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN dataset_split TEXT');
+      }
+      if (!cols.has('comparison_report_json')) {
+        db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN comparison_report_json TEXT');
+      }
+      if (!cols.has('regression_detected')) {
+        db.exec('ALTER TABLE mi_evaluation_runs ADD COLUMN regression_detected INTEGER NOT NULL DEFAULT 0');
+      }
+      db.exec(
+        'CREATE INDEX IF NOT EXISTS idx_mi_eval_runs_type ON mi_evaluation_runs(tenant_id, run_type, created_at DESC)'
+      );
+      this.migratedSqlite.add(db);
     }
   }
 

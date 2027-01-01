@@ -3830,4 +3830,11 @@ function mapUserRow(r: any) {
   };
 }
 
-export const persistentDb = new PersistentDatabase();
+const initialSqliteEnv = process.env.ORIGINZERO_SQLITE_PATH?.trim();
+const initialSqlitePath = initialSqliteEnv
+  ? initialSqliteEnv === ':memory:'
+    ? ':memory:'
+    : path.resolve(initialSqliteEnv)
+  : DB_PATH;
+
+export const persistentDb = new PersistentDatabase(initialSqlitePath);

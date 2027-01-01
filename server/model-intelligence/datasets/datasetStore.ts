@@ -41,6 +41,118 @@ type DbBackend =
   | {driver: 'sqlite'; db: DatabaseSync}
   | {driver: 'postgres'; db: PostgresDatabaseAdapter};
 
+/**
+ * Ensures the Phase 7 Training Studio & Evaluation base tables (migration 010)
+ * exist on SQLite before additive column checks run. Matches every other
+ * self-initializing SQLite store in OriginZero.
+ */
+export function ensureTrainingStudioSqliteSchema(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS mi_datasets (
+      dataset_id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      project_id TEXT,
+      name TEXT NOT NULL,
+      description TEXT,
+      dataset_type TEXT NOT NULL DEFAULT 'qa',
+      status TEXT NOT NULL DEFAULT 'draft',
+      created_by_user_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_mi_datasets_tenant
+      ON mi_datasets(tenant_id, status, updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS mi_dataset_versions (
+      version_id TEXT PRIMARY KEY,
+      dataset_id TEXT NOT NULL REFERENCES mi_datasets(dataset_id) ON DELETE CASCADE,
+      tenant_id TEXT NOT NULL,
+      version_number INTEGER NOT NULL,
+      record_count INTEGER NOT NULL DEFAULT 0,
+      manifest_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      UNIQUE(dataset_id, version_number)
+    );
+
+    CREATE TABLE IF NOT EXISTS mi_dataset_records (
+      record_id TEXT PRIMARY KEY,
+      dataset_id TEXT NOT NULL REFERENCES mi_datasets(dataset_id) ON DELETE CASCADE,
+      version_id TEXT NOT NULL REFERENCES mi_dataset_versions(version_id) ON DELETE CASCADE,
+      tenant_id TEXT NOT NULL,
+      external_id TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      completion TEXT NOT NULL,
+      context TEXT,
+      source_metadata_json TEXT NOT NULL DEFAULT '{}',
+      quality_scores_json TEXT NOT NULL DEFAULT '{}',
+      validation_status TEXT NOT NULL DEFAULT 'pending_review',
+      review_notes TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_mi_ds_records_version
+      ON mi_dataset_records(tenant_id, dataset_id, version_id, validation_status);
+
+    CREATE TABLE IF NOT EXISTS mi_evaluation_runs (
+      run_id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      project_id TEXT,
+      name TEXT NOT NULL,
+      dataset_id TEXT NOT NULL REFERENCES mi_datasets(dataset_id) ON DELETE CASCADE,
+      dataset_version_id TEXT NOT NULL REFERENCES mi_dataset_versions(version_id) ON DELETE CASCADE,
+      model_id TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      model_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'running',
+      metrics_summary_json TEXT NOT NULL DEFAULT '{}',
+      total_cost_usd REAL NOT NULL DEFAULT 0.0,
+      total_tokens INTEGER NOT NULL DEFAULT 0,
+      avg_latency_ms REAL NOT NULL DEFAULT 0.0,
+      created_at TEXT NOT NULL,
+      completed_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_mi_eval_runs_tenant
+      ON mi_evaluation_runs(tenant_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS mi_evaluation_results (
+      result_id TEXT PRIMARY KEY,
+      run_id TEXT NOT NULL REFERENCES mi_evaluation_runs(run_id) ON DELETE CASCADE,
+      tenant_id TEXT NOT NULL,
+      record_id TEXT NOT NULL REFERENCES mi_dataset_records(record_id) ON DELETE CASCADE,
+      prompt TEXT NOT NULL,
+      expected_completion TEXT NOT NULL,
+      actual_completion TEXT NOT NULL,
+      metrics_json TEXT NOT NULL DEFAULT '{}',
+      evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+      latency_ms REAL NOT NULL DEFAULT 0.0,
+      token_count INTEGER NOT NULL DEFAULT 0,
+      estimated_cost_usd REAL NOT NULL DEFAULT 0.0,
+      passed INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_mi_eval_results_run
+      ON mi_evaluation_results(tenant_id, run_id, passed);
+
+    CREATE TABLE IF NOT EXISTS mi_improvement_recommendations (
+      recommendation_id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL,
+      run_id TEXT REFERENCES mi_evaluation_runs(run_id) ON DELETE CASCADE,
+      category TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      actionable_guidance TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_mi_recommendations_tenant
+      ON mi_improvement_recommendations(tenant_id, created_at DESC);
+  `);
+}
+
 export class DatasetStore {
   private readonly explicitSqlite?: DatabaseSync;
   private readonly explicitPg?: PostgresDatabaseAdapter;
@@ -53,63 +165,60 @@ export class DatasetStore {
 
   private ensureSqliteDatasetColumns(db: DatabaseSync): void {
     if (this.migratedSqlite.has(db)) return;
-    try {
-      const dsRows = db.prepare('PRAGMA table_info(mi_datasets)').all() as Array<{name?: string}>;
-      if (dsRows.length > 0) {
-        const dsCols = new Set(dsRows.map((r) => String(r.name)));
-        if (!dsCols.has('drift_threshold_pct')) {
-          db.exec('ALTER TABLE mi_datasets ADD COLUMN drift_threshold_pct INTEGER');
-        }
-        if (!dsCols.has('freshness_score')) {
-          db.exec('ALTER TABLE mi_datasets ADD COLUMN freshness_score INTEGER');
-        }
-        if (!dsCols.has('freshness_computed_at')) {
-          db.exec('ALTER TABLE mi_datasets ADD COLUMN freshness_computed_at TEXT');
-        }
-        if (!dsCols.has('verified_at')) {
-          db.exec('ALTER TABLE mi_datasets ADD COLUMN verified_at TEXT');
-        }
+    ensureTrainingStudioSqliteSchema(db);
+    const dsRows = db.prepare('PRAGMA table_info(mi_datasets)').all() as Array<{name?: string}>;
+    if (dsRows.length > 0) {
+      const dsCols = new Set(dsRows.map((r) => String(r.name)));
+      if (!dsCols.has('drift_threshold_pct')) {
+        db.exec('ALTER TABLE mi_datasets ADD COLUMN drift_threshold_pct REAL');
       }
-      const rows = db.prepare('PRAGMA table_info(mi_dataset_records)').all() as Array<{name?: string}>;
-      if (rows.length > 0) {
-        const cols = new Set(rows.map((r) => String(r.name)));
-        if (!cols.has('generation_source')) {
-          db.exec("ALTER TABLE mi_dataset_records ADD COLUMN generation_source TEXT NOT NULL DEFAULT 'space'");
-        }
-        if (!cols.has('source_url')) {
-          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN source_url TEXT');
-        }
-        if (!cols.has('source_fact_id')) {
-          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN source_fact_id TEXT');
-        }
-        if (!cols.has('stale_at')) {
-          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN stale_at TEXT');
-        }
-        if (!cols.has('stale_delta_id')) {
-          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN stale_delta_id TEXT');
-        }
-        if (!cols.has('source_license')) {
-          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN source_license TEXT');
-        }
-        if (!cols.has('license_source')) {
-          db.exec("ALTER TABLE mi_dataset_records ADD COLUMN license_source TEXT NOT NULL DEFAULT 'unknown'");
-        }
-        if (!cols.has('retrieved_at')) {
-          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN retrieved_at TEXT');
-        }
-        if (!cols.has('content_hash')) {
-          db.exec('ALTER TABLE mi_dataset_records ADD COLUMN content_hash TEXT');
-        }
-        db.exec(
-          'CREATE INDEX IF NOT EXISTS idx_mi_dataset_records_source_url ON mi_dataset_records(tenant_id, source_url)'
-        );
-        db.exec(
-          'CREATE INDEX IF NOT EXISTS idx_mi_dataset_records_license ON mi_dataset_records(tenant_id, dataset_id, source_license)'
-        );
-        this.migratedSqlite.add(db);
+      if (!dsCols.has('freshness_score')) {
+        db.exec('ALTER TABLE mi_datasets ADD COLUMN freshness_score INTEGER');
       }
-    } catch {
-      // Table may not exist yet before migrations run.
+      if (!dsCols.has('freshness_computed_at')) {
+        db.exec('ALTER TABLE mi_datasets ADD COLUMN freshness_computed_at TEXT');
+      }
+      if (!dsCols.has('verified_at')) {
+        db.exec('ALTER TABLE mi_datasets ADD COLUMN verified_at TEXT');
+      }
+    }
+    const rows = db.prepare('PRAGMA table_info(mi_dataset_records)').all() as Array<{name?: string}>;
+    if (rows.length > 0) {
+      const cols = new Set(rows.map((r) => String(r.name)));
+      if (!cols.has('generation_source')) {
+        db.exec("ALTER TABLE mi_dataset_records ADD COLUMN generation_source TEXT NOT NULL DEFAULT 'space'");
+      }
+      if (!cols.has('source_url')) {
+        db.exec('ALTER TABLE mi_dataset_records ADD COLUMN source_url TEXT');
+      }
+      if (!cols.has('source_fact_id')) {
+        db.exec('ALTER TABLE mi_dataset_records ADD COLUMN source_fact_id TEXT');
+      }
+      if (!cols.has('stale_at')) {
+        db.exec('ALTER TABLE mi_dataset_records ADD COLUMN stale_at TEXT');
+      }
+      if (!cols.has('stale_delta_id')) {
+        db.exec('ALTER TABLE mi_dataset_records ADD COLUMN stale_delta_id TEXT');
+      }
+      if (!cols.has('source_license')) {
+        db.exec('ALTER TABLE mi_dataset_records ADD COLUMN source_license TEXT');
+      }
+      if (!cols.has('license_source')) {
+        db.exec("ALTER TABLE mi_dataset_records ADD COLUMN license_source TEXT NOT NULL DEFAULT 'unknown'");
+      }
+      if (!cols.has('retrieved_at')) {
+        db.exec('ALTER TABLE mi_dataset_records ADD COLUMN retrieved_at TEXT');
+      }
+      if (!cols.has('content_hash')) {
+        db.exec('ALTER TABLE mi_dataset_records ADD COLUMN content_hash TEXT');
+      }
+      db.exec(
+        'CREATE INDEX IF NOT EXISTS idx_mi_dataset_records_source_url ON mi_dataset_records(tenant_id, source_url)'
+      );
+      db.exec(
+        'CREATE INDEX IF NOT EXISTS idx_mi_dataset_records_license ON mi_dataset_records(tenant_id, dataset_id, source_license)'
+      );
+      this.migratedSqlite.add(db);
     }
   }
 

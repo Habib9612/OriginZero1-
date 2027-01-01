@@ -838,7 +838,9 @@ export function createSaasRouter(deps: {
     assertAuthMode(['customer_session']),
     requireVerifiedEmail(config),
     requireOrgRole(['owner', 'admin']),
-    (req, res) => {
+    async (req, res) => {
+      const tenant = (req as RequestWithTenant).tenant!;
+      const orgId = tenant.orgId || tenant.tenantId;
       const parsed = CheckoutIntentSchema.safeParse(req.body ?? {});
       if (!parsed.success) {
         return res.status(400).json({
@@ -853,9 +855,97 @@ export function createSaasRouter(deps: {
           code: 'BILLING_NOT_CONFIGURED',
         });
       }
-      return res.status(501).json({
-        error: 'Stripe Checkout session provisioning endpoint requires Stripe price IDs to be bound.',
-        code: 'STRIPE_PRICE_ID_UNCONFIGURED',
+      if (parsed.data.planCode === 'FREE') {
+        return res.status(400).json({
+          error: 'The FREE plan does not require Stripe Checkout. Manage downgrades from the Billing Portal.',
+          code: 'INVALID_PLAN',
+        });
+      }
+      const priceId = config.billing.stripePriceIds[parsed.data.planCode];
+      if (!priceId) {
+        return res.status(503).json({
+          error: `Stripe price ID for plan ${parsed.data.planCode} (STRIPE_PRICE_ID_${parsed.data.planCode}) is not configured on this server.`,
+          code: 'STRIPE_PRICE_ID_UNCONFIGURED',
+        });
+      }
+      const baseUrl = config.billing.appPublicUrl?.replace(/\/+$/, '');
+      if (!baseUrl) {
+        return res.status(503).json({
+          error:
+            'Public application URL (ORIGINZERO_PUBLIC_URL or APP_URL) must be configured before starting Stripe Checkout.',
+          code: 'PUBLIC_URL_UNCONFIGURED',
+        });
+      }
+
+      const db = getDatabase();
+      const sub = await db.getSubscription(tenant.tenantId);
+      const user = tenant.userId ? await db.getUserById(tenant.userId) : null;
+
+      const form = new URLSearchParams({
+        mode: 'subscription',
+        'line_items[0][price]': priceId,
+        'line_items[0][quantity]': '1',
+        success_url: `${baseUrl}/console/billing?checkout=success&plan=${encodeURIComponent(parsed.data.planCode)}`,
+        cancel_url: `${baseUrl}/console/billing?checkout=cancel`,
+        client_reference_id: orgId,
+        'metadata[org_id]': orgId,
+        'metadata[tenant_id]': tenant.tenantId,
+        'metadata[plan_code]': parsed.data.planCode,
+        'subscription_data[metadata][org_id]': orgId,
+        'subscription_data[metadata][tenant_id]': tenant.tenantId,
+        'subscription_data[metadata][plan_code]': parsed.data.planCode,
+      });
+      if (sub?.providerCustomerId) {
+        form.set('customer', sub.providerCustomerId);
+      } else if (user?.email) {
+        form.set('customer_email', user.email);
+      }
+
+      let stripeRes: globalThis.Response;
+      try {
+        stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${config.billing.stripeSecretKey}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: form.toString(),
+          signal: AbortSignal.timeout(10_000),
+        });
+      } catch {
+        return res.status(502).json({
+          error: 'Unable to reach Stripe to create a checkout session. Please try again.',
+          code: 'STRIPE_UNAVAILABLE',
+        });
+      }
+
+      const payload = (await stripeRes.json().catch(() => null)) as {
+        id?: string;
+        url?: string;
+        error?: {message?: string};
+      } | null;
+      if (!stripeRes.ok || !payload?.url || !payload.url.startsWith('https://') || !payload?.id) {
+        return res.status(502).json({
+          error: payload?.error?.message || 'Stripe rejected checkout session creation.',
+          code: 'STRIPE_CHECKOUT_FAILED',
+        });
+      }
+
+      await db.recordAuditLog({
+        auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+        orgId,
+        userId: tenant.userId ?? null,
+        action: 'billing.checkout_session_created',
+        resourceType: 'subscription',
+        resourceId: payload.id,
+        metadata: {planCode: parsed.data.planCode},
+        ipAddress: req.ip ?? null,
+      });
+
+      return res.status(200).json({
+        checkoutUrl: payload.url,
+        sessionId: payload.id,
+        planCode: parsed.data.planCode,
       });
     }
   );
@@ -868,6 +958,7 @@ export function createSaasRouter(deps: {
     requireOrgRole(['owner', 'admin']),
     async (req, res) => {
       const tenant = (req as RequestWithTenant).tenant!;
+      const orgId = tenant.orgId || tenant.tenantId;
       if (!config.billing.stripeSecretKey || !config.billing.stripeWebhookSecret) {
         return res.status(503).json({
           error:
@@ -875,7 +966,8 @@ export function createSaasRouter(deps: {
           code: 'BILLING_NOT_CONFIGURED',
         });
       }
-      const sub = await getDatabase().getSubscription(tenant.tenantId);
+      const db = getDatabase();
+      const sub = await db.getSubscription(tenant.tenantId);
       if (!sub?.providerCustomerId) {
         return res.status(409).json({
           error:
@@ -883,9 +975,64 @@ export function createSaasRouter(deps: {
           code: 'NO_BILLING_CUSTOMER',
         });
       }
-      return res.status(501).json({
-        error: 'Stripe Customer Portal session provisioning requires live Stripe API integration.',
-        code: 'STRIPE_PORTAL_UNCONFIGURED',
+      const baseUrl = config.billing.appPublicUrl?.replace(/\/+$/, '');
+      if (!baseUrl) {
+        return res.status(503).json({
+          error:
+            'Public application URL (ORIGINZERO_PUBLIC_URL or APP_URL) must be configured before opening the Stripe Billing Portal.',
+          code: 'PUBLIC_URL_UNCONFIGURED',
+        });
+      }
+
+      const form = new URLSearchParams({
+        customer: sub.providerCustomerId,
+        return_url: `${baseUrl}/console/billing`,
+      });
+
+      let stripeRes: globalThis.Response;
+      try {
+        stripeRes = await fetch('https://api.stripe.com/v1/billing_portal/sessions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${config.billing.stripeSecretKey}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: form.toString(),
+          signal: AbortSignal.timeout(10_000),
+        });
+      } catch {
+        return res.status(502).json({
+          error: 'Unable to reach Stripe to open the billing portal. Please try again.',
+          code: 'STRIPE_UNAVAILABLE',
+        });
+      }
+
+      const payload = (await stripeRes.json().catch(() => null)) as {
+        id?: string;
+        url?: string;
+        error?: {message?: string};
+      } | null;
+      if (!stripeRes.ok || !payload?.url || !payload.url.startsWith('https://') || !payload?.id) {
+        return res.status(502).json({
+          error: payload?.error?.message || 'Stripe rejected billing portal session creation.',
+          code: 'STRIPE_PORTAL_FAILED',
+        });
+      }
+
+      await db.recordAuditLog({
+        auditId: `aud_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+        orgId,
+        userId: tenant.userId ?? null,
+        action: 'billing.portal_session_created',
+        resourceType: 'subscription',
+        resourceId: payload.id,
+        metadata: {},
+        ipAddress: req.ip ?? null,
+      });
+
+      return res.status(200).json({
+        portalUrl: payload.url,
+        sessionId: payload.id,
       });
     }
   );

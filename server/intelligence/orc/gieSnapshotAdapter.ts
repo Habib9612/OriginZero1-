@@ -55,17 +55,23 @@ export async function buildSnapshotFromGie(options: BuildGieSnapshotOptions): Pr
   }
 
   const evidenceByClaimId = new Map<string, ClaimEvidenceRecord[]>();
-  for (const c of claims.slice(0, 80)) {
-    try {
-      const detail = await verificationService.getClaimDetail(c.claimId, actor);
-      const ev = [
-        ...(detail.supportingEvidence ?? []),
-        ...(detail.contradictingEvidence ?? []),
-      ];
-      evidenceByClaimId.set(c.claimId, ev);
-    } catch {
-      evidenceByClaimId.set(c.claimId, []);
-    }
+  const EVIDENCE_BATCH_SIZE = 10;
+  for (let i = 0; i < claims.length; i += EVIDENCE_BATCH_SIZE) {
+    const batch = claims.slice(i, i + EVIDENCE_BATCH_SIZE);
+    await Promise.all(
+      batch.map(async (c) => {
+        try {
+          const detail = await verificationService.getClaimDetail(c.claimId, actor);
+          const ev = [
+            ...(detail.supportingEvidence ?? []),
+            ...(detail.contradictingEvidence ?? []),
+          ];
+          evidenceByClaimId.set(c.claimId, ev);
+        } catch {
+          evidenceByClaimId.set(c.claimId, []);
+        }
+      })
+    );
   }
 
   let verifiedMass = 0;

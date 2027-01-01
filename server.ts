@@ -2154,6 +2154,9 @@ export async function createOriginZeroApp(options: {
 
   // Phase 8: Continuous Intelligence, AI Observability & ModelOps
   const observabilityStore = new ObservabilityStore();
+  if (getActiveDatabaseDriver() === 'sqlite') {
+    observabilityStore.resolveBackend();
+  }
   const observabilityService = new ObservabilityService({
     store: observabilityStore,
     registerAsGlobalSink: true,

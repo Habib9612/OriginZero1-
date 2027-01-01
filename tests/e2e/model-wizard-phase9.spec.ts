@@ -87,6 +87,7 @@ test('Model Studio Connection Wizard (Phase 9): empty state, mocked discovery, c
     const dbPath = path.join(tmpDir, 'data', 'originzero.db');
     const { DatabaseSync } = await import('node:sqlite');
     const db = new DatabaseSync(dbPath);
+    db.exec('PRAGMA busy_timeout = 10000;');
     db.prepare('UPDATE users SET email_verified = 1, email_verified_at = ? WHERE email = ?').run(
       new Date().toISOString(),
       email
