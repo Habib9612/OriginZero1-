@@ -174,3 +174,134 @@ export async function apiDownload(path: string): Promise<{
   };
 }
 
+export interface ExplorerResponseMeta {
+  ok: boolean;
+  status: number;
+  statusText: string;
+  latencyMs: number;
+  data: unknown;
+  retryAfterSeconds: number | null;
+  rateLimit: {
+    limit: number | null;
+    remaining: number | null;
+    resetEpochSec: number | null;
+  };
+}
+
+export function stripApiKeyFromText(text: string, apiKey?: string | null): string {
+  let cleaned = text;
+  if (apiKey && apiKey.trim().length > 4) {
+    cleaned = cleaned.split(apiKey.trim()).join('[REDACTED_KEY]');
+  }
+  return cleaned
+    .replace(/\b(oz_(?:live|test|admin)_[A-Za-z0-9_-]{6,})/g, '[REDACTED_KEY]')
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]{10,}/gi, '$1[REDACTED_KEY]');
+}
+
+export async function apiExplorerRequest(
+  path: string,
+  options: {
+    method?: string;
+    body?: unknown;
+    formData?: FormData;
+    apiKey?: string | null;
+    useSession?: boolean;
+  } = {}
+): Promise<ExplorerResponseMeta> {
+  const method = (options.method || 'GET').toUpperCase();
+  const explicitKey = options.apiKey?.trim() || '';
+  const headers: Record<string, string> = {};
+
+  if (!options.formData && options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  if (explicitKey) {
+    headers['Authorization'] = `Bearer ${explicitKey}`;
+  } else if (options.useSession) {
+    if (activeSessionToken) {
+      headers['X-Customer-Session'] = activeSessionToken;
+    }
+    if (
+      activeCsrfToken &&
+      method !== 'GET' &&
+      method !== 'HEAD' &&
+      method !== 'OPTIONS'
+    ) {
+      headers['X-CSRF-Token'] = activeCsrfToken;
+    }
+  }
+
+  const serializedBody = options.formData
+    ? options.formData
+    : options.body === undefined
+      ? undefined
+      : typeof options.body === 'string'
+        ? options.body
+        : JSON.stringify(options.body);
+
+  const startedAt = performance.now();
+  try {
+    const res = await fetch(path, {
+      method,
+      headers,
+      // When explicit API key is supplied, omit cookies so bad keys fail closed cleanly
+      credentials: explicitKey ? 'omit' : 'include',
+      ...(serializedBody !== undefined ? {body: serializedBody} : {}),
+    });
+    const latencyMs = Math.max(1, Math.round(performance.now() - startedAt));
+    const rawText = await res.text().catch(() => '');
+    let parsed: unknown = null;
+    if (rawText) {
+      try {
+        parsed = JSON.parse(stripApiKeyFromText(rawText, explicitKey));
+      } catch {
+        parsed = {raw: stripApiKeyFromText(rawText, explicitKey)};
+      }
+    }
+
+    const retryHeader = res.headers.get('retry-after');
+    const resetHeader = res.headers.get('x-ratelimit-reset');
+    let retryAfterSeconds: number | null = null;
+    if (retryHeader && /^\d+$/.test(retryHeader.trim())) {
+      retryAfterSeconds = Number(retryHeader.trim());
+    } else if (res.status === 429 && resetHeader && /^\d+$/.test(resetHeader.trim())) {
+      const diff = Number(resetHeader.trim()) - Math.floor(Date.now() / 1000);
+      if (diff > 0) retryAfterSeconds = diff;
+    }
+
+    const limitRaw = res.headers.get('x-ratelimit-limit');
+    const remRaw = res.headers.get('x-ratelimit-remaining');
+
+    return {
+      ok: res.ok,
+      status: res.status,
+      statusText: res.statusText,
+      latencyMs,
+      data: parsed ?? {},
+      retryAfterSeconds,
+      rateLimit: {
+        limit: limitRaw && /^\d+$/.test(limitRaw) ? Number(limitRaw) : null,
+        remaining: remRaw && /^\d+$/.test(remRaw) ? Number(remRaw) : null,
+        resetEpochSec: resetHeader && /^\d+$/.test(resetHeader) ? Number(resetHeader) : null,
+      },
+    };
+  } catch (err) {
+    const latencyMs = Math.max(1, Math.round(performance.now() - startedAt));
+    const msg = stripApiKeyFromText(
+      err instanceof Error ? err.message : 'Network request failed.',
+      explicitKey
+    );
+    return {
+      ok: false,
+      status: 0,
+      statusText: 'NETWORK_ERROR',
+      latencyMs,
+      data: {error: msg, code: 'NETWORK_ERROR'},
+      retryAfterSeconds: null,
+      rateLimit: {limit: null, remaining: null, resetEpochSec: null},
+    };
+  }
+}
+
+

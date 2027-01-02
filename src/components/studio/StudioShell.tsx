@@ -17,6 +17,7 @@ import {
   MessageSquare,
   Network,
   Plug,
+  Radio,
   RefreshCw,
   Search,
   Settings,
@@ -31,6 +32,7 @@ import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
 import { MountReveal } from '@/src/components/shared/page';
+import { PUBLIC_LABELS } from '@/src/data/glossary';
 import type { ConsoleSectionId, ProjectSummary } from '@/src/components/dashboard/types';
 
 const ModelIntelligenceOverviewSection = lazy(() =>
@@ -108,6 +110,11 @@ const GieVerificationSection = lazy(() =>
     default: m.GieVerificationSection,
   }))
 );
+const GieAcquisitionSection = lazy(() =>
+  import('@/src/components/dashboard/sections/GieAcquisitionSection').then((m) => ({
+    default: m.GieAcquisitionSection,
+  }))
+);
 const BillingSection = lazy(() =>
   import('@/src/components/dashboard/sections/BillingSection').then((m) => ({
     default: m.BillingSection,
@@ -135,6 +142,7 @@ export type StudioSectionId =
   | 'gie-entities'
   | 'gie-graph'
   | 'gie-verification'
+  | 'gie-acquisition'
   | 'billing'
   | 'settings';
 
@@ -150,33 +158,34 @@ interface StudioNavGroupDef {
 
 export const STUDIO_NAV_GROUPS: StudioNavGroupDef[] = [
   {
-    category: 'Data Pipeline',
+    category: PUBLIC_LABELS.groupDataAndModels,
     items: [
-      { id: 'model-intelligence', label: 'Overview', icon: Sparkles, badge: 'Core' },
-      { id: 'connectors', label: 'Data Sources', icon: Plug },
-      { id: 'vault', label: 'File Storage', icon: Archive },
-      { id: 'spaces', label: 'Knowledge Bases', icon: FolderLock },
-      { id: 'retrieval', label: 'Search & Retrieval', icon: Search },
+      { id: 'model-intelligence', label: PUBLIC_LABELS.modelOverview, icon: Sparkles, badge: 'Core' },
+      { id: 'connectors', label: PUBLIC_LABELS.connectors, icon: Plug },
+      { id: 'vault', label: PUBLIC_LABELS.vault, icon: Archive },
+      { id: 'spaces', label: PUBLIC_LABELS.spaces, icon: FolderLock },
+      { id: 'retrieval', label: PUBLIC_LABELS.retrieval, icon: Search },
     ],
   },
   {
-    category: 'Model Lifecycle',
+    category: 'Models & training',
     items: [
-      { id: 'models', label: 'AI Models', icon: Cpu },
-      { id: 'workspace', label: 'AI Workspace', icon: MessageSquare },
-      { id: 'training', label: 'Training', icon: GraduationCap },
-      { id: 'evaluation', label: 'Evaluations', icon: BarChart2 },
-      { id: 'modelops', label: 'Monitoring', icon: Gauge },
+      { id: 'models', label: PUBLIC_LABELS.models, icon: Cpu },
+      { id: 'workspace', label: PUBLIC_LABELS.workspace, icon: MessageSquare },
+      { id: 'training', label: PUBLIC_LABELS.training, icon: GraduationCap },
+      { id: 'evaluation', label: PUBLIC_LABELS.evaluation, icon: BarChart2 },
+      { id: 'modelops', label: PUBLIC_LABELS.modelops, icon: Gauge },
     ],
   },
   {
-    category: 'Intelligence Layers',
+    category: 'History & verification',
     items: [
-      { id: 'temporal', label: 'Version History', icon: History },
-      { id: 'gie-ontology', label: 'Data Model', icon: Network, badge: 'Beta' },
-      { id: 'gie-entities', label: 'Entity Matching', icon: Users, badge: 'Beta' },
-      { id: 'gie-graph', label: 'Knowledge Graph', icon: GitBranch, badge: 'Beta' },
-      { id: 'gie-verification', label: 'Fact Checking', icon: CheckCircle2, badge: 'Beta' },
+      { id: 'temporal', label: PUBLIC_LABELS.temporal, icon: History },
+      { id: 'gie-ontology', label: 'Data model', icon: Network, badge: 'Beta' },
+      { id: 'gie-entities', label: 'Entity matching', icon: Users, badge: 'Beta' },
+      { id: 'gie-graph', label: 'Knowledge graph', icon: GitBranch, badge: 'Beta' },
+      { id: 'gie-verification', label: 'Fact checking', icon: CheckCircle2, badge: 'Beta' },
+      { id: 'gie-acquisition', label: 'Signals & Acquisition', icon: Radio, badge: 'Beta' },
     ],
   },
   {
@@ -699,6 +708,7 @@ export function StudioShell() {
                 {section === 'gie-entities' && <GieEntitiesSection />}
                 {section === 'gie-graph' && <GieGraphSection />}
                 {section === 'gie-verification' && <GieVerificationSection />}
+                {section === 'gie-acquisition' && <GieAcquisitionSection />}
                 {section === 'billing' && <BillingSection />}
                 {section === 'settings' && <SettingsSection />}
               </MountReveal>

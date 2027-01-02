@@ -25,6 +25,8 @@ export interface EmptyStateProps {
   description: string;
   actionLabel?: string;
   onAction?: () => void;
+  docsHref?: string;
+  docsLabel?: string;
   children?: ReactNode;
   className?: string;
 }
@@ -35,6 +37,8 @@ export function EmptyState({
   description,
   actionLabel,
   onAction,
+  docsHref,
+  docsLabel = 'Learn how',
   children,
   className,
 }: EmptyStateProps) {
@@ -46,7 +50,7 @@ export function EmptyState({
       )}
     >
       <div className="mb-4 flex size-12 items-center justify-center rounded-none border border-oz-violet-soft bg-oz-stone text-oz-indigo">
-        <Icon className="size-5" aria-hidden="true" />
+        <Icon className="size-6 text-slate-400" aria-hidden="true" />
       </div>
       <h3 className="m-0 text-base font-semibold tracking-[-0.02em] text-oz-ink">{title}</h3>
       <p className="mt-1.5 mb-0 max-w-[44ch] text-sm leading-relaxed text-oz-muted">{description}</p>
@@ -59,6 +63,15 @@ export function EmptyState({
           <span>{actionLabel}</span>
           <ArrowRight className="size-3.5" aria-hidden="true" />
         </button>
+      )}
+      {docsHref && (
+        <a
+          href={docsHref}
+          className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-oz-indigo underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oz-indigo"
+        >
+          <span>{docsLabel}</span>
+          <ArrowRight className="size-3" aria-hidden="true" />
+        </a>
       )}
       {children && <div className="mt-4">{children}</div>}
     </div>

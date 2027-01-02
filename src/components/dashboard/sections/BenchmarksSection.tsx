@@ -18,8 +18,8 @@ export function BenchmarksSection() {
         compact
         variant="light"
         eyebrow="Performance · Validation"
-        title="Benchmarks"
-        subline="Compare speed, cost, and accuracy across cache, direct fetch, quality check, and real browser runs. Export JSON results."
+        title="Speed benchmarks"
+        subline="Compare speed, cost, and accuracy across fetch modes."
       />
       <BenchmarkDashboard getHeaders={getHeaders} initSession={initSession} />
     </div>

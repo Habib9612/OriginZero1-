@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import {assertProductionSessionSecret} from './productionGuard.ts';
+import {assertProductionSessionSecret, assertProductionStrictConfig} from './productionGuard.ts';
 import {ConfigurationError} from './errors.ts';
 export {ConfigurationError} from './errors.ts';
 import type {DatabaseConfig} from '../db/databaseTypes.ts';
@@ -120,6 +120,11 @@ export interface OriginZeroConfig {
     enabled: boolean;
     mode: 'advisory' | 'enforce';
   };
+  growth: {
+    waitlistEnabled: boolean;
+    analyticsEnabled: boolean;
+    digestEmailsEnabled: boolean;
+  };
 }
 
 function clampInt(
@@ -187,7 +192,7 @@ function parseTrustProxy(rawValue: string | undefined): boolean | number | strin
  * Aliases: dev → development, stage → staging, prod → production
  * Unknown values fall back to 'development'.
  */
-function resolveEnvironment(
+export function resolveEnvironment(
   envCode: string | undefined,
   nodeEnv: string | undefined
 ): RuntimeEnvironment {
@@ -330,6 +335,15 @@ export function loadOriginZeroConfig(
     );
   }
   const adminKey = rawAdminKey;
+  const productionStrict = parseBooleanFlag(env.ORIGINZERO_PRODUCTION_STRICT, false);
+  assertProductionStrictConfig({
+    isProduction,
+    strictMode: productionStrict,
+    hasValidSessionSecret,
+    hasValidApiSecret,
+    adminKey,
+    modelEncryptionKey: env.ORIGINZERO_MODEL_ENCRYPTION_KEY,
+  });
 
   const browserEnabled =
     parseBooleanFlag(env.BROWSER_SERVICE_ENABLED, true) &&
@@ -463,6 +477,11 @@ export function loadOriginZeroConfig(
       enabled: parseBooleanFlag(env.ORIGINZERO_SIR_ACTIVE_ROUTING, false),
       mode: env.ORIGINZERO_SIR_ACTIVE_ROUTING_MODE?.trim().toLowerCase() === 'enforce' ? 'enforce' : 'advisory',
     },
+    growth: {
+      waitlistEnabled: parseBooleanFlag(env.ORIGINZERO_WAITLIST_ENABLED, false),
+      analyticsEnabled: parseBooleanFlag(env.ORIGINZERO_ANALYTICS_ENABLED, true),
+      digestEmailsEnabled: parseBooleanFlag(env.ORIGINZERO_DIGEST_EMAILS_ENABLED, false),
+    },
   };
 }
 
@@ -491,5 +510,8 @@ export function getSanitizedConfigSummary(
     requestMaxRedirects: config.request.maxRedirects,
     requestMaxConcurrency: config.request.maxConcurrency,
     researchEnabled: config.research.enabled,
+    waitlistEnabled: config.growth.waitlistEnabled,
+    analyticsEnabled: config.growth.analyticsEnabled,
+    digestEmailsEnabled: config.growth.digestEmailsEnabled,
   };
 }

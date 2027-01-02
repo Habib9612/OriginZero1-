@@ -95,7 +95,9 @@ test('GIE-02: Feature flag defaults to disabled and blocks routes when off', asy
       statusBody.phase === 'GIE-02' ||
         statusBody.phase === 'GIE-03' ||
         statusBody.phase === 'GIE-04' ||
-        statusBody.phase === 'GIE-05',
+        statusBody.phase === 'GIE-05' ||
+        statusBody.phase === 'GIE-06' ||
+        statusBody.phase === 'GIE-07',
       `Unexpected phase: ${statusBody.phase}`
     );
 

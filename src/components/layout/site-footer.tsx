@@ -29,9 +29,10 @@ const FOOTER_COLUMNS = [
     items: [
       { label: 'Pricing', href: '/pricing' },
       { label: 'Sign in', href: '/login' },
-      { label: 'Privacy', href: '/privacy' },
-      { label: 'Terms', href: '/terms' },
-      { label: 'Acceptable use', href: '/acceptable-use' },
+      { label: 'Privacy', href: '/legal/privacy' },
+      { label: 'Terms', href: '/legal/terms' },
+      { label: 'Refunds', href: '/legal/refunds' },
+      { label: 'Acceptable use', href: '/legal/acceptable-use' },
     ],
   },
 ];

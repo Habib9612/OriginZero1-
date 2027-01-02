@@ -557,8 +557,9 @@ export function ApiKeysSection({ projects, selectedProjectId }: ApiKeysSectionPr
                 <td colSpan={columns.length} className="p-6">
                   <EmptyState
                     icon={Key}
-                    title="No API keys found"
-                    description="Create your first key above to start authenticating live retrieval requests."
+                    title="No API keys yet"
+                    description="Create a key above to authenticate API and MCP requests."
+                    docsHref="/docs#auth"
                   />
                 </td>
               </tr>

@@ -37,7 +37,7 @@ describe('GieOntologySection disabled empty state', () => {
     await waitFor(() => {
       expect(screen.getByText(/Opt-in Beta · Disabled/i)).toBeInTheDocument();
     });
-    expect(screen.getByText('ORIGINZERO_GIE_ENABLED=true')).toBeInTheDocument();
+    expect(screen.getAllByText('ORIGINZERO_GIE_ENABLED=true').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /Re-check status/i })).toBeInTheDocument();
   });
 
@@ -51,6 +51,6 @@ describe('GieOntologySection disabled empty state', () => {
     await waitFor(() => {
       expect(screen.getByText(/Opt-in Beta · Disabled/i)).toBeInTheDocument();
     });
-    expect(screen.getByText('ORIGINZERO_GIE_ENABLED=true')).toBeInTheDocument();
+    expect(screen.getAllByText('ORIGINZERO_GIE_ENABLED=true').length).toBeGreaterThan(0);
   });
 });

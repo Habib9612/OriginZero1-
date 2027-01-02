@@ -6,6 +6,7 @@ export interface StudioCapabilities {
   syntheticData: boolean;
   comparisonEval: boolean;
   finetuning: boolean;
+  localFinetuning: boolean;
   factStream: boolean;
   watchScheduler: boolean;
   datasetLineage: boolean;
@@ -26,6 +27,7 @@ export const DEFAULT_STUDIO_CAPABILITIES: StudioCapabilities = {
   syntheticData: false,
   comparisonEval: false,
   finetuning: false,
+  localFinetuning: false,
   factStream: false,
   watchScheduler: false,
   datasetLineage: false,
@@ -49,6 +51,7 @@ export async function fetchStudioCapabilities(): Promise<StudioCapabilities> {
       syntheticData: Boolean(res?.syntheticData),
       comparisonEval: Boolean(res?.comparisonEval),
       finetuning: Boolean(res?.finetuning),
+      localFinetuning: Boolean(res?.localFinetuning),
       factStream: Boolean(res?.factStream),
       watchScheduler: Boolean(res?.watchScheduler),
       datasetLineage: Boolean(res?.datasetLineage),

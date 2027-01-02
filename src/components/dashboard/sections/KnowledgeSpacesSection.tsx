@@ -665,9 +665,9 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
       <PageHero
         compact
         variant="violet"
-        eyebrow="Governance · Zero-Trust RBAC"
-        title="Knowledge Spaces"
-        subline="Govern what AI models can retrieve, what stays private, and what is excluded from training. Deleting a Space never deletes original Raw Vault files."
+        eyebrow="Permissions & privacy"
+        title="Knowledge spaces"
+        subline="Group documents into folders with access rules and redaction controls."
         actions={
           <>
             <button
@@ -823,10 +823,11 @@ export function KnowledgeSpacesSection({ selectedProjectId }: { selectedProjectI
             ) : spaces.length === 0 ? (
               <EmptyState
                 icon={FolderLock}
-                title="No Knowledge Spaces yet"
-                description="Create a Space to organize extracted documents and enforce privacy rules."
-                actionLabel="Create first Space"
+                title="No knowledge spaces yet"
+                description="Create a space to organize your documents and control who can search them."
+                actionLabel="Create space"
                 onAction={() => setCreateOpen(true)}
+                docsHref="/docs#spaces"
                 className="border-0 bg-oz-white"
               />
             ) : (

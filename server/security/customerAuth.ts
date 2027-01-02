@@ -19,6 +19,7 @@ export interface CustomerPublicUser {
   role: string;
   emailVerified: boolean;
   defaultOrgId: string | null;
+  termsAcceptedAt: string | null;
   createdAt: string;
 }
 
@@ -178,6 +179,7 @@ export class CustomerAuthService {
     name: string;
     organizationName?: string;
     productIntent?: 'agents' | 'models' | null;
+    acceptedTerms?: boolean;
     req?: Request;
   }): Promise<
     | {
@@ -214,6 +216,8 @@ export class CustomerAuthService {
     const orgName = (input.organizationName || `${input.name.trim()}'s Workspace`).trim();
     const orgSlug = slugifyOrgName(orgName);
 
+    const termsAcceptedAt = input.acceptedTerms === true ? new Date().toISOString() : null;
+
     await db.runInTransaction(async () => {
       await db.createUser({
         id: userId,
@@ -223,6 +227,7 @@ export class CustomerAuthService {
         role: 'customer',
         emailVerified: false,
         defaultOrgId: orgId,
+        termsAcceptedAt,
       });
 
       const productIntent = input.productIntent ?? null;
@@ -257,7 +262,7 @@ export class CustomerAuthService {
         action: 'customer.registered',
         resourceType: 'user',
         resourceId: userId,
-        metadata: {orgId, productIntent},
+        metadata: {orgId, productIntent, termsAcceptedAt},
         ipAddress: input.req?.ip ?? null,
       });
     });
@@ -594,6 +599,60 @@ export class CustomerAuthService {
     if (!session) return false;
     return await db.revokeCustomerSessionById(session.sessionId, session.userId);
   }
+
+  async deleteCustomerAccount(input: {
+    userId: string;
+    orgId: string;
+    password?: string;
+    onPurgeExternalAssets?: (summary: {
+      deletedOrgIds: string[];
+      storageTargets: Array<{storageDriver: string; storageKey: string}>;
+    }) => Promise<void> | void;
+  }): Promise<
+    | {
+        ok: true;
+        deletedOrgIds: string[];
+        purgedTables: string[];
+        deletedBlobsCount: number;
+      }
+    | {ok: false; status: number; code: string; error: string}
+  > {
+    const db = getDatabase();
+    const user = await db.getUserById(input.userId);
+    if (!user) {
+      return {ok: false, status: 404, code: 'NOT_FOUND', error: 'Account not found.'};
+    }
+
+    if (user.passwordHash) {
+      if (!input.password || !(await verifyPasswordScrypt(input.password, user.passwordHash))) {
+        return {
+          ok: false,
+          status: 403,
+          code: 'INVALID_PASSWORD',
+          error: 'Password confirmation failed. Account was not deleted.',
+        };
+      }
+    }
+
+    const deletion = await db.deleteTenantAccount({
+      orgId: input.orgId,
+      userId: input.userId,
+    });
+
+    if (input.onPurgeExternalAssets) {
+      await input.onPurgeExternalAssets({
+        deletedOrgIds: deletion.deletedOrgIds,
+        storageTargets: deletion.storageTargets,
+      });
+    }
+
+    return {
+      ok: true,
+      deletedOrgIds: deletion.deletedOrgIds,
+      purgedTables: deletion.purgedTables,
+      deletedBlobsCount: deletion.storageTargets.length,
+    };
+  }
 }
 
 export function verifyCsrfForCustomerSession(
@@ -630,6 +689,7 @@ export function toPublicUser(user: UserRecord): CustomerPublicUser {
     role: user.role,
     emailVerified: user.emailVerified,
     defaultOrgId: user.defaultOrgId,
+    termsAcceptedAt: user.termsAcceptedAt ?? null,
     createdAt: user.createdAt,
   };
 }

@@ -23,7 +23,13 @@ import type {
   GhostFieldHistoryItem,
   GhostFieldUpsertInput,
   IDatabase,
+  TenantDeletionResult,
 } from './databaseTypes.ts';
+import {
+  TENANT_SCOPED_PURGE_RULES,
+  expandTenantScopes,
+  normalizeScopes,
+} from './tenantPurgePlan.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'originzero.db');
@@ -518,6 +524,7 @@ export class PersistentDatabase implements IDatabase {
       ['environment', "TEXT DEFAULT 'development'"],
       ['revoked_at', 'TEXT'],
       ['rotated_from_key_id', 'TEXT'],
+      ['scopes_json', 'TEXT NOT NULL DEFAULT \'["read","write"]\''],
     ];
     for (const [col, def] of keyAdditions) {
       if (!keyCols.has(col)) {
@@ -539,6 +546,7 @@ export class PersistentDatabase implements IDatabase {
       ['email_verified', 'INTEGER NOT NULL DEFAULT 0'],
       ['email_verified_at', 'TEXT'],
       ['default_org_id', 'TEXT'],
+      ['terms_accepted_at', 'TEXT'],
       ['updated_at', 'TEXT'],
     ];
     for (const [col, def] of userAdditions) {
@@ -811,14 +819,15 @@ export class PersistentDatabase implements IDatabase {
               user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
               environment TEXT DEFAULT 'development',
               revoked_at TEXT,
-              rotated_from_key_id TEXT
+              rotated_from_key_id TEXT,
+              scopes_json TEXT NOT NULL DEFAULT '["read","write"]'
             );
-            INSERT INTO api_keys_fk (key_hash, tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, key_prefix, key_id, org_id, project_id, user_id, environment, revoked_at, rotated_from_key_id)
+            INSERT INTO api_keys_fk (key_hash, tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, key_prefix, key_id, org_id, project_id, user_id, environment, revoked_at, rotated_from_key_id, scopes_json)
             SELECT key_hash, tenant_id, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, key_prefix, key_id,
                    CASE WHEN org_id IN (SELECT org_id FROM organizations) THEN org_id ELSE NULL END,
                    CASE WHEN project_id IN (SELECT project_id FROM projects) THEN project_id ELSE NULL END,
                    CASE WHEN user_id IN (SELECT id FROM users) THEN user_id ELSE NULL END,
-                   environment, revoked_at, rotated_from_key_id
+                   environment, revoked_at, rotated_from_key_id, COALESCE(scopes_json, '["read","write"]')
             FROM api_keys;
             DROP TABLE api_keys;
             ALTER TABLE api_keys_fk RENAME TO api_keys;
@@ -1106,17 +1115,19 @@ export class PersistentDatabase implements IDatabase {
     isAdmin: boolean;
     isRevoked?: boolean;
     concurrencyLimit: number;
+    scopes?: string[];
     createdAt: string;
     lastUsedAt?: string | null;
     rotatedFromKeyId?: string | null;
   }): void {
     const keyId = record.keyId ?? `key_${record.keyHash.slice(0, 16)}`;
+    const scopesJson = JSON.stringify(normalizeScopes(record.scopes));
     const stmt = this.db.prepare(`
       INSERT OR REPLACE INTO api_keys (
         key_hash, key_id, key_prefix, tenant_id, org_id, project_id, user_id,
-        environment, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, rotated_from_key_id
+        environment, label, is_admin, is_revoked, concurrency_limit, scopes_json, created_at, last_used_at, rotated_from_key_id
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       record.keyHash,
@@ -1131,6 +1142,7 @@ export class PersistentDatabase implements IDatabase {
       record.isAdmin ? 1 : 0,
       record.isRevoked ? 1 : 0,
       record.concurrencyLimit,
+      scopesJson,
       record.createdAt,
       record.lastUsedAt ?? null,
       record.rotatedFromKeyId ?? null
@@ -1151,6 +1163,7 @@ export class PersistentDatabase implements IDatabase {
     isRevoked: boolean;
     revokedAt: string | null;
     concurrencyLimit: number;
+    scopes: string[];
     createdAt: string;
     lastUsedAt: string | null;
   } | null {
@@ -1185,6 +1198,7 @@ export class PersistentDatabase implements IDatabase {
     isRevoked: boolean;
     revokedAt: string | null;
     concurrencyLimit: number;
+    scopes: string[];
     createdAt: string;
     lastUsedAt: string | null;
   }> {
@@ -1203,7 +1217,7 @@ export class PersistentDatabase implements IDatabase {
     }
     const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const stmt = this.db.prepare(
-      `SELECT key_id, tenant_id, org_id, project_id, environment, key_prefix, label, is_admin, is_revoked, revoked_at, concurrency_limit, created_at, last_used_at FROM api_keys ${whereSql} ORDER BY created_at DESC`
+      `SELECT key_id, tenant_id, org_id, project_id, environment, key_prefix, label, is_admin, is_revoked, revoked_at, concurrency_limit, scopes_json, created_at, last_used_at FROM api_keys ${whereSql} ORDER BY created_at DESC`
     );
     const rows = stmt.all(...params) as any[];
     return rows.map((r) => ({
@@ -1218,6 +1232,7 @@ export class PersistentDatabase implements IDatabase {
       isRevoked: Boolean(r.is_revoked),
       revokedAt: r.revoked_at ?? null,
       concurrencyLimit: r.concurrency_limit,
+      scopes: normalizeScopes(r.scopes_json),
       createdAt: r.created_at,
       lastUsedAt: r.last_used_at ?? null,
     }));
@@ -2038,13 +2053,14 @@ export class PersistentDatabase implements IDatabase {
     role?: string;
     emailVerified?: boolean;
     defaultOrgId?: string | null;
+    termsAcceptedAt?: string | null;
     createdAt?: string;
   }): void {
     const now = record.createdAt ?? new Date().toISOString();
     this.db
       .prepare(
-        `INSERT INTO users (id, email, name, password_hash, role, email_verified, email_verified_at, default_org_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO users (id, email, name, password_hash, role, email_verified, email_verified_at, default_org_id, terms_accepted_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         record.id,
@@ -2055,9 +2071,247 @@ export class PersistentDatabase implements IDatabase {
         record.emailVerified ? 1 : 0,
         record.emailVerified ? now : null,
         record.defaultOrgId ?? null,
+        record.termsAcceptedAt ?? null,
         now,
         now
       );
+  }
+
+  private sqliteTableExists(tableName: string): boolean {
+    const row = this.db
+      .prepare(`SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?`)
+      .get(tableName) as {ok?: number} | undefined;
+    return Boolean(row?.ok);
+  }
+
+  deleteTenantAccount(input: {orgId: string; userId: string}): TenantDeletionResult {
+    return this.runInTransaction(() => {
+      const ownedRows = this.db
+        .prepare('SELECT org_id FROM organizations WHERE owner_user_id = ?')
+        .all(input.userId) as Array<{org_id: string}>;
+      const orgSet = new Set<string>(ownedRows.map((r) => String(r.org_id)));
+      const requestedOrg = this.db
+        .prepare('SELECT org_id, owner_user_id FROM organizations WHERE org_id = ?')
+        .get(input.orgId) as {org_id: string; owner_user_id: string} | undefined;
+      if (requestedOrg && requestedOrg.owner_user_id === input.userId) {
+        orgSet.add(requestedOrg.org_id);
+      }
+      const deletedOrgIds = Array.from(orgSet);
+      const tenantScopes = expandTenantScopes(deletedOrgIds);
+      const purgedTables: string[] = [];
+      const storageTargets: Array<{storageDriver: string; storageKey: string}> = [];
+
+      if (tenantScopes.length > 0) {
+        const scopePh = tenantScopes.map(() => '?').join(', ');
+
+        // 1. Collect & purge vault artifact versions + unreferenced storage blobs
+        if (this.sqliteTableExists('mi_artifact_versions') && this.sqliteTableExists('mi_raw_artifacts')) {
+          const versionBlobs = this.db
+            .prepare(
+              `SELECT DISTINCT sha256, storage_driver, storage_key
+               FROM mi_artifact_versions
+               WHERE tenant_id IN (${scopePh})`
+            )
+            .all(...tenantScopes) as Array<{
+              sha256: string;
+              storage_driver: string;
+              storage_key: string;
+            }>;
+
+          this.db
+            .prepare(`DELETE FROM mi_artifact_versions WHERE tenant_id IN (${scopePh})`)
+            .run(...tenantScopes);
+          purgedTables.push('mi_artifact_versions');
+          this.db
+            .prepare(`DELETE FROM mi_raw_artifacts WHERE tenant_id IN (${scopePh})`)
+            .run(...tenantScopes);
+          purgedTables.push('mi_raw_artifacts');
+
+          if (this.sqliteTableExists('mi_storage_blobs')) {
+            for (const b of versionBlobs) {
+              const ref = this.db
+                .prepare(`SELECT COUNT(*) AS cnt FROM mi_artifact_versions WHERE sha256 = ?`)
+                .get(b.sha256) as {cnt?: number} | undefined;
+              if (Number(ref?.cnt ?? 0) === 0) {
+                this.db.prepare(`DELETE FROM mi_storage_blobs WHERE blob_hash = ?`).run(b.sha256);
+                storageTargets.push({
+                  storageDriver: b.storage_driver,
+                  storageKey: b.storage_key,
+                });
+              }
+            }
+          }
+        }
+
+        // 2. Collect temporal content hashes belonging to snapshots of this tenant before deleting snapshots
+        let candidateTemporalHashes: string[] = [];
+        if (this.sqliteTableExists('temporal_snapshots')) {
+          const snapHashes = this.db
+            .prepare(
+              `SELECT content_hash, normalized_hash, raw_html_hash
+               FROM temporal_snapshots WHERE tenant_id IN (${scopePh})`
+            )
+            .all(...tenantScopes) as Array<{
+              content_hash: string;
+              normalized_hash: string;
+              raw_html_hash: string | null;
+            }>;
+          const hashSet = new Set<string>();
+          for (const h of snapHashes) {
+            if (h.content_hash) hashSet.add(h.content_hash);
+            if (h.normalized_hash) hashSet.add(h.normalized_hash);
+            if (h.raw_html_hash) hashSet.add(h.raw_html_hash);
+          }
+          candidateTemporalHashes = Array.from(hashSet);
+        }
+
+        // 3. Delete child document blocks without direct tenant_id column prior to mi_extractions
+        if (this.sqliteTableExists('mi_document_blocks') && this.sqliteTableExists('mi_extractions')) {
+          this.db
+            .prepare(
+              `DELETE FROM mi_document_blocks
+               WHERE extraction_id IN (SELECT extraction_id FROM mi_extractions WHERE tenant_id IN (${scopePh}))`
+            )
+            .run(...tenantScopes);
+          purgedTables.push('mi_document_blocks');
+        }
+
+        // 4. Tenant-scoped operational, MI, GIE, temporal & registry tables
+        for (const rule of TENANT_SCOPED_PURGE_RULES) {
+          if (!this.sqliteTableExists(rule.table)) continue;
+          this.db
+            .prepare(`DELETE FROM ${rule.table} WHERE ${rule.column} IN (${scopePh})`)
+            .run(...tenantScopes);
+          purgedTables.push(rule.table);
+        }
+
+        // Clean orphaned temporal blobs from deleted snapshots
+        if (candidateTemporalHashes.length > 0 && this.sqliteTableExists('temporal_content_blobs') && this.sqliteTableExists('temporal_snapshots')) {
+          for (const h of candidateTemporalHashes) {
+            const remaining = this.db
+              .prepare(
+                `SELECT COUNT(*) AS cnt FROM temporal_snapshots
+                 WHERE content_hash = ? OR normalized_hash = ? OR raw_html_hash = ?`
+              )
+              .get(h, h, h) as {cnt?: number} | undefined;
+            if (Number(remaining?.cnt ?? 0) === 0) {
+              this.db.prepare(`DELETE FROM temporal_content_blobs WHERE content_hash = ?`).run(h);
+            }
+          }
+        }
+
+        // 4. Tenant-owned ontologies (never global ontologies)
+        if (this.sqliteTableExists('gid_ontologies')) {
+          for (const childTable of ['gid_ontology_predicates', 'gid_ontology_types', 'gid_ontology_versions']) {
+            if (this.sqliteTableExists(childTable)) {
+              this.db
+                .prepare(
+                  `DELETE FROM ${childTable}
+                   WHERE ontology_id IN (SELECT ontology_id FROM gid_ontologies WHERE tenant_scope IN (${scopePh}))`
+                )
+                .run(...tenantScopes);
+              purgedTables.push(childTable);
+            }
+          }
+          this.db
+            .prepare(`DELETE FROM gid_ontologies WHERE tenant_scope IN (${scopePh})`)
+            .run(...tenantScopes);
+          purgedTables.push('gid_ontologies');
+        }
+
+        // 5. Benchmarks
+        if (this.sqliteTableExists('benchmark_results')) {
+          this.db
+            .prepare(
+              `DELETE FROM benchmark_results
+               WHERE run_id IN (SELECT run_id FROM benchmark_runs WHERE tenant_id IN (${scopePh}))`
+            )
+            .run(...tenantScopes);
+          purgedTables.push('benchmark_results');
+        }
+        if (this.sqliteTableExists('benchmark_runs')) {
+          this.db
+            .prepare(`DELETE FROM benchmark_runs WHERE tenant_id IN (${scopePh})`)
+            .run(...tenantScopes);
+          purgedTables.push('benchmark_runs');
+        }
+      }
+
+      // 6. Core SaaS & Auth tables in strict FK order
+      if (deletedOrgIds.length > 0) {
+        const orgPh = deletedOrgIds.map(() => '?').join(', ');
+        const scopePh = tenantScopes.map(() => '?').join(', ');
+
+        this.db
+          .prepare(`DELETE FROM beta_feedback WHERE org_id IN (${orgPh}) OR user_id = ?`)
+          .run(...deletedOrgIds, input.userId);
+        purgedTables.push('beta_feedback');
+
+        this.db
+          .prepare(`DELETE FROM audit_logs WHERE org_id IN (${orgPh}) OR user_id = ?`)
+          .run(...deletedOrgIds, input.userId);
+        purgedTables.push('audit_logs');
+
+        this.db
+          .prepare(`DELETE FROM invoices WHERE org_id IN (${orgPh})`)
+          .run(...deletedOrgIds);
+        purgedTables.push('invoices');
+
+        this.db
+          .prepare(`DELETE FROM subscriptions WHERE org_id IN (${orgPh})`)
+          .run(...deletedOrgIds);
+        purgedTables.push('subscriptions');
+
+        this.db
+          .prepare(
+            `DELETE FROM api_keys
+             WHERE is_admin = 0 AND (org_id IN (${orgPh}) OR tenant_id IN (${scopePh}) OR user_id = ?)`
+          )
+          .run(...deletedOrgIds, ...tenantScopes, input.userId);
+        purgedTables.push('api_keys');
+
+        this.db
+          .prepare(`DELETE FROM projects WHERE org_id IN (${orgPh})`)
+          .run(...deletedOrgIds);
+        purgedTables.push('projects');
+
+        this.db
+          .prepare(`DELETE FROM customer_sessions WHERE user_id = ? OR active_org_id IN (${orgPh})`)
+          .run(input.userId, ...deletedOrgIds);
+        purgedTables.push('customer_sessions');
+
+        this.db.prepare(`DELETE FROM auth_tokens WHERE user_id = ?`).run(input.userId);
+        purgedTables.push('auth_tokens');
+
+        this.db
+          .prepare(`DELETE FROM organization_members WHERE org_id IN (${orgPh}) OR user_id = ?`)
+          .run(...deletedOrgIds, input.userId);
+        purgedTables.push('organization_members');
+
+        this.db
+          .prepare(`DELETE FROM organizations WHERE org_id IN (${orgPh}) AND owner_user_id = ?`)
+          .run(...deletedOrgIds, input.userId);
+        purgedTables.push('organizations');
+      } else {
+        this.db.prepare(`DELETE FROM beta_feedback WHERE user_id = ?`).run(input.userId);
+        this.db.prepare(`DELETE FROM audit_logs WHERE user_id = ?`).run(input.userId);
+        this.db.prepare(`DELETE FROM api_keys WHERE is_admin = 0 AND user_id = ?`).run(input.userId);
+        this.db.prepare(`DELETE FROM customer_sessions WHERE user_id = ?`).run(input.userId);
+        this.db.prepare(`DELETE FROM auth_tokens WHERE user_id = ?`).run(input.userId);
+        this.db.prepare(`DELETE FROM organization_members WHERE user_id = ?`).run(input.userId);
+      }
+
+      const userDel = this.db.prepare(`DELETE FROM users WHERE id = ?`).run(input.userId);
+      purgedTables.push('users');
+
+      return {
+        deleted: userDel.changes > 0 || deletedOrgIds.length > 0,
+        deletedUser: userDel.changes > 0,
+        deletedOrgIds,
+        purgedTables,
+        storageTargets,
+      };
+    });
   }
 
   getUserByEmail(email: string): {
@@ -2069,6 +2323,7 @@ export class PersistentDatabase implements IDatabase {
     emailVerified: boolean;
     emailVerifiedAt: string | null;
     defaultOrgId: string | null;
+    termsAcceptedAt: string | null;
     createdAt: string;
   } | null {
     const row = this.db
@@ -3811,6 +4066,7 @@ function mapApiKeyRow(r: any) {
     isRevoked: Boolean(r.is_revoked),
     revokedAt: r.revoked_at ?? null,
     concurrencyLimit: r.concurrency_limit,
+    scopes: normalizeScopes(r.scopes_json),
     createdAt: r.created_at,
     lastUsedAt: r.last_used_at ?? null,
   };
@@ -3826,6 +4082,7 @@ function mapUserRow(r: any) {
     emailVerified: Boolean(r.email_verified),
     emailVerifiedAt: r.email_verified_at ?? null,
     defaultOrgId: r.default_org_id ?? null,
+    termsAcceptedAt: r.terms_accepted_at ?? null,
     createdAt: r.created_at,
   };
 }

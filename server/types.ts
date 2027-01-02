@@ -81,10 +81,14 @@ export const WaitlistRequestSchema = z.object({
   signupPage: z.string().trim().max(256).optional(),
 });
 
+export const ApiKeyScopeSchema = z.enum(['read', 'write']);
+export type ApiKeyScope = z.infer<typeof ApiKeyScopeSchema>;
+
 export const CreateApiKeySchema = z.object({
   label: z.string().trim().min(2, 'Key label must be at least 2 characters.').max(64),
   projectId: z.string().trim().max(64).optional(),
   environment: z.enum(['development', 'production']).optional(),
+  scopes: z.array(ApiKeyScopeSchema).min(1).max(2).optional(),
 });
 
 export const EmailTestRequestSchema = z.object({
@@ -198,6 +202,7 @@ export interface TenantContext {
   sessionId?: string | null;
   csrfToken?: string | null;
   emailVerified?: boolean;
+  scopes?: string[];
 }
 
 export interface CacheStats {

@@ -3,7 +3,7 @@ import { SiteFooter } from '@/src/components/layout/site-footer';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { PageHero, PageSection, SectionReveal } from '@/src/components/shared/page';
 
-export type LegalDocumentKind = 'privacy' | 'terms' | 'acceptable-use';
+export type LegalDocumentKind = 'privacy' | 'terms' | 'refunds' | 'acceptable-use';
 
 interface LegalSection {
   heading: string;
@@ -46,9 +46,42 @@ const DOCUMENTS: Record<LegalDocumentKind, LegalDocument> = {
         ],
       },
       {
-        heading: '4. Data retention & contact',
+        heading: '4. Data retention & self-serve deletion',
         body: [
-          'You may revoke API keys, remove projects, or request deletion of your account and tenant records by contacting engineering@originzero.dev.',
+          'You may revoke API keys, remove projects, or permanently purge your workspace, user account, sessions, vault documents, spaces, datasets, and retrieval history from Workspace Settings (DELETE /api/account) at any time.',
+          'For compliance exports or manual operator assistance, contact engineering@originzero.dev.',
+        ],
+      },
+    ],
+  },
+  refunds: {
+    title: 'Refund & Cancellation Policy',
+    subtitle: 'Clear subscription cancellation, overage billing, and refund terms for OriginZero workspaces.',
+    updated: 'December 2026',
+    sections: [
+      {
+        heading: '1. Plan cancellations',
+        body: [
+          'You may downgrade or cancel a paid OriginZero plan at any time before the next billing cycle renews. Paid features remain active through the end of the current prepaid billing period.',
+        ],
+      },
+      {
+        heading: '2. Eligible refunds',
+        body: [
+          'First-time paid subscriptions canceled within 14 days of initial purchase are eligible for a full refund upon request.',
+          'Duplicate charges, billing calculation errors, or prolonged verified platform outages are refunded or credited automatically once confirmed.',
+        ],
+      },
+      {
+        heading: '3. Metered usage & renewals',
+        body: [
+          'Usage charges incurred from completed API requests, Knowledge Space indexing jobs, or fine-tuning runs prior to cancellation are non-refundable except in cases of verified service malfunction or billing error.',
+        ],
+      },
+      {
+        heading: '4. How to request a refund',
+        body: [
+          'Email engineering@originzero.dev from the billing owner email with your workspace ID and invoice number. Approved refunds are processed back to the original payment method within 5 to 10 business days.',
         ],
       },
     ],
@@ -121,9 +154,10 @@ export function LegalPage({ kind }: { kind: LegalDocumentKind }) {
   const doc = DOCUMENTS[kind];
 
   const siblingLinks: Array<{ kind: LegalDocumentKind; href: string; label: string }> = [
-    { kind: 'privacy', href: '/privacy', label: 'Privacy Policy' },
-    { kind: 'terms', href: '/terms', label: 'Terms of Service' },
-    { kind: 'acceptable-use', href: '/acceptable-use', label: 'Acceptable Use' },
+    { kind: 'privacy', href: '/legal/privacy', label: 'Privacy Policy' },
+    { kind: 'terms', href: '/legal/terms', label: 'Terms of Service' },
+    { kind: 'refunds', href: '/legal/refunds', label: 'Refund Policy' },
+    { kind: 'acceptable-use', href: '/legal/acceptable-use', label: 'Acceptable Use' },
   ];
 
   return (

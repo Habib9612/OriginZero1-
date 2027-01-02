@@ -4,6 +4,7 @@ import {getDatabase} from '../db/index.ts';
 import {redactUrl} from '../security/ssrf.ts';
 import type {RetrievalLayer} from '../types.ts';
 import {estimateRetrievalCost} from '../billing/costUnits.ts';
+import {captureSentryException, scrubPiiAndSecrets} from './sentry.ts';
 
 const provider = new BasicTracerProvider();
 trace.setGlobalTracerProvider(provider);
@@ -474,8 +475,16 @@ export function reportServerError(
   err: unknown,
   context: Record<string, string | number | boolean | undefined> = {}
 ): void {
-  const message = err instanceof Error ? err.message : String(err);
+  const rawMessage = err instanceof Error ? err.message : String(err);
+  const message = scrubPiiAndSecrets(rawMessage);
   logStructured('error', event, {...context, error: message});
+  captureSentryException(err, {
+    event,
+    path: typeof context.path === 'string' ? context.path : undefined,
+    method: typeof context.method === 'string' ? context.method : undefined,
+    requestId: typeof context.requestId === 'string' ? context.requestId : undefined,
+    tags: context,
+  });
 
   const webhookRaw = process.env.ERROR_REPORTING_WEBHOOK_URL?.trim();
   if (!webhookRaw) return;

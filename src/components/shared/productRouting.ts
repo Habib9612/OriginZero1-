@@ -16,6 +16,7 @@ export const MOVED_TO_STUDIO: Record<string, string> = {
   'gie-entities': '/studio/gie-entities',
   'gie-graph': '/studio/gie-graph',
   'gie-verification': '/studio/gie-verification',
+  'gie-acquisition': '/studio/gie-acquisition',
 };
 
 export const MOVED_TO_CONSOLE: Record<string, string> = {

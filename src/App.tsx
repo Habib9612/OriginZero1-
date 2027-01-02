@@ -5,6 +5,7 @@ import { CustomerAuthView } from '@/src/components/auth/CustomerAuthView';
 import { ConsoleShell } from '@/src/components/dashboard/ConsoleShell';
 import { StudioShell } from '@/src/components/studio/StudioShell';
 import { resolvePostAuthPath } from '@/src/components/shared/productRouting';
+import { recordFirstPartyPageview } from '@/src/lib/publicAnalytics';
 import { SiteHeader } from '@/src/components/layout/site-header';
 import { SiteFooter } from '@/src/components/layout/site-footer';
 import { Hero } from '@/src/components/sections/hero';
@@ -81,6 +82,10 @@ export function OriginZeroRouter() {
     }
   }, [ready, authenticated, user, activeOrg, organizations, routePath, navigate]);
 
+  useEffect(() => {
+    void recordFirstPartyPageview(routePath);
+  }, [routePath]);
+
   // Public marketing & capability routes
   if (routePath === '/product/model-intelligence') {
     return <ModelIntelligencePage />;
@@ -144,13 +149,16 @@ export function OriginZeroRouter() {
   if (routePath === '/docs' || routePath === '/documentation') {
     return <DocsPage />;
   }
-  if (routePath === '/privacy') {
+  if (routePath === '/legal' || routePath === '/legal/privacy' || routePath === '/privacy') {
     return <LegalPage kind="privacy" />;
   }
-  if (routePath === '/terms') {
+  if (routePath === '/legal/terms' || routePath === '/terms') {
     return <LegalPage kind="terms" />;
   }
-  if (routePath === '/acceptable-use') {
+  if (routePath === '/legal/refunds' || routePath === '/refunds' || routePath === '/refund-policy') {
+    return <LegalPage kind="refunds" />;
+  }
+  if (routePath === '/legal/acceptable-use' || routePath === '/acceptable-use') {
     return <LegalPage kind="acceptable-use" />;
   }
 

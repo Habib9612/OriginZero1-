@@ -550,7 +550,7 @@ export function BillingSection() {
                   {subData.usage.byModelProvider.length === 0 && (
                     <tr>
                       <td colSpan={4} className="py-6 text-center text-muted-foreground">
-                        No BYOM model inference recorded yet this month.
+                        No connected model inference recorded yet this month.
                       </td>
                     </tr>
                   )}
@@ -561,7 +561,7 @@ export function BillingSection() {
             {usageTab === 'storage' && (
               <div className="flex flex-wrap items-center justify-between gap-4 py-2 font-mono text-xs">
                 <div>
-                  <span className="text-muted-foreground">Active Raw Vault Files:</span>{' '}
+                  <span className="text-muted-foreground">Active Document Vault Files:</span>{' '}
                   <span className="font-semibold text-foreground">{subData.usage.storage.vaultFilesCount}</span>
                 </div>
                 <div>

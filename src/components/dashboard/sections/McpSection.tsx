@@ -52,7 +52,7 @@ const MCP_TOOLS: McpToolSpec[] = [
   {
     name: 'retrieve_url',
     description:
-      'Retrieve live web content through OriginZero multi-tier pipeline (GHOST cache -> LITE direct HTTP -> EDGE evaluation -> LIVE browser escalation). Returns extracted markdown, HTTP status, and cache/routing metadata.',
+      'Retrieve live web content through cache, direct HTTP fetch, quality check, and real browser fallback. Returns extracted markdown, HTTP status, and routing metadata.',
     category: 'retrieval',
     parameters: [
       { name: 'url', type: 'string', required: true, description: 'Target http:// or https:// URL to retrieve' },
@@ -641,9 +641,9 @@ console.log(result.content[0].text);`;
       <PageHero
         compact
         variant="ink"
-        eyebrow="Agent Protocol · MCP"
-        title="Model Context Protocol (MCP)"
-        subline="Standardized agent protocol interface for Claude Desktop, Cursor, and autonomous web agents."
+        eyebrow="For developers"
+        title="MCP for AI agents"
+        subline="Connect Claude Desktop, Cursor, or any MCP-compatible AI agent."
         actions={
           <div className="flex items-center gap-2 rounded-none border border-white/25 bg-white/10 px-3 py-2 font-mono text-xs text-white">
             <span className="size-2 bg-oz-lime shrink-0" />
@@ -680,7 +680,7 @@ console.log(result.content[0].text);`;
           value={`${serverStatus.toolsCount} Active Tools`}
           tickerValue={serverStatus.toolsCount}
           tickerSuffix=" Tools"
-          detail="GHOST, LITE, EDGE, LIVE, TEMPORAL"
+          detail="Cache, direct fetch, quality check, browser, history"
         />
         <StatCard
           label="Resources & Prompts"
@@ -1069,7 +1069,7 @@ console.log(result.content[0].text);`;
               <div className="rounded-none bg-secondary/65 p-3.5 space-y-1">
                 <div className="font-mono text-xs font-bold text-foreground">originzero://capabilities</div>
                 <div className="text-xs text-muted-foreground">
-                  Dynamic resource detailing active pipeline engines, GHOST cache status, browser modes, and supported features.
+                  Dynamic resource detailing active fetch engines, cache status, browser modes, and supported features.
                 </div>
               </div>
               <div className="rounded-none bg-secondary/65 p-3.5 space-y-1">
@@ -1516,8 +1516,8 @@ console.log(result.content[0].text);`;
           surface="white"
           compact
           eyebrow="Architecture · 2024-11-05"
-          title="Model Context Protocol Architecture"
-          description="OriginZero implements the Model Context Protocol specification (2024-11-05) via Streamable HTTP transports. Rather than having agents run their own browser sessions locally, OriginZero acts as a single retrieval layer. It checks the cache (GHOST), tries a direct fetch (LITE), runs a quality check (EDGE), and uses a real browser (LIVE) only when a page requires JavaScript rendering to read."
+          title="How MCP works"
+          description="OriginZero supports the Model Context Protocol specification (2024-11-05) over Streamable HTTP. Instead of running browsers locally, agents call one endpoint that checks the cache, tries a direct fetch, runs a quality check, and opens a real browser only when JavaScript rendering is needed."
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="rounded-none border border-oz-ink bg-oz-stone p-5 space-y-2">

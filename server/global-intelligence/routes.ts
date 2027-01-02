@@ -19,6 +19,11 @@ import type {RelationshipService} from './relationships/relationshipService.ts';
 import {createGraphRouter, createRelationshipRouter} from './relationships/relationshipRoutes.ts';
 import type {VerificationService} from './verification/verificationService.ts';
 import {createVerificationRouter} from './verification/verificationRoutes.ts';
+import type {AlignmentService} from './alignment/alignmentService.ts';
+import type {PromotionService} from './alignment/promotionService.ts';
+import {registerAlignmentRoutes} from './alignment/alignmentRoutes.ts';
+import type {AcquisitionService} from './acquisition/acquisitionService.ts';
+import {registerAcquisitionRoutes} from './acquisition/acquisitionRoutes.ts';
 import {GieError, type GieActor, type OntologyDefinition} from './types.ts';
 
 type RequestWithTenant = Request & {tenant?: TenantContext};
@@ -177,6 +182,9 @@ export interface GieRouterOptions {
   entityService?: EntityService;
   relationshipService?: RelationshipService;
   verificationService?: VerificationService;
+  alignmentService?: AlignmentService;
+  promotionService?: PromotionService;
+  acquisitionService?: AcquisitionService;
 }
 
 export function createGieRouter(service: OntologyService, options: GieRouterOptions = {}): express.Router {
@@ -428,6 +436,25 @@ export function createGieRouter(service: OntologyService, options: GieRouterOpti
   // ---- GIE-05: Verification, Contradiction Detection & Evidence-Based Reasoning ----
   if (options.verificationService) {
     router.use('/verification', createVerificationRouter(options.verificationService));
+  }
+
+  // ---- GIE-06: Ontology Alignment & Promotion ----
+  if (options.alignmentService && options.promotionService) {
+    registerAlignmentRoutes(router, {
+      alignmentService: options.alignmentService,
+      promotionService: options.promotionService,
+      resolveActor,
+      wrapAsync,
+    });
+  }
+
+  // ---- GIE-07: Global Acquisition & Signals ----
+  if (options.acquisitionService) {
+    registerAcquisitionRoutes(router, {
+      acquisitionService: options.acquisitionService,
+      resolveActor,
+      wrapAsync,
+    });
   }
 
   return router;

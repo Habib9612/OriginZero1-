@@ -316,17 +316,17 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
 
   const lexicalDriverLabel =
     capabilities?.lexicalEngine.driver === 'postgres_tsvector'
-      ? 'PostgreSQL tsvector'
-      : 'SQLite FTS5';
+      ? 'Full-text index (PostgreSQL)'
+      : 'Full-text index (SQLite)';
 
   return (
     <div className="space-y-6">
       <PageHero
         compact
         variant="violet"
-        eyebrow="Governed Search · Evidence"
-        title="Retrieval Lab"
-        subline="Test governed hybrid retrieval, compare lexical and semantic rankings, and inspect verified source evidence."
+        eyebrow="Search & evidence"
+        title="Search playground"
+        subline="Test hybrid search — keyword + semantic — across your knowledge spaces."
         actions={
           <div className="flex items-center gap-0 rounded-none border border-oz-ink bg-oz-white">
             <button
@@ -363,8 +363,8 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
             <span>·</span>
             <span>
               {capabilities.semanticEngine.available
-                ? `Embeddings: ${capabilities.semanticEngine.modelName}`
-                : 'Embeddings: unconfigured (lexical mode)'}
+                ? `Semantic search: ${capabilities.semanticEngine.modelName}`
+                : 'Semantic search off (using keyword search)'}
             </span>
             <span>·</span>
             <span>Reranker: {capabilities.reranking.defaultReranker}</span>
@@ -401,8 +401,8 @@ export function RetrievalLabSection({ selectedProjectId }: { selectedProjectId: 
           },
           {
             id: 'rrf',
-            label: 'RRF FUSION',
-            detail: 'Rank merge',
+            label: 'MERGE RESULTS',
+            detail: 'Keyword + semantic',
             status: mode === 'hybrid' ? 'active' : 'idle',
             onClick: () => setMode('hybrid'),
           },

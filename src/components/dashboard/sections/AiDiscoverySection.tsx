@@ -205,9 +205,9 @@ export function AiDiscoverySection() {
       <PageHero
         compact
         variant="ink"
-        eyebrow="Machine Readability"
-        title="AI Discovery Layer"
-        subline="Verifiable machine-readable docs, crawler accessibility, MCP schema health, and factual AI comprehension scoring."
+        eyebrow="For developers"
+        title="AI discovery files"
+        subline="Check machine-readable files, crawler access, and MCP schema health."
         actions={
           <>
             <button

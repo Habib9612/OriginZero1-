@@ -10,6 +10,7 @@ export type ProviderId =
   | 'ollama'
   | 'litellm'
   | 'llamafactory'
+  | 'local_lora'
   | 'custom_http';
 
 export interface CustomHttpConfig {

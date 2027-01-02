@@ -38,6 +38,18 @@ export function createFinetuningRouter(
   const mutateGuards = options?.beforeMutate ?? [];
 
   router.get(
+    '/capabilities',
+    ...readGuards,
+    handle(async (_req, res) => {
+      const localLora = await service.getLocalCapabilities();
+      res.json({
+        providers: service.getProviderCapabilities(),
+        localLora,
+      });
+    })
+  );
+
+  router.get(
     '/jobs',
     ...readGuards,
     handle(async (req, res) => {

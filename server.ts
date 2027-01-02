@@ -16,6 +16,7 @@ import {installGhostRetrieveHook} from './server/memory/installGhostRetrieveHook
 import {
   formatPrometheusMetrics,
   logStructured,
+  reportServerError,
   setIngestionQueueMetricsProvider,
   telemetryStore,
 } from './server/observability/telemetry.ts';
@@ -53,6 +54,10 @@ import {
   checkRetrievalAllowance,
 } from './server/billing/billingService.ts';
 import {createBillingWebhookHandler, createSaasRouter} from './server/routes/saasRoutes.ts';
+import {createGrowthRouter} from './server/routes/growthRoutes.ts';
+import {NotificationService} from './server/email/notificationService.ts';
+import {WaitlistReferralService} from './server/growth/waitlistReferralService.ts';
+import {fireAndForgetAnalyticsEvent, recordAnalyticsEvent} from './server/analytics/analyticsStore.ts';
 import {
   checkDatabaseHealthAsync,
   createDatabaseBackup,
@@ -98,6 +103,8 @@ import {RetrievalEvaluationService} from './server/model-intelligence/evaluation
 import {createRetrievalRouter} from './server/model-intelligence/retrieval/routes.ts';
 import {SpacesService} from './server/model-intelligence/spaces/spacesService.ts';
 import {createSpacesRouter} from './server/model-intelligence/spaces/routes.ts';
+import {OnboardingStore} from './server/model-intelligence/onboarding/onboardingStore.ts';
+import {createOnboardingRouter} from './server/model-intelligence/onboarding/routes.ts';
 import {CredentialVault} from './server/model-intelligence/models/credentialVault.ts';
 import {ModelsStore} from './server/model-intelligence/models/modelsStore.ts';
 import {ModelsService} from './server/model-intelligence/models/modelsService.ts';
@@ -114,6 +121,7 @@ import {createEvaluationRouter} from './server/model-intelligence/evaluation/rou
 import {FinetuningStore} from './server/model-intelligence/finetuning/finetuningStore.ts';
 import {FinetuningService} from './server/model-intelligence/finetuning/finetuningService.ts';
 import {createFinetuningRouter} from './server/model-intelligence/finetuning/routes.ts';
+import {pythonServiceClient} from './server/python/pythonClient.ts';
 import {DistillationStore} from './server/model-intelligence/distillation/store.ts';
 import {DistillationService} from './server/model-intelligence/distillation/service.ts';
 import {createDistillationRouter} from './server/model-intelligence/distillation/routes.ts';
@@ -382,17 +390,35 @@ export async function createOriginZeroApp(options: {
         const tenantScope = tenant?.orgId || tenant?.tenantId;
         const pathName = (req.originalUrl || req.path).split('?')[0];
         if (tenantScope) {
+          const analyticsOn = config.growth.analyticsEnabled;
           if (pathName === '/api/keys') {
             fireAndForgetFunnelEvent(tenantScope, 'first_api_key');
+            fireAndForgetAnalyticsEvent(tenantScope, 'api_key_created', {}, analyticsOn);
           } else if (pathName === '/api/watches' || pathName.startsWith('/api/fact-stream/watches')) {
             fireAndForgetFunnelEvent(tenantScope, 'first_watch');
           } else if (pathName === '/api/model-intelligence/datasets') {
             fireAndForgetFunnelEvent(tenantScope, 'first_dataset');
           } else if (
+            pathName === '/api/model-intelligence/vault/artifacts' ||
+            pathName === '/api/model-intelligence/vault/upload' ||
+            pathName === '/api/model-intelligence/vault/files'
+          ) {
+            fireAndForgetAnalyticsEvent(tenantScope, 'first_document', {}, analyticsOn);
+          } else if (pathName === '/api/model-intelligence/spaces') {
+            fireAndForgetAnalyticsEvent(tenantScope, 'first_space', {}, analyticsOn);
+          } else if (
+            pathName === '/api/model-intelligence/retrieval/search' ||
+            pathName.startsWith('/api/model-intelligence/retrieval/search/')
+          ) {
+            fireAndForgetAnalyticsEvent(tenantScope, 'first_search', {}, analyticsOn);
+          } else if (pathName === '/api/model-intelligence/onboarding/dismiss') {
+            fireAndForgetAnalyticsEvent(tenantScope, 'checklist_dismissed', {}, analyticsOn);
+          } else if (
             pathName === '/api/model-intelligence/finetuning/jobs' ||
             pathName.includes('/training/jobs')
           ) {
             fireAndForgetFunnelEvent(tenantScope, 'first_finetune');
+            fireAndForgetAnalyticsEvent(tenantScope, 'first_finetune_job', {}, analyticsOn);
           }
         }
       }
@@ -508,6 +534,9 @@ export async function createOriginZeroApp(options: {
     syntheticData: process.env.SYNTHETIC_DATA_ENABLED?.trim().toLowerCase() === 'true',
     comparisonEval: process.env.COMPARISON_EVAL_ENABLED?.trim().toLowerCase() === 'true',
     finetuning: process.env.ORIGINZERO_FINETUNING_ENABLED?.trim().toLowerCase() === 'true',
+    localFinetuning:
+      process.env.ORIGINZERO_LOCAL_FINETUNING_ENABLED?.trim().toLowerCase() === 'true' &&
+      process.env.PYTHON_SERVICE_ENABLED?.trim().toLowerCase() === 'true',
     factStream: process.env.ORIGINZERO_FACT_STREAM_ENABLED?.trim().toLowerCase() === 'true',
     watchScheduler: process.env.ORIGINZERO_WATCH_SCHEDULER_ENABLED?.trim().toLowerCase() === 'true',
     datasetLineage: process.env.ORIGINZERO_DATASET_LINEAGE_ENABLED?.trim().toLowerCase() === 'true',
@@ -611,6 +640,37 @@ export async function createOriginZeroApp(options: {
       );
     }
 
+    let localFinetuningSidecar: {enabled: boolean; reachable: boolean; note?: string} | undefined;
+    if (process.env.ORIGINZERO_LOCAL_FINETUNING_ENABLED?.trim().toLowerCase() === 'true') {
+      if (process.env.PYTHON_SERVICE_ENABLED?.trim().toLowerCase() !== 'true') {
+        localFinetuningSidecar = {
+          enabled: true,
+          reachable: false,
+          note: 'PYTHON_SERVICE_ENABLED is not true.',
+        };
+        warnings.push(
+          'ORIGINZERO_LOCAL_FINETUNING_ENABLED=true requires PYTHON_SERVICE_ENABLED=true and a running python-engine sidecar.'
+        );
+      } else if (!pythonServiceClient.isConfiguredAndEnabled()) {
+        localFinetuningSidecar = {
+          enabled: true,
+          reachable: false,
+          note: 'PYTHON_SERVICE_URL or PYTHON_SERVICE_TOKEN is unset.',
+        };
+        warnings.push(
+          'ORIGINZERO_LOCAL_FINETUNING_ENABLED=true but python-engine sidecar URL or token is unconfigured.'
+        );
+      } else {
+        const pyHealthy = await pythonServiceClient.checkHealth(false).catch(() => false);
+        localFinetuningSidecar = {enabled: true, reachable: pyHealthy};
+        if (!pyHealthy) {
+          warnings.push(
+            'Local fine-tuning sidecar (python-engine) is enabled but currently unreachable.'
+          );
+        }
+      }
+    }
+
     const ready = dbHealth.healthy;
     return res.status(ready ? 200 : 503).json({
       ready,
@@ -618,6 +678,7 @@ export async function createOriginZeroApp(options: {
       database: {ok: dbHealth.healthy, driver},
       cacheBackend,
       browserMode,
+      ...(localFinetuningSidecar ? {localFinetuningSidecar} : {}),
       warnings,
     });
   });
@@ -794,6 +855,7 @@ export async function createOriginZeroApp(options: {
   app.post(
     '/api/keys',
     requireTenantAuth,
+    enforceTenantRateLimit,
     assertAuthMode(['customer_session', 'preview_session']),
     requireVerifiedEmail(config),
     requireOrgRole(['owner', 'admin']),
@@ -878,6 +940,7 @@ export async function createOriginZeroApp(options: {
       projectId,
       userId: tenant?.userId ?? null,
       environment,
+      scopes: parsed.data.scopes,
     });
 
     if (orgId) {
@@ -888,7 +951,7 @@ export async function createOriginZeroApp(options: {
         action: 'api_key.created',
         resourceType: 'api_key',
         resourceId: issued.keyId,
-        metadata: {label: issued.label, environment: issued.environment, projectId},
+        metadata: {label: issued.label, environment: issued.environment, projectId, scopes: issued.scopes},
         ipAddress: req.ip ?? null,
       });
     }
@@ -939,6 +1002,7 @@ export async function createOriginZeroApp(options: {
         isRevoked: k.isRevoked,
         revokedAt: k.revokedAt,
         concurrencyLimit: k.concurrencyLimit,
+        scopes: k.scopes,
         createdAt: k.createdAt,
         lastUsedAt: k.lastUsedAt,
       })),
@@ -948,6 +1012,7 @@ export async function createOriginZeroApp(options: {
   app.patch(
     '/api/keys/:keyId',
     requireTenantAuth,
+    enforceTenantRateLimit,
     assertAuthMode(['customer_session']),
     requireVerifiedEmail(config),
     requireOrgRole(['owner', 'admin']),
@@ -986,6 +1051,7 @@ export async function createOriginZeroApp(options: {
   app.post(
     '/api/keys/:keyId/rotate',
     requireTenantAuth,
+    enforceTenantRateLimit,
     assertAuthMode(['customer_session']),
     requireVerifiedEmail(config),
     requireOrgRole(['owner', 'admin']),
@@ -1184,6 +1250,32 @@ export async function createOriginZeroApp(options: {
         ).catch(() => {});
       }
       fireAndForgetFunnelEvent(tenantScope, 'first_retrieval');
+      if (tenantScope) {
+        void recordAnalyticsEvent(
+          tenantScope,
+          'first_retrieve',
+          {layer: result.selectedLayer},
+          new Date().toISOString(),
+          {enabled: config.growth.analyticsEnabled}
+        )
+          .then((isFirst) => {
+            if (isFirst && tenant.userId) {
+              void Promise.resolve(getDatabase().getUserById(tenant.userId))
+                .then((u) => {
+                  if (u) {
+                    notificationService.queueFirstValueEmail({
+                      tenantId: tenantScope,
+                      to: u.email,
+                      name: u.name || 'Developer',
+                      actionLabel: 'web retrieval',
+                    });
+                  }
+                })
+                .catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
       return res.status(200).json(result);
     } catch (err) {
       if (abortController.signal.aborted) {
@@ -1520,7 +1612,7 @@ export async function createOriginZeroApp(options: {
     }
   });
 
-  app.post('/api/keys/revoke', requireTenantAuth, async (req, res) => {
+  app.post('/api/keys/revoke', requireTenantAuth, enforceTenantRateLimit, async (req, res) => {
     const tenant = (req as RequestWithTenant).tenant!;
     if (tenant.authMode === 'preview_session') {
       return res.status(403).json({
@@ -1728,7 +1820,25 @@ export async function createOriginZeroApp(options: {
       }
     }
 
-      return res.status(201).json({ok: true, submission: record, emailQueued});
+    let position: number | null = null;
+    try {
+      const wl = await waitlistReferralService.joinWaitlist({
+        email: record.email,
+        workload: record.workload,
+        volume: record.volume,
+        referralCode: typeof req.body?.referralCode === 'string' ? req.body.referralCode : null,
+      });
+      position = wl.entry.position;
+    } catch {
+      // non-fatal; waitlists are also persisted in legacy table above
+    }
+
+      return res.status(201).json({
+        ok: true,
+        submission: record,
+        emailQueued,
+        ...(position !== null ? {position, message: `You're #${position} in line.`} : {}),
+      });
     } catch (err) {
       return next(err);
     }
@@ -1923,6 +2033,16 @@ export async function createOriginZeroApp(options: {
     })
   );
 
+  const onboardingStore = new OnboardingStore();
+  app.use(
+    '/api/model-intelligence',
+    requireTenantAuth,
+    createOnboardingRouter(onboardingStore, {
+      beforeRead: (req, res, next) => enforceTenantRateLimit(req, res, next),
+      beforeMutate: (req, res, next) => enforceTenantRateLimit(req, res, next),
+    })
+  );
+
   app.use(
     '/api/model-intelligence/spaces',
     requireTenantAuth,
@@ -2034,6 +2154,7 @@ export async function createOriginZeroApp(options: {
     vault: credentialVault,
     quotaEngine,
     meteringService,
+    pythonClient: pythonServiceClient,
     guardOptions: options.allowLoopbackForTests ? {allowLoopbackForTests: true} : undefined,
     onJobSucceeded: async (job, userId) => {
       if (!modelEvaluationService.isComparisonEnabled() || !job.registeredModelId) {
@@ -2330,6 +2451,26 @@ export async function createOriginZeroApp(options: {
 
   app.use('/api/v1/gie', requireTenantAuth, gieRouter);
 
+  const notificationService = new NotificationService({
+    config,
+    emailService,
+    onboardingStore,
+  });
+  const waitlistReferralService = new WaitlistReferralService({
+    config,
+    emailService,
+  });
+
+  app.use(
+    createGrowthRouter({
+      config,
+      notificationService,
+      waitlistReferralService,
+      requireTenantAuth,
+      requireAdmin: requireAdminKeyOrPlatformAdmin,
+    })
+  );
+
   app.use(
     createSaasRouter({
       config,
@@ -2340,6 +2481,15 @@ export async function createOriginZeroApp(options: {
       allowLoopbackForTests: options.allowLoopbackForTests,
       getActiveSessionsCount: () => mcpServer.activeSessions.size,
       temporalService,
+      notificationService,
+      waitlistReferralService,
+      onPurgeTenantData: async ({storageTargets}) => {
+        for (const target of storageTargets) {
+          if (target.storageDriver === rawVaultService.storage.driverName) {
+            await rawVaultService.storage.deleteBlob(target.storageKey).catch(() => {});
+          }
+        }
+      },
     })
   );
   app.use(
@@ -2375,11 +2525,10 @@ export async function createOriginZeroApp(options: {
       res: express.Response,
       _next: express.NextFunction
     ) => {
-      const msg = err instanceof Error ? err.message : 'Unexpected server error';
-      logStructured('error', 'api_unhandled_error', {
+      reportServerError('api_unhandled_error', err, {
         path: req.path,
         method: req.method,
-        error: msg,
+        statusCode: 500,
       });
       if (res.headersSent) {
         return;
@@ -2598,10 +2747,12 @@ if (isEntryPoint) {
         clearInterval(authCleanupTimer);
       }
       const forceTimer = setTimeout(() => {
+        logStructured('warn', 'originzero_shutdown_forced_exit', {reason: 'drain_timeout_exceeded'});
         process.exit(1);
-      }, 5000);
+      }, 10_000);
       forceTimer.unref?.();
 
+      // Stop accepting new connections and allow in-flight requests to drain cleanly before closing pools.
       await new Promise<void>((resolve) => {
         httpServer.close(() => resolve());
         httpServer.closeIdleConnections?.();

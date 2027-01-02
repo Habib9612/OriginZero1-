@@ -10,6 +10,7 @@ export const SUPPORTED_FINETUNE_PROVIDERS = [
   'openai_compatible',
   'litellm',
   'llamafactory',
+  'local_lora',
 ] as const;
 export type FinetuneProviderId = (typeof SUPPORTED_FINETUNE_PROVIDERS)[number];
 
@@ -23,10 +24,30 @@ export interface FinetuneMetrics {
   trainRecords?: number | null;
   valRecords?: number | null;
   progressPct?: number | null;
+  currentStep?: number | null;
+  totalSteps?: number | null;
+  epoch?: number | null;
+  artifactUri?: string | null;
+  warning?: string | null;
   resultFiles?: string[];
   estimatedFinish?: string | null;
   providerStatus?: string | null;
   costSource?: 'litellm' | 'provider' | 'modeled' | null;
+}
+
+export interface LocalLoraCapabilitiesStatus {
+  enabled: boolean;
+  flagEnabled: boolean;
+  pythonServiceEnabled: boolean;
+  reachable: boolean;
+  cudaAvailable: boolean;
+  gpuName: string | null;
+  vramGb: number;
+  dependenciesInstalled: boolean;
+  maxFeasibleModelSize: string;
+  activeJobId: string | null;
+  queueDepth: number;
+  note: string;
 }
 
 export interface FinetuneHyperparameters {
@@ -119,6 +140,13 @@ export function isFinetuningEnabled(env: NodeJS.ProcessEnv = process.env): boole
   return env.ORIGINZERO_FINETUNING_ENABLED?.trim().toLowerCase() === 'true';
 }
 
+export function isLocalFinetuningEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    env.ORIGINZERO_LOCAL_FINETUNING_ENABLED?.trim().toLowerCase() === 'true' &&
+    env.PYTHON_SERVICE_ENABLED?.trim().toLowerCase() === 'true'
+  );
+}
+
 export function isFinetuneProviderEnabled(
   provider: FinetuneProviderId,
   env: NodeJS.ProcessEnv = process.env
@@ -128,6 +156,9 @@ export function isFinetuneProviderEnabled(
   }
   if (provider === 'llamafactory') {
     return env.LLAMAFACTORY_ENABLED?.trim().toLowerCase() === 'true';
+  }
+  if (provider === 'local_lora') {
+    return isLocalFinetuningEnabled(env);
   }
   return isFinetuningEnabled(env);
 }
@@ -149,6 +180,9 @@ export function isCompatibleFinetuneModel(
 ): boolean {
   if (!model.isEnabled) return false;
   if (!isSupportedFinetuneProvider(model.provider as ProviderId)) return false;
+  if (model.provider === 'local_lora') {
+    return isLocalFinetuningEnabled(env);
+  }
   if (model.provider === 'openai') {
     return Boolean(model.credentialId && model.credentialStatus === 'active');
   }
@@ -190,6 +224,9 @@ export function deriveFinetuneErrorHint(
   if (msg.includes('out of memory') || msg.includes('cuda oom') || msg.includes('oom')) {
     return 'GPU memory exhausted. Reduce batch size, enable LoRA/QLoRA, or shorten max sequence length and retry.';
   }
+  if (msg.includes('no cuda gpu') || msg.includes('refusing to train')) {
+    return 'This sidecar host has no CUDA GPU. Use a GPU host or choose a tiny model (<1B parameters).';
+  }
   if (msg.includes('401') || msg.includes('403') || msg.includes('unauthorized') || msg.includes('invalid api key')) {
     if (provider === 'litellm') {
       return 'Check LITELLM_MASTER_KEY or the attached workspace credential and retry.';
@@ -197,11 +234,17 @@ export function deriveFinetuneErrorHint(
     if (provider === 'llamafactory') {
       return 'Check LLAMAFACTORY_API_TOKEN matches the sidecar token and retry.';
     }
+    if (provider === 'local_lora') {
+      return 'Check PYTHON_SERVICE_TOKEN matches the python-engine sidecar token and retry.';
+    }
     return 'Verify the provider API key is active, has fine-tuning permissions, and retry.';
   }
   if (msg.includes('econnrefused') || msg.includes('fetch failed') || msg.includes('enotfound') || msg.includes('unreachable')) {
     if (provider === 'llamafactory') {
       return 'LLaMA-Factory sidecar is unreachable. Confirm the GPU profile container is running on LLAMAFACTORY_API_URL.';
+    }
+    if (provider === 'local_lora') {
+      return 'Python fine-tuning sidecar is unreachable. Confirm python-engine is running at PYTHON_SERVICE_URL.';
     }
     if (provider === 'litellm') {
       return 'LiteLLM proxy is unreachable. Confirm the litellm Compose profile is running on LITELLM_PROXY_URL.';
@@ -214,7 +257,7 @@ export function deriveFinetuneErrorHint(
   if (msg.includes('timeout') || msg.includes('timed out')) {
     return 'Request timed out waiting for the training provider. Retry or inspect provider logs.';
   }
-  if (msg.includes('format') || msg.includes('jsonl') || msg.includes('invalid') && msg.includes('file')) {
+  if (msg.includes('format') || msg.includes('jsonl') || (msg.includes('invalid') && msg.includes('file'))) {
     return 'Training dataset format was rejected by the provider. Re-export approved records and inspect for malformed entries.';
   }
   return 'Inspect the provider error details, verify dataset quality and credentials, and resubmit.';

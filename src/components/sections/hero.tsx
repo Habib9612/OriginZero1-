@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { TargetCanvas } from '@/src/components/sections/target-canvas';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
+import { fetchPublicConfig } from '@/src/lib/publicConfig';
 import { cn } from '@/src/lib/utils';
 
 type HeroMode = 'agents' | 'models';
@@ -10,6 +11,11 @@ export function Hero() {
   const { navigate } = useCustomerAuth();
   const [mode, setMode] = useState<HeroMode>('agents');
   const [userLocked, setUserLocked] = useState(false);
+  const [waitlistEnabled, setWaitlistEnabled] = useState(false);
+
+  useEffect(() => {
+    void fetchPublicConfig().then((cfg) => setWaitlistEnabled(cfg.waitlistEnabled));
+  }, []);
 
   useEffect(() => {
     const reduced =
@@ -69,7 +75,7 @@ export function Hero() {
               className="group/button box-border flex h-auto min-h-[calc(1lh+18px)] flex-col items-stretch justify-center gap-1 border border-[#4b04d3] bg-[#4b04d3] p-5 text-left text-base font-semibold text-white no-underline transition-[background-color,border-color,color] duration-[180ms] hover:border-[#0e0d14] hover:bg-[#0e0d14] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4b04d3]"
             >
               <span className="flex items-center justify-between gap-3 text-lg">
-                <span>Build for Agents</span>
+                <span>{waitlistEnabled ? 'Join waitlist' : 'Build for Agents'}</span>
                 <ArrowRight
                   className="size-5 transition-transform duration-200 group-hover/button:translate-x-1"
                   aria-hidden="true"
@@ -89,7 +95,7 @@ export function Hero() {
               className="group/button box-border flex h-auto min-h-[calc(1lh+18px)] flex-col items-stretch justify-center gap-1 border border-[#c2ee3a] bg-[#c2ee3a] p-5 text-left text-base font-semibold text-[#0e0d14] no-underline transition-[background-color,border-color,color] duration-[180ms] hover:border-[#0e0d14] hover:bg-[#0e0d14] hover:text-[#c2ee3a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0e0d14]"
             >
               <span className="flex items-center justify-between gap-3 text-lg">
-                <span>Train Your Models</span>
+                <span>{waitlistEnabled ? 'Join waitlist' : 'Train Your Models'}</span>
                 <ArrowRight
                   className="size-5 transition-transform duration-200 group-hover/button:translate-x-1"
                   aria-hidden="true"

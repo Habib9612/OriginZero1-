@@ -27,6 +27,9 @@ import type {TemporalIntelligenceService} from '../temporal/snapshotService.ts';
 import type {TemporalSeverity} from '../temporal/types.ts';
 import type {WatchService} from '../fact-stream/watchService.ts';
 import {fireAndForgetFunnelEvent} from '../observability/activationFunnel.ts';
+import {fireAndForgetAnalyticsEvent} from '../analytics/analyticsStore.ts';
+import type {NotificationService} from '../email/notificationService.ts';
+import type {WaitlistReferralService} from '../growth/waitlistReferralService.ts';
 import type {TenantContext} from '../types.ts';
 
 type RequestWithTenant = Request & {tenant?: TenantContext};
@@ -40,6 +43,9 @@ const RegisterSchema = z.object({
     .max(128),
   organizationName: z.string().trim().min(2).max(80).optional(),
   productIntent: z.enum(['agents', 'models']).optional(),
+  acceptedTerms: z.boolean().optional(),
+  referralCode: z.string().trim().max(32).optional(),
+  inviteToken: z.string().trim().max(128).optional(),
 });
 
 const LoginSchema = z.object({
@@ -127,6 +133,12 @@ export function createSaasRouter(deps: {
   temporalService?: TemporalIntelligenceService;
   watchService?: WatchService;
   factStreamEnabled?: boolean;
+  notificationService?: NotificationService;
+  waitlistReferralService?: WaitlistReferralService;
+  onPurgeTenantData?: (summary: {
+    deletedOrgIds: string[];
+    storageTargets: Array<{storageDriver: string; storageKey: string}>;
+  }) => Promise<void> | void;
 }) {
   const router = withAsyncSafety(express.Router());
   const {
@@ -140,6 +152,9 @@ export function createSaasRouter(deps: {
     temporalService,
     watchService,
     factStreamEnabled,
+    notificationService,
+    waitlistReferralService,
+    onPurgeTenantData,
   } = deps;
 
   // =========================================================================
@@ -164,12 +179,50 @@ export function createSaasRouter(deps: {
       });
     }
 
+    if (parsed.data.acceptedTerms === false) {
+      return res.status(400).json({
+        error: 'You must accept the Terms of Service and Privacy Policy to create an account.',
+        code: 'TERMS_NOT_ACCEPTED',
+      });
+    }
+
+    let consumedReferralCode = parsed.data.referralCode || null;
+
+    if (config.growth.waitlistEnabled && waitlistReferralService) {
+      if (!parsed.data.inviteToken) {
+        const joined = await waitlistReferralService.joinWaitlist({
+          email: parsed.data.email,
+          referralCode: consumedReferralCode,
+        });
+        return res.status(202).json({
+          waitlisted: true,
+          alreadyJoined: joined.alreadyJoined,
+          position: joined.entry.position,
+          message: `You're #${joined.entry.position} in line on the OriginZero waitlist.`,
+        });
+      }
+      const tokenCheck = await waitlistReferralService.consumeWaitlistInviteToken(
+        parsed.data.inviteToken,
+        parsed.data.email
+      );
+      if (!tokenCheck.ok) {
+        return res.status(403).json({
+          error: tokenCheck.error,
+          code: tokenCheck.code,
+        });
+      }
+      if (!consumedReferralCode && tokenCheck.referralCode) {
+        consumedReferralCode = tokenCheck.referralCode;
+      }
+    }
+
     const result = await customerAuth.registerCustomer({
       name: parsed.data.name,
       email: parsed.data.email,
       password: parsed.data.password,
       organizationName: parsed.data.organizationName,
       productIntent: parsed.data.productIntent,
+      acceptedTerms: parsed.data.acceptedTerms,
       req,
     });
 
@@ -181,6 +234,29 @@ export function createSaasRouter(deps: {
     }
 
     fireAndForgetFunnelEvent(result.organization.orgId, 'signup');
+    fireAndForgetAnalyticsEvent(
+      result.organization.orgId,
+      'signup',
+      {productIntent: parsed.data.productIntent || 'default'},
+      config.growth.analyticsEnabled
+    );
+
+    if (consumedReferralCode && waitlistReferralService) {
+      void waitlistReferralService
+        .resolveReferrerTenantId(consumedReferralCode)
+        .then((referrerTenantId) => {
+          if (referrerTenantId && referrerTenantId !== result.organization.orgId) {
+            fireAndForgetAnalyticsEvent(
+              referrerTenantId,
+              'referral_signup',
+              {productIntent: parsed.data.productIntent || 'default'},
+              config.growth.analyticsEnabled
+            );
+          }
+        })
+        .catch(() => {});
+    }
+
     res.setHeader(
       'Set-Cookie',
       serializeSessionCookie(result.sessionToken, result.expiresInSeconds, req)
@@ -292,6 +368,20 @@ export function createSaasRouter(deps: {
       return res.status(400).json({
         error: 'Verification link is invalid or has expired.',
         code: 'INVALID_TOKEN',
+      });
+    }
+    const verifiedUser = outcome.user;
+    if (verifiedUser?.defaultOrgId) {
+      fireAndForgetAnalyticsEvent(
+        verifiedUser.defaultOrgId,
+        'email_verified',
+        {},
+        config.growth.analyticsEnabled
+      );
+      notificationService?.queueWelcomeEmail({
+        tenantId: verifiedUser.defaultOrgId,
+        to: verifiedUser.email,
+        name: verifiedUser.name || 'Developer',
       });
     }
     return res.json({ok: true, user: outcome.user});
@@ -1131,6 +1221,66 @@ export function createSaasRouter(deps: {
         ok: true,
         user: user ? toPublicUser(user) : null,
         organization: org,
+      });
+    }
+  );
+
+  const DeleteAccountSchema = z.object({
+    confirmDelete: z.literal('DELETE'),
+    password: z.string().min(1, 'Password is required to confirm account deletion.').max(128).optional(),
+  });
+
+  router.delete(
+    '/api/account',
+    requireTenantAuth,
+    assertAuthMode(['customer_session']),
+    requireOrgRole(['owner']),
+    async (req: RequestWithTenant, res: Response) => {
+      const tenant = req.tenant!;
+      if (!tenant.userId) {
+        return res.status(403).json({
+          error: 'Customer workspace session required to delete an account.',
+          code: 'FORBIDDEN',
+        });
+      }
+
+      const parsed = DeleteAccountSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: 'Confirm deletion by sending { "confirmDelete": "DELETE", "password": "..." }.',
+          code: 'VALIDATION_ERROR',
+        });
+      }
+
+      const orgId = tenant.orgId || tenant.tenantId;
+      const outcome = await customerAuth.deleteCustomerAccount({
+        userId: tenant.userId,
+        orgId,
+        password: parsed.data.password,
+        onPurgeExternalAssets: async (summary) => {
+          for (const oid of summary.deletedOrgIds) {
+            engine.ghost.invalidate(oid);
+          }
+          if (onPurgeTenantData) {
+            await onPurgeTenantData(summary);
+          }
+        },
+      });
+
+      if (!outcome.ok) {
+        return res.status(outcome.status).json({
+          error: outcome.error,
+          code: outcome.code,
+        });
+      }
+
+      res.setHeader('Set-Cookie', serializeClearSessionCookie(req));
+      return res.json({
+        ok: true,
+        deletedUserId: tenant.userId,
+        deletedOrgIds: outcome.deletedOrgIds,
+        deletedBlobsCount: outcome.deletedBlobsCount,
+        purgedTablesCount: outcome.purgedTables.length,
       });
     }
   );

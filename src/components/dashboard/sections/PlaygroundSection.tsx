@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowUpRight,
   BookOpen,
   Check,
   Code2,
@@ -14,6 +15,7 @@ import { TierBadge } from '@/src/components/shared/tier-badge';
 import { AnimatedBeam, PageHero, Timeline } from '@/src/components/shared/page';
 import { Button } from '@/src/components/ui/button';
 import { useFirebase } from '@/src/components/FirebaseProvider';
+import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { ApiError, apiRequest } from '@/src/lib/apiClient';
 import { syncRetrievalsToFirestore } from '@/src/lib/firestoreSync';
 import { cn } from '@/src/lib/utils';
@@ -44,7 +46,7 @@ const WORKFLOW_EXAMPLES = (originBase: string): WorkflowExample[] => [
   {
     id: 'retrieval',
     title: '1. Web Retrieval & Cited Markdown',
-    description: 'Route URL extraction across GHOST -> LITE -> EDGE -> LIVE with quality telemetry.',
+    description: 'Fetch web pages with automatic cache, direct HTTP, quality check, and browser fallback.',
     curl: `curl -X POST "${originBase}/api/retrieve" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d '{"url":"https://example.com","policy":"balanced"}'`,
     typescript: `import { OriginZeroClient } from './sdk/typescript/originzeroClient';\nconst client = new OriginZeroClient({ baseUrl: "${originBase}", apiKey: process.env.ORIGINZERO_API_KEY! });\nconst res = await client.retrieveUrl({ url: "https://example.com", policy: "balanced" });\nconsole.log(res.selectedLayer, res.qualityScore);`,
     python: `from originzero_client import OriginZeroClient\nclient = OriginZeroClient(base_url="${originBase}", api_key="oz_live_your_key")\nres = client.retrieve_url("https://example.com", policy="balanced")\nprint(res["selectedLayer"], res["qualityScore"])`,
@@ -59,16 +61,16 @@ const WORKFLOW_EXAMPLES = (originBase: string): WorkflowExample[] => [
   },
   {
     id: 'hybrid',
-    title: '3. Hybrid Retrieval & Evidence',
-    description: 'Combine BM25 lexical search, semantic vector search, and RRF evidence attribution.',
+    title: '3. Search Your Data & Evidence',
+    description: 'Combine keyword search and semantic search with merged source citations.',
     curl: `curl -X POST "${originBase}/api/model-intelligence/retrieval/search" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d '{"query":"SOC2 encryption controls","mode":"hybrid","topK":8}'`,
     typescript: `const hits = await client.searchHybrid({ query: "SOC2 encryption controls", mode: "hybrid", topK: 8 });\nconst ctx = await client.buildRetrievalContext({ query: "SOC2 encryption controls" });`,
     python: `hits = client.search_hybrid("SOC2 encryption controls", mode="hybrid", top_k=8)\nctx = client.build_retrieval_context("SOC2 encryption controls")`,
   },
   {
     id: 'workspace',
-    title: '4. AI Workspace & BYOM Chat',
-    description: 'Ask grounded questions across private Knowledge Spaces using your BYOM provider.',
+    title: '4. Chat With Your Data',
+    description: 'Ask grounded questions across private knowledge spaces using your connected AI model.',
     curl: `curl -X POST "${originBase}/api/model-intelligence/workspaces/ws_123/chat" \\\n  -H "Authorization: Bearer oz_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d '{"message":"Summarize our incident SLA with citations"}'`,
     typescript: `const answer = await client.chatWorkspace("ws_123", { message: "Summarize our incident SLA with citations" });`,
     python: `answer = client.chat_workspace("ws_123", message="Summarize our incident SLA with citations")`,
@@ -117,6 +119,7 @@ export function PlaygroundSection({
   initialShowDocs?: boolean;
 }) {
   const { user: firebaseUser } = useFirebase();
+  const { navigate } = useCustomerAuth();
   const [portalTab, setPortalTab] = useState<'playground' | 'reference' | 'guides'>(
     initialShowDocs ? 'reference' : 'playground'
   );
@@ -333,6 +336,14 @@ export function PlaygroundSection({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => navigate('/api')}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-none px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-oz-indigo hover:bg-oz-stone transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>All Endpoints</span>
+              <ArrowUpRight className="size-3.5" />
+            </button>
           </div>
         }
       />
@@ -340,6 +351,19 @@ export function PlaygroundSection({
       {/* TAB 1: LIVE INTERACTIVE PLAYGROUND */}
       {portalTab === 'playground' && (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-border bg-oz-mist px-4 py-3 text-xs">
+            <span className="text-muted-foreground">
+              Want to test Knowledge Spaces, Vault uploads, Hybrid Search, Workspace Chat, or GIE live?
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/api?endpoint=retrieval-search')}
+              className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-oz-indigo hover:underline cursor-pointer whitespace-nowrap"
+            >
+              <span>Open Full API Explorer</span>
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
           <div className="rounded-none border border-oz-ink bg-oz-stone p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -364,10 +388,10 @@ export function PlaygroundSection({
                         : undefined
               }
               nodes={[
-                { id: 'ghost', label: 'GHOST', detail: 'Cache Lookup' },
-                { id: 'lite', label: 'LITE', detail: 'Direct HTTP' },
-                { id: 'edge', label: 'EDGE', detail: 'Quality Gate' },
-                { id: 'live', label: 'LIVE', detail: 'Browser Escalation' },
+                { id: 'ghost', label: 'Cache', detail: 'Saved lookup' },
+                { id: 'lite', label: 'Direct fetch', detail: 'Standard HTTP' },
+                { id: 'edge', label: 'Quality check', detail: 'Score & upgrade' },
+                { id: 'live', label: 'Browser', detail: 'JS rendering' },
               ]}
             />
           </div>
@@ -451,7 +475,7 @@ export function PlaygroundSection({
                       onChange={(e) => setBypassCache(e.target.checked)}
                       className="accent-oz-indigo"
                     />
-                    <span>Bypass cache (GHOST)</span>
+                    <span>Bypass cache</span>
                   </label>
                   <label className="inline-flex items-center gap-2 cursor-pointer">
                     <input
@@ -460,7 +484,7 @@ export function PlaygroundSection({
                       onChange={(e) => setAllowBrowser(e.target.checked)}
                       className="accent-oz-indigo"
                     />
-                    <span>Allow real browser (LIVE)</span>
+                    <span>Allow real browser</span>
                   </label>
                 </div>
 

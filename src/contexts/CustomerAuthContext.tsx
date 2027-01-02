@@ -14,6 +14,7 @@ export interface CustomerUser {
   role: string;
   emailVerified: boolean;
   defaultOrgId: string | null;
+  termsAcceptedAt?: string | null;
   createdAt: string;
 }
 
@@ -56,8 +57,12 @@ interface CustomerAuthContextValue {
     password: string;
     organizationName?: string;
     productIntent?: ProductIntent;
+    acceptedTerms?: boolean;
+    referralCode?: string;
+    inviteToken?: string;
   }) => Promise<{ verificationEmailSent: boolean; productIntent: ProductIntent | null }>;
   logout: () => Promise<void>;
+  deleteAccount: (input: { confirmDelete: 'DELETE'; password: string }) => Promise<void>;
   getDashboardHeaders: () => Record<string, string>;
 }
 
@@ -203,6 +208,9 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
       password: string;
       organizationName?: string;
       productIntent?: ProductIntent;
+      acceptedTerms?: boolean;
+      referralCode?: string;
+      inviteToken?: string;
     }) => {
       const res = await apiRequest<any>('/api/auth/register', {
         method: 'POST',
@@ -230,6 +238,18 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
     navigate('/');
   }, [clearAuth, navigate]);
 
+  const deleteAccount = useCallback(
+    async (input: { confirmDelete: 'DELETE'; password: string }) => {
+      await apiRequest('/api/account', {
+        method: 'DELETE',
+        body: input,
+      });
+      clearAuth();
+      navigate('/');
+    },
+    [clearAuth, navigate]
+  );
+
   const getDashboardHeaders = useCallback((): Record<string, string> => {
     const token = getApiCsrfToken();
     const sessionToken = getApiSessionToken();
@@ -256,6 +276,7 @@ export function CustomerAuthProvider({children}: {children: React.ReactNode}) {
         login,
         register,
         logout,
+        deleteAccount,
         getDashboardHeaders,
       }}
     >

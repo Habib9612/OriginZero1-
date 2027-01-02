@@ -74,8 +74,8 @@ describe('ConsoleShell Agent Console split test', () => {
     render(<ConsoleShell />);
 
     expect(screen.getByText('Overview & Projects')).toBeInTheDocument();
-    expect(screen.getByText('Web Intelligence')).toBeInTheDocument();
-    expect(screen.getByText('Developers & Protocol')).toBeInTheDocument();
+    expect(screen.getByText('Web retrieval')).toBeInTheDocument();
+    expect(screen.getByText('For developers')).toBeInTheDocument();
     expect(screen.getByText('Operations & Billing')).toBeInTheDocument();
 
     expect(screen.queryByText('AI Model Intelligence')).not.toBeInTheDocument();

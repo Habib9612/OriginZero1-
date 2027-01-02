@@ -155,9 +155,9 @@ export function ModelIntelligenceOverviewSection({
     },
     {
       id: 'retrieval' as ConsoleSectionId,
-      label: 'Hybrid Retrieval',
-      count: 'BM25 + Dense RRF',
-      desc: 'Evidence citations with offsets',
+      label: 'Search playground',
+      count: 'Keyword + semantic',
+      desc: 'Cited passages merged automatically',
       icon: Search,
       status: 'operational',
     },
@@ -192,9 +192,9 @@ export function ModelIntelligenceOverviewSection({
       <PageHero
         compact
         variant="violet"
-        eyebrow="AI Infrastructure Hub"
-        title="AI Model Intelligence Hub"
-        subline="Manage private data ingestion, Knowledge Spaces, hybrid retrieval, BYOM inference, and model fine-tuning datasets."
+        eyebrow="Your data & models"
+        title="Overview: your data"
+        subline="Upload files, organize knowledge spaces, search, chat, and build datasets."
         actions={
           <>
             <button
@@ -377,7 +377,7 @@ export function ModelIntelligenceOverviewSection({
             onClick={() => onNavigateSection('retrieval')}
             className="mt-5 min-h-[38px] w-full cursor-pointer rounded-none border border-oz-ink bg-oz-white py-2 text-xs font-semibold text-oz-ink transition-colors hover:border-oz-indigo hover:bg-oz-indigo hover:text-oz-white"
           >
-            Launch Retrieval Lab
+            Open search playground
           </button>
         </BentoTile>
 
@@ -385,7 +385,7 @@ export function ModelIntelligenceOverviewSection({
           <div>
             <div className="flex items-center gap-2">
               <Cpu className="size-4 text-oz-lime" />
-              <h3 className="text-sm font-semibold text-oz-white">BYOM Model Gateway</h3>
+              <h3 className="text-sm font-semibold text-oz-white">Your AI models</h3>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-oz-inverse-muted">
               Route inferences to OpenAI, Claude, Gemini, or local Ollama instances with mandatory citation footnotes and confidence thresholds.

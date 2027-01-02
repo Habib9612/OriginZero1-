@@ -678,8 +678,8 @@ export function DistillationSection({
               {eligibleModels.length === 0 && (
                 <div className="rounded-none border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                   {capabilities.noProviderMode
-                    ? 'No local or self-hosted teacher models connected. Connect Ollama, LLaMA-Factory, or a self-hosted endpoint in Connected AI Models first.'
-                    : 'No connected models available. Connect a teacher model in Connected AI Models first.'}
+                    ? 'No local or self-hosted teacher models connected. Connect Ollama, LLaMA-Factory, or a self-hosted endpoint in Your AI models first.'
+                    : 'No connected models available. Connect a teacher model in Your AI models first.'}
                 </div>
               )}
               {teacherModelId && (

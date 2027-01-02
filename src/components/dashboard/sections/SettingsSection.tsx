@@ -70,7 +70,7 @@ interface SettingsResponse {
 }
 
 export function SettingsSection() {
-  const { refreshAuth, logout } = useCustomerAuth();
+  const { refreshAuth, logout, deleteAccount } = useCustomerAuth();
   const {
     user: firebaseUser,
     connected: firebaseConnected,
@@ -108,6 +108,19 @@ export function SettingsSection() {
   const [submittingFb, setSubmittingFb] = useState(false);
   const [fbSuccess, setFbSuccess] = useState<string | null>(null);
 
+  // Account & Workspace Deletion state
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+
+  // Referral link & notification preferences
+  const [referral, setReferral] = useState<{ code: string; referralUrl: string; referralCount: number } | null>(null);
+  const [refCopied, setRefCopied] = useState(false);
+  const [notifPrefs, setNotifPrefs] = useState<
+    Array<{ emailType: string; label: string; description: string; transactional: boolean; enabled: boolean }>
+  >([]);
+  const [savingPref, setSavingPref] = useState<string | null>(null);
+
   const loadSettings = useCallback(async () => {
     try {
       const res = await apiRequest<SettingsResponse>('/api/settings');
@@ -122,6 +135,20 @@ export function SettingsSection() {
   useEffect(() => {
     void loadSettings();
     void fetchStudioCapabilities().then(setCapabilities);
+    void apiRequest<{ code: string; referralUrl: string; referralCount: number }>('/api/referrals/me')
+      .then(setReferral)
+      .catch(() => {});
+    void apiRequest<{
+      preferences: Array<{
+        emailType: string;
+        label: string;
+        description: string;
+        transactional: boolean;
+        enabled: boolean;
+      }>;
+    }>('/api/notifications/preferences')
+      .then((res) => setNotifPrefs(res.preferences || []))
+      .catch(() => {});
   }, [loadSettings]);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -795,6 +822,182 @@ export function SettingsSection() {
             <span>Submit Feedback</span>
           </Button>
         </form>
+      </div>
+
+      {/* Referral Link */}
+      {referral && (
+        <div className="rounded-none border border-border bg-card p-6 space-y-3">
+          <div>
+            <h3 className="font-display text-sm font-semibold text-foreground">
+              Your referral link
+            </h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Share this private code to invite teammates and builders. Attributed signups: <span className="font-mono font-semibold text-foreground">{referral.referralCount}</span>.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              type="text"
+              readOnly
+              aria-label="Your referral link"
+              value={referral.referralUrl}
+              className="min-h-[40px] flex-1 rounded-none border border-border bg-oz-mist px-3 font-mono text-xs text-foreground"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                  void navigator.clipboard.writeText(referral.referralUrl);
+                  setRefCopied(true);
+                  window.setTimeout(() => setRefCopied(false), 1800);
+                }
+              }}
+              className="min-h-[40px] rounded-none border-oz-ink cursor-pointer"
+            >
+              <span>{refCopied ? 'Copied' : 'Copy link'}</span>
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Email Notification Preferences */}
+      {notifPrefs.length > 0 && (
+        <div className="rounded-none border border-border bg-card p-6 space-y-4">
+          <div>
+            <h3 className="font-display text-sm font-semibold text-foreground">
+              Email Notifications
+            </h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Control lifecycle and usage alerts for your workspace. Welcome and security emails stay enabled for account safety.
+            </p>
+          </div>
+          <div className="divide-y divide-border">
+            {notifPrefs.map((pref) => (
+              <div key={pref.emailType} className="flex items-center justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-foreground flex items-center gap-2">
+                    <span>{pref.label}</span>
+                    {pref.transactional && (
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-oz-indigo">Required</span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{pref.description}</p>
+                </div>
+                <label className="inline-flex shrink-0 items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    aria-label={pref.label}
+                    checked={pref.enabled}
+                    disabled={pref.transactional || savingPref === pref.emailType}
+                    onChange={async (e) => {
+                      const nextEnabled = e.target.checked;
+                      setSavingPref(pref.emailType);
+                      setError(null);
+                      try {
+                        const res = await apiRequest<{
+                          preferences: typeof notifPrefs;
+                        }>('/api/notifications/preferences', {
+                          method: 'PATCH',
+                          body: { emailType: pref.emailType, enabled: nextEnabled },
+                        });
+                        setNotifPrefs(res.preferences || notifPrefs);
+                      } catch (err) {
+                        setError(
+                          err instanceof Error ? err.message : 'Could not update notification preference.'
+                        );
+                      } finally {
+                        setSavingPref(null);
+                      }
+                    }}
+                    className="size-4 accent-oz-indigo cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <span className="font-mono text-[11px] text-muted-foreground w-7">
+                    {pref.enabled ? 'On' : 'Off'}
+                  </span>
+                </label>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Permanent Account & Workspace Deletion */}
+      <div className="rounded-none border border-red-300 bg-card p-6 space-y-4">
+        <div>
+          <h3 className="font-display text-sm font-semibold text-red-700">
+            Delete Workspace &amp; Account
+          </h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Permanently deletes your workspace, API keys, vault files, Knowledge Spaces, datasets, intelligence graph records, billing ledger, and user account. This cannot be undone.
+          </p>
+        </div>
+
+        {data?.orgRole && data.orgRole !== 'owner' ? (
+          <p className="text-xs text-muted-foreground">
+            Only workspace owners can permanently delete the organization account.
+          </p>
+        ) : (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setError(null);
+              if (deleteConfirmText.trim() !== 'DELETE') {
+                setError('Type DELETE to confirm permanent workspace and account removal.');
+                return;
+              }
+              setDeletingAccount(true);
+              try {
+                await deleteAccount({ confirmDelete: 'DELETE', password: deletePassword });
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Unable to delete account.');
+                setDeletingAccount(false);
+              }
+            }}
+            className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:items-end"
+          >
+            <div>
+              <label htmlFor="delete-confirm-text" className="mb-1.5 block text-xs font-medium text-foreground">
+                Type <span className="font-mono font-semibold">DELETE</span> to confirm
+              </label>
+              <input
+                id="delete-confirm-text"
+                type="text"
+                required
+                placeholder="DELETE"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                className="min-h-[42px] w-full rounded-none border border-border bg-card px-3.5 py-2 font-mono text-xs text-foreground focus:border-red-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="delete-confirm-pwd" className="mb-1.5 block text-xs font-medium text-foreground">
+                Current Password
+              </label>
+              <input
+                id="delete-confirm-pwd"
+                type="password"
+                required
+                placeholder="Enter password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                className="min-h-[42px] w-full rounded-none border border-border bg-card px-3.5 py-2 text-xs text-foreground focus:border-red-600 focus:outline-none"
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={deletingAccount || deleteConfirmText.trim() !== 'DELETE' || !deletePassword}
+              className="min-h-[42px] rounded-none bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+            >
+              {deletingAccount ? (
+                <RefreshCw className="size-4 animate-spin" />
+              ) : (
+                <Trash2 className="size-4" />
+              )}
+              <span>Permanently Delete Account</span>
+            </Button>
+          </form>
+        )}
       </div>
     </div>
   );

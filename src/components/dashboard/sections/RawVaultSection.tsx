@@ -377,9 +377,9 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
       <PageHero
         compact
         variant="light"
-        eyebrow="Model Intelligence · Phase 1"
-        title="Raw Vault"
-        subline="Immutable content-addressed storage preserving original customer files by SHA-256 prior to extraction."
+        eyebrow="Documents & files"
+        title="Document vault"
+        subline="Upload PDFs, docs, spreadsheets, and images with automatic version history."
       />
 
       <StatStrip
@@ -666,8 +666,9 @@ export function RawVaultSection({ selectedProjectId }: { selectedProjectId: stri
           ) : artifacts.length === 0 ? (
             <EmptyState
               icon={FileArchive}
-              title="No preserved files match this view"
-              description="Ingest a document, spreadsheet, dataset, or image above to compute its SHA-256 hash and store its exact original bytes."
+              title="No documents yet"
+              description="Upload a PDF, doc, or text file to start building your knowledge base."
+              docsHref="/docs#vault"
               className="border-0 bg-oz-white"
             />
           ) : (

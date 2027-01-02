@@ -39,3 +39,25 @@ export {
 export {detectContradictions} from './contradictions/index.ts';
 export {evaluateFreshness, DEFAULT_FRESHNESS_POLICIES} from './freshness/index.ts';
 export {runDeterministicReasoning, REGISTERED_REASONING_RULES} from './reasoning/index.ts';
+export {
+  AlignmentService,
+  AlignmentStore,
+  PromotionService,
+  registerAlignmentRoutes,
+  SQLITE_GIE_ALIGNMENT_UP_SQL,
+  applySqliteGieAlignmentSchema,
+  computeCandidatesFromChain,
+  bumpPatchSemver,
+} from './alignment/index.ts';
+export {
+  AcquisitionService,
+  AcquisitionStore,
+  registerAcquisitionRoutes,
+  extractSignalsFromSource,
+  isLlmExtractionEnabled,
+  normalizeAndDedupeSignals,
+  computeSignalContentHash,
+  DEFAULT_MIN_SIGNAL_CONFIDENCE,
+  SQLITE_GIE_ACQUISITION_UP_SQL,
+  applySqliteGieAcquisitionSchema,
+} from './acquisition/index.ts';

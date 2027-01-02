@@ -87,9 +87,9 @@ describe('StudioShell Model Studio test', () => {
   it('renders all four Model Studio nav groups and every lifecycle item', async () => {
     render(<StudioShell />);
 
-    expect(screen.getByText('Data Pipeline')).toBeInTheDocument();
-    expect(screen.getByText('Model Lifecycle')).toBeInTheDocument();
-    expect(screen.getByText('Intelligence Layers')).toBeInTheDocument();
+    expect(screen.getByText('Your data & models')).toBeInTheDocument();
+    expect(screen.getByText('Models & training')).toBeInTheDocument();
+    expect(screen.getByText('History & verification')).toBeInTheDocument();
     expect(screen.getByText('Operations & Billing')).toBeInTheDocument();
 
     for (const group of STUDIO_NAV_GROUPS) {
@@ -129,7 +129,7 @@ describe('StudioShell Model Studio test', () => {
 
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('button', { name: /^Overview Core$/i })
+      screen.getByRole('button', { name: /^Overview: your data Core$/i })
     ).toHaveAttribute('aria-current', 'page');
   });
 });

@@ -1,10 +1,15 @@
 /**
- * OriginZero Bootstrap — Global Intelligence Engine (GIE-02..GIE-05) Services & Router.
+ * OriginZero Bootstrap — Global Intelligence Engine (GIE-02..GIE-07) Services & Router.
  */
 import type {Router} from 'express';
 import {
+  AcquisitionService,
+  AcquisitionStore,
+  AlignmentService,
+  AlignmentStore,
   EntityService,
   OntologyService,
+  PromotionService,
   RelationshipService,
   VerificationService,
   createGieRouter,
@@ -15,6 +20,9 @@ export interface GieServices {
   entityService: EntityService;
   relationshipService: RelationshipService;
   verificationService: VerificationService;
+  alignmentService: AlignmentService;
+  promotionService: PromotionService;
+  acquisitionService: AcquisitionService;
 }
 
 export function createGieServices(): GieServices {
@@ -29,12 +37,33 @@ export function createGieServices(): GieServices {
     entityService,
     relationshipService,
   });
+  const alignmentStore = new AlignmentStore();
+  const alignmentService = new AlignmentService({
+    ontologyService,
+    store: alignmentStore,
+  });
+  const promotionService = new PromotionService({
+    ontologyService,
+    alignmentStore,
+    alignmentService,
+  });
+  const acquisitionStore = new AcquisitionStore();
+  const acquisitionService = new AcquisitionService({
+    ontologyService,
+    entityService,
+    relationshipService,
+    verificationService,
+    store: acquisitionStore,
+  });
 
   return {
     ontologyService,
     entityService,
     relationshipService,
     verificationService,
+    alignmentService,
+    promotionService,
+    acquisitionService,
   };
 }
 
@@ -44,6 +73,9 @@ export function createGieMountedRouter(): {services: GieServices; router: Router
     entityService: services.entityService,
     relationshipService: services.relationshipService,
     verificationService: services.verificationService,
+    alignmentService: services.alignmentService,
+    promotionService: services.promotionService,
+    acquisitionService: services.acquisitionService,
   });
   return {services, router};
 }

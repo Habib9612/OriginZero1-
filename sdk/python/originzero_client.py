@@ -761,6 +761,161 @@ class OriginZeroClient:
             query={"limit": limit},
         )
 
+    # ── GIE-06 Ontology Alignment & Promotion ─────────────────────────────────
+
+    def compute_alignments(self, ontology_id: str) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/api/v1/gie/ontologies/{urllib.parse.quote(ontology_id, safe='')}/alignments/compute",
+        )
+
+    def list_alignments(
+        self,
+        ontology_id: Optional[str] = None,
+        status: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/v1/gie/alignments",
+            query={"ontologyId": ontology_id, "status": status, "limit": limit},
+        )
+
+    def decide_alignment(
+        self, proposal_id: str, decision: str, reason: Optional[str] = None
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {"decision": decision}
+        if reason is not None:
+            body["reason"] = reason
+        return self._request(
+            "POST",
+            f"/api/v1/gie/alignments/{urllib.parse.quote(proposal_id, safe='')}/decide",
+            body=body,
+        )
+
+    def create_promotion(
+        self,
+        ontology_id: str,
+        type_uris: List[str],
+        target_level: str,
+        justification: str,
+        target_domain_key: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {
+            "typeUris": type_uris,
+            "targetLevel": target_level,
+            "justification": justification,
+        }
+        if target_domain_key is not None:
+            body["targetDomainKey"] = target_domain_key
+        return self._request(
+            "POST",
+            f"/api/v1/gie/ontologies/{urllib.parse.quote(ontology_id, safe='')}/promotions",
+            body=body,
+        )
+
+    def list_promotions(
+        self, status: Optional[str] = None, limit: Optional[int] = None
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/v1/gie/promotions",
+            query={"status": status, "limit": limit},
+        )
+
+    def get_promotion(self, request_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            f"/api/v1/gie/promotions/{urllib.parse.quote(request_id, safe='')}",
+        )
+
+    def review_promotion(
+        self,
+        request_id: str,
+        decision: str,
+        target_ontology_id: Optional[str] = None,
+        reason: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {"decision": decision}
+        if target_ontology_id is not None:
+            body["targetOntologyId"] = target_ontology_id
+        if reason is not None:
+            body["reason"] = reason
+        return self._request(
+            "POST",
+            f"/api/v1/gie/promotions/{urllib.parse.quote(request_id, safe='')}/review",
+            body=body,
+        )
+
+    # ── GIE-07 Global Acquisition & Signals ───────────────────────────────────
+
+    def run_acquisition(
+        self,
+        source_type: str,
+        source_ref: str,
+        html: Optional[str] = None,
+        text: Optional[str] = None,
+        feed_xml: Optional[str] = None,
+        retrieval_layer: Optional[str] = None,
+        ontology_id: Optional[str] = None,
+        min_confidence: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {"sourceType": source_type, "sourceRef": source_ref}
+        if html is not None:
+            body["html"] = html
+        if text is not None:
+            body["text"] = text
+        if feed_xml is not None:
+            body["feedXml"] = feed_xml
+        if retrieval_layer is not None:
+            body["retrievalLayer"] = retrieval_layer
+        if ontology_id is not None:
+            body["ontologyId"] = ontology_id
+        if min_confidence is not None:
+            body["minConfidence"] = min_confidence
+        return self._request("POST", "/api/v1/gie/acquisition/runs", body=body)
+
+    def list_acquisition_runs(self, limit: Optional[int] = None) -> Dict[str, Any]:
+        return self._request(
+            "GET", "/api/v1/gie/acquisition/runs", query={"limit": limit}
+        )
+
+    def get_acquisition_run(self, run_id: str) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            f"/api/v1/gie/acquisition/runs/{urllib.parse.quote(run_id, safe='')}",
+        )
+
+    def list_signals(
+        self,
+        status: Optional[str] = None,
+        signal_type: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        return self._request(
+            "GET",
+            "/api/v1/gie/acquisition/signals",
+            query={"status": status, "type": signal_type, "limit": limit},
+        )
+
+    def propose_signal(self, signal_id: str) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/api/v1/gie/acquisition/signals/{urllib.parse.quote(signal_id, safe='')}/propose",
+        )
+
+    def reject_signal(
+        self, signal_id: str, reason: Optional[str] = None
+    ) -> Dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/api/v1/gie/acquisition/signals/{urllib.parse.quote(signal_id, safe='')}/reject",
+            body={"reason": reason} if reason is not None else {},
+        )
+
+    def get_acquisition_stats(self) -> Dict[str, Any]:
+        return self._request("GET", "/api/v1/gie/acquisition/stats")
+
     # ── Fine-Tuning & Evaluation Recommendations ──────────────────────────────
 
     def list_finetune_jobs(self, dataset_id: Optional[str] = None) -> Dict[str, Any]:

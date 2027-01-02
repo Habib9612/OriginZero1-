@@ -155,9 +155,9 @@ export function IntegrationCommandCenterSection() {
       <PageHero
         compact
         variant="violet"
-        eyebrow="Developers & Protocol"
-        title="Integration Command Center"
-        subline="Zero-touch discovery, credential detection, live health telemetry, and API benchmarking."
+        eyebrow="For developers"
+        title="Integrations"
+        subline="Detect credentials, check connection health, and run API checks."
         actions={
           <>
             <button

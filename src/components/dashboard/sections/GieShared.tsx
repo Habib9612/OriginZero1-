@@ -81,7 +81,10 @@ export function GieDisabledEmptyState({
             <span>Opt-in Beta · Disabled</span>
           </div>
           <h2 className="text-lg font-semibold text-oz-ink">{title}</h2>
-          <p className="text-sm text-oz-muted leading-relaxed">{description}</p>
+          <p className="text-sm text-oz-muted leading-relaxed">
+            This feature is off. Ask your admin to set <code className="font-mono text-xs text-oz-ink">ORIGINZERO_GIE_ENABLED=true</code>.
+          </p>
+          <p className="text-xs text-oz-muted leading-relaxed">{description}</p>
         </div>
 
         <div className="rounded-none border border-oz-line bg-oz-mist px-4 py-3 text-left font-mono text-xs text-oz-ink">
@@ -92,8 +95,7 @@ export function GieDisabledEmptyState({
         </div>
 
         <p className="text-xs text-oz-muted">
-          Global Intelligence Engine modules (knowledge schemas, entity matching, time-aware
-          knowledge graph, and fact checking) are off by default until opted in.
+          Data models, entity matching, knowledge graph, and fact checking stay off until opted in.
         </p>
 
         {onRetry && (

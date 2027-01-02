@@ -38,6 +38,7 @@ const VALID_PROVIDERS = new Set<ProviderId>([
   'ollama',
   'litellm',
   'llamafactory',
+  'local_lora',
   'custom_http',
 ]);
 
@@ -47,6 +48,13 @@ export function isLiteLlmEnabled(env: NodeJS.ProcessEnv = process.env): boolean 
 
 export function isLlamaFactoryEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.LLAMAFACTORY_ENABLED?.trim().toLowerCase() === 'true';
+}
+
+export function isLocalLoraEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    env.ORIGINZERO_LOCAL_FINETUNING_ENABLED?.trim().toLowerCase() === 'true' &&
+    env.PYTHON_SERVICE_ENABLED?.trim().toLowerCase() === 'true'
+  );
 }
 
 function calculateEstimatedCostUsd(usage: TokenUsage, pricing: ModelPricing): number | null {
@@ -97,6 +105,7 @@ export class ModelsService {
     localEndpointsAllowed: boolean;
     litellmEnabled: boolean;
     llamafactoryEnabled: boolean;
+    localLoraEnabled: boolean;
     providers: ProviderDescriptor[];
   } {
     return {
@@ -104,6 +113,7 @@ export class ModelsService {
       localEndpointsAllowed: process.env.ORIGINZERO_BYOM_ALLOW_LOCAL_ENDPOINTS === 'true',
       litellmEnabled: isLiteLlmEnabled(),
       llamafactoryEnabled: isLlamaFactoryEnabled(),
+      localLoraEnabled: isLocalLoraEnabled(),
       providers: PROVIDER_CATALOG,
     };
   }
@@ -123,12 +133,19 @@ export class ModelsService {
         'LLAMAFACTORY_DISABLED'
       );
     }
+    if (provider === 'local_lora' && !isLocalLoraEnabled()) {
+      throw new ModelGatewayError(
+        'Local LoRA sidecar is disabled. Set ORIGINZERO_LOCAL_FINETUNING_ENABLED=true and PYTHON_SERVICE_ENABLED=true to enable.',
+        503,
+        'LOCAL_LORA_DISABLED'
+      );
+    }
   }
 
   private assertProvider(provider: string): ProviderId {
     if (!VALID_PROVIDERS.has(provider as ProviderId)) {
       throw new ModelGatewayError(
-        `Unsupported provider "${provider}". Supported: openai, anthropic, gemini, openai_compatible, ollama, litellm, llamafactory, custom_http.`,
+        `Unsupported provider "${provider}". Supported: openai, anthropic, gemini, openai_compatible, ollama, litellm, llamafactory, local_lora, custom_http.`,
         400,
         'UNSUPPORTED_PROVIDER'
       );

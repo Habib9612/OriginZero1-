@@ -145,8 +145,8 @@ export function GieVerificationSection() {
   if (disabled || status?.enabled === false) {
     return (
       <GieDisabledEmptyState
-        title="Claim Verification & Reasoning"
-        description="Evaluate claims against independent sources, surface true contradictions, score contextual source reliability, and manage human verification reviews."
+        title="Fact checking"
+        description="Check claims against independent sources, spot contradictions, and manage reviews."
         onRetry={() => {
           setDisabled(false);
           void reloadStatus();
@@ -161,8 +161,8 @@ export function GieVerificationSection() {
         compact
         variant="violet"
         eyebrow="Global Intelligence · Beta"
-        title="Verification & Reasoning"
-        subline="Audit claim verification statuses, contradictions, source reliability assessments, and review decisions."
+        title="Fact checking"
+        subline="Review claim checks, contradictions, source reliability, and decisions."
         actions={
           <button
             type="button"

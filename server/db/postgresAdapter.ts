@@ -42,9 +42,15 @@ import type {
   RetrievalHistoryQueryItem,
   RetrievalHistorySummaryItem,
   SubscriptionRecord,
+  TenantDeletionResult,
   UsageStatisticsRecord,
   UserRecord,
 } from './databaseTypes.ts';
+import {
+  TENANT_SCOPED_PURGE_RULES,
+  expandTenantScopes,
+  normalizeScopes,
+} from './tenantPurgePlan.ts';
 
 const {Pool} = pg;
 
@@ -309,16 +315,18 @@ export class PostgresDatabaseAdapter implements IDatabase {
     isAdmin: boolean;
     isRevoked?: boolean;
     concurrencyLimit: number;
+    scopes?: string[];
     createdAt: string;
     lastUsedAt?: string | null;
     rotatedFromKeyId?: string | null;
   }): Promise<void> {
     const keyId = record.keyId ?? `key_${record.keyHash.slice(0, 16)}`;
+    const scopesJson = JSON.stringify(normalizeScopes(record.scopes));
     await this.query(
       `INSERT INTO api_keys (
          key_hash, key_id, key_prefix, tenant_id, org_id, project_id, user_id,
-         environment, label, is_admin, is_revoked, concurrency_limit, created_at, last_used_at, rotated_from_key_id
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         environment, label, is_admin, is_revoked, concurrency_limit, scopes_json, created_at, last_used_at, rotated_from_key_id
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        ON CONFLICT (key_hash) DO UPDATE SET
          key_id = EXCLUDED.key_id,
          key_prefix = EXCLUDED.key_prefix,
@@ -331,6 +339,7 @@ export class PostgresDatabaseAdapter implements IDatabase {
          is_admin = EXCLUDED.is_admin,
          is_revoked = EXCLUDED.is_revoked,
          concurrency_limit = EXCLUDED.concurrency_limit,
+         scopes_json = EXCLUDED.scopes_json,
          last_used_at = COALESCE(EXCLUDED.last_used_at, api_keys.last_used_at),
          rotated_from_key_id = EXCLUDED.rotated_from_key_id`,
       [
@@ -346,6 +355,7 @@ export class PostgresDatabaseAdapter implements IDatabase {
         record.isAdmin ? 1 : 0,
         record.isRevoked ? 1 : 0,
         record.concurrencyLimit,
+        scopesJson,
         record.createdAt,
         record.lastUsedAt ?? null,
         record.rotatedFromKeyId ?? null,
@@ -356,7 +366,7 @@ export class PostgresDatabaseAdapter implements IDatabase {
   async getApiKey(keyHash: string): Promise<ApiKeyRecord | null> {
     const res = await this.query(
       `SELECT key_hash, key_id, key_prefix, tenant_id, org_id, project_id, user_id,
-              environment, label, is_admin, is_revoked, revoked_at, concurrency_limit, created_at, last_used_at
+              environment, label, is_admin, is_revoked, revoked_at, concurrency_limit, scopes_json, created_at, last_used_at
        FROM api_keys WHERE key_hash = $1 LIMIT 1`,
       [keyHash]
     );
@@ -366,7 +376,7 @@ export class PostgresDatabaseAdapter implements IDatabase {
   async getApiKeyById(keyId: string): Promise<ApiKeyRecord | null> {
     const res = await this.query(
       `SELECT key_hash, key_id, key_prefix, tenant_id, org_id, project_id, user_id,
-              environment, label, is_admin, is_revoked, revoked_at, concurrency_limit, created_at, last_used_at
+              environment, label, is_admin, is_revoked, revoked_at, concurrency_limit, scopes_json, created_at, last_used_at
        FROM api_keys WHERE key_id = $1 LIMIT 1`,
       [keyId]
     );
@@ -399,7 +409,7 @@ export class PostgresDatabaseAdapter implements IDatabase {
     const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const res = await this.query(
       `SELECT key_id, tenant_id, org_id, project_id, environment, key_prefix, label,
-              is_admin, is_revoked, revoked_at, concurrency_limit, created_at, last_used_at
+              is_admin, is_revoked, revoked_at, concurrency_limit, scopes_json, created_at, last_used_at
        FROM api_keys ${whereSql} ORDER BY created_at DESC`,
       params
     );
@@ -415,6 +425,7 @@ export class PostgresDatabaseAdapter implements IDatabase {
       isRevoked: Boolean(r.is_revoked),
       revokedAt: r.revoked_at ?? null,
       concurrencyLimit: Number(r.concurrency_limit),
+      scopes: normalizeScopes(r.scopes_json),
       createdAt: r.created_at,
       lastUsedAt: r.last_used_at ?? null,
     }));
@@ -1583,12 +1594,13 @@ export class PostgresDatabaseAdapter implements IDatabase {
     role?: string;
     emailVerified?: boolean;
     defaultOrgId?: string | null;
+    termsAcceptedAt?: string | null;
     createdAt?: string;
   }): Promise<void> {
     const now = record.createdAt ?? new Date().toISOString();
     await this.query(
-      `INSERT INTO users (id, email, name, password_hash, role, email_verified, email_verified_at, default_org_id, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      `INSERT INTO users (id, email, name, password_hash, role, email_verified, email_verified_at, default_org_id, terms_accepted_at, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         record.id,
         record.email.trim().toLowerCase(),
@@ -1598,10 +1610,191 @@ export class PostgresDatabaseAdapter implements IDatabase {
         record.emailVerified ? 1 : 0,
         record.emailVerified ? now : null,
         record.defaultOrgId ?? null,
+        record.termsAcceptedAt ?? null,
         now,
         now,
       ]
     );
+  }
+
+  private async pgTableExists(tableName: string): Promise<boolean> {
+    const res = await this.query<{reg: string | null}>(`SELECT to_regclass($1) AS reg`, [tableName]);
+    return Boolean(res.rows[0]?.reg);
+  }
+
+  async deleteTenantAccount(input: {orgId: string; userId: string}): Promise<TenantDeletionResult> {
+    return await this.runInTransaction(async () => {
+      const ownedRes = await this.query<{org_id: string}>(
+        `SELECT org_id FROM organizations WHERE owner_user_id = $1`,
+        [input.userId]
+      );
+      const orgSet = new Set<string>(ownedRes.rows.map((r) => String(r.org_id)));
+      const reqOrgRes = await this.query<{org_id: string; owner_user_id: string}>(
+        `SELECT org_id, owner_user_id FROM organizations WHERE org_id = $1 LIMIT 1`,
+        [input.orgId]
+      );
+      if (reqOrgRes.rows[0] && String(reqOrgRes.rows[0].owner_user_id) === input.userId) {
+        orgSet.add(String(reqOrgRes.rows[0].org_id));
+      }
+      const deletedOrgIds = Array.from(orgSet);
+      const tenantScopes = expandTenantScopes(deletedOrgIds);
+      const purgedTables: string[] = [];
+      const storageTargets: Array<{storageDriver: string; storageKey: string}> = [];
+
+      if (tenantScopes.length > 0) {
+        if ((await this.pgTableExists('mi_artifact_versions')) && (await this.pgTableExists('mi_raw_artifacts'))) {
+          const blobsRes = await this.query<{sha256: string; storage_driver: string; storage_key: string}>(
+            `SELECT DISTINCT sha256, storage_driver, storage_key
+             FROM mi_artifact_versions WHERE tenant_id = ANY($1::text[])`,
+            [tenantScopes]
+          );
+          await this.query(`DELETE FROM mi_artifact_versions WHERE tenant_id = ANY($1::text[])`, [tenantScopes]);
+          purgedTables.push('mi_artifact_versions');
+          await this.query(`DELETE FROM mi_raw_artifacts WHERE tenant_id = ANY($1::text[])`, [tenantScopes]);
+          purgedTables.push('mi_raw_artifacts');
+
+          if (await this.pgTableExists('mi_storage_blobs')) {
+            for (const b of blobsRes.rows) {
+              const refRes = await this.query<{cnt: string}>(
+                `SELECT COUNT(*) AS cnt FROM mi_artifact_versions WHERE sha256 = $1`,
+                [b.sha256]
+              );
+              if (Number(refRes.rows[0]?.cnt ?? 0) === 0) {
+                await this.query(`DELETE FROM mi_storage_blobs WHERE blob_hash = $1`, [b.sha256]);
+                storageTargets.push({
+                  storageDriver: String(b.storage_driver),
+                  storageKey: String(b.storage_key),
+                });
+              }
+            }
+          }
+        }
+
+        let candidateTemporalHashes: string[] = [];
+        if (await this.pgTableExists('temporal_snapshots')) {
+          const snapRes = await this.query<{
+            content_hash: string;
+            normalized_hash: string;
+            raw_html_hash: string | null;
+          }>(
+            `SELECT content_hash, normalized_hash, raw_html_hash
+             FROM temporal_snapshots WHERE tenant_id = ANY($1::text[])`,
+            [tenantScopes]
+          );
+          const hashSet = new Set<string>();
+          for (const h of snapRes.rows) {
+            if (h.content_hash) hashSet.add(String(h.content_hash));
+            if (h.normalized_hash) hashSet.add(String(h.normalized_hash));
+            if (h.raw_html_hash) hashSet.add(String(h.raw_html_hash));
+          }
+          candidateTemporalHashes = Array.from(hashSet);
+        }
+
+        if ((await this.pgTableExists('mi_document_blocks')) && (await this.pgTableExists('mi_extractions'))) {
+          await this.query(
+            `DELETE FROM mi_document_blocks
+             WHERE extraction_id IN (SELECT extraction_id FROM mi_extractions WHERE tenant_id = ANY($1::text[]))`,
+            [tenantScopes]
+          );
+          purgedTables.push('mi_document_blocks');
+        }
+
+        for (const rule of TENANT_SCOPED_PURGE_RULES) {
+          if (!(await this.pgTableExists(rule.table))) continue;
+          await this.query(`DELETE FROM ${rule.table} WHERE ${rule.column} = ANY($1::text[])`, [tenantScopes]);
+          purgedTables.push(rule.table);
+        }
+
+        if (
+          candidateTemporalHashes.length > 0 &&
+          (await this.pgTableExists('temporal_content_blobs')) &&
+          (await this.pgTableExists('temporal_snapshots'))
+        ) {
+          for (const h of candidateTemporalHashes) {
+            const ref = await this.query<{cnt: string}>(
+              `SELECT COUNT(*) AS cnt FROM temporal_snapshots
+               WHERE content_hash = $1 OR normalized_hash = $1 OR raw_html_hash = $1`,
+              [h]
+            );
+            if (Number(ref.rows[0]?.cnt ?? 0) === 0) {
+              await this.query(`DELETE FROM temporal_content_blobs WHERE content_hash = $1`, [h]);
+            }
+          }
+        }
+
+        if (await this.pgTableExists('gid_ontologies')) {
+          for (const childTable of ['gid_ontology_predicates', 'gid_ontology_types', 'gid_ontology_versions']) {
+            if (await this.pgTableExists(childTable)) {
+              await this.query(
+                `DELETE FROM ${childTable}
+                 WHERE ontology_id IN (SELECT ontology_id FROM gid_ontologies WHERE tenant_scope = ANY($1::text[]))`,
+                [tenantScopes]
+              );
+              purgedTables.push(childTable);
+            }
+          }
+          await this.query(`DELETE FROM gid_ontologies WHERE tenant_scope = ANY($1::text[])`, [tenantScopes]);
+          purgedTables.push('gid_ontologies');
+        }
+
+        if (await this.pgTableExists('benchmark_results')) {
+          await this.query(
+            `DELETE FROM benchmark_results
+             WHERE run_id IN (SELECT run_id FROM benchmark_runs WHERE tenant_id = ANY($1::text[]))`,
+            [tenantScopes]
+          );
+          purgedTables.push('benchmark_results');
+        }
+        if (await this.pgTableExists('benchmark_runs')) {
+          await this.query(`DELETE FROM benchmark_runs WHERE tenant_id = ANY($1::text[])`, [tenantScopes]);
+          purgedTables.push('benchmark_runs');
+        }
+      }
+
+      if (deletedOrgIds.length > 0) {
+        await this.query(`DELETE FROM beta_feedback WHERE org_id = ANY($1::text[]) OR user_id = $2`, [deletedOrgIds, input.userId]);
+        purgedTables.push('beta_feedback');
+        await this.query(`DELETE FROM audit_logs WHERE org_id = ANY($1::text[]) OR user_id = $2`, [deletedOrgIds, input.userId]);
+        purgedTables.push('audit_logs');
+        await this.query(`DELETE FROM invoices WHERE org_id = ANY($1::text[])`, [deletedOrgIds]);
+        purgedTables.push('invoices');
+        await this.query(`DELETE FROM subscriptions WHERE org_id = ANY($1::text[])`, [deletedOrgIds]);
+        purgedTables.push('subscriptions');
+        await this.query(
+          `DELETE FROM api_keys WHERE is_admin = 0 AND (org_id = ANY($1::text[]) OR tenant_id = ANY($2::text[]) OR user_id = $3)`,
+          [deletedOrgIds, tenantScopes, input.userId]
+        );
+        purgedTables.push('api_keys');
+        await this.query(`DELETE FROM projects WHERE org_id = ANY($1::text[])`, [deletedOrgIds]);
+        purgedTables.push('projects');
+        await this.query(`DELETE FROM customer_sessions WHERE user_id = $1 OR active_org_id = ANY($2::text[])`, [input.userId, deletedOrgIds]);
+        purgedTables.push('customer_sessions');
+        await this.query(`DELETE FROM auth_tokens WHERE user_id = $1`, [input.userId]);
+        purgedTables.push('auth_tokens');
+        await this.query(`DELETE FROM organization_members WHERE org_id = ANY($1::text[]) OR user_id = $2`, [deletedOrgIds, input.userId]);
+        purgedTables.push('organization_members');
+        await this.query(`DELETE FROM organizations WHERE org_id = ANY($1::text[]) AND owner_user_id = $2`, [deletedOrgIds, input.userId]);
+        purgedTables.push('organizations');
+      } else {
+        await this.query(`DELETE FROM beta_feedback WHERE user_id = $1`, [input.userId]);
+        await this.query(`DELETE FROM audit_logs WHERE user_id = $1`, [input.userId]);
+        await this.query(`DELETE FROM api_keys WHERE is_admin = 0 AND user_id = $1`, [input.userId]);
+        await this.query(`DELETE FROM customer_sessions WHERE user_id = $1`, [input.userId]);
+        await this.query(`DELETE FROM auth_tokens WHERE user_id = $1`, [input.userId]);
+        await this.query(`DELETE FROM organization_members WHERE user_id = $1`, [input.userId]);
+      }
+
+      const userRes = await this.query(`DELETE FROM users WHERE id = $1`, [input.userId]);
+      purgedTables.push('users');
+
+      return {
+        deleted: (userRes.rowCount ?? 0) > 0 || deletedOrgIds.length > 0,
+        deletedUser: (userRes.rowCount ?? 0) > 0,
+        deletedOrgIds,
+        purgedTables,
+        storageTargets,
+      };
+    });
   }
 
   async getUserByEmail(email: string): Promise<UserRecord | null> {
@@ -2753,6 +2946,7 @@ function mapApiKeyRow(r: Record<string, any>): ApiKeyRecord {
     isRevoked: Boolean(r.is_revoked),
     revokedAt: r.revoked_at ?? null,
     concurrencyLimit: Number(r.concurrency_limit),
+    scopes: normalizeScopes(r.scopes_json),
     createdAt: r.created_at,
     lastUsedAt: r.last_used_at ?? null,
   };
@@ -2768,6 +2962,7 @@ function mapUserRow(r: Record<string, any>): UserRecord {
     emailVerified: Boolean(r.email_verified),
     emailVerifiedAt: r.email_verified_at ?? null,
     defaultOrgId: r.default_org_id ?? null,
+    termsAcceptedAt: r.terms_accepted_at ?? null,
     createdAt: r.created_at,
   };
 }

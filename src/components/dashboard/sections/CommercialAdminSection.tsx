@@ -59,7 +59,7 @@ export function CommercialAdminSection() {
       setError(
         err instanceof Error
           ? err.message
-          : 'Commercial Admin Console requires platform administrator privileges.'
+          : 'Admin: billing requires platform administrator privileges.'
       );
     } finally {
       setLoading(false);
@@ -141,9 +141,9 @@ export function CommercialAdminSection() {
       <PageHero
         compact
         variant="ink"
-        eyebrow="Platform Admin · Gated"
-        title="Commercial Admin Console"
-        subline="Strictly admin-gated operator controls for organizations, configurable pricing, audited quota overrides, adjustments, payment webhooks, and secret-free diagnostics."
+        eyebrow="Platform admin"
+        title="Admin: billing"
+        subline="Manage organizations, pricing, quota overrides, adjustments, and diagnostics."
         actions={
           <button
             type="button"

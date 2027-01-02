@@ -119,7 +119,8 @@ export const capabilityStatus = {
     'Public AI Discovery Layer (/llms.txt, /llms-full.txt, /agents.json, /sitemap.xml, /robots.txt)',
   ],
   boundaries: [
-    'Global Intelligence Engine (GIE-02–05: ontologies, entity resolution, graph, verification) is off by default; set ORIGINZERO_GIE_ENABLED=true',
+    'Global Intelligence Engine (GIE-02–07: ontologies, entity resolution, graph, verification, alignment/promotion, and signal acquisition) is fully implemented and off by default; set ORIGINZERO_GIE_ENABLED=true',
+    'Optional GIE LLM-assisted signal extraction is off by default; set ORIGINZERO_GIE_LLM_EXTRACTION=true to enable',
     'Async ingestion queue (BullMQ) requires ORIGINZERO_ASYNC_INGEST=true and VALKEY_URL; otherwise uploads run synchronously',
     'PostgreSQL pgvector backend is opt-in (ORIGINZERO_VECTOR_STORE=pgvector) and falls back to the legacy store with a warning if unavailable',
     'Source Intelligence Registry (SIR) currently operates in shadow observation mode',

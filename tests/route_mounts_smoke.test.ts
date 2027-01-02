@@ -21,6 +21,8 @@ describe('Route Mounting & GIE Gate Smoke Test', () => {
   const adminKey = 'admin_key_smoke_test_9876543210';
   const prevEnv: Record<string, string | undefined> = {};
 
+  let createdApp: Awaited<ReturnType<typeof createOriginZeroApp>>;
+
   before(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oz-route-smoke-'));
     const dbPath = path.join(tmpDir, 'smoke.db');
@@ -43,23 +45,33 @@ describe('Route Mounting & GIE Gate Smoke Test', () => {
 
     await initializeDatabase(process.env);
     const config = loadOriginZeroConfig(process.env);
-    const created = await createOriginZeroApp({
+    createdApp = await createOriginZeroApp({
       config,
       skipVite: true,
       allowLoopbackForTests: false,
     });
-    monitoringScheduler = (created as any).monitoringScheduler;
-    connectorScheduler = (created as any).connectorScheduler;
+    monitoringScheduler = createdApp.monitoringScheduler;
+    connectorScheduler = createdApp.connectorScheduler;
 
-    server = http.createServer(created.app);
+    server = http.createServer(createdApp.app);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
     const addr = server.address() as {port: number};
     baseUrl = `http://127.0.0.1:${addr.port}`;
   });
 
   after(async () => {
+    createdApp.registry?.scheduler?.stop?.();
+    createdApp.temporalScheduler?.stop?.();
     monitoringScheduler?.stop?.();
     connectorScheduler?.stop?.();
+    await Promise.allSettled([
+      createdApp.ingestionQueue?.close?.(),
+      createdApp.mcpServer?.close?.(),
+      createdApp.engine?.close?.(),
+      createdApp.customerAuth?.close?.(),
+      createdApp.tenantRateLimiter?.close?.(),
+      createdApp.waitlistRateLimiter?.close?.(),
+    ]);
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await closeDatabase().catch(() => {});
     for (const [k, v] of Object.entries(prevEnv)) {
@@ -69,8 +81,16 @@ describe('Route Mounting & GIE Gate Smoke Test', () => {
     fs.rmSync(tmpDir, {recursive: true, force: true});
   });
 
-  it('mounts every core, Model Intelligence, commercial, and GIE router prefix', async () => {
-    const protectedEndpoints: Array<{method: 'GET' | 'POST'; path: string}> = [
+  it('mounts every core, Model Intelligence, commercial, admin, and GIE router and enforces JSON auth responses', async () => {
+    const protectedEndpoints: Array<{method: 'GET' | 'POST' | 'DELETE'; path: string}> = [
+      {method: 'GET', path: '/api/organizations'},
+      {method: 'GET', path: '/api/keys'},
+      {method: 'POST', path: '/api/keys'},
+      {method: 'GET', path: '/api/projects'},
+      {method: 'GET', path: '/api/settings'},
+      {method: 'GET', path: '/api/usage'},
+      {method: 'GET', path: '/api/history'},
+      {method: 'POST', path: '/api/retrieve'},
       {method: 'GET', path: '/api/registry/domains'},
       {method: 'GET', path: '/api/benchmarks/dataset'},
       {method: 'GET', path: '/api/temporal/monitor'},
@@ -92,8 +112,19 @@ describe('Route Mounting & GIE Gate Smoke Test', () => {
       {method: 'GET', path: '/api/model-intelligence/diagnostics'},
       {method: 'GET', path: '/api/commercial/subscription'},
       {method: 'GET', path: '/api/commercial/usage'},
+      {method: 'GET', path: '/api/commercial/admin/organizations'},
       {method: 'GET', path: '/api/v1/gie/status'},
       {method: 'GET', path: '/api/v1/gie/ontologies'},
+      {method: 'GET', path: '/metrics'},
+      {method: 'GET', path: '/api/metrics/prometheus'},
+      {method: 'GET', path: '/api/admin/activation'},
+      {method: 'GET', path: '/api/admin/error-budget'},
+      {method: 'POST', path: '/api/admin/ops-digest/run'},
+      {method: 'GET', path: '/api/console/funnel'},
+      {method: 'GET', path: '/api/studio/funnel'},
+      {method: 'POST', path: '/api/db/backup'},
+      {method: 'POST', path: '/api/email/test'},
+      {method: 'DELETE', path: '/api/account'},
     ];
 
     for (const ep of protectedEndpoints) {
@@ -105,6 +136,11 @@ describe('Route Mounting & GIE Gate Smoke Test', () => {
       );
       const ct = res.headers.get('content-type') ?? '';
       assert.match(ct, /application\/json/i, `${ep.method} ${ep.path} should respond with JSON`);
+      const body = (await res.json()) as {error?: unknown; code?: unknown};
+      assert.equal(typeof body.error, 'string', `${ep.method} ${ep.path} missing string error field`);
+      assert.ok((body.error as string).length > 0, `${ep.method} ${ep.path} empty error field`);
+      assert.equal(typeof body.code, 'string', `${ep.method} ${ep.path} missing string code field`);
+      assert.ok((body.code as string).length > 0, `${ep.method} ${ep.path} empty code field`);
     }
 
     // Special unauthenticated callback & webhook mounts must reach their JSON handlers (not SPA HTML)

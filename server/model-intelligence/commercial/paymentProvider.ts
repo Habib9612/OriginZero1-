@@ -220,6 +220,7 @@ export class StripePaymentAdapter implements PaymentProviderAdapter {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: body.toString(),
+      signal: AbortSignal.timeout(10_000),
     });
     const json = (await resp.json().catch(() => ({}))) as {id?: string; url?: string; error?: {message?: string}};
     if (!resp.ok || !json.url) {
@@ -265,6 +266,7 @@ export class StripePaymentAdapter implements PaymentProviderAdapter {
         customer: input.providerCustomerId,
         return_url: input.returnUrl,
       }).toString(),
+      signal: AbortSignal.timeout(10_000),
     });
     const json = (await resp.json().catch(() => ({}))) as {url?: string; error?: {message?: string}};
     if (!resp.ok || !json.url) {

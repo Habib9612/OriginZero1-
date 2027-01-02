@@ -3,11 +3,29 @@ import type {NextFunction, Request, Response} from 'express';
 import {loadOriginZeroConfig, type OriginZeroConfig} from '../config/env.ts';
 import {getDatabase} from '../db/index.ts';
 import type {PersistentDatabase} from '../db/persistentDb.ts';
+import {normalizeScopes} from '../db/tenantPurgePlan.ts';
 import type {TenantContext} from '../types.ts';
 import {
   type CustomerAuthService,
   verifyCsrfForCustomerSession,
 } from './customerAuth.ts';
+
+const MUTATING_HTTP_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function isReadOnlyPostEndpoint(reqPath: string): boolean {
+  const pathOnly = reqPath.split('?')[0] || '';
+  return (
+    /^\/api\/model-intelligence\/retrieval\/(search(\/.*)?|context|query)$/.test(pathOnly) ||
+    pathOnly === '/api/model-intelligence/spaces/authorize' ||
+    pathOnly === '/api/v1/gie/entities/candidates' ||
+    pathOnly === '/api/v1/gie/graph/traverse'
+  );
+}
+
+export function apiKeyHasWriteScope(scopes: string[] | undefined): boolean {
+  if (!scopes || scopes.length === 0) return true;
+  return scopes.includes('*') || scopes.includes('write');
+}
 
 function constantTimeMatch(aHex: string, bHex: string): boolean {
   const aBuf = Buffer.from(aHex, 'hex');
@@ -239,6 +257,7 @@ export class AuthRegistry {
       environment?: 'development' | 'production';
       rotatedFromKeyId?: string | null;
       concurrencyLimit?: number;
+      scopes?: string[];
     }
   ): {
     apiKey: string;
@@ -249,6 +268,7 @@ export class AuthRegistry {
     projectId: string | null;
     environment: 'development' | 'production';
     label: string;
+    scopes: string[];
     createdAt: string;
   } {
     const environment = opts?.environment === 'development' ? 'development' : 'production';
@@ -261,6 +281,7 @@ export class AuthRegistry {
     const tenantId = orgId ?? `tenant:${keyHash.slice(0, 12)}`;
     const createdAt = new Date().toISOString();
     const concurrencyLimit = opts?.concurrencyLimit ?? this.config.tenantConcurrencyLimit;
+    const scopes = normalizeScopes(opts?.scopes);
 
     const db = this.getSyncSqliteDb('issueTenantApiKey');
     db.saveApiKey({
@@ -276,6 +297,7 @@ export class AuthRegistry {
       isAdmin: false,
       isRevoked: false,
       concurrencyLimit,
+      scopes,
       createdAt,
       rotatedFromKeyId: opts?.rotatedFromKeyId ?? null,
     });
@@ -289,6 +311,7 @@ export class AuthRegistry {
       projectId: opts?.projectId ?? null,
       environment,
       label,
+      scopes,
       createdAt,
     };
   }
@@ -302,6 +325,7 @@ export class AuthRegistry {
       environment?: 'development' | 'production';
       rotatedFromKeyId?: string | null;
       concurrencyLimit?: number;
+      scopes?: string[];
     }
   ): Promise<ReturnType<AuthRegistry['issueTenantApiKey']>> {
     const environment = opts?.environment === 'development' ? 'development' : 'production';
@@ -314,6 +338,7 @@ export class AuthRegistry {
     const tenantId = orgId ?? `tenant:${keyHash.slice(0, 12)}`;
     const createdAt = new Date().toISOString();
     const concurrencyLimit = opts?.concurrencyLimit ?? this.config.tenantConcurrencyLimit;
+    const scopes = normalizeScopes(opts?.scopes);
 
     await getDatabase().saveApiKey({
       keyHash,
@@ -328,6 +353,7 @@ export class AuthRegistry {
       isAdmin: false,
       isRevoked: false,
       concurrencyLimit,
+      scopes,
       createdAt,
       rotatedFromKeyId: opts?.rotatedFromKeyId ?? null,
     });
@@ -341,6 +367,7 @@ export class AuthRegistry {
       projectId: opts?.projectId ?? null,
       environment,
       label,
+      scopes,
       createdAt,
     };
   }
@@ -375,6 +402,7 @@ export class AuthRegistry {
       environment: existing.environment,
       rotatedFromKeyId: existing.keyId,
       concurrencyLimit: existing.concurrencyLimit,
+      scopes: existing.scopes,
     });
 
     let revokedPrevious = false;
@@ -415,6 +443,7 @@ export class AuthRegistry {
       environment: existing.environment,
       rotatedFromKeyId: existing.keyId,
       concurrencyLimit: existing.concurrencyLimit,
+      scopes: existing.scopes,
     });
 
     let revokedPrevious = false;
@@ -474,6 +503,7 @@ export class AuthRegistry {
           apiKeyId: record.keyId,
           environment: record.environment,
           userId: record.userId,
+          scopes: record.isAdmin ? ['*'] : record.scopes,
         };
       }
     }
@@ -499,6 +529,7 @@ export class AuthRegistry {
           apiKeyId: record.keyId,
           environment: record.environment,
           userId: record.userId,
+          scopes: record.isAdmin ? ['*'] : record.scopes,
         };
       }
     }
@@ -715,6 +746,17 @@ export function createAuthMiddleware(
       if (token) {
         const apiTenant = await registry.verifyApiKeyAsync(token);
         if (apiTenant) {
+          if (
+            apiTenant.authMode === 'api_key' &&
+            !apiKeyHasWriteScope(apiTenant.scopes) &&
+            MUTATING_HTTP_METHODS.has(req.method.toUpperCase()) &&
+            !isReadOnlyPostEndpoint(req.originalUrl || req.path || '')
+          ) {
+            return res.status(403).json({
+              error: 'Read-only API key cannot perform mutating operations.',
+              code: 'INSUFFICIENT_SCOPE',
+            });
+          }
           (req as Request & {tenant?: TenantContext}).tenant = apiTenant;
           return next();
         }

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from extractors import UnsupportedEngineError, extract_from_html, get_available_engines
 from synthesizer import SUPPORTED_MODES, is_distilabel_installed, synthesize_dataset
+from trainer import get_manager, get_training_capabilities, infer_with_adapter
 from security import (
     allow_loopback_metadata_urls,
     get_max_html_bytes,
@@ -17,8 +18,8 @@ JSON_ENVELOPE_SLACK_BYTES = 64 * 1024
 
 app = FastAPI(
     title="OriginZero Python Extraction Engine",
-    version="2.5.0",
-    description="Zero-egress pure HTML extraction microservice for OriginZero Core v2.",
+    version="2.6.0",
+    description="Zero-egress pure HTML extraction and optional local LoRA fine-tuning microservice for OriginZero Core v2.",
 )
 
 
@@ -69,6 +70,21 @@ class SynthesizeDatasetRequest(BaseModel):
     seeds: List[SeedRecord] = Field(default_factory=list, max_length=100)
     eval_run_id: Optional[str] = Field(None, max_length=120)
     injected_completions: Optional[List[str]] = Field(None, max_length=200)
+
+
+class TrainLoraRequest(BaseModel):
+    job_id: str = Field(..., min_length=4, max_length=80)
+    dataset_jsonl: str = Field(..., min_length=1)
+    base_model: str = Field(..., min_length=1, max_length=256)
+    method: Literal["lora"] = Field("lora")
+    hyperparams: Dict[str, Any] = Field(default_factory=dict)
+
+
+class InferLoraRequest(BaseModel):
+    job_id: str = Field(..., min_length=4, max_length=80)
+    prompt: str = Field(..., min_length=1, max_length=16000)
+    max_new_tokens: int = Field(256, ge=1, le=1024)
+    temperature: float = Field(0.2, ge=0.0, le=2.0)
 
 
 @app.get("/health")
@@ -145,3 +161,62 @@ def synthesize_dataset_endpoint(payload: SynthesizeDatasetRequest) -> Dict[str, 
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Synthetic generation failed: {type(exc).__name__}",
         ) from exc
+
+
+@app.get("/train/capabilities", dependencies=[Depends(verify_internal_token)])
+def training_capabilities_endpoint() -> Dict[str, Any]:
+    """Honestly report GPU presence, VRAM, installed ML deps, and feasible model size."""
+    return get_training_capabilities()
+
+
+@app.post("/train", dependencies=[Depends(verify_internal_token)])
+def start_training_endpoint(payload: TrainLoraRequest) -> Dict[str, Any]:
+    """Queue a local LoRA fine-tuning job (one active job at a time per sidecar)."""
+    try:
+        return get_manager().submit(
+            job_id=payload.job_id,
+            dataset_jsonl=payload.dataset_jsonl,
+            base_model=payload.base_model,
+            method=payload.method,
+            hyperparams=payload.hyperparams,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+@app.get("/train/{job_id}", dependencies=[Depends(verify_internal_token)])
+def get_training_status_endpoint(job_id: str) -> Dict[str, Any]:
+    status_data = get_manager().get_status(job_id)
+    if status_data is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Training job not found.")
+    return status_data
+
+
+@app.post("/train/{job_id}/cancel", dependencies=[Depends(verify_internal_token)])
+def cancel_training_endpoint(job_id: str) -> Dict[str, Any]:
+    try:
+        status_data = get_manager().cancel(job_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    if status_data is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Training job not found.")
+    return status_data
+
+
+@app.post("/infer", dependencies=[Depends(verify_internal_token)])
+def infer_adapter_endpoint(payload: InferLoraRequest) -> Dict[str, Any]:
+    try:
+        return infer_with_adapter(
+            job_id=payload.job_id,
+            prompt=payload.prompt,
+            max_new_tokens=payload.max_new_tokens,
+            temperature=payload.temperature,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc

@@ -57,6 +57,8 @@ export interface OntologyTypeDefinition {
   label: string;
   description: string;
   isAbstract?: boolean;
+  deprecated?: boolean;
+  successorUri?: string | null;
   properties: OntologyPropertyDefinition[];
 }
 
@@ -80,6 +82,8 @@ export interface OntologyPredicateDefinition {
   isTransitive?: boolean;
   allowedProperties?: OntologyPropertyDefinition[];
   evidenceRequired?: boolean;
+  deprecated?: boolean;
+  successorUri?: string | null;
   label: string;
   description: string;
 }

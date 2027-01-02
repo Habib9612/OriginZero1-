@@ -28,7 +28,7 @@ import { DistillationSection } from './DistillationSection';
 
 type ExportFormat = 'jsonl' | 'instruction' | 'chat' | 'qa' | 'evaluation' | 'manifest';
 type DatasetSplit = 'train' | 'val' | 'all';
-type FinetuneProviderId = 'openai' | 'openai_compatible' | 'litellm' | 'llamafactory';
+type FinetuneProviderId = 'openai' | 'openai_compatible' | 'litellm' | 'llamafactory' | 'local_lora';
 type SyntheticMode = 'instruction_augmentation' | 'hard_negative_mining' | 'claim_backed_qa';
 
 const EXPORT_FORMAT_OPTIONS: Array<{ id: ExportFormat; label: string }> = [
@@ -70,7 +70,28 @@ const FINETUNE_PROVIDERS: Array<{
     enableHint: 'Enable LLAMAFACTORY_ENABLED to use local training',
     defaultBaseModel: 'meta-llama/Llama-3.1-8B-Instruct',
   },
+  {
+    id: 'local_lora',
+    label: 'Local (LoRA)',
+    enableHint: 'Enable ORIGINZERO_LOCAL_FINETUNING_ENABLED and PYTHON_SERVICE_ENABLED to use the local LoRA sidecar',
+    defaultBaseModel: 'Qwen/Qwen2.5-0.5B-Instruct',
+  },
 ];
+
+interface LocalLoraCapabilities {
+  enabled: boolean;
+  flagEnabled: boolean;
+  pythonServiceEnabled: boolean;
+  reachable: boolean;
+  cudaAvailable: boolean;
+  gpuName: string | null;
+  vramGb: number;
+  dependenciesInstalled: boolean;
+  maxFeasibleModelSize: string;
+  activeJobId: string | null;
+  queueDepth: number;
+  note: string;
+}
 
 interface DatasetFreshnessSummary {
   score: number;
@@ -241,7 +262,12 @@ interface FinetuneJob {
     trainRecords?: number | null;
     valRecords?: number | null;
     progressPct?: number | null;
+    currentStep?: number | null;
+    totalSteps?: number | null;
+    epoch?: number | null;
     trainingLoss?: number | null;
+    artifactUri?: string | null;
+    warning?: string | null;
     costSource?: string | null;
   };
   cost: number | null;
@@ -253,6 +279,7 @@ interface FinetuneJob {
 function getProviderEnabled(provider: FinetuneProviderId, caps: StudioCapabilities): boolean {
   if (provider === 'litellm') return caps.litellm;
   if (provider === 'llamafactory') return caps.llamafactory;
+  if (provider === 'local_lora') return caps.localFinetuning;
   return caps.finetuning;
 }
 
@@ -343,12 +370,13 @@ export function TrainingStudioSection() {
   const [cancellingJobId, setCancellingJobId] = useState<string | null>(null);
   const [preflight, setPreflight] = useState<FinetunePreflightResult | null>(null);
   const [preflightLoading, setPreflightLoading] = useState(false);
+  const [localLoraCaps, setLocalLoraCaps] = useState<LocalLoraCapabilities | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [dsRes, spaceRes, modRes, runRes, recRes, ftRes, studioCaps] = await Promise.all([
+      const [dsRes, spaceRes, modRes, runRes, recRes, ftRes, studioCaps, localCapRes] = await Promise.all([
         apiRequest<{ datasets: DatasetRecord[] }>('/api/model-intelligence/datasets'),
         apiRequest<{ spaces: KnowledgeSpace[] }>('/api/model-intelligence/spaces').catch((e) => {
           console.warn('Training Studio failed to load spaces:', e);
@@ -368,7 +396,7 @@ export function TrainingStudioSection() {
         }),
         apiRequest<{
           enabled: boolean;
-          capabilities?: Partial<StudioCapabilities>;
+          capabilities?: Partial<StudioCapabilities> & {local_lora?: boolean};
           jobs: FinetuneJob[];
           compatibleModels: CompatibleFinetuneModel[];
         }>('/api/model-intelligence/finetuning/jobs').catch((e) => {
@@ -381,6 +409,9 @@ export function TrainingStudioSection() {
           };
         }),
         fetchStudioCapabilities(),
+        apiRequest<{localLora?: LocalLoraCapabilities}>('/api/model-intelligence/finetuning/capabilities').catch(
+          () => ({localLora: undefined})
+        ),
       ]);
 
       const mergedCaps: StudioCapabilities = {
@@ -388,15 +419,19 @@ export function TrainingStudioSection() {
         finetuning: studioCaps.finetuning || Boolean(ftRes.capabilities?.finetuning ?? ftRes.enabled),
         litellm: studioCaps.litellm || Boolean(ftRes.capabilities?.litellm),
         llamafactory: studioCaps.llamafactory || Boolean(ftRes.capabilities?.llamafactory),
+        localFinetuning: studioCaps.localFinetuning || Boolean(ftRes.capabilities?.local_lora),
       };
 
       setCapabilities(mergedCaps);
+      if (localCapRes?.localLora) setLocalLoraCaps(localCapRes.localLora);
       setDatasets(dsRes.datasets ?? []);
       setSpaces(spaceRes.spaces ?? []);
       setModels(modRes.models ?? []);
       setEvalRuns(runRes.runs ?? []);
       setRecommendations(recRes.recommendations ?? []);
-      setFinetuneEnabled(mergedCaps.finetuning || mergedCaps.litellm || mergedCaps.llamafactory);
+      setFinetuneEnabled(
+        mergedCaps.finetuning || mergedCaps.litellm || mergedCaps.llamafactory || mergedCaps.localFinetuning
+      );
       setFinetuneJobs(ftRes.jobs ?? []);
       const compat = ftRes.compatibleModels ?? [];
       setCompatibleFinetuneModels(compat);
@@ -446,7 +481,7 @@ export function TrainingStudioSection() {
           })
         );
         if (anySucceeded) {
-          setNotice('Fine-tuning completed! The new model is now registered in Connected AI Models.');
+          setNotice('Fine-tuning completed! The new model is now registered in Your AI models.');
           const [modRes, runRes] = await Promise.all([
             apiRequest<{ models: ModelConfig[] }>('/api/model-intelligence/models').catch(() => null),
             apiRequest<{ runs: EvaluationRun[] }>('/api/model-intelligence/evaluation/runs').catch(() => null),
@@ -914,9 +949,9 @@ export function TrainingStudioSection() {
       <PageHero
         compact
         variant="violet"
-        eyebrow="Datasets, Verification & Fine-Tuning"
-        title="Training Studio & Evaluation"
-        subline="Generate governed datasets from your private knowledge, inspect source lineage, validate quality, export splits, and fine-tune models."
+        eyebrow="Datasets & fine-tuning"
+        title="Datasets & fine-tuning"
+        subline="Create Q&A datasets from your spaces, review quality, export JSONL, or fine-tune models."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -1739,8 +1774,15 @@ export function TrainingStudioSection() {
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold text-oz-ink">{job.baseModel}</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-none border border-oz-line bg-oz-stone px-1.5 py-0.5 font-mono text-[10px] uppercase text-oz-ink">
-                          {job.provider}
+                        <span
+                          className={cn(
+                            'rounded-none border px-1.5 py-0.5 font-mono text-[10px] uppercase',
+                            job.provider === 'local_lora'
+                              ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                              : 'border-oz-line bg-oz-stone text-oz-ink'
+                          )}
+                        >
+                          {job.provider === 'local_lora' ? 'Local LoRA' : job.provider}
                         </span>
                         {job.adapterName && (
                           <span className="truncate font-mono text-[10px] text-oz-muted">
@@ -1766,8 +1808,16 @@ export function TrainingStudioSection() {
                           style={{ width: `${progressPct}%` }}
                         />
                       </div>
-                      <div className="flex justify-between font-mono text-[10px] text-oz-muted">
-                        <span>{isActive ? 'Polling status...' : 'Completed'}</span>
+                      <div className="flex flex-wrap justify-between gap-1 font-mono text-[10px] text-oz-muted">
+                        <span>
+                          {isActive ? 'Polling status...' : 'Completed'}
+                          {typeof job.metrics?.currentStep === 'number' && typeof job.metrics?.totalSteps === 'number' && job.metrics.totalSteps > 0
+                            ? ` · step ${job.metrics.currentStep}/${job.metrics.totalSteps}`
+                            : ''}
+                          {typeof job.metrics?.trainingLoss === 'number'
+                            ? ` · loss ${job.metrics.trainingLoss.toFixed(4)}`
+                            : ''}
+                        </span>
                         <span>{progressPct}%</span>
                       </div>
                     </div>
@@ -1783,7 +1833,7 @@ export function TrainingStudioSection() {
                       <div className="font-medium break-all">{job.fineTunedModel}</div>
                       {job.registeredModelId && (
                         <div className="mt-0.5 text-[10px] text-emerald-700">
-                          Registered in Connected AI Models
+                          Registered in Your AI models
                         </div>
                       )}
                     </div>
@@ -2013,6 +2063,38 @@ export function TrainingStudioSection() {
                   );
                 })}
               </div>
+              {finetuneProvider === 'local_lora' && (
+                <div className="rounded-none border border-oz-line bg-oz-stone/50 p-3 text-[11px] space-y-1">
+                  <div className="flex items-center justify-between font-medium text-oz-ink">
+                    <span>Local LoRA Sidecar Hardware</span>
+                    <span className="font-mono text-[10px] uppercase">
+                      {localLoraCaps?.reachable
+                        ? localLoraCaps.cudaAvailable
+                          ? `CUDA · ${localLoraCaps.vramGb} GB VRAM`
+                          : 'CPU only (tiny models <1B)'
+                        : localLoraCaps?.enabled
+                          ? 'Unreachable'
+                          : 'Disabled'}
+                    </span>
+                  </div>
+                  <div className="text-muted-foreground">
+                    {localLoraCaps?.note ||
+                      'Set ORIGINZERO_LOCAL_FINETUNING_ENABLED=true and PYTHON_SERVICE_ENABLED=true to enable self-hosted LoRA training.'}
+                  </div>
+                  {localLoraCaps?.reachable && (
+                    <div className="font-mono text-[10px] text-oz-muted">
+                      Max feasible model: {localLoraCaps.maxFeasibleModelSize}
+                      {localLoraCaps.gpuName ? ` · GPU: ${localLoraCaps.gpuName}` : ''}
+                      {localLoraCaps.queueDepth > 0 ? ` · Queue: ${localLoraCaps.queueDepth}` : ''}
+                    </div>
+                  )}
+                </div>
+              )}
+              {!capabilities.localFinetuning && finetuneProvider !== 'local_lora' && (
+                <p className="text-[11px] text-muted-foreground">
+                  Local (LoRA) requires ORIGINZERO_LOCAL_FINETUNING_ENABLED=true and PYTHON_SERVICE_ENABLED=true.
+                </p>
+              )}
             </div>
 
             {matchingModelsForProvider.length > 0 && (
@@ -2191,8 +2273,8 @@ export function TrainingStudioSection() {
       {evalModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-oz-ink/60 p-4">
           <form onSubmit={handleRunEvaluation} className="w-full max-w-md rounded-none border border-oz-ink bg-oz-white p-6 space-y-4">
-            <h2 className="text-base font-semibold text-foreground">Evaluate BYOM Model</h2>
-            <p className="text-xs text-muted-foreground">Run benchmark questions from the active dataset version against a connected BYOM model.</p>
+            <h2 className="text-base font-semibold text-foreground">Evaluate connected model</h2>
+            <p className="text-xs text-muted-foreground">Run benchmark questions from the active dataset version against one of your connected models.</p>
             <label className="block space-y-1 text-xs">
               <span className="font-medium text-foreground">Benchmark Run Name</span>
               <input

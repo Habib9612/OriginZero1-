@@ -72,7 +72,16 @@ export interface UserRecord {
   emailVerified: boolean;
   emailVerifiedAt: string | null;
   defaultOrgId: string | null;
+  termsAcceptedAt: string | null;
   createdAt: string;
+}
+
+export interface TenantDeletionResult {
+  deleted: boolean;
+  deletedUser: boolean;
+  deletedOrgIds: string[];
+  purgedTables: string[];
+  storageTargets: Array<{storageDriver: string; storageKey: string}>;
 }
 
 export interface CustomerSessionRecord {
@@ -165,6 +174,7 @@ export interface ApiKeyRecord {
   isRevoked: boolean;
   revokedAt: string | null;
   concurrencyLimit: number;
+  scopes: string[];
   createdAt: string;
   lastUsedAt: string | null;
 }
@@ -181,6 +191,7 @@ export interface ApiKeySummaryRecord {
   isRevoked: boolean;
   revokedAt: string | null;
   concurrencyLimit: number;
+  scopes: string[];
   createdAt: string;
   lastUsedAt: string | null;
 }
@@ -392,6 +403,7 @@ export interface IDatabase {
     isAdmin: boolean;
     isRevoked?: boolean;
     concurrencyLimit: number;
+    scopes?: string[];
     createdAt: string;
     lastUsedAt?: string | null;
     rotatedFromKeyId?: string | null;
@@ -553,8 +565,13 @@ export interface IDatabase {
     role?: string;
     emailVerified?: boolean;
     defaultOrgId?: string | null;
+    termsAcceptedAt?: string | null;
     createdAt?: string;
   }): Promise<void> | void;
+  deleteTenantAccount(input: {
+    orgId: string;
+    userId: string;
+  }): Promise<TenantDeletionResult> | TenantDeletionResult;
   getUserByEmail(email: string): Promise<UserRecord | null> | UserRecord | null;
   getUserById(userId: string): Promise<UserRecord | null> | UserRecord | null;
   updateUserProfile(userId: string, updates: {name?: string; defaultOrgId?: string}): Promise<boolean> | boolean;

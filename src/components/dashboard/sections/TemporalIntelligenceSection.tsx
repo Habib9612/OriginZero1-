@@ -434,9 +434,9 @@ export function TemporalIntelligenceSection({
       <PageHero
         compact
         variant="light"
-        eyebrow="Temporal Intelligence"
-        title="Historical Snapshots & Evidence-Backed Change Detection"
-        subline="Capture immutable webpage snapshots through the existing OriginZero pipeline, compare normalized versions deterministically, and inspect reproducible evidence for every change."
+        eyebrow="Snapshots & diffs"
+        title="Page change history"
+        subline="Save webpage snapshots, compare versions, and spot changes over time."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button

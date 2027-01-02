@@ -14,6 +14,7 @@ import { Button } from '@/src/components/ui/button';
 import { useCustomerAuth, type ProductIntent } from '@/src/contexts/CustomerAuthContext';
 import { parseProductParam, resolvePostAuthPath } from '@/src/components/shared/productRouting';
 import { apiRequest } from '@/src/lib/apiClient';
+import { fetchPublicConfig } from '@/src/lib/publicConfig';
 
 export type AuthScreenMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify';
 
@@ -32,6 +33,7 @@ export function CustomerAuthView({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [token, setToken] = useState(() => {
     if (typeof window === 'undefined') return '';
     return new URLSearchParams(window.location.search).get('token') || '';
@@ -53,6 +55,7 @@ export function CustomerAuthView({
     setError(null);
     setNotice(null);
     setShowPassword(false);
+    setAcceptedTerms(false);
     if (typeof window !== 'undefined') {
       const fromUrl = parseProductParam(window.location.search);
       setProductIntent(fromUrl ?? defaultProduct ?? null);
@@ -141,15 +144,49 @@ export function CustomerAuthView({
         });
         navigate(target);
       } else if (mode === 'register') {
+        if (!acceptedTerms) {
+          setError('You must accept the Terms of Service and Privacy Policy to create an account.');
+          setLoading(false);
+          return;
+        }
+        const params =
+          typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
         const urlIntent =
           typeof window !== 'undefined' ? parseProductParam(window.location.search) : null;
+        const referralCode = params.get('ref')?.trim() || undefined;
+        const inviteToken = params.get('invite')?.trim() || undefined;
         const submitIntent = urlIntent ?? defaultProduct ?? undefined;
+
+        const pubCfg = await fetchPublicConfig().catch(() => ({waitlistEnabled: false, analyticsEnabled: true}));
+        if (pubCfg.waitlistEnabled && !inviteToken) {
+          const wl = await apiRequest<{ ok: boolean; position?: number; message?: string }>('/api/waitlist', {
+            method: 'POST',
+            body: {
+              email: email.trim(),
+              workload: submitIntent === 'models' ? 'Model Studio' : 'Agent Web Retrieval',
+              volume: 'early-access',
+              ...(referralCode ? { referralCode } : {}),
+            },
+          });
+          setNotice(
+            wl.message ||
+              (wl.position
+                ? `You're #${wl.position} in line on the OriginZero waitlist.`
+                : "You're on the OriginZero waitlist. We'll email you a single-use invite link.")
+          );
+          setLoading(false);
+          return;
+        }
+
         const res = await register({
           name,
           email,
           password,
           organizationName: orgName.trim() || undefined,
           productIntent: submitIntent,
+          acceptedTerms: true,
+          ...(referralCode ? { referralCode } : {}),
+          ...(inviteToken ? { inviteToken } : {}),
         });
         const target = resolvePostAuthPath({
           explicitIntent: urlIntent,
@@ -412,6 +449,44 @@ export function CustomerAuthView({
                       {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                     </button>
                   </div>
+                </div>
+              )}
+
+              {mode === 'register' && (
+                <div className="flex items-start gap-2.5 pt-1">
+                  <input
+                    id="auth-terms"
+                    type="checkbox"
+                    required
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    className="mt-0.5 size-4 shrink-0 cursor-pointer accent-oz-indigo"
+                  />
+                  <label htmlFor="auth-terms" className="text-xs leading-relaxed text-oz-muted cursor-pointer">
+                    I agree to the{' '}
+                    <a
+                      href="/legal/terms"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigate('/legal/terms');
+                      }}
+                      className="font-medium text-oz-indigo underline underline-offset-2 hover:text-oz-ink"
+                    >
+                      Terms of Service
+                    </a>{' '}
+                    and{' '}
+                    <a
+                      href="/legal/privacy"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigate('/legal/privacy');
+                      }}
+                      className="font-medium text-oz-indigo underline underline-offset-2 hover:text-oz-ink"
+                    >
+                      Privacy Policy
+                    </a>
+                    .
+                  </label>
                 </div>
               )}
 

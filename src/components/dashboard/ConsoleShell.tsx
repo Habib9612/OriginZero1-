@@ -30,6 +30,7 @@ import { apiRequest } from '@/src/lib/apiClient';
 import { cn } from '@/src/lib/utils';
 import { OnboardingFlow } from '@/src/components/onboarding/OnboardingFlow';
 import { MountReveal } from '@/src/components/shared/page';
+import { PUBLIC_LABELS } from '@/src/data/glossary';
 import type { ConsoleSectionId, ProjectSummary } from '@/src/components/dashboard/types';
 
 const OverviewSection = lazy(() => import('@/src/components/dashboard/sections/OverviewSection').then(m => ({ default: m.OverviewSection })));
@@ -43,6 +44,7 @@ const WatchStreamSection = lazy(() => import('@/src/components/dashboard/section
 const BenchmarksSection = lazy(() => import('@/src/components/dashboard/sections/BenchmarksSection').then(m => ({ default: m.BenchmarksSection })));
 const BillingSection = lazy(() => import('@/src/components/dashboard/sections/BillingSection').then(m => ({ default: m.BillingSection })));
 const CommercialAdminSection = lazy(() => import('@/src/components/dashboard/sections/CommercialAdminSection').then(m => ({ default: m.CommercialAdminSection })));
+const PlatformAnalyticsSection = lazy(() => import('@/src/components/dashboard/sections/PlatformAnalyticsSection').then(m => ({ default: m.PlatformAnalyticsSection })));
 const SettingsSection = lazy(() => import('@/src/components/dashboard/sections/SettingsSection').then(m => ({ default: m.SettingsSection })));
 const IntegrationCommandCenterSection = lazy(() => import('@/src/components/dashboard/sections/IntegrationCommandCenterSection').then(m => ({ default: m.IntegrationCommandCenterSection })));
 const AiDiscoverySection = lazy(() => import('@/src/components/dashboard/sections/AiDiscoverySection').then(m => ({ default: m.AiDiscoverySection })));
@@ -67,29 +69,30 @@ const NAV_GROUPS: NavGroupDef[] = [
     ],
   },
   {
-    category: 'Web Intelligence',
+    category: PUBLIC_LABELS.groupWebRetrieval,
     items: [
       { id: 'playground', label: 'Playground', icon: Play },
       { id: 'requests', label: 'Request History', icon: Activity },
-      { id: 'intelligence', label: 'Site Intelligence', icon: Compass },
+      { id: 'intelligence', label: PUBLIC_LABELS.siteIntelligence, icon: Compass },
       { id: 'watches', label: 'Watch Stream', icon: Radio },
-      { id: 'benchmarks', label: 'Benchmarks', icon: BarChart3 },
+      { id: 'benchmarks', label: PUBLIC_LABELS.speedBenchmarks, icon: BarChart3 },
     ],
   },
   {
-    category: 'Developers & Protocol',
+    category: PUBLIC_LABELS.groupForDevelopers,
     items: [
       { id: 'keys', label: 'API Keys', icon: Key },
-      { id: 'mcp', label: 'Agent Connection (MCP)', icon: Bot },
-      { id: 'integrations', label: 'Integrations', icon: Cpu },
-      { id: 'discovery', label: 'Agent Discovery', icon: Globe },
+      { id: 'mcp', label: PUBLIC_LABELS.mcpForAgents, icon: Bot },
+      { id: 'integrations', label: PUBLIC_LABELS.integrations, icon: Cpu },
+      { id: 'discovery', label: PUBLIC_LABELS.aiDiscovery, icon: Globe },
     ],
   },
   {
     category: 'Operations & Billing',
     items: [
       { id: 'billing', label: 'Billing', icon: CreditCard },
-      { id: 'commercial-admin', label: 'Plan Admin', icon: ShieldCheck, adminOnly: true },
+      { id: 'commercial-admin', label: PUBLIC_LABELS.adminBilling, icon: ShieldCheck, adminOnly: true },
+      { id: 'platform-analytics', label: 'Platform Analytics', icon: BarChart3, adminOnly: true },
       { id: 'settings', label: 'Settings', icon: Settings },
     ],
   },
@@ -695,7 +698,16 @@ export function ConsoleShell() {
                       <CommercialAdminSection />
                     ) : (
                       <div className="rounded-none border border-red-300 bg-red-50 p-6 text-xs text-red-900">
-                        Administrator privileges are required to view the Commercial Admin Console.
+                        Administrator privileges are required to view {PUBLIC_LABELS.adminBilling}.
+                      </div>
+                    )
+                  )}
+                  {section === 'platform-analytics' && (
+                    user?.role === 'admin' ? (
+                      <PlatformAnalyticsSection />
+                    ) : (
+                      <div className="rounded-none border border-red-300 bg-red-50 p-6 text-xs text-red-900">
+                        Administrator privileges are required to view Platform Analytics.
                       </div>
                     )
                   )}

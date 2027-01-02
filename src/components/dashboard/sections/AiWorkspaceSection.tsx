@@ -380,9 +380,9 @@ export function AiWorkspaceSection() {
       <PageHero
         compact
         variant="violet"
-        eyebrow="Grounded Inference · Citations"
-        title="AI Workspace"
-        subline="Ask grounded questions across explicitly bound Knowledge Spaces with verified citations and live governance enforcement."
+        eyebrow="Cited answers"
+        title="Chat with your data"
+        subline="Ask questions across your knowledge spaces and verify every citation."
         actions={
           <button
             type="button"
@@ -529,10 +529,11 @@ export function AiWorkspaceSection() {
       ) : workspaces.length === 0 ? (
         <EmptyState
           icon={MessageSquare}
-          title="No AI Workspaces configured"
-          description="Create a workspace to bind your connected model to specific Knowledge Spaces."
+          title="No chat workspaces yet"
+          description="Create a workspace to connect your AI model to one or more knowledge spaces."
           actionLabel="New workspace"
           onAction={() => setShowCreate(true)}
+          docsHref="/docs#workspace"
         />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[260px_1fr]">

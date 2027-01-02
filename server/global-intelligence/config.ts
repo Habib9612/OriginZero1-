@@ -12,13 +12,13 @@ export function isGieEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
 
 export function getGieConfigSummary(env: NodeJS.ProcessEnv = process.env): {
   enabled: boolean;
-  phase: 'GIE-05';
+  phase: 'GIE-07';
   capabilities: string[];
   deferredCapabilities: string[];
 } {
   return {
     enabled: isGieEnabled(env),
-    phase: 'GIE-05',
+    phase: 'GIE-07',
     capabilities: [
       'ontology_registry_l1_l2_l3',
       'ontology_versioning_and_rollback',
@@ -42,10 +42,9 @@ export function getGieConfigSummary(env: NodeJS.ProcessEnv = process.env): {
       'constrained_deterministic_reasoning',
       'knowledge_freshness_policies',
       'verification_human_review_workflow',
-    ],
-    deferredCapabilities: [
       'ontology_alignment_and_promotion_gie06',
       'global_acquisition_and_signals_gie07',
     ],
+    deferredCapabilities: [],
   };
 }

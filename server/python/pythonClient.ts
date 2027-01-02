@@ -63,6 +63,47 @@ export interface PythonClientStatus {
   lastHealthCheckTime: number;
 }
 
+export interface PythonTrainingCapabilities {
+  cuda_available: boolean;
+  gpu_count: number;
+  gpu_name: string | null;
+  vram_bytes: number;
+  vram_gb: number;
+  dependencies_installed: boolean;
+  packages?: Record<string, boolean>;
+  max_feasible_model_size: string;
+  cpu_only_tiny_models_allowed: boolean;
+  note: string;
+  active_job_id: string | null;
+  queue_depth: number;
+}
+
+export interface PythonTrainingJobStatus {
+  job_id: string;
+  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+  base_model: string;
+  method: string;
+  record_count?: number;
+  step?: number;
+  total_steps?: number;
+  epoch?: number;
+  loss?: number | null;
+  progress_pct?: number;
+  adapter_path?: string | null;
+  metrics?: Record<string, unknown>;
+  warning?: string | null;
+  error?: string | null;
+  updated_at?: string;
+}
+
+export interface PythonInferResult {
+  job_id: string;
+  base_model: string;
+  content: string;
+  input_tokens: number;
+  output_tokens: number;
+}
+
 const DEFAULT_MAX_HTML_BYTES = 2 * 1024 * 1024;
 
 export class PythonServiceClient {
@@ -84,7 +125,7 @@ export class PythonServiceClient {
       process.env.PYTHON_SERVICE_TOKEN ??
       process.env.ORIGINZERO_PYTHON_TOKEN ??
       '';
-    const envEnabled = process.env.PYTHON_SERVICE_ENABLED !== 'false';
+    const envEnabled = process.env.PYTHON_SERVICE_ENABLED === 'true';
 
     this.serviceUrl = rawUrl.trim().replace(/\/+$/, '');
     this.token = rawToken.trim();
@@ -193,6 +234,111 @@ export class PythonServiceClient {
       this.lastError = err instanceof Error ? err.message : 'Python health check unreachable';
       return false;
     }
+  }
+
+  private assertConfigured(): void {
+    if (!this.isConfiguredAndEnabled()) {
+      throw new Error('Python sidecar is not enabled or missing PYTHON_SERVICE_URL / PYTHON_SERVICE_TOKEN.');
+    }
+  }
+
+  private async sidecarJsonRequest<T>(
+    method: 'GET' | 'POST',
+    routePath: string,
+    body?: Record<string, unknown>,
+    timeoutMs = 15_000
+  ): Promise<T> {
+    this.assertConfigured();
+    const res = await request(`${this.serviceUrl}${routePath}`, {
+      method,
+      headers: {
+        'X-OriginZero-Python-Token': this.token,
+        ...(body ? {'Content-Type': 'application/json'} : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      headersTimeout: timeoutMs,
+      bodyTimeout: timeoutMs,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    const rawText = await res.body.text().catch(() => '');
+    if (res.statusCode >= 400) {
+      let detail = `Sidecar returned HTTP ${res.statusCode}`;
+      try {
+        const parsed = JSON.parse(rawText) as {detail?: string; error?: string};
+        if (parsed.detail) detail = parsed.detail;
+        else if (parsed.error) detail = parsed.error;
+      } catch {
+        if (rawText) detail = rawText.slice(0, 240);
+      }
+      const err = new Error(detail) as Error & {statusCode?: number};
+      err.statusCode = res.statusCode;
+      throw err;
+    }
+
+    return JSON.parse(rawText) as T;
+  }
+
+  async getTrainingCapabilities(timeoutMs = 5_000): Promise<PythonTrainingCapabilities> {
+    return this.sidecarJsonRequest<PythonTrainingCapabilities>('GET', '/train/capabilities', undefined, timeoutMs);
+  }
+
+  async startLoraTraining(input: {
+    jobId: string;
+    datasetJsonl: string;
+    baseModel: string;
+    hyperparams?: Record<string, unknown>;
+  }): Promise<PythonTrainingJobStatus> {
+    return this.sidecarJsonRequest<PythonTrainingJobStatus>(
+      'POST',
+      '/train',
+      {
+        job_id: input.jobId,
+        dataset_jsonl: input.datasetJsonl,
+        base_model: input.baseModel,
+        method: 'lora',
+        hyperparams: input.hyperparams ?? {},
+      },
+      30_000
+    );
+  }
+
+  async getTrainingJobStatus(jobId: string): Promise<PythonTrainingJobStatus> {
+    return this.sidecarJsonRequest<PythonTrainingJobStatus>(
+      'GET',
+      `/train/${encodeURIComponent(jobId)}`,
+      undefined,
+      10_000
+    );
+  }
+
+  async cancelLoraTraining(jobId: string): Promise<PythonTrainingJobStatus> {
+    return this.sidecarJsonRequest<PythonTrainingJobStatus>(
+      'POST',
+      `/train/${encodeURIComponent(jobId)}/cancel`,
+      {},
+      10_000
+    );
+  }
+
+  async inferLoraAdapter(input: {
+    jobId: string;
+    prompt: string;
+    maxNewTokens?: number;
+    temperature?: number;
+    timeoutMs?: number;
+  }): Promise<PythonInferResult> {
+    return this.sidecarJsonRequest<PythonInferResult>(
+      'POST',
+      '/infer',
+      {
+        job_id: input.jobId,
+        prompt: input.prompt,
+        max_new_tokens: input.maxNewTokens ?? 256,
+        temperature: input.temperature ?? 0.2,
+      },
+      input.timeoutMs ?? 60_000
+    );
   }
 
   /**

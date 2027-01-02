@@ -157,8 +157,8 @@ export function GieGraphSection() {
   if (disabled || status?.enabled === false) {
     return (
       <GieDisabledEmptyState
-        title="Evidence-Backed Knowledge Graph"
-        description="Explore relationships that track when facts were true, multi-step graph links, extracted candidates, and review queues."
+        title="Knowledge graph"
+        description="Explore relationships with source evidence and review extracted links."
         onRetry={() => {
           setDisabled(false);
           void reloadStatus();
@@ -173,8 +173,8 @@ export function GieGraphSection() {
         compact
         variant="violet"
         eyebrow="Global Intelligence · Beta"
-        title="Knowledge Graph"
-        subline="Inspect evidence-backed entity relationships, run bounded graph traversals, and monitor candidate queues."
+        title="Knowledge graph"
+        subline="Explore entity relationships, run graph lookups, and review candidate links."
         actions={
           <button
             type="button"

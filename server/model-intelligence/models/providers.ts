@@ -11,6 +11,7 @@
  * Does NOT invent token counts, capabilities, or pricing metadata.
  */
 import {sanitizeSecretFromMessage} from './credentialVault.ts';
+import {pythonServiceClient, type PythonServiceClient} from '../../python/pythonClient.ts';
 import {
   DEFAULT_MAX_RESPONSE_BYTES,
   DEFAULT_PROVIDER_TIMEOUT_MS,
@@ -122,6 +123,19 @@ export const PROVIDER_CATALOG: ProviderDescriptor[] = [
     supportsToolCalling: 'unknown',
     suggestedModels: [],
     notes: 'Serves local LoRA/QLoRA adapters via llamafactory-cli api (OpenAI-compatible). Requires LLAMAFACTORY_ENABLED=true and a GPU host.',
+  },
+  {
+    id: 'local_lora',
+    displayName: 'Local LoRA (Python Sidecar)',
+    implemented: true,
+    requiresApiKey: false,
+    requiresEndpointUrl: false,
+    defaultEndpointUrl: null,
+    authHeaderType: 'none',
+    supportsStreaming: false,
+    supportsToolCalling: false,
+    suggestedModels: [],
+    notes: 'Runs inference against self-hosted LoRA adapters trained in python-engine via POST /infer. Requires ORIGINZERO_LOCAL_FINETUNING_ENABLED=true and PYTHON_SERVICE_ENABLED=true.',
   },
   {
     id: 'custom_http',
@@ -1380,8 +1394,88 @@ export class CustomHttpProvider implements ModelProvider {
   }
 }
 
+class LocalLoraModelProvider implements ModelProvider {
+  readonly id: ProviderId = 'local_lora';
+  readonly displayName = 'Local LoRA (Python Sidecar)';
+  private readonly client: PythonServiceClient;
+
+  constructor(client: PythonServiceClient = pythonServiceClient) {
+    this.client = client;
+  }
+
+  validateConfig(config: {modelName: string}): {valid: boolean; error?: string} {
+    if (!config.modelName || !config.modelName.trim()) {
+      return {valid: false, error: 'LoRA job ID / adapter identifier is required.'};
+    }
+    return {valid: true};
+  }
+
+  async testConnection(): Promise<{ok: boolean; latencyMs: number; error?: string; preview?: string}> {
+    const start = performance.now();
+    try {
+      const caps = await this.client.getTrainingCapabilities(4000);
+      return {
+        ok: true,
+        latencyMs: Math.max(1, Math.round(performance.now() - start)),
+        preview: caps.note,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        latencyMs: Math.max(1, Math.round(performance.now() - start)),
+        error: err instanceof Error ? err.message : 'Local LoRA sidecar unreachable.',
+      };
+    }
+  }
+
+  async complete(request: ModelCompletionRequest): Promise<ModelCompletionResponse> {
+    const start = performance.now();
+    const prompt = request.messages
+      .map((m) => `${m.role === 'system' ? 'System' : m.role === 'assistant' ? 'Assistant' : 'User'}: ${m.content}`)
+      .join('\n');
+    try {
+      const res = await this.client.inferLoraAdapter({
+        jobId: request.modelName.trim(),
+        prompt,
+        maxNewTokens: request.maxOutputTokens ?? 256,
+        temperature: request.temperature ?? 0.2,
+        timeoutMs: request.timeoutMs ?? 60_000,
+      });
+      return {
+        provider: 'local_lora',
+        modelName: request.modelName,
+        content: res.content,
+        finishReason: 'stop',
+        usage: {
+          inputTokens: res.input_tokens ?? null,
+          outputTokens: res.output_tokens ?? null,
+        },
+        latencyMs: Math.max(1, Math.round(performance.now() - start)),
+        estimatedCostUsd: 0,
+        costSource: 'unknown',
+      };
+    } catch (err) {
+      throw new ModelGatewayError(
+        err instanceof Error ? err.message : 'Local LoRA inference failed.',
+        502,
+        'LOCAL_LORA_INFER_FAILED'
+      );
+    }
+  }
+
+  async *stream(request: ModelCompletionRequest): AsyncGenerator<ModelStreamChunk, void, unknown> {
+    const res = await this.complete(request);
+    if (res.content) {
+      yield {type: 'delta', text: res.content};
+    }
+    yield {type: 'usage', usage: res.usage};
+    yield {type: 'done', finishReason: res.finishReason ?? 'stop'};
+  }
+}
+
 export function createProviderRegistry(
-  guardOptions: EndpointGuardOptions = {}
+  guardOptions: EndpointGuardOptions = {},
+  options?: {pythonClient?: PythonServiceClient}
 ): Map<ProviderId, ModelProvider> {
   const map = new Map<ProviderId, ModelProvider>();
   map.set(
@@ -1397,6 +1491,7 @@ export function createProviderRegistry(
   map.set('ollama', new OllamaProvider(guardOptions));
   map.set('litellm', new LiteLlmProvider(guardOptions));
   map.set('llamafactory', new LlamaFactoryModelProvider(guardOptions));
+  map.set('local_lora', new LocalLoraModelProvider(options?.pythonClient));
   map.set('custom_http', new CustomHttpProvider(guardOptions));
   return map;
 }

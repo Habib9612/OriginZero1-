@@ -694,6 +694,124 @@ export class OriginZeroClient {
     );
   }
 
+  // ── GIE-06 Ontology Alignment & Promotion ─────────────────────────────────
+
+  computeAlignments(ontologyId: string) {
+    return this.request<{ontologyId: string; sourceVersionId: string; proposals: any[]}>(
+      'POST',
+      `/api/v1/gie/ontologies/${encodeURIComponent(ontologyId)}/alignments/compute`
+    );
+  }
+
+  listAlignments(params?: {ontologyId?: string; status?: 'pending' | 'accepted' | 'rejected'; limit?: number}) {
+    return this.request<{proposals: any[]}>('GET', '/api/v1/gie/alignments', {query: params});
+  }
+
+  decideAlignment(proposalId: string, params: {decision: 'accepted' | 'rejected'; reason?: string}) {
+    return this.request<{proposal: any; publishedVersion: any | null}>(
+      'POST',
+      `/api/v1/gie/alignments/${encodeURIComponent(proposalId)}/decide`,
+      {body: params}
+    );
+  }
+
+  createPromotion(
+    ontologyId: string,
+    params: {
+      typeUris: string[];
+      targetLevel: 'domain' | 'core';
+      targetDomainKey?: string | null;
+      justification: string;
+    }
+  ) {
+    return this.request<{promotion: any}>(
+      'POST',
+      `/api/v1/gie/ontologies/${encodeURIComponent(ontologyId)}/promotions`,
+      {body: params}
+    );
+  }
+
+  listPromotions(params?: {status?: 'pending' | 'approved' | 'rejected' | 'merged'; limit?: number}) {
+    return this.request<{promotions: any[]}>('GET', '/api/v1/gie/promotions', {query: params});
+  }
+
+  getPromotion(requestId: string) {
+    return this.request<{promotion: any}>(
+      'GET',
+      `/api/v1/gie/promotions/${encodeURIComponent(requestId)}`
+    );
+  }
+
+  reviewPromotion(
+    requestId: string,
+    params: {decision: 'approved' | 'rejected'; targetOntologyId?: string; reason?: string}
+  ) {
+    return this.request<any>(
+      'POST',
+      `/api/v1/gie/promotions/${encodeURIComponent(requestId)}/review`,
+      {body: params}
+    );
+  }
+
+  // ── GIE-07 Global Acquisition & Signals ───────────────────────────────────
+
+  runAcquisition(params: {
+    sourceType: 'url' | 'document' | 'snapshot';
+    sourceRef: string;
+    html?: string;
+    text?: string;
+    feedXml?: string;
+    retrievalLayer?: string;
+    ontologyId?: string;
+    minConfidence?: number;
+  }) {
+    return this.request<{run: any; signals: any[]; deduplicatedCount: number}>(
+      'POST',
+      '/api/v1/gie/acquisition/runs',
+      {body: params}
+    );
+  }
+
+  listAcquisitionRuns(limit?: number) {
+    return this.request<{runs: any[]}>('GET', '/api/v1/gie/acquisition/runs', {query: {limit}});
+  }
+
+  getAcquisitionRun(runId: string) {
+    return this.request<{run: any; signals: any[]}>(
+      'GET',
+      `/api/v1/gie/acquisition/runs/${encodeURIComponent(runId)}`
+    );
+  }
+
+  listSignals(params?: {
+    status?: 'pending' | 'proposed' | 'rejected' | 'accepted';
+    type?: 'entity' | 'relationship' | 'claim';
+    limit?: number;
+  }) {
+    return this.request<{signals: any[]}>('GET', '/api/v1/gie/acquisition/signals', {
+      query: params,
+    });
+  }
+
+  proposeSignal(signalId: string) {
+    return this.request<{signal: any; queue: string; reviewRefId: string}>(
+      'POST',
+      `/api/v1/gie/acquisition/signals/${encodeURIComponent(signalId)}/propose`
+    );
+  }
+
+  rejectSignal(signalId: string, reason?: string) {
+    return this.request<{signal: any}>(
+      'POST',
+      `/api/v1/gie/acquisition/signals/${encodeURIComponent(signalId)}/reject`,
+      {body: {reason}}
+    );
+  }
+
+  getAcquisitionStats() {
+    return this.request<{stats: any}>('GET', '/api/v1/gie/acquisition/stats');
+  }
+
   // ── Fine-Tuning & Evaluation Recommendations ────────────────────────────────
 
   listFinetuneJobs(datasetId?: string) {

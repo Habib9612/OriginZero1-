@@ -349,9 +349,9 @@ export function ModelEvaluationSection() {
       <PageHero
         compact
         variant="violet"
-        eyebrow="Model Quality & Benchmarks"
-        title="Model Evaluation Suite"
-        subline="Benchmark model faithfulness, factual consistency, response latency, and compare fine-tuned models against base baselines."
+        eyebrow="Quality & benchmarks"
+        title="Evaluate models"
+        subline="Compare model accuracy, grounding, speed, and cost on your datasets."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button

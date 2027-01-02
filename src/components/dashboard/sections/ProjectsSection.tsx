@@ -382,8 +382,8 @@ export function ProjectsSection({
           <div className="md:col-span-2">
             <EmptyState
               icon={FolderKanban}
-              title="No projects created yet"
-              description="Create your first project above to scope API keys and request telemetry."
+              title="No projects yet"
+              description="Create a project above to organize API keys and usage."
             />
           </div>
         )}

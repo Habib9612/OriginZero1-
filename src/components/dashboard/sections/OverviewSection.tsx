@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   ArrowRight,
+  Check,
   CheckCircle2,
+  Circle,
   Clock,
   Layers,
   RefreshCw,
@@ -34,6 +36,7 @@ import {
 } from '@/src/components/shared/page';
 import { useCustomerAuth } from '@/src/contexts/CustomerAuthContext';
 import { apiRequest } from '@/src/lib/apiClient';
+import { PUBLIC_LABELS } from '@/src/data/glossary';
 import { cn } from '@/src/lib/utils';
 import type {
   AnalyticsResponse,
@@ -48,6 +51,20 @@ interface OverviewSectionProps {
   onNavigateSection: (section: ConsoleSectionId) => void;
   onSelectRequest: (requestId: string) => void;
   onResumeOnboarding?: () => void;
+}
+
+interface OnboardingChecklistItemState {
+  key: 'api_key' | 'first_retrieve' | 'first_document' | 'first_space' | 'first_search';
+  completed: boolean;
+  completedAt: string | null;
+}
+
+interface TenantOnboardingChecklistResponse {
+  dismissed: boolean;
+  allComplete: boolean;
+  completedCount: number;
+  totalCount: number;
+  items: OnboardingChecklistItemState[];
 }
 
 export function OverviewSection({
@@ -65,6 +82,9 @@ export function OverviewSection({
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
   const [billing, setBilling] = useState<BillingSummaryResponse | null>(null);
   const [latestDetail, setLatestDetail] = useState<RequestDetail | null>(null);
+  const [checklistState, setChecklistState] = useState<TenantOnboardingChecklistResponse | null>(null);
+  const [checklistDismissedLocal, setChecklistDismissedLocal] = useState(false);
+  const [dismissingChecklist, setDismissingChecklist] = useState(false);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -73,15 +93,19 @@ export function OverviewSection({
       const qs = new URLSearchParams({ days: String(days) });
       if (selectedProjectId) qs.set('projectId', selectedProjectId);
 
-      const [overviewRes, analyticsRes, billingRes] = await Promise.all([
+      const [overviewRes, analyticsRes, billingRes, checklistRes] = await Promise.all([
         apiRequest<OverviewResponse>(`/api/overview?${qs.toString()}`),
         apiRequest<AnalyticsResponse>(`/api/analytics?${qs.toString()}`).catch(() => null),
         apiRequest<BillingSummaryResponse>('/api/billing/summary').catch(() => null),
+        apiRequest<TenantOnboardingChecklistResponse>('/api/model-intelligence/onboarding').catch(
+          () => null
+        ),
       ]);
 
       setData(overviewRes);
       setAnalytics(analyticsRes);
       setBilling(billingRes);
+      setChecklistState(checklistRes);
 
       if (overviewRes.recentRequests.length > 0) {
         try {
@@ -150,7 +174,7 @@ export function OverviewSection({
               : 'ok',
           detail: `${r.latencyMs} ms · ${r.cacheStatus}`,
         }))
-      : ['GHOST', 'LITE', 'EDGE', 'LIVE'].map((layer) => ({
+      : ['Cache', 'Direct fetch', 'Quality check', 'Browser'].map((layer) => ({
           id: `layer-${layer}`,
           label: layer,
           status: 'idle',
@@ -185,7 +209,77 @@ export function OverviewSection({
     description: step.detail,
   }));
 
+  const handleDismissChecklist = useCallback(async () => {
+    setDismissingChecklist(true);
+    try {
+      await apiRequest('/api/model-intelligence/onboarding/dismiss', { method: 'POST' });
+      setChecklistState((prev) => (prev ? { ...prev, dismissed: true } : prev));
+      setChecklistDismissedLocal(true);
+    } catch {
+      // Fall back to hiding for this view if the server does not yet support dismissal
+      setChecklistDismissedLocal(true);
+    } finally {
+      setDismissingChecklist(false);
+    }
+  }, []);
+
   const showOnboardingChecklist = Boolean(onboarding && !onboarding.completed);
+  const hasApiKeys = (kpis?.activeApiKeys ?? 0) > 0;
+  const hasRequests = (kpis?.totalRequests ?? 0) > 0;
+
+  const serverItemsByKey = new Map(
+    (checklistState?.items ?? []).map((item) => [item.key, item])
+  );
+
+  const quickStartItems: Array<{
+    key: OnboardingChecklistItemState['key'];
+    label: string;
+    done: boolean;
+    onClick?: () => void;
+    href?: string;
+  }> = [
+    {
+      key: 'api_key',
+      label: 'Create your first API key',
+      done: checklistState ? Boolean(serverItemsByKey.get('api_key')?.completed) : hasApiKeys,
+      onClick: () => onNavigateSection('keys'),
+    },
+    {
+      key: 'first_retrieve',
+      label: 'Retrieve your first web page',
+      done: checklistState
+        ? Boolean(serverItemsByKey.get('first_retrieve')?.completed)
+        : hasRequests,
+      onClick: () => onNavigateSection('playground'),
+    },
+    {
+      key: 'first_document',
+      label: 'Upload a document to the vault',
+      done: Boolean(serverItemsByKey.get('first_document')?.completed),
+      href: '/studio/vault',
+    },
+    {
+      key: 'first_space',
+      label: 'Create a knowledge space',
+      done: Boolean(serverItemsByKey.get('first_space')?.completed),
+      href: '/studio/spaces',
+    },
+    {
+      key: 'first_search',
+      label: 'Run your first search',
+      done: Boolean(serverItemsByKey.get('first_search')?.completed),
+      href: '/studio/retrieval',
+    },
+  ];
+
+  const completedChecklistCount = quickStartItems.filter((i) => i.done).length;
+  const isDismissed = Boolean(checklistDismissedLocal || checklistState?.dismissed);
+  const showQuickStartCard = Boolean(
+    !loading &&
+      data &&
+      !isDismissed &&
+      (checklistState ? !checklistState.allComplete : !hasApiKeys || !hasRequests)
+  );
 
   return (
     <div className="space-y-6">
@@ -193,8 +287,8 @@ export function OverviewSection({
         compact
         variant="violet"
         eyebrow="Agent Console"
-        title="Workspace Overview"
-        subline="Retrieval performance, monthly quota usage, layer routing distribution, and recorded pipeline traces."
+        title="Overview"
+        subline="Track web requests, cache savings, and monthly quota usage."
         actions={
           <>
             <select
@@ -219,6 +313,84 @@ export function OverviewSection({
         }
       />
 
+      {showQuickStartCard && (
+        <section
+          aria-label="Get started checklist"
+          className="rounded-none border border-oz-line bg-oz-white p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-oz-line">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-sm font-semibold text-oz-ink">Get started</h2>
+                <span className="font-mono text-[11px] tabular-nums text-oz-muted">
+                  {completedChecklistCount}/{quickStartItems.length} done
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-oz-muted">
+                Complete these steps to fetch web pages and search your own documents.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <a
+                href="/docs#quickstart"
+                className="inline-flex items-center gap-1 text-xs font-medium text-oz-indigo hover:underline"
+              >
+                <span>Quickstart guide</span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </a>
+              <button
+                type="button"
+                disabled={dismissingChecklist}
+                onClick={() => void handleDismissChecklist()}
+                className="text-xs font-medium text-oz-muted hover:text-oz-ink hover:underline cursor-pointer disabled:opacity-50"
+              >
+                {dismissingChecklist ? 'Saving...' : "Don't show again"}
+              </button>
+            </div>
+          </div>
+          <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {quickStartItems.map((item) => (
+              <li key={item.label}>
+                {item.href ? (
+                  <a
+                    href={item.href}
+                    className="flex min-h-[40px] items-center gap-2.5 rounded-none border border-oz-line bg-oz-mist/60 px-3 py-2 text-xs font-medium text-oz-ink transition-colors hover:border-oz-indigo hover:bg-oz-stone"
+                  >
+                    {item.done ? (
+                      <span className="flex size-4 shrink-0 items-center justify-center bg-emerald-600 text-white">
+                        <Check className="size-3" aria-hidden="true" />
+                      </span>
+                    ) : (
+                      <Circle className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    )}
+                    <span className={cn('truncate', item.done && 'line-through text-oz-muted')}>
+                      {item.label}
+                    </span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={item.onClick}
+                    className="flex w-full min-h-[40px] items-center gap-2.5 rounded-none border border-oz-line bg-oz-mist/60 px-3 py-2 text-left text-xs font-medium text-oz-ink transition-colors hover:border-oz-indigo hover:bg-oz-stone cursor-pointer"
+                  >
+                    {item.done ? (
+                      <span className="flex size-4 shrink-0 items-center justify-center bg-emerald-600 text-white">
+                        <Check className="size-3" aria-hidden="true" />
+                      </span>
+                    ) : (
+                      <Circle className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    )}
+                    <span className={cn('truncate', item.done && 'line-through text-oz-muted')}>
+                      {item.label}
+                    </span>
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <OnboardingChecklistCard
         onNavigateSection={onNavigateSection}
         onResumeWizard={showOnboardingChecklist ? onResumeOnboarding : undefined}
@@ -229,13 +401,13 @@ export function OverviewSection({
         <StatCard
           variant="lime"
           colSpanHero
-          label="Cache Hit Rate (GHOST)"
+          label="Cache hit rate"
           value={loading && !data ? '—' : `${kpis?.cacheHitRatePct ?? 0}%`}
           tickerValue={loading && !data ? undefined : kpis?.cacheHitRatePct ?? 0}
           tickerSuffix="%"
           delta={`Last ${days}d`}
           deltaTone={(kpis?.cacheHitRatePct ?? 0) >= 50 ? 'positive' : 'neutral'}
-          detail={`Backend: ${data?.runtime.cacheBackend || 'memory'} · Avoiding redundant browser escalation`}
+          detail={`Cache backend: ${data?.runtime.cacheBackend || 'memory'} · Reuses fresh results to save latency`}
           icon={Zap}
           sparkline={hitRateSpark}
           progress={kpis?.cacheHitRatePct ?? 0}
@@ -268,35 +440,33 @@ export function OverviewSection({
         />
       </div>
 
-      {/* Compact Intelligence Architecture launch banner */}
+      {/* Compact Model Studio launch banner */}
       <BentoTile surface="ink" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 md:p-5">
         <div className="min-w-0">
           <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-oz-lime">
-            Phase 1–10 Intelligence Architecture
+            Model Studio
           </div>
           <h2 className="mt-1 text-sm font-semibold text-oz-white">
-            AI Model Intelligence, Knowledge Spaces &amp; BYOM Gateway
+            Your data, knowledge spaces &amp; connected AI models
           </h2>
           <p className="mt-0.5 text-xs text-oz-inverse-muted">
-            Connect Notion, Slack, Drive, and Postgres, preserve artifacts in the immutable Raw Vault, and chat with citation verification.
+            Connect Notion, Slack, Drive, and Postgres, save files in your document vault, and chat with cited answers.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => onNavigateSection('model-intelligence')}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-oz-lime bg-oz-lime px-3.5 py-2 text-xs font-semibold text-oz-ink hover:bg-oz-white hover:border-oz-white transition-colors cursor-pointer whitespace-nowrap"
+          <a
+            href="/studio/model-intelligence"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-oz-lime bg-oz-lime px-3.5 py-2 text-xs font-semibold text-oz-ink hover:bg-oz-white hover:border-oz-white transition-colors whitespace-nowrap"
           >
-            <span>Model Intelligence Hub</span>
+            <span>{PUBLIC_LABELS.modelOverview}</span>
             <ArrowRight className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigateSection('workspace')}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-oz-white/30 bg-transparent px-3.5 py-2 text-xs font-semibold text-oz-white hover:border-oz-white hover:bg-oz-white/10 transition-colors cursor-pointer whitespace-nowrap"
+          </a>
+          <a
+            href="/studio/workspace"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-oz-white/30 bg-transparent px-3.5 py-2 text-xs font-semibold text-oz-white hover:border-oz-white hover:bg-oz-white/10 transition-colors whitespace-nowrap"
           >
-            <span>Grounded Chat</span>
-          </button>
+            <span>{PUBLIC_LABELS.workspace}</span>
+          </a>
         </div>
       </BentoTile>
 
@@ -396,7 +566,7 @@ export function OverviewSection({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2.5 rounded-none bg-oz-lime border border-oz-ink/20" />
-                GHOST Hit
+                Cache hit
               </span>
             </div>
           </div>
@@ -439,7 +609,7 @@ export function OverviewSection({
                   />
                   <Bar
                     dataKey="cacheHits"
-                    name="GHOST Cache Hits"
+                    name="Cache hits"
                     stackId="vol"
                     fill="var(--color-oz-lime)"
                     radius={[0, 0, 0, 0]}

@@ -175,6 +175,12 @@ export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
       downSql: loadMigrationFile(path.join('migrations', '021_model_studio_oss_integrations.down.sql')),
     },
     {
+      version: 22,
+      name: '022_gie_acquisition',
+      sql: loadMigrationFile(path.join('migrations', '022_gie_acquisition.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '022_gie_acquisition.down.sql')),
+    },
+    {
       version: 23,
       name: '023_fact_stream_and_dataset_lineage',
       sql: loadMigrationFile(path.join('migrations', '023_fact_stream_and_dataset_lineage.up.sql')),
@@ -203,6 +209,30 @@ export function getDefaultPostgresMigrations(): PostgresMigrationDefinition[] {
       name: '027_dataset_freshness_license_verification',
       sql: loadMigrationFile(path.join('migrations', '027_dataset_freshness_license_verification.up.sql')),
       downSql: loadMigrationFile(path.join('migrations', '027_dataset_freshness_license_verification.down.sql')),
+    },
+    {
+      version: 28,
+      name: '028_onboarding_state',
+      sql: loadMigrationFile(path.join('migrations', '028_onboarding_state.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '028_onboarding_state.down.sql')),
+    },
+    {
+      version: 29,
+      name: '029_gie_alignment',
+      sql: loadMigrationFile(path.join('migrations', '029_gie_alignment.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '029_gie_alignment.down.sql')),
+    },
+    {
+      version: 30,
+      name: '030_ga_compliance_and_key_scopes',
+      sql: loadMigrationFile(path.join('migrations', '030_ga_compliance_and_key_scopes.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '030_ga_compliance_and_key_scopes.down.sql')),
+    },
+    {
+      version: 31,
+      name: '031_lifecycle_analytics_waitlist_referrals',
+      sql: loadMigrationFile(path.join('migrations', '031_lifecycle_analytics_waitlist_referrals.up.sql')),
+      downSql: loadMigrationFile(path.join('migrations', '031_lifecycle_analytics_waitlist_referrals.down.sql')),
     },
   ];
 }

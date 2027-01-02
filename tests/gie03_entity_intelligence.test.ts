@@ -536,7 +536,11 @@ test('GIE-03: Strict tenant isolation & feature-flagged HTTP API endpoints', asy
     assert.strictEqual(statusRes.status, 200);
     const statusJson = (await statusRes.json()) as any;
     assert.ok(
-      statusJson.phase === 'GIE-03' || statusJson.phase === 'GIE-04' || statusJson.phase === 'GIE-05',
+      statusJson.phase === 'GIE-03' ||
+        statusJson.phase === 'GIE-04' ||
+        statusJson.phase === 'GIE-05' ||
+        statusJson.phase === 'GIE-06' ||
+        statusJson.phase === 'GIE-07',
       `Unexpected phase: ${statusJson.phase}`
     );
 

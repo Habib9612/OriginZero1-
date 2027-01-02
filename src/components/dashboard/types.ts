@@ -20,6 +20,7 @@ export type ConsoleSectionId =
   | 'benchmarks'
   | 'billing'
   | 'commercial-admin'
+  | 'platform-analytics'
   | 'settings'
   | 'mcp'
   | 'integrations'
@@ -27,7 +28,8 @@ export type ConsoleSectionId =
   | 'gie-ontology'
   | 'gie-entities'
   | 'gie-graph'
-  | 'gie-verification';
+  | 'gie-verification'
+  | 'gie-acquisition';
 
 export interface ProjectSummary {
   projectId: string;

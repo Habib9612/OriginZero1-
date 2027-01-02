@@ -283,9 +283,9 @@ export function ModelsSection() {
       <PageHero
         compact
         variant="light"
-        eyebrow="BYOM Gateway · Credentials"
-        title="Models"
-        subline="Connect your own AI providers with encrypted credentials. Swap models without rebuilding Knowledge Spaces or retrieval indexes."
+        eyebrow="Models & credentials"
+        title="Your AI models"
+        subline="Connect your own AI providers with encrypted keys and swap them anytime."
         actions={
           <>
             <button

@@ -42,6 +42,7 @@ describe('CustomerAuthView product-aware flows', () => {
     fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Ada Model' } });
     fireEvent.change(screen.getByLabelText(/Work Email/i), { target: { value: 'ada@studio.test' } });
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass!2026' } });
+    fireEvent.click(screen.getByLabelText(/Terms of Service/i));
     fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
 
     await waitFor(() => {
@@ -50,6 +51,7 @@ describe('CustomerAuthView product-aware flows', () => {
           name: 'Ada Model',
           email: 'ada@studio.test',
           productIntent: 'models',
+          acceptedTerms: true,
         })
       );
       expect(mockNavigate).toHaveBeenCalledWith('/studio');
@@ -69,16 +71,37 @@ describe('CustomerAuthView product-aware flows', () => {
     fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Grace Agent' } });
     fireEvent.change(screen.getByLabelText(/Work Email/i), { target: { value: 'grace@agent.test' } });
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass!2026' } });
+    fireEvent.click(screen.getByLabelText(/Terms of Service/i));
     fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
 
     await waitFor(() => {
       expect(mockRegister).toHaveBeenCalledWith(
         expect.objectContaining({
           productIntent: 'agents',
+          acceptedTerms: true,
         })
       );
       expect(mockNavigate).toHaveBeenCalledWith('/console');
     });
+  });
+
+  it('blocks signup and shows an error when Terms & Privacy consent is unchecked', async () => {
+    window.history.pushState({}, '', '/signup?product=agents');
+    render(<CustomerAuthView initialMode="register" />);
+
+    fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'No Consent' } });
+    fireEvent.change(screen.getByLabelText(/Work Email/i), { target: { value: 'noconsent@agent.test' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass!2026' } });
+    const termsCheckbox = screen.getByLabelText(/Terms of Service/i);
+    expect(termsCheckbox).toBeRequired();
+    fireEvent.submit(screen.getByRole('button', { name: /Create Account/i }).closest('form')!);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/You must accept the Terms of Service and Privacy Policy/i)
+      ).toBeInTheDocument();
+    });
+    expect(mockRegister).not.toHaveBeenCalled();
   });
 
   it('routes login to /studio when returned org has productIntent: models', async () => {

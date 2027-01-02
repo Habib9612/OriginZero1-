@@ -17,6 +17,7 @@ import {
   ChevronDown,
   ChevronRight,
   Menu,
+  Play,
   Search,
   Terminal,
   ThumbsDown,
@@ -62,6 +63,8 @@ interface StandardDocContent {
   secondaryCodeDescription?: string;
   secondaryCodeTabs?: CodeTab[];
   secondaryGoodToKnow?: string;
+  tryItEndpointId?: string;
+  secondaryTryItEndpointId?: string;
   goodToKnow: string;
   securityChecklist?: string[];
   showSdkCards?: boolean;
@@ -362,6 +365,7 @@ except OriginZeroApiError as err:
   'web-retrieval': {
     title: 'Pull clean text from any URL',
     summary: 'Fetch readable Markdown and metadata from public web pages with automatic caching and fallback rendering.',
+    tryItEndpointId: 'retrieve',
     endpoints: [
       { method: 'POST', path: '/api/retrieve' },
       { method: 'POST', path: '/api/research' },
@@ -523,6 +527,7 @@ print("Sync started:", job)`,
   vault: {
     title: 'Upload and version documents',
     summary: 'Store PDFs, Office files, Markdown, and scanned documents with automatic text extraction and checksums.',
+    tryItEndpointId: 'vault-upload',
     endpoints: [
       { method: 'POST', path: '/api/model-intelligence/vault/upload' },
       { method: 'GET', path: '/api/model-intelligence/vault/artifacts' },
@@ -599,6 +604,7 @@ print(result["artifact"]["artifactId"])`,
   spaces: {
     title: 'Organize knowledge spaces',
     summary: 'Group documents into permissioned collections with access controls, redaction rules, and audit logs.',
+    tryItEndpointId: 'spaces-create',
     endpoints: [
       { method: 'POST', path: '/api/model-intelligence/spaces' },
       { method: 'POST', path: '/api/model-intelligence/spaces/:spaceId/documents' },
@@ -675,6 +681,8 @@ client.add_space_document(space["spaceId"], artifact_id="art_1948")`,
   retrieval: {
     title: 'Search your data',
     summary: 'Run permission-checked search across your knowledge spaces and get ranked, cited passages back.',
+    tryItEndpointId: 'retrieval-search',
+    secondaryTryItEndpointId: 'gie-status',
     endpoints: [
       { method: 'POST', path: '/api/model-intelligence/retrieval/search' },
       { method: 'POST', path: '/api/model-intelligence/retrieval/context' },
@@ -748,9 +756,9 @@ for item in res["results"]:
     }
   ]
 }`,
-    secondaryCodeHeading: 'Optional: Verify claims with Global Intelligence',
+    secondaryCodeHeading: 'Optional: Knowledge graph & signals with Global Intelligence',
     secondaryCodeDescription:
-      'Use the Global Intelligence Engine (/api/v1/gie/*) to resolve entities, inspect contradictions, and pull verified claims alongside your search results.',
+      'Use the Global Intelligence Engine (/api/v1/gie/*) to extract candidate signals from pages/documents, resolve entities, align and promote ontologies, inspect contradictions, and pull verified claims alongside your search results.',
     secondaryCodeTabs: [
       {
         id: 'gie-curl',
@@ -758,7 +766,7 @@ for item in res["results"]:
         isPreferredLang: 'curl',
         method: 'GET',
         endpoint: '/api/v1/gie/verification/claims',
-        code: `# Check if GIE is enabled
+        code: `# Check if GIE is enabled (GIE-02 through GIE-07)
 curl "${BASE_URL}/api/v1/gie/status" \\
   -H "Authorization: Bearer oz_live_YOUR_API_KEY"
 
@@ -791,7 +799,7 @@ if status.get("enabled"):
       },
     ],
     secondaryGoodToKnow:
-      'Requires ORIGINZERO_GIE_ENABLED=true. When disabled, /api/v1/gie/* routes return 503 cleanly without affecting standard search.',
+      'Requires ORIGINZERO_GIE_ENABLED=true (optional LLM signal extraction requires ORIGINZERO_GIE_LLM_EXTRACTION=true). When disabled, /api/v1/gie/* routes return 503 cleanly without affecting standard search.',
     goodToKnow:
       'Dedicated mode endpoints are also available at POST /api/model-intelligence/retrieval/search/lexical and /search/semantic for A/B testing retrieval quality.',
   },
@@ -799,6 +807,7 @@ if status.get("enabled"):
   workspace: {
     title: 'Chat with your data',
     summary: 'Send questions to your own connected AI models and get answers backed by verifiable citations.',
+    tryItEndpointId: 'workspaces-chat',
     endpoints: [
       { method: 'POST', path: '/api/model-intelligence/workspaces/:workspaceId/chat' },
       { method: 'POST', path: '/api/model-intelligence/workspaces/:workspaceId/chat/stream' },
@@ -954,6 +963,7 @@ print(diff["summary"])`,
   training: {
     title: 'Build training datasets',
     summary: 'Turn approved knowledge spaces into reviewed Q&A records, export JSONL, or launch fine-tuning jobs.',
+    tryItEndpointId: 'datasets-list',
     endpoints: [
       { method: 'POST', path: '/api/model-intelligence/datasets/:datasetId/generate' },
       { method: 'GET', path: '/api/model-intelligence/datasets/:datasetId/export' },
@@ -1898,13 +1908,23 @@ export function DocsPage() {
                       </div>
                       <div className="min-w-0 flex-1 rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 space-y-4">
                         <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-lg font-semibold text-[#101116]">
-                              Retrieve any web page
-                            </h3>
-                            <span className="inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#4F46E5]">
-                              POST /api/retrieve
-                            </span>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-lg font-semibold text-[#101116]">
+                                Retrieve any web page
+                              </h3>
+                              <span className="inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#4F46E5]">
+                                POST /api/retrieve
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => navigate('/api?endpoint=retrieve')}
+                              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#4F46E5]/30 bg-indigo-50/70 px-3 py-1 text-xs font-semibold text-[#4F46E5] transition-colors hover:bg-[#4F46E5] hover:text-white cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                            >
+                              <Play className="size-3" aria-hidden="true" />
+                              <span>Try it</span>
+                            </button>
                           </div>
                           <p className="mt-1 text-sm leading-relaxed text-[#56585D]">
                             Pull clean, readable text from any URL with automatic caching and fallback rendering.
@@ -1936,9 +1956,19 @@ export function DocsPage() {
                       </div>
                       <div className="min-w-0 flex-1 rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 space-y-4">
                         <div>
-                          <h3 className="text-lg font-semibold text-[#101116]">
-                            Search your own data
-                          </h3>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-lg font-semibold text-[#101116]">
+                              Search your own data
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => navigate('/api?endpoint=retrieval-search')}
+                              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#4F46E5]/30 bg-indigo-50/70 px-3 py-1 text-xs font-semibold text-[#4F46E5] transition-colors hover:bg-[#4F46E5] hover:text-white cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                            >
+                              <Play className="size-3" aria-hidden="true" />
+                              <span>Try it</span>
+                            </button>
+                          </div>
                           <p className="mt-1 text-sm leading-relaxed text-[#56585D]">
                             Upload a doc, create a space, and query it with hybrid search — keyword + semantic — merged automatically.
                           </p>
@@ -2098,9 +2128,21 @@ export function DocsPage() {
                   {/* Primary code example */}
                   {activeContent.codeTabs && activeContent.codeTabs.length > 0 && (
                     <section id="example" className="scroll-mt-28 space-y-4">
-                      <h3 className="text-lg font-semibold text-[#101116]">
-                        {activeContent.codeHeading ?? 'Example'}
-                      </h3>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-lg font-semibold text-[#101116]">
+                          {activeContent.codeHeading ?? 'Example'}
+                        </h3>
+                        {activeContent.tryItEndpointId && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/api?endpoint=${activeContent.tryItEndpointId}`)}
+                            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#4F46E5]/30 bg-indigo-50/70 px-3 py-1 text-xs font-semibold text-[#4F46E5] transition-colors hover:bg-[#4F46E5] hover:text-white cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                          >
+                            <Play className="size-3" aria-hidden="true" />
+                            <span>Try it</span>
+                          </button>
+                        )}
+                      </div>
                       <CodeBlock
                         tabs={activeContent.codeTabs}
                         preferredLang={preferredLang}
@@ -2119,9 +2161,21 @@ export function DocsPage() {
                   {activeContent.secondaryCodeTabs && activeContent.secondaryCodeTabs.length > 0 && (
                     <section id="optional-section" className="scroll-mt-28 space-y-4">
                       <div className="space-y-1">
-                        <h3 className="text-lg font-semibold text-[#101116]">
-                          {activeContent.secondaryCodeHeading}
-                        </h3>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-lg font-semibold text-[#101116]">
+                            {activeContent.secondaryCodeHeading}
+                          </h3>
+                          {activeContent.secondaryTryItEndpointId && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/api?endpoint=${activeContent.secondaryTryItEndpointId}`)}
+                              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#4F46E5]/30 bg-indigo-50/70 px-3 py-1 text-xs font-semibold text-[#4F46E5] transition-colors hover:bg-[#4F46E5] hover:text-white cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                            >
+                              <Play className="size-3" aria-hidden="true" />
+                              <span>Try it</span>
+                            </button>
+                          )}
+                        </div>
                         {activeContent.secondaryCodeDescription && (
                           <p className="text-sm leading-relaxed text-[#56585D]">
                             {activeContent.secondaryCodeDescription}

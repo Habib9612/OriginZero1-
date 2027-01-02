@@ -669,9 +669,9 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
       <PageHero
         compact
         variant="violet"
-        eyebrow="Observability & Governance"
-        title="ModelOps & AI Observability"
-        subline="Unified traces, continuous evaluations, freshness drift, cost intelligence, alerts, and deterministic diagnostics."
+        eyebrow="Observability & alerts"
+        title="Monitor in production"
+        subline="Track latency, spend, evaluation pass rates, and active alerts in one place."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {sys && <StatusBadge status={sys.status} />}
@@ -809,7 +809,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
             <StatusTracker
               title="Connected Model Health"
               summary={`${overview.models.filter((m) => !m.degradationDetected).length}/${overview.models.length} nominal`}
-              leftLabel="BYOM Fleet"
+              leftLabel="Connected models"
               rightLabel="Degradation check"
               compact
               items={overview.models.map((m, idx) => ({
@@ -934,7 +934,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
           {/* 3. Model Performance & Cost Breakdown Table */}
           <DataTable
             eyebrow="Cost & reliability"
-            title="BYOM Model Performance & Cost Intelligence"
+            title="Connected model performance & cost"
             count={overview.models.length}
             toolbar={
               <div className="font-mono text-xs text-oz-muted tabular-nums">
@@ -947,7 +947,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
               <EmptyState
                 icon={Cpu}
                 title="No model telemetry yet"
-                description="No BYOM model traffic or evaluation metrics recorded yet."
+                description="No model traffic or evaluation metrics recorded yet."
                 className="border-0"
               />
             ) : (
@@ -1607,7 +1607,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
 
                 <div className="rounded-none border border-border bg-white p-5 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-foreground">Raw Vault Storage</span>
+                    <span className="font-semibold text-foreground">Document vault</span>
                     <StatusBadge
                       status={
                         readiness.storage.lastIntegrityCheck === null
@@ -1645,7 +1645,7 @@ export function ModelOpsSection({ selectedProjectId }: { selectedProjectId?: str
 
                 <div className="rounded-none border border-border bg-white p-5 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-foreground">BYOM & Crypto Posture</span>
+                    <span className="font-semibold text-foreground">Connected models &amp; encryption</span>
                     <StatusBadge status={readiness.providers.encryptionKeyConfigured ? 'healthy' : 'warning'} />
                   </div>
                   <div className="space-y-1 font-mono text-[11px] text-muted-foreground">

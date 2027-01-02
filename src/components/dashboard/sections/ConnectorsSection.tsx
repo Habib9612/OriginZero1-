@@ -433,9 +433,9 @@ export function ConnectorsSection() {
       <PageHero
         compact
         variant="violet"
-        eyebrow="Ingestion · External Sources"
-        title="Universal Connectors"
-        subline="Connect external apps, repositories, and databases directly into the Raw Vault, Extraction, Knowledge Spaces, and Hybrid Retrieval pipeline."
+        eyebrow="External sources"
+        title="Connect data sources"
+        subline="Sync docs from Notion, Slack, Drive, GitHub, and databases automatically."
         actions={
           <>
             <button
@@ -765,8 +765,9 @@ export function ConnectorsSection() {
         {connectors.length === 0 ? (
           <EmptyState
             icon={Plug}
-            title="No connectors configured yet"
-            description="No connectors configured yet. Select a provider from the catalog below to connect a source."
+            title="No data sources connected yet"
+            description="Pick a provider from the catalog below to sync documents into a knowledge space."
+            docsHref="/docs#connectors"
           />
         ) : (
           <div className="grid gap-3">

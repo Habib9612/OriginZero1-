@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
   email_verified INTEGER NOT NULL DEFAULT 0,
   email_verified_at TEXT,
   default_org_id TEXT,
+  terms_accepted_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT
 );
@@ -81,7 +82,8 @@ CREATE TABLE IF NOT EXISTS api_keys (
   user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   environment TEXT NOT NULL DEFAULT 'development',
   revoked_at TEXT,
-  rotated_from_key_id TEXT
+  rotated_from_key_id TEXT,
+  scopes_json TEXT NOT NULL DEFAULT '["read","write"]'
 );
 
 CREATE INDEX IF NOT EXISTS idx_api_keys_key_id ON api_keys(key_id);

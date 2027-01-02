@@ -106,8 +106,8 @@ export function GieEntitiesSection() {
   if (disabled || status?.enabled === false) {
     return (
       <GieDisabledEmptyState
-        title="Entity Resolution & Review Queue"
-        description="Multilingual entity normalization (en/ar/fr/ko), Fellegi-Sunter matching, identity history, and human-in-the-loop merge/split review queue."
+        title="Entity matching"
+        description="Match duplicate entities across languages and review uncertain merges."
         onRetry={() => {
           setDisabled(false);
           void reloadStatus();
@@ -124,8 +124,8 @@ export function GieEntitiesSection() {
         compact
         variant="violet"
         eyebrow="Global Intelligence · Beta"
-        title="Entity Resolution"
-        subline="Browse canonical entities across scripts and languages, and resolve ambiguous match reviews."
+        title="Entity matching"
+        subline="Browse matched entities and resolve pending merge or split reviews."
         actions={
           <button
             type="button"

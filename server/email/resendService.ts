@@ -24,6 +24,7 @@ export interface ResendClientLike {
         subject: string;
         html: string;
         text: string;
+        headers?: Record<string, string>;
       },
       options?: {idempotencyKey?: string}
     ): Promise<ResendSendResponse>;
@@ -135,6 +136,7 @@ export class ResendEmailService {
       subject: string;
       html: string;
       text: string;
+      headers?: Record<string, string>;
     },
     idempotencyKey?: string
   ): Promise<EmailSendResult> {
@@ -314,6 +316,40 @@ export class ResendEmailService {
       html,
       text,
     });
+  }
+
+  async sendRawEmail(input: {
+    to: string;
+    subject: string;
+    html: string;
+    text: string;
+    idempotencyKey?: string;
+    unsubscribeUrl?: string | null;
+  }): Promise<EmailSendResult> {
+    if (!this.isConfigured() || !this.fromEmail) {
+      return {sent: false, statusCode: 503, reason: 'resend_unconfigured'};
+    }
+    const recipient = input.to.trim();
+    if (!recipient) {
+      return {sent: false, statusCode: 400, reason: 'missing_recipient'};
+    }
+    const headers: Record<string, string> = {};
+    if (input.unsubscribeUrl) {
+      headers['List-Unsubscribe'] = `<${input.unsubscribeUrl}>`;
+      headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+    }
+    return this.dispatchWithRetry(
+      {
+        from: this.fromEmail,
+        to: [recipient],
+        ...(this.replyTo ? {replyTo: this.replyTo} : {}),
+        subject: input.subject,
+        html: input.html,
+        text: input.text,
+        ...(Object.keys(headers).length > 0 ? {headers} : {}),
+      },
+      input.idempotencyKey
+    );
   }
 }
 

@@ -4,13 +4,15 @@
  * Never logs secret values. Blocks VITE_* injection into server runtime.
  */
 import {ConfigurationError} from './errors.ts';
-import {assertProductionSessionSecret} from './productionGuard.ts';
+import {assertProductionSessionSecret, assertProductionStrictConfig} from './productionGuard.ts';
 
 const ALLOWLIST = new Set([
   'ORIGINZERO_SESSION_SECRET',
   'ORIGINZERO_API_SECRET',
   'ORIGINZERO_API_SECRET_PREVIOUS',
   'ORIGINZERO_ADMIN_KEY',
+  'ORIGINZERO_MODEL_ENCRYPTION_KEY',
+  'ORIGINZERO_PRODUCTION_STRICT',
   'ORIGINZERO_API_KEY',
   'ORIGINZERO_API_KEYS',
   'ORIGINZERO_REQUIRE_API_KEY',
@@ -25,6 +27,7 @@ const ALLOWLIST = new Set([
   'WAITLIST_KEY',
   'VALKEY_URL',
   'REDIS_URL',
+  'SENTRY_DSN',
   'INFISICAL_CLIENT_ID',
   'INFISICAL_CLIENT_SECRET',
   'INFISICAL_PROJECT_ID',
@@ -40,21 +43,32 @@ function mapInfisicalEnv(nodeEnv: string | undefined): string {
   return 'dev';
 }
 
-function isStrictSessionSecretRequired(): boolean {
-  const raw = process.env.ORIGINZERO_REQUIRE_SESSION_SECRET?.trim().toLowerCase();
-  return raw === 'true' || raw === '1' || raw === 'yes';
+function parseBoolEnv(raw: string | undefined): boolean {
+  const normalized = raw?.trim().toLowerCase();
+  return normalized === 'true' || normalized === '1' || normalized === 'yes';
 }
 
 function validateProductionSessionSecret(): void {
+  const isProd = process.env.NODE_ENV === 'production' || process.env.ORIGINZERO_ENV_CODE === 'production';
   const secret = process.env.ORIGINZERO_SESSION_SECRET?.trim();
   if (secret && secret.length < 16) {
     throw new ConfigurationError('ORIGINZERO_SESSION_SECRET must be at least 16 characters when set.');
   }
+  const hasValidSessionSecret = Boolean(secret && secret.length >= 16);
   assertProductionSessionSecret(
-    process.env.NODE_ENV === 'production',
-    Boolean(secret && secret.length >= 16),
-    isStrictSessionSecretRequired()
+    isProd,
+    hasValidSessionSecret,
+    parseBoolEnv(process.env.ORIGINZERO_REQUIRE_SESSION_SECRET)
   );
+  const apiSecret = process.env.ORIGINZERO_API_SECRET?.trim();
+  assertProductionStrictConfig({
+    isProduction: isProd,
+    strictMode: parseBoolEnv(process.env.ORIGINZERO_PRODUCTION_STRICT),
+    hasValidSessionSecret,
+    hasValidApiSecret: Boolean(apiSecret && apiSecret.length >= 16),
+    adminKey: process.env.ORIGINZERO_ADMIN_KEY?.trim() || null,
+    modelEncryptionKey: process.env.ORIGINZERO_MODEL_ENCRYPTION_KEY,
+  });
 }
 
 export async function bootstrapRuntimeSecrets(): Promise<{source: 'infisical' | 'env'; injected: number}> {
